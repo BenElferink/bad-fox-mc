@@ -18,15 +18,18 @@ export interface TrackEntry {
   bytes: number;
 }
 
+const AAC_FRAME = 1024;
+
 /**
  * Frames (in the file's own 44.1 kHz frames) to skip at the start of a decoded buffer. decodeAudioData resamples to the
- * context's rate (48 kHz on most devices), so the buffer is compared with the expected length at ITS rate. A decoder
- * that honours the m4a edit list returns exactly that; one that does not returns the priming silence and end padding on
- * top, so the buffer is at least `frames + priming` long (scaled).
+ * context's rate (48 kHz on most devices), so the buffer is compared at ITS rate. Decoders differ in what they trim of
+ * the encoded stream (`encoded` frames: priming + audio + end padding): Chromium and WebKit trim both ends (length
+ * `frames`), Firefox trims the start only (`encoded - priming`), a decoder that ignores the edit list trims nothing
+ * (`encoded`). Only the last needs the loop points shifted, so cut halfway between it and the start-trimmed length.
  */
 export function decoderLead(bufferLength: number, bufferRate: number, e: Pick<TrackEntry, 'frames' | 'priming' | 'sampleRate'>): number {
-  const scale = bufferRate / e.sampleRate;
-  return bufferLength >= (e.frames + e.priming) * scale - 2 ? e.priming : 0;
+  const encoded = Math.ceil((e.frames + e.priming) / AAC_FRAME) * AAC_FRAME;
+  return bufferLength >= (encoded - e.priming / 2) * (bufferRate / e.sampleRate) ? e.priming : 0;
 }
 
 /** Loop points in seconds for AudioBufferSourceNode.loopStart / loopEnd. */

@@ -54,6 +54,8 @@ describe('loop maths', () => {
     // measured in Chromium at 48 kHz: the edit-list-trimmed buffer is 1325487 frames for 1217792 at 44.1 kHz
     expect(decoderLead(1325487, 48000, e)).toBe(0);
     expect(decoderLead(Math.round((e.frames + e.priming + 700) * 48000 / 44100), 48000, e)).toBe(e.priming);
+    // Firefox trims the start but keeps the end padding: 1326324 frames measured at 48 kHz, no shift
+    expect(decoderLead(1326324, 48000, e)).toBe(0);
     const w = loopWindow(e, 1325487, 48000);
     expect(w.end - w.start).toBeCloseTo(8 * 4 * 60 / 70, 4);
   });
