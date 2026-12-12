@@ -1,5 +1,7 @@
 import { Component, lazy, Suspense, useCallback, useRef, useState, type ReactNode } from 'react';
 
+import SoundToggle from './audio/SoundToggle';
+
 const BadgeCanvas = lazy(() => import('./badge/BadgeCanvas'));
 
 const X_URL = 'https://x.com/BadFoxMC';
@@ -74,6 +76,7 @@ export default function App() {
             <span>Discord</span>
           </a>
         </nav>
+        <SoundToggle />
       </section>
       {mode === 'live' && (
         <footer className="foot" aria-hidden="true">
