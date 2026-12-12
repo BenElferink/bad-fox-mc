@@ -73,9 +73,9 @@ for g, c, v, s, folder, files in pending:
     else: missing.append(s)
 for s, e in spec.items():
     for p in e['parts']:
-        if 'base' not in p['maps']:
-            if s in minted and minted[s]['use'] == 'base': p['minted_base'] = f'{B}/minted/{s}_base.png'
-            else: missing.append(f'{s} (no base colour for {p["mesh"]})')
+        # use "base": the minted base colour wins (the raw map is missing, or differs from what was minted).
+        if s in minted and minted[s]['use'] == 'base': p['minted_base'] = f'{B}/minted/{s}_base.png'
+        elif 'base' not in p['maps']: missing.append(f'{s} (no base colour for {p["mesh"]})')
 json.dump(spec, open(f'{B}/spec.json', 'w'), indent=1)
 print('parts', len(spec), 'needed', sum(len(v) for v in need.values()))
 print('minted meshes', [s for s, e in spec.items() if e.get('source') == 'minted'], 'borrowed', [s for s, e in spec.items() if e.get('borrow')])

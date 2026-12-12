@@ -1,5 +1,5 @@
 // Step 2: pull what the raw files lack from minted foxes on IPFS (build time only).
-//  - use "base": the part's base-colour texture (raw folder has no base colour map) -> build/minted/<slug>_base.png
+//  - use "base": the part's base-colour texture (the raw folder lacks it, or its colour differs from the minted one) -> build/minted/<slug>_base.png
 //  - use "mesh": the whole minted fox GLB, refitted later by refit.mjs -> build/minted/<slug>.glb
 import fs from 'node:fs';
 import path from 'node:path';

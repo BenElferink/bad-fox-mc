@@ -24,6 +24,12 @@ bind matrices. `compose.js` does this and normalises the fox to 1.75 m, feet on 
 
 `lod` files are for crowds of NPC foxes: about a quarter of the triangles and textures at a quarter size.
 
+Materials are glTF PBR (base colour, packed metal/rough, normal, emissive; opacity in the base colour's alpha, as in the
+raw files). Light them with an environment map (three.js: `scene.environment` from `RoomEnvironment` through
+`PMREMGenerator`), not only lamps: lenses and other glossy metal surfaces show their colour only by reflection, and turn
+black without one. Lenses are see-through where the raw opacity map says so; the minted GLBs dropped those maps (they
+are opaque), but the minted images show the lenses see-through.
+
 ## Rebuilding
 
 Needs Node 22+, Python 3.12+ and Blender 5.3 (`BLENDER` overrides the default macOS path). The raw folder
@@ -54,7 +60,8 @@ uploading. Guest bikes come from `BFMC_BIKES_DIR` (`moto<id>.glb`); without it t
 `traits.json` is regenerated from a snapshot of the on-chain metadata with `node src/chain_traits.mjs <fox_meta.json>`.
 
 `npm run preview` serves `preview/contact.html`: composed foxes next to their minted images
-(`?src=local` uses `build/out`, `?lod=1` the lod files, `?ids=1,2,3` other foxes, `?save=sheet.png` writes the sheet to `build/proof/`).
+(`?src=local` uses `build/out`, `?lod=1` the lod files, `?ids=1,2,3` other foxes, `?sheet=eyewear` one fox per eyewear
+value and gender, `?frame=bust` head and shoulders like the minted images, `?save=sheet.png` writes the sheet to `build/proof/`).
 
 ## Known gaps in the raw files and their workarounds
 
@@ -65,6 +72,8 @@ uploading. Guest bikes come from `BFMC_BIKES_DIR` (`moto<id>.glb`); without it t
   suit hugs the fox's raw body and fails the build above 3 cm.
 - **Female hockey stick**: only `Male.fbx` has it. The build moves the male mesh onto the same bone of the female rig.
 - **Camper (F) and Aqua Crown (F)**: the raw folder has no base colour map; the build takes it from minted foxes #0323 and #0811.
+- **Gold Toga (F)**: the raw diffuse is a duller yellow than what was minted (a colour-graded copy not in the raw folder);
+  the build takes the base colour from minted fox #0145. Every other part's base colour matches its minted texture.
 - **Cyborg skin (M)**: the raw skin has only a left eye; foxes show it as minted.
 - **Tanned skin (F)**: its texture folder is spelled `F_Tanend`. Texture folders are matched to the raw mesh name
   first, and only among the fox's own gender and unisex folders, so it never picks up `M_Tanned`.

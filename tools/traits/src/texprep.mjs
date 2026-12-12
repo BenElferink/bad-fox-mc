@@ -15,8 +15,8 @@ async function job(slug, part) {
   const n = part.eye ? 256 : 1024; const dir = path.join(T, part.tex); const m = part.maps; const base = path.join(OUT, `${slug}__${safe(part.mesh)}`);
   const out = {};
   let rgb = null;
-  if (m.base) rgb = await sharp(path.join(dir, m.base)).resize(n, n, { fit: 'fill' }).ensureAlpha().raw().toBuffer();
-  else if (part.minted_base) { rgb = await sharp(part.minted_base).resize(n, n, { fit: 'fill' }).ensureAlpha().raw().toBuffer(); out.mintedBase = true; }
+  if (part.minted_base) { rgb = await sharp(part.minted_base).resize(n, n, { fit: 'fill' }).ensureAlpha().raw().toBuffer(); out.mintedBase = true; }
+  else if (m.base) rgb = await sharp(path.join(dir, m.base)).resize(n, n, { fit: 'fill' }).ensureAlpha().raw().toBuffer();
   if (rgb) {
     if (m.opacity) { const a = await gray(path.join(dir, m.opacity), n); for (let i = 0; i < n * n; i++) rgb[i * 4 + 3] = a[i]; }
     let alpha = false; for (let i = 3; i < rgb.length; i += 4) if (rgb[i] < 250) { alpha = true; break; }
