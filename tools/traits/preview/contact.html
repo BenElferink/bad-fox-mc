@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Bad Fox trait library: contact sheet</title>
+<style>body{margin:0;background:#111;color:#ddd;font:14px system-ui}#s{display:block;max-width:100%}#log{padding:8px;white-space:pre}</style>
+<script type="importmap">{"imports":{"three":"/node_modules/three/build/three.module.js","three/addons/":"/node_modules/three/examples/jsm/"}}</script>
+</head>
+<body>
+<canvas id="s"></canvas>
+<div id="log">loading…</div>
+<script type="module">
+// Contact sheet: each composed fox (trait library, rest pose) next to its minted image.
+// ?src=local loads build/out instead of the Blob URLs; ?lod=1 uses the lod files; ?yaw=deg turns the foxes;
+// ?ids=1,2 picks foxes; ?sheet=eyewear shows one fox per eyewear value and gender, framed on the head;
+// ?frame=bust frames head and shoulders like the minted images; ?save=name.png posts the sheet to build/proof.
+// Lit with an image-based environment (RoomEnvironment, turned so its brightest panel is not behind the camera, where
+// mirror-smooth lenses facing the viewer would reflect it as white): the parts are PBR, and metal or glossy surfaces such as
+// lenses only show colour when there is something to reflect. The game needs an environment map for the same reason.
+import * as THREE from 'three';
+import { createComposer } from './compose.js';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+const q = new URLSearchParams(location.search);
+const log = m => (document.getElementById('log').textContent = m);
+const [traits, manifest, minted] = await Promise.all(['/data/traits/traits.json', '/data/traits/manifest.json', '/src/minted.json'].map(u => fetch(u).then(r => r.json())));
+const lod = q.get('lod') === '1';
+const local = q.get('src') === 'local';
+const { compose, traitsOf } = createComposer({ traits, manifest, lod, url: (u, slug) => (local ? `/build/out/${lod ? 'lod' : 'full'}/${slug}.glb` : u) });
+const eyewear = q.get('sheet') === 'eyewear';
+const ids = (q.get('ids') || (eyewear ? minted.eyewearSheet : minted.contactSheet).join(',')).split(',').map(Number);
+const bust = eyewear || q.get('frame') === 'bust';
+const T = +(q.get('tile') || 320), COLS = +(q.get('cols') || 4), LABEL = 26, rows = Math.ceil(ids.length / COLS);
+const sheet = document.getElementById('s'); sheet.width = COLS * T * 2; sheet.height = rows * (T + LABEL);
+const g = sheet.getContext('2d'); g.fillStyle = '#16161a'; g.fillRect(0, 0, sheet.width, sheet.height);
+const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
+renderer.setSize(T, T); renderer.setPixelRatio(1); renderer.outputColorSpace = THREE.SRGBColorSpace; renderer.toneMapping = { none: THREE.NoToneMapping, aces: THREE.ACESFilmicToneMapping, agx: THREE.AgXToneMapping }[q.get('tone')] ?? THREE.NeutralToneMapping; renderer.toneMappingExposure = +(q.get('exposure') || 1.0);
+const scene = new THREE.Scene(); scene.background = new THREE.Color('#3a3d46');
+const pmrem = new THREE.PMREMGenerator(renderer); scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+scene.environmentIntensity = +(q.get('env') || 1.2); scene.environmentRotation.y = +(q.get('envrot') ?? 180) * Math.PI / 180;
+const key = new THREE.DirectionalLight('#fff8f0', +(q.get('key') || 1.8)); key.position.set(1.5, 3, 4); scene.add(key);
+const cam = new THREE.PerspectiveCamera(28, 1, 0.1, 50);
+if (bust) { cam.position.set(0, 1.3, 2.7); cam.lookAt(0, 1.25, 0); } else { cam.position.set(0, 1.0, 4.4); cam.lookAt(0, 0.9, 0); }
+const missing = [];
+for (const [i, n] of ids.entries()) {
+  log(`composing #${n} (${i + 1}/${ids.length})`);
+  const x = (i % COLS) * T * 2, y = Math.floor(i / COLS) * (T + LABEL);
+  const img = new Image(); img.src = `/ipfs/${minted.foxes[n].img}`; await img.decode();
+  g.drawImage(img, x, y, T, T);
+  const fox = await compose(n); fox.rotation.y = +(q.get('yaw') ?? (eyewear ? -30 : 0)) * Math.PI / 180; scene.add(fox);
+  if (fox.userData.missing.length) missing.push(`#${n}: ${fox.userData.missing}`);
+  renderer.render(scene, cam); g.drawImage(renderer.domElement, x + T, y, T, T); scene.remove(fox);
+  const t = traitsOf(n);
+  g.fillStyle = '#ddd'; g.font = '15px system-ui';
+  g.fillText(`#${String(n).padStart(4, '0')}  ${(eyewear ? [t.Gender, t.Eyewear, t.Skin] : [t.Skin, t.Clothes, t.Headwear]).filter(Boolean).map(v => v.replace(/^\(\w\)\s*/, '')).join(' · ')}`, x + 8, y + T + 18);
+}
+g.fillStyle = '#999'; g.font = '13px system-ui';
+for (let c = 0; c < COLS; c++) { g.fillText('minted', c * T * 2 + 8, 16); g.fillText(lod ? 'library (lod)' : 'library', c * T * 2 + T + 8, 16); }
+const done = `done: ${ids.length} foxes, ${missing.length ? 'MISSING ' + missing.join('; ') : 'nothing missing'}`;
+if (q.get('save')) { const blob = await new Promise(r => sheet.toBlob(r, 'image/png')); await fetch(`/save/${q.get('save')}`, { method: 'POST', body: blob }); }
+log(done); document.title = done;
+</script>
+</body>
+</html>
