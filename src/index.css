@@ -155,6 +155,7 @@ body {
 .sound-btn.on svg { color: var(--amber); animation: pulse 1.7s ease-in-out infinite; }
 .sound-btn.loading { cursor: progress; opacity: 0.8; }
 .sound-btn.loading .state { animation: blink 0.9s steps(2) infinite; }
+.sound-hint { font-size: 11px; letter-spacing: 0.14em; text-transform: uppercase; color: rgba(242, 235, 221, 0.5); }
 .sound-err { font-size: 12px; color: rgba(242, 235, 221, 0.7); }
 @keyframes pulse { 50% { filter: drop-shadow(0 0 6px rgba(255, 202, 103, 0.7)); } }
 @keyframes blink { 50% { opacity: 0.3; } }
