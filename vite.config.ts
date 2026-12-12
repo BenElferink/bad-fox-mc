@@ -3,10 +3,10 @@ import type { IncomingMessage, ServerResponse } from 'node:http'
 import { resolve } from 'node:path'
 import { defineConfig, type Plugin, type ViteDevServer } from 'vite'
 
-// /lab is preview-only, and fails closed: it is built for Vercel preview deployments and local builds (no VERCEL),
-// and left out of every other Vercel build, production (the `release` branch, badfoxmc.com) included.
+// /lab is preview-only, and fails closed: it is built for Vercel preview deployments and local builds (no VERCEL,
+// VERCEL_ENV or CI), and left out of every other build, production (the `release` branch, badfoxmc.com) included.
 const vercelEnv = process.env.VERCEL_ENV
-const withLab = vercelEnv === 'preview' || (!process.env.VERCEL && !vercelEnv)
+const withLab = vercelEnv === 'preview' || (!process.env.VERCEL && !vercelEnv && !process.env.CI)
 console.log(`[bfmc] /lab ${withLab ? 'included' : 'left out'} (VERCEL_ENV=${vercelEnv ?? 'unset'})`)
 
 /** `npm run dev` serves /lab and /api/holdings through the same function Vercel runs (503 without the Demeter env). */

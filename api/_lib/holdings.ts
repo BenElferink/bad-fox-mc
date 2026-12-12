@@ -8,6 +8,8 @@ import { parseStakeKey } from '../../src/chain/stake.js';
 import { ChainError, RATE_LIMITED, type ChainReader } from './utxorpc.js';
 
 const RETRIES = [500, 1_500];
+/** Fresh chain reads (cache misses) one client may start per minute on one instance. */
+const READS_PER_MINUTE = 20;
 
 export interface HoldingsDeps {
   /** null when the deployment has no Demeter key or port URL */
@@ -19,6 +21,8 @@ export interface HoldingsDeps {
   /** how long a failed read is remembered, so a hammered stake key doesn't hammer the port */
   failTtlMs?: number;
   log?: (msg: string) => void;
+  /** fresh chain reads one client IP may start per minute (default 20) */
+  readsPerMinute?: number;
 }
 
 const json = (body: Holdings | HoldingsError, status: number, headers: Record<string, string> = {}) =>
@@ -40,8 +44,27 @@ export function createHoldingsHandler(deps: HoldingsDeps) {
   const ttl = deps.ttlMs ?? 60_000;
   const failTtl = deps.failTtlMs ?? 10_000;
   const log = deps.log ?? ((m: string) => console.warn(m));
+  const perMinute = deps.readsPerMinute ?? READS_PER_MINUTE;
   const cache = new Map<string, Entry>();
   const inflight = new Map<string, Promise<Holdings>>();
+  const clients = new Map<string, { start: number; reads: number }>();
+
+  /** Fixed one-minute window per client IP, so random stake keys can't drain the port's daily quota. */
+  function allowRead(ip: string): boolean {
+    const t = now();
+    let c = clients.get(ip);
+    if (!c || t - c.start >= 60_000) {
+      if (!c && clients.size >= 5000) {
+        for (const [k, v] of clients) if (t - v.start >= 60_000) clients.delete(k);
+        if (clients.size >= 5000) clients.delete(clients.keys().next().value!);
+      }
+      c = { start: t, reads: 0 };
+      clients.set(ip, c);
+    }
+    if (c.reads >= perMinute) return false;
+    c.reads++;
+    return true;
+  }
 
   async function withRetry<T>(read: () => Promise<T>): Promise<T> {
     for (let attempt = 0; ; attempt++) {
@@ -57,11 +80,8 @@ export function createHoldingsHandler(deps: HoldingsDeps) {
 
   async function read(reader: ChainReader, stake: string): Promise<Holdings> {
     const stakeAddress = bech32Decode(stake)!.bytes;
-    const [foxUnits, handleUnits] = await Promise.all([
-      withRetry(() => reader.units(stakeAddress, FOX_POLICY)),
-      withRetry(() => reader.units(stakeAddress, HANDLE_POLICY)),
-    ]);
-    return { stake, handle: handleOfUnits(handleUnits), foxes: foxesOfUnits(foxUnits), readAt: new Date(now()).toISOString() };
+    const units = await withRetry(() => reader.units(stakeAddress, [FOX_POLICY, HANDLE_POLICY]));
+    return { stake, handle: handleOfUnits(units), foxes: foxesOfUnits(units), readAt: new Date(now()).toISOString() };
   }
 
   function remember(stake: string, entry: Entry) {
@@ -70,12 +90,13 @@ export function createHoldingsHandler(deps: HoldingsDeps) {
     if (cache.size > 1000) cache.delete(cache.keys().next().value!);
   }
 
-  function holdings(reader: ChainReader, stake: string): Promise<Holdings> {
+  function holdings(reader: ChainReader, stake: string, ip: string): Promise<Holdings> | null {
     const hit = cache.get(stake);
     if (hit && 'body' in hit && now() - hit.at < ttl) return Promise.resolve(hit.body);
     if (hit && 'error' in hit && now() - hit.at < failTtl) return Promise.reject(hit.error);
     let p = inflight.get(stake);
     if (!p) {
+      if (!allowRead(ip)) return null;
       p = read(reader, stake)
         .then(
           (body) => {
@@ -102,8 +123,11 @@ export function createHoldingsHandler(deps: HoldingsDeps) {
       log('holdings: DEMETER_API_KEY or DEMETER_UTXORPC_URL is not set');
       return json({ error: 'Chain reads are not configured on this deployment.' }, 503);
     }
+    const ip = req.headers.get('x-real-ip') ?? req.headers.get('x-forwarded-for')?.split(',')[0].trim() ?? 'unknown';
+    const pending = holdings(deps.reader, stake, ip);
+    if (!pending) return json({ error: 'Too many lookups. Try again in a minute.' }, 429, { 'Retry-After': '60' });
     try {
-      const body = await holdings(deps.reader, stake);
+      const body = await pending;
       // one minute on Vercel's CDN (keyed by the URL), then served stale for up to five while it refreshes
       return json(body, 200, { 'Cache-Control': 'public, max-age=0, s-maxage=60, stale-while-revalidate=300' });
     } catch (e) {

@@ -79,6 +79,7 @@ function Slot({ library, id, x, lod, turn, selected, onSelect, onDone }: {
     return () => {
       live = false;
       if (made) disposeFox(made);
+      setFox(null); // show the placeholder, not an empty slot, while the next one composes
     };
   }, [library, id, lod, onDone]);
 
