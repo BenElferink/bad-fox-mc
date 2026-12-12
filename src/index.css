@@ -91,9 +91,10 @@ body {
 }
 .eyebrow {
   margin: 0;
-  font: 400 clamp(11px, 1.5vw, 15px) / 1 Anton, Impact, sans-serif;
-  letter-spacing: 0.34em; text-transform: uppercase; color: var(--amber);
-  padding-left: 0.34em;
+  font: 400 clamp(14px, 1.9vw, 22px) / 1 Anton, Impact, sans-serif;
+  letter-spacing: 0.4em; text-transform: uppercase; color: var(--amber);
+  padding-left: 0.4em;
+  text-shadow: 0 0 18px rgba(255, 202, 103, 0.35);
 }
 .eyebrow i { font-style: normal; opacity: 0.6; margin: 0 0.35em; }
 
@@ -118,10 +119,12 @@ body {
 }
 .tagline {
   margin: clamp(6px, 1.4svh, 14px) 0 0;
-  max-width: 44ch;
+  max-width: 52ch;
   font-size: clamp(13px, 1.35vw, 16px);
   color: rgba(242, 235, 221, 0.72);
 }
+/* one sentence per line when the pair doesn't fit */
+.tagline span { display: inline-block; }
 .links { display: flex; gap: 12px; margin-top: clamp(14px, 2.6svh, 28px); pointer-events: auto; }
 .links a {
   display: inline-flex; align-items: center; gap: 9px;
@@ -170,7 +173,7 @@ body {
   .static .rays { --ray-y: 33%; }
   .page { justify-content: center; gap: clamp(10px, 2.4svh, 24px); }
   .coming { font-size: min(14.2vw, 14svh); }
-  .eyebrow { font-size: 11px; letter-spacing: 0.26em; }
+  .eyebrow { font-size: 15px; letter-spacing: 0.34em; }
   .stage { max-height: calc((100vw - 32px) / 1.4); }
   .links { gap: 10px; }
   .links a { padding: 0 15px; font-size: 13px; }

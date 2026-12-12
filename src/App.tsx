@@ -59,9 +59,11 @@ export default function App() {
       </div>
       <section className="copy">
         <h1 className="sr-only">Bad Fox Motorcycle Club</h1>
-        <p className="eyebrow">Motorcycle Club <i>·</i> 6,000 Foxes <i>·</i> Cardano</p>
+        <p className="eyebrow">Turf Wars <i>·</i> Cardano</p>
         <h2 className="coming"><span>Coming soon</span></h2>
-        <p className="tagline">The 3D game for the 6,000 Bad Foxes is being built.</p>
+        <p className="tagline">
+          <span>Turf fights, crew jobs and street races.</span> <span>Ride with the club or solo, right in your browser.</span>
+        </p>
         <nav className="links" aria-label="Bad Fox MC on social media">
           <a href={X_URL} target="_blank" rel="noopener">
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18.9 2H22l-6.8 7.8L23 22h-6.2l-4.8-6.3L6.4 22H3.3l7.3-8.3L1 2h6.3l4.4 5.8L18.9 2Zm-1.1 18h1.7L6.3 3.9H4.5L17.8 20Z" /></svg>
@@ -73,10 +75,11 @@ export default function App() {
           </a>
         </nav>
       </section>
-      <footer className="foot">
-        <span>badfoxmc.com</span>
-        {mode === 'live' && <span className="hint" aria-hidden="true">Drag to turn · tap to rev</span>}
-      </footer>
+      {mode === 'live' && (
+        <footer className="foot" aria-hidden="true">
+          <span>Drag to turn · tap to rev</span>
+        </footer>
+      )}
     </main>
   );
 }
