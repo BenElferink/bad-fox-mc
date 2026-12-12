@@ -24,7 +24,7 @@ await Promise.all([MeshoptEncoder.ready, MeshoptSimplifier.ready]);
 
 export function srcDir() {
   const d = process.env.BFMC_BIKES_DIR;
-  const missing = d && Object.values(CONF.bikes).filter(b => !fs.existsSync(path.join(d, b.src))).map(b => b.src);
+  const missing = d && Object.values(CONF.bikes).flatMap(b => [b.src, b.traited?.src].filter(Boolean)).filter(f => !fs.existsSync(path.join(d, f)));
   if (!d || missing.length) throw new Error(`Set BFMC_BIKES_DIR to the folder of base bike GLBs (${missing?.join(', ') || Object.values(CONF.bikes).map(b => b.src).join(', ')})`);
   return d;
 }
@@ -39,6 +39,8 @@ const boxOf = nodes => { const mn = [Infinity, Infinity, Infinity], mx = [-Infin
 const trisOf = doc => doc.getRoot().listMeshes().flatMap(m => m.listPrimitives()).reduce((a, p) => a + (p.getIndices()?.getCount() ?? p.getAttribute('POSITION').getCount()) / 3, 0);
 
 // Read a source bike and rebuild it in bike space. Returns the document and its measured rig.
+// A traited variant (b.traited) reads its own source, measures size and position from the base parts only, so it lines
+// up exactly with the base bike, and keeps each trait mesh as trait_<category> under body (or under the bars' pivot).
 async function normalise(id, b, dir) {
   const doc = await io.read(path.join(dir, b.src)); const root = doc.getRoot();
   await doc.transform(flatten());
@@ -48,6 +50,9 @@ async function normalise(id, b, dir) {
   const role = new Map(nodes.map(n => [n, 'body']));
   if (b.wheels) { role.set(byName(b.wheels.front), 'wheel_front'); role.set(byName(b.wheels.rear), 'wheel_rear'); }
   for (const s of b.steer) role.set(byName(s), 'steer');
+  const traitOf = new Map((b.traits ?? []).filter(t => t.node).map(t => [byName(t.node), t]));
+  for (const n of traitOf.keys()) role.set(n, 'trait');
+  const base = nodes.filter(n => role.get(n) !== 'trait');
   // bake every node's world transform and the turn to +Z into its own copy of the mesh
   const R = rotY(ROT_Y[b.forward]);
   for (const n of nodes) {
@@ -56,12 +61,12 @@ async function normalise(id, b, dir) {
     n.setMatrix(T([0, 0, 0]));
   }
   // scale to length, then ground at y = 0 (lowest wheel point; the hull for the hover bike), centred between the wheels
-  const all = boxOf(nodes); const k = b.length * CONF.scale / all.size[2];
+  const all = boxOf(base); const k = b.length * CONF.scale / all.size[2];
   for (const n of nodes) transformMesh(n.getMesh(), S(k));
   const wheels = nodes.filter(n => role.get(n).startsWith('wheel'));
   const ground = boxOf(wheels.length ? wheels : nodes).min[1];
-  const zc = wheels.length ? wheels.map(n => boxOf([n]).center[2]).reduce((a, v) => a + v) / wheels.length : boxOf(nodes).center[2];
-  const shift = [-boxOf(nodes).center[0], -ground, -zc];
+  const zc = wheels.length ? wheels.map(n => boxOf([n]).center[2]).reduce((a, v) => a + v) / wheels.length : boxOf(base).center[2];
+  const shift = [-boxOf(base).center[0], -ground, -zc];
   for (const n of nodes) transformMesh(n.getMesh(), T(shift));
   // rebuild the scene: pivots for the wheels and the bars
   for (const n of [...scene.listChildren()]) scene.removeChild(n);
@@ -70,20 +75,25 @@ async function normalise(id, b, dir) {
   const rig = { wheels: {}, steer: null };
   let nb = 0;
   for (const n of nodes) if (role.get(n) === 'body') { n.setName(`body_${nb++}`); body.addChild(n); }
-  const pivot = (name, members) => {
+  const traitName = n => `trait_${traitOf.get(n).category.toLowerCase()}`;
+  const pivot = (name, members, riders = []) => { // riders: trait meshes that move with this pivot, not measured
     const box = boxOf(members); const p = doc.createNode(name).setTranslation(box.center); bike.addChild(p);
-    members.forEach((n, i) => { transformMesh(n.getMesh(), T(box.center.map(v => -v))); n.setName(`${name}_mesh${members.length > 1 ? '_' + i : ''}`); p.addChild(n); });
+    members.forEach((n, i) => { n.setName(`${name}_mesh${members.length > 1 ? '_' + i : ''}`); });
+    for (const n of [...members, ...riders]) { transformMesh(n.getMesh(), T(box.center.map(v => -v))); p.addChild(n); }
+    riders.forEach(n => n.setName(traitName(n)));
     return box;
   };
+  for (const n of traitOf.keys()) if (traitOf.get(n).parent !== 'steer') { n.setName(traitName(n)); body.addChild(n); }
   for (const w of ['wheel_front', 'wheel_rear']) {
     const n = nodes.find(n => role.get(n) === w); if (!n) continue;
     const box = pivot(w, [n]);
     rig.wheels[w.slice(6)] = { node: w, center: r3(box.center), radius: +(Math.max(box.size[1], box.size[2]) / 2).toFixed(3), width: +box.size[0].toFixed(3), roundness: +(Math.min(box.size[1], box.size[2]) / Math.max(box.size[1], box.size[2])).toFixed(3) };
   }
   const steer = nodes.filter(n => role.get(n) === 'steer');
-  if (steer.length) rig.steer = { node: 'steer', pivot: r3(pivot('steer', steer).center) };
+  if (steer.length) rig.steer = { node: 'steer', pivot: r3(pivot('steer', steer, [...traitOf.keys()].filter(n => traitOf.get(n).parent === 'steer')).center) };
   for (const n of root.listNodes()) if (!n.getMesh() && !n.listChildren().length && !['bike', 'body', 'steer'].includes(n.getName()) && !n.getName().startsWith('wheel')) n.dispose();
   const box = boxOf(root.listNodes().filter(n => n.getMesh()));
+  if (traitOf.size) rig.traits = [...traitOf].map(([n, t]) => ({ category: t.category, value: t.value, node: traitName(n) }));
   Object.assign(rig, { length: +box.size[2].toFixed(3), width: +box.size[0].toFixed(3), height: +box.size[1].toFixed(3), bounds: { min: r3(box.min), max: r3(box.max) },
     wheelbase: rig.wheels.front ? +(rig.wheels.front.center[2] - rig.wheels.rear.center[2]).toFixed(3) : null,
     groundOffset: b.ride.hover ? b.ride.hover.height : 0, srcScale: +k.toFixed(5) });
@@ -106,8 +116,10 @@ if (import.meta.url === `file://${process.argv[1]}`) {
   for (const d of ['full', 'lod']) fs.mkdirSync(path.join(OUT, d), { recursive: true });
   const rigFile = path.join(OUT, 'rig.json');
   const rigs = fs.existsSync(rigFile) ? readJSON(rigFile) : {};
-  for (const [id, b] of Object.entries(CONF.bikes)) {
-    if (only.length && !only.includes(id)) continue;
+  // every bike, plus <id>_traited for a bike with a traited variant (its own source, the base bike's wheels, bars and scale)
+  const jobs = Object.entries(CONF.bikes).flatMap(([id, b]) => [[id, b], ...(b.traited ? [[`${id}_traited`, { ...b, ...b.traited }]] : [])]);
+  for (const [id, b] of jobs) {
+    if (only.length && !only.some(o => id === o || id.startsWith(o + '_'))) continue;
     const t = Date.now(); const sizes = {}; let rig, tris;
     for (const kind of ['full', 'lod']) { // one model in memory at a time: read and rebuild the source again for the lod
       const n = await normalise(id, b, dir); rig = n.rig;
@@ -116,6 +128,6 @@ if (import.meta.url === `file://${process.argv[1]}`) {
     }
     rigs[id] = { ...rig, tris, bytes: sizes.full, lodBytes: sizes.lod };
     console.log(`${id}: ${rig.length} m long, wheelbase ${rig.wheelbase}, wheels r ${Object.values(rig.wheels).map(w => w.radius)}; ${tris.full} tris ${(sizes.full / 1e6).toFixed(2)} MB, lod ${tris.lod} tris ${(sizes.lod / 1e6).toFixed(2)} MB (${((Date.now() - t) / 1000).toFixed(0)} s)`);
-    writeJSON(rigFile, Object.fromEntries(Object.keys(CONF.bikes).filter(k => rigs[k]).map(k => [k, rigs[k]])), true);
+    writeJSON(rigFile, Object.fromEntries(jobs.map(([k]) => k).filter(k => rigs[k]).map(k => [k, rigs[k]])), true);
   }
 }

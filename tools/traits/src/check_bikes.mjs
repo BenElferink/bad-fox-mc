@@ -14,6 +14,7 @@ import { MeshoptDecoder } from 'meshoptimizer';
 import { BUILD, DATA, TOOL, boneKey, readJSON } from './config.mjs';
 import { mul, point } from './mat4.mjs';
 import { anchorPoints, planMount } from '../preview/ride.js';
+import { bikeEntries, traitedRide } from '../preview/bikes.js';
 
 const LOCAL = process.argv.includes('--local');
 const FOX_H = 1.75;
@@ -27,8 +28,7 @@ const errs = []; const fail = (id, m) => errs.push(`${id}: ${m}`);
 const within = (v, [a, b]) => v >= a && v <= b;
 
 let bikes = man.bikes;
-if (LOCAL) { const rigs = readJSON(path.join(BUILD, 'bikes/rig.json'));
-  bikes = Object.fromEntries(Object.entries(rigs).map(([id, r]) => [id, { name: conf[id].name, guest: true, full: path.join(BUILD, 'bikes/full', `${id}.glb`), lod: path.join(BUILD, 'bikes/lod', `${id}.glb`), rig: { ...r, anchors: conf[id].anchors }, ride: conf[id].ride }])); }
+if (LOCAL) bikes = bikeEntries({ bikes: conf }, readJSON(path.join(BUILD, 'bikes/rig.json')), (fid, kind) => path.join(BUILD, 'bikes', kind, `${fid}.glb`));
 const load = async u => io.readBinary(new Uint8Array(LOCAL ? fs.readFileSync(u) : await (async () => { const r = await fetch(u); if (!r.ok) throw new Error(`HTTP ${r.status} ${u}`); return r.arrayBuffer(); })()));
 
 // rest-pose metrics of a 1.75 m fox, relative to its pelvis (as preview/ride.js foxMetrics measures a composed fox)
@@ -60,21 +60,32 @@ for (const [id, c] of Object.entries(conf)) {
   for (const [k, r] of Object.entries(RIDE)) if (typeof ride?.[k] !== 'number' || !within(ride[k], r)) fail(id, `ride.${k} ${ride?.[k]} not in ${r}`);
   if (!ride?.class) fail(id, 'ride.class missing');
   if ((ride?.class === 'hover') !== !!ride?.hover) fail(id, 'hover data only and always for the hover class');
-  // 2. files load, nodes are there
-  for (const kind of ['full', 'lod']) {
-    let doc; try { doc = await load(b[kind]); } catch (e) { fail(id, `${kind}: ${e.message}`); continue; }
+  // 2. files load, nodes are there (every variant: a traited one must line up with the base bike and hold its trait nodes)
+  const variants = b.variants ? Object.entries(b.variants) : [['base', b]];
+  if (c.traited && !b.variants?.traited) fail(id, 'no traited variant');
+  if (b.variants) {
+    const vt = b.variants.traited, want = traitedRide(c.ride, c.traited.traits);
+    if (JSON.stringify(b.variants.base.ride) !== JSON.stringify(b.ride) || b.variants.base.full !== b.full) fail(id, 'variants.base differs from the bike');
+    if (JSON.stringify(vt.ride) !== JSON.stringify(want)) fail(id, 'traited ride is not the base ride plus its traits');
+    if (!(vt.ride.topSpeedKmh > b.ride.topSpeedKmh)) fail(id, 'the traited variant should be faster than the base');
+    if (!vt.traits.length || vt.traits.some(t => !t.category || !t.value)) fail(id, 'traited variant lists no traits');
+  }
+  for (const [vname, vb] of variants) for (const kind of ['full', 'lod']) {
+    const tag = `${vname} ${kind}`;
+    let doc; try { doc = await load(vb[kind]); } catch (e) { fail(id, `${tag}: ${e.message}`); continue; }
     const node = name => doc.getRoot().listNodes().find(n => n.getName() === name);
-    const want = ['bike', 'body', ...Object.values(rig.wheels).map(w => w.node), ...(rig.steer ? [rig.steer.node] : [])];
-    for (const n of want) if (!node(n)) fail(id, `${kind}: no node ${n}`);
+    const want = ['bike', 'body', ...Object.values(rig.wheels).map(w => w.node), ...(rig.steer ? [rig.steer.node] : []), ...(vb.traits ?? []).map(t => t.node).filter(Boolean)];
+    for (const n of want) if (!node(n)) fail(id, `${tag}: no node ${n}`);
+    if (vname === 'base' && doc.getRoot().listNodes().some(n => n.getName().startsWith('trait_'))) fail(id, `${tag}: the base bike carries a trait`);
     for (const w of Object.values(rig.wheels)) { const n = node(w.node); if (!n) continue;
-      if (!n.listChildren().some(ch => ch.getMesh())) fail(id, `${kind}: ${w.node} has no wheel mesh`);
-      const t = n.getTranslation(); if (Math.hypot(...t.map((v, i) => v - w.center[i])) > RANGE.tol) fail(id, `${kind}: ${w.node} pivot ${t.map(v => v.toFixed(3))} is not the hub ${w.center}`);
-      const wb = getBounds(n); if (Math.abs(wb.min[1]) > RANGE.tol) fail(id, `${kind}: ${w.node} does not touch the ground (lowest point ${wb.min[1].toFixed(3)} m)`);
-      if (Math.abs(w.center[1] - w.radius) > RANGE.tol) fail(id, `${kind}: ${w.node} hub height ${w.center[1]} is not its radius ${w.radius}`); }
+      if (!n.listChildren().some(ch => ch.getMesh())) fail(id, `${tag}: ${w.node} has no wheel mesh`);
+      const t = n.getTranslation(); if (Math.hypot(...t.map((v, i) => v - w.center[i])) > RANGE.tol) fail(id, `${tag}: ${w.node} pivot ${t.map(v => v.toFixed(3))} is not the hub ${w.center}`);
+      const wb = getBounds(n); if (Math.abs(wb.min[1]) > RANGE.tol) fail(id, `${tag}: ${w.node} does not touch the ground (lowest point ${wb.min[1].toFixed(3)} m)`);
+      if (Math.abs(w.center[1] - w.radius) > RANGE.tol) fail(id, `${tag}: ${w.node} hub height ${w.center[1]} is not its radius ${w.radius}`); }
     // 3. scale and ground
     const bb = getBounds(doc.getRoot().listScenes()[0]);
-    if (Math.abs(bb.min[1]) > (rig.wheels.front ? 0.03 : RANGE.tol)) fail(id, `${kind}: lowest point ${bb.min[1].toFixed(3)} m, expected the ground (0)`);
-    if (bb.min.concat(bb.max).some((v, i) => Math.abs(v - rig.bounds[i < 3 ? 'min' : 'max'][i % 3]) > 0.02)) fail(id, `${kind}: bounds ${bb.min.map(v => v.toFixed(2))}..${bb.max.map(v => v.toFixed(2))} differ from the rig`);
+    if (Math.abs(bb.min[1]) > (rig.wheels.front ? 0.03 : RANGE.tol)) fail(id, `${tag}: lowest point ${bb.min[1].toFixed(3)} m, expected the ground (0)`);
+    if (vname === 'base' && bb.min.concat(bb.max).some((v, i) => Math.abs(v - rig.bounds[i < 3 ? 'min' : 'max'][i % 3]) > 0.02)) fail(id, `${tag}: bounds ${bb.min.map(v => v.toFixed(2))}..${bb.max.map(v => v.toFixed(2))} differ from the rig`);
   }
   if (!within(rig.length, RANGE.length)) fail(id, `length ${rig.length} m out of ${RANGE.length}`);
   const seatH = rig.anchors.seat[1] + rig.groundOffset;
@@ -88,7 +99,7 @@ for (const [id, c] of Object.entries(conf)) {
   const plans = foxes.map(f => ({ f, p: planMount(rig.anchors, f) }));
   for (const { f, p } of plans) for (const m of p.problems) fail(id, `${f.slug}: ${m}`);
   const p = plans[0].p;
-  rows.push(`  ${id.padEnd(11)} ${rig.length.toFixed(2)} m long, seat ${seatH.toFixed(2)} m, wheels r ${Object.values(rig.wheels).map(w => w.radius).join('/') || '-'}, lean ${p.lean}°, legs ${Math.round(p.legs * 100)} %, arms ${Math.round(p.arms * 100)} %`);
+  rows.push(`  ${id.padEnd(11)} ${variants.map(v => v[0]).join(' + ')}, ${rig.length.toFixed(2)} m long, seat ${seatH.toFixed(2)} m, wheels r ${Object.values(rig.wheels).map(w => w.radius).join('/') || '-'}, lean ${p.lean}°, legs ${Math.round(p.legs * 100)} %, arms ${Math.round(p.arms * 100)} %`);
 }
 for (const id of Object.keys(bikes)) if (!conf[id]) fail(id, 'in the manifest but not in src/bikes.json');
 console.log(rows.join('\n'));

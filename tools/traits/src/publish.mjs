@@ -11,6 +11,7 @@ import crypto from 'node:crypto';
 import sharp from 'sharp';
 import { put, list } from '@vercel/blob';
 import { BUILD, DATA, TOOL, readJSON, writeJSON } from './config.mjs';
+import { bikeEntries } from '../preview/bikes.js';
 
 const DRY = process.argv.includes('--dry');
 const OUT = path.join(BUILD, 'out');
@@ -68,14 +69,8 @@ for (const f of files.filter(f => f.slug)) {
   const p = (parts[f.slug] ??= { full: null, lod: null, bytes: 0, lodBytes: 0 });
   p[f.kind] = base + f.pathname; p[f.kind === 'lod' ? 'lodBytes' : 'bytes'] = fs.statSync(f.file).size;
 }
-// guest bikes: free to ride, never for sale. rig: the measured build (src/bikes.mjs) plus the anchors, ride: the profile (src/bikes.json)
-const conf = readJSON(path.join(TOOL, 'src/bikes.json')).bikes;
-const bikes = rigs ? {} : (old?.bikes ?? {});
-for (const [id, r] of Object.entries(rigs ?? {})) {
-  const url = kind => base + files.find(f => f.bike === id && f.kind === kind).pathname;
-  const rig = Object.fromEntries(Object.entries(r).filter(([k]) => !['tris', 'bytes', 'lodBytes', 'srcScale'].includes(k)));
-  bikes[id] = { name: conf[id].name, guest: true, full: url('full'), lod: url('lod'), bytes: r.bytes, lodBytes: r.lodBytes, rig: { ...rig, anchors: conf[id].anchors }, ride: conf[id].ride };
-}
+// guest bikes: free to ride, never for sale (preview/bikes.js: rig = the measured build plus the anchors, ride = the profile)
+const bikes = rigs ? bikeEntries(readJSON(path.join(TOOL, 'src/bikes.json')), rigs, (fid, kind) => base + files.find(f => f.bike === fid && f.kind === kind).pathname) : (old?.bikes ?? {});
 const notes = {
   F_Back_Hockey_Stick: 'Female.fbx has no hockey stick: the male mesh is moved onto the female rig at build time.',
   F_Clothes_Iron_Suit: 'Female.fbx has no Iron Suit mesh: the minted mesh (fox #0189) is refitted to the raw rest pose at build time, raw textures.',

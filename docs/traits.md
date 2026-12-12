@@ -96,6 +96,13 @@ small separate parts) and 256 px textures.
   the Champ.
 - `ride`, data only (the game tunes it): `class`, `topSpeedKmh`, `accel` (m/s²), `handling` (1–10), `weightKg`,
   `offroadGrip` (0–1) and `hover` (Hover Bike only: `height`, `bob`, `bobHz`, `maxRollDeg`, `maxPitchDeg`).
+- `variants` (Champ only): `base` (the top level again) and `traited`, the same bike with every trait of a collection
+  bike, so players can toggle and feel what a trait upgrade does. Each has `full`, `lod`, `bytes`, `lodBytes`, `traits`
+  and `ride`. `traited.traitsFrom` names the collection bike; each trait gives its `category`, `value`, `node` in the
+  file (`trait_<category>`, under `body`, or under `steer` when it turns with the bars) and the `ride` it adds;
+  `traited.ride` is the base ride plus all of them. The traited file is built from its own source (`traited.src` in
+  `src/bikes.json`, relative to `BFMC_BIKES_DIR`), sized and placed by its base parts only, so it lines up exactly with
+  the base bike and shares its rig.
 
 `preview/ride.js` mounts a fox: it seats the pelvis 10 cm above `seat`, leans the torso until the hands are at 85 % of the
 arm's reach from the grips, then poses arms and legs with two-bone IK. `check:bikes` uses the same maths on the male and

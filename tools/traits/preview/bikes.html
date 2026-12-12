@@ -14,13 +14,15 @@
 // ?src=local loads build/bikes (and build/bikes/rig.json + src/bikes.json) instead of the manifest's Blob URLs;
 // ?lod=1 the lod files; ?ids=hog,tron picks bikes; ?fox=634 picks the rider; ?yaw=deg turns the view;
 // ?marks=1 shows the anchors (seat yellow, grips cyan, pegs magenta); ?view=measure draws orthographic side and top views on a 10 cm grid with the anchors, for placing them;
-// ?save=name.png posts the sheet to build/proof.
+// ?ref=<image url> puts a reference picture (e.g. a collection render) in the first tile; an id may carry its own view
+// angle (champ:traited@-120); ?fox=0 shows the bikes alone; ?save=name.png posts the sheet to build/proof.
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { createComposer } from './compose.js';
 import { mountFox, anchorPoints } from './ride.js';
+import { bikeEntries } from './bikes.js';
 const q = new URLSearchParams(location.search);
 const log = m => (document.getElementById('log').textContent = m);
 const local = q.get('src') === 'local', lod = q.get('lod') === '1', measure = q.get('view') === 'measure';
@@ -28,16 +30,17 @@ const [traits, manifest] = await Promise.all(['/data/traits/traits.json', '/data
 let bikes = manifest.bikes;
 if (local) { // the manifest's shape, from the local build
   const [conf, rigs] = await Promise.all(['/src/bikes.json', '/build/bikes/rig.json'].map(u => fetch(u).then(r => r.json())));
-  bikes = Object.fromEntries(Object.entries(rigs).map(([id, r]) => [id, { name: conf.bikes[id].name, full: `/build/bikes/full/${id}.glb`, lod: `/build/bikes/lod/${id}.glb`,
-    rig: { ...r, anchors: conf.bikes[id].anchors }, ride: conf.bikes[id].ride }]));
+  bikes = bikeEntries(conf, rigs, (fid, kind) => `/build/bikes/${kind}/${fid}.glb`);
 }
-const ids = (q.get('ids') || Object.keys(bikes).join(',')).split(',');
+// one tile per bike, plus one per extra variant (id:variant, e.g. champ:traited)
+const ids = (q.get('ids') || Object.entries(bikes).flatMap(([id, b]) => [id, ...Object.keys(b.variants ?? {}).filter(v => v !== 'base').map(v => `${id}:${v}`)]).join(',')).split(',');
 const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
 const { compose } = createComposer({ traits, manifest });
 const foxId = +(q.get('fox') || 634);
 
 const T = +(q.get('tile') || (measure ? 560 : 420)), LABEL = measure ? 22 : 64;
-const COLS = measure ? 2 : +(q.get('cols') || 4), tiles = measure ? ids.length * 2 : ids.length, rows = Math.ceil(tiles / COLS);
+const REF = !measure && q.get('ref');
+const COLS = measure ? 2 : +(q.get('cols') || 4), tiles = measure ? ids.length * 2 : ids.length + (REF ? 1 : 0), rows = Math.ceil(tiles / COLS);
 const sheet = document.getElementById('s'); sheet.width = COLS * T; sheet.height = rows * (T + LABEL);
 const g = sheet.getContext('2d'); g.fillStyle = '#16161a'; g.fillRect(0, 0, sheet.width, sheet.height);
 const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
@@ -49,8 +52,14 @@ const key = new THREE.DirectionalLight('#fff8f0', 1.8); key.position.set(3, 4, 4
 const floor = new THREE.Mesh(new THREE.CircleGeometry(3, 48), new THREE.MeshStandardMaterial({ color: '#2a2c33', roughness: 0.9 })); floor.rotation.x = -Math.PI / 2; floor.position.y = -0.001;
 
 const report = [];
-for (const [i, id] of ids.entries()) {
-  const b = bikes[id]; log(`${id} (${i + 1}/${ids.length})`);
+if (REF) { const img = new Image(); img.src = REF.split('/').map(encodeURIComponent).join('/'); await img.decode(); g.drawImage(img, 0, 0, T, T);
+  g.fillStyle = '#eee'; g.font = 'bold 16px system-ui'; g.fillText(REF.split('/').pop().replace(/\.png$/, ''), 10, T + 20);
+  g.font = '13px system-ui'; g.fillStyle = '#bbb'; g.fillText('collection render (reference)', 10, T + 38); }
+for (const [i0, tid] of ids.entries()) {
+  const i = i0 + (REF ? 1 : 0); const [id, yawOf] = tid.split('@');
+  const [bid, variant] = id.split(':'); const v = variant ? bikes[bid].variants[variant] : null;
+  const b = v ? { ...bikes[bid], ...v, name: `${bikes[bid].name} · ${variant}${v.traitsFrom ? ` (as ${v.traitsFrom})` : ''}` } : bikes[bid];
+  log(`${id} (${i + 1}/${ids.length})`);
   const gl = await loader.loadAsync(lod ? b.lod : b.full); const bike = gl.scene;
   bike.position.y = b.rig.groundOffset; scene.add(bike);
   const marks = new THREE.Group(); bike.add(marks);
@@ -74,9 +83,9 @@ for (const [i, id] of ids.entries()) {
     }
   } else {
     let fox = null, res = null;
-    if (b.rig.anchors) { fox = await compose(foxId); scene.add(fox); res = mountFox(fox, b, THREE); }
+    if (b.rig.anchors && q.get('fox') !== '0') { fox = await compose(foxId); scene.add(fox); res = mountFox(fox, b, THREE); }
     scene.add(floor);
-    const yaw = (+(q.get('yaw') ?? 55)) * Math.PI / 180, d = 3.1 + b.rig.length * 0.8, c = new THREE.Vector3(0, 0.8 + b.rig.groundOffset * 0.5, 0);
+    const yaw = (+(yawOf ?? q.get('yaw') ?? 55)) * Math.PI / 180, d = 3.1 + b.rig.length * 0.8, c = new THREE.Vector3(0, 0.8 + b.rig.groundOffset * 0.5, 0);
     const cam = new THREE.PerspectiveCamera(32, 1, 0.05, 50); cam.position.set(Math.sin(yaw) * d, c.y + d * 0.25, Math.cos(yaw) * d); cam.lookAt(c);
     renderer.render(scene, cam); scene.remove(floor); if (fox) scene.remove(fox);
     const x = (i % COLS) * T, y = Math.floor(i / COLS) * (T + LABEL); g.drawImage(renderer.domElement, x, y, T, T);
@@ -84,6 +93,7 @@ for (const [i, id] of ids.entries()) {
     g.font = '13px system-ui'; g.fillStyle = '#bbb';
     g.fillText(`${r.class} · ${r.topSpeedKmh} km/h · ${r.accel} m/s² · handling ${r.handling}/10`, x + 10, y + T + 38);
     g.fillText(`${r.weightKg} kg · off-road ${r.offroadGrip}${r.hover ? ` · hovers ${r.hover.height} m` : ''} · ${b.rig.length} m long`, x + 10, y + T + 55);
+    if (b.traits?.length) { g.fillStyle = '#e9b44c'; g.fillText(`traits: ${b.traits.map(t => `${t.category} ${t.value}`).join(' · ')}`, x + 10, y + 16); }
     if (res) report.push(`${id}: ${res.summary}`); else report.push(`${id}: no anchors`);
   }
   scene.remove(bike);

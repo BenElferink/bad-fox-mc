@@ -1,5 +1,5 @@
 {
- "about": "Guest bikes: every base model, no traits. Built by src/bikes.mjs from BFMC_BIKES_DIR. Bike space: metres, +Y up, the bike faces +Z (as the foxes do), the rider's left is +X, ground at y = 0, origin between the wheel contact points. length is the real-world length in metres; every bike is built at that times scale, so the bikes keep their real sizes relative to each other and fit the foxes' short legs. Anchors are in bike space after scaling; grip and peg anchors are the rider's left side, mirrored for the right. ride is data only: the game tunes it.",
+ "about": "Guest bikes: every base model, no traits. Built by src/bikes.mjs from BFMC_BIKES_DIR. Bike space: metres, +Y up, the bike faces +Z (as the foxes do), the rider's left is +X, ground at y = 0, origin between the wheel contact points. length is the real-world length in metres; every bike is built at that times scale, so the bikes keep their real sizes relative to each other and fit the foxes' short legs. Anchors are in bike space after scaling; grip and peg anchors are the rider's left side, mirrored for the right. ride is data only: the game tunes it. traited (Champ only): the same bike with every trait of a collection bike, built from its own source (a path relative to BFMC_BIKES_DIR); each trait's ride adds to the base ride.",
  "scale": 0.72,
  "bikes": {
   "champ": {
@@ -27,6 +27,42 @@
     "weightKg": 20,
     "offroadGrip": 0.5,
     "hover": null
+   },
+   "traited": {
+    "src": "../Collection/GLB/Bad Motorcycle #0001.glb",
+    "traitsFrom": "Bad Motorcycle #0001",
+    "forward": "-x",
+    "traits": [
+     {
+      "category": "Skin",
+      "value": "Champ",
+      "about": "the Champ itself (the base bike)",
+      "ride": {}
+     },
+     {
+      "category": "Above",
+      "value": "Champ",
+      "about": "open-face helmet hung on the right grip (turns with the bars); cosmetic",
+      "node": "Champ",
+      "parent": "steer",
+      "ride": {
+       "weightKg": 1
+      }
+     },
+     {
+      "category": "Right",
+      "value": "Champ",
+      "about": "small engine beside the rear wheel: a motorised bicycle",
+      "node": "Right Champ",
+      "parent": "body",
+      "ride": {
+       "topSpeedKmh": 30,
+       "accel": 1.5,
+       "handling": -1,
+       "weightKg": 14
+      }
+     }
+    ]
    }
   },
   "chopper": {
