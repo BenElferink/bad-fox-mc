@@ -38,17 +38,24 @@ describe('audio manifest', () => {
 describe('loop maths', () => {
   const e = tracks['coming-soon'];
   it('uses the stored points when the decoder applies the edit list', () => {
-    expect(decoderLead(e.frames, e)).toBe(0);
-    const w = loopWindow(e, e.frames);
+    expect(decoderLead(e.frames, 44100, e)).toBe(0);
+    const w = loopWindow(e, e.frames, 44100);
     expect(w.start).toBeCloseTo(e.loopStart! / 44100, 9);
     expect(w.end - w.start).toBeCloseTo(8 * 4 * 60 / 70, 4);
   });
   it('adds the priming delay when the decoder returns it', () => {
     const len = e.frames + e.priming + 700; // encoder delay plus end padding
-    expect(decoderLead(len, e)).toBe(e.priming);
-    const w = loopWindow(e, len);
+    expect(decoderLead(len, 44100, e)).toBe(e.priming);
+    const w = loopWindow(e, len, 44100);
     expect(w.start).toBeCloseTo((e.priming + e.loopStart!) / 44100, 9);
     expect(w.end - w.start).toBeCloseTo(8 * 4 * 60 / 70, 4); // length unchanged
+  });
+  it('compares at the context rate: a 48 kHz context resamples the buffer', () => {
+    // measured in Chromium at 48 kHz: the edit-list-trimmed buffer is 1325487 frames for 1217792 at 44.1 kHz
+    expect(decoderLead(1325487, 48000, e)).toBe(0);
+    expect(decoderLead(Math.round((e.frames + e.priming + 700) * 48000 / 44100), 48000, e)).toBe(e.priming);
+    const w = loopWindow(e, 1325487, 48000);
+    expect(w.end - w.start).toBeCloseTo(8 * 4 * 60 / 70, 4);
   });
   it('refuses a one-shot', () => expect(() => loopWindow(tracks['win-stinger'], 100)).toThrow());
 });

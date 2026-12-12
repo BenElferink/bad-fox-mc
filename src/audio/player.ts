@@ -2,7 +2,7 @@
 // intensity, a persisted mute. Nothing here runs before a user gesture: the caller creates the AudioContext inside
 // the click and passes it in. This module, the manifest and every audio file load only then (dynamic import).
 import manifest from '../../data/audio/manifest.json';
-import { layerGains, loopWindow, slotTracks, type TrackEntry } from './loops';
+import { decoderLead, layerGains, loopWindow, slotTracks, type TrackEntry } from './loops';
 
 const tracks = manifest.tracks as Record<string, TrackEntry>;
 const MUTE_KEY = 'bfmc.muted';
@@ -63,7 +63,7 @@ export class Player {
     const gains = layerGains(intensity, ids.length);
     const layers = ids.map((id, i) => {
       const src = ctx.createBufferSource(), g = ctx.createGain();
-      const w = loopWindow(tracks[id], bufs[i].length);
+      const w = loopWindow(tracks[id], bufs[i].length, bufs[i].sampleRate);
       src.buffer = bufs[i]; src.loop = true; src.loopStart = w.start; src.loopEnd = w.end;
       g.gain.value = gains[i];
       src.connect(g).connect(gain);
@@ -114,7 +114,7 @@ export class Player {
 }
 
 function decoderOffset(buf: AudioBuffer, e: TrackEntry) {
-  return (buf.length >= e.frames + e.priming ? e.priming : 0) / e.sampleRate;
+  return decoderLead(buf.length, buf.sampleRate, e) / e.sampleRate;
 }
 
 export function createPlayer(ctx: AudioContext) { return new Player(ctx); }

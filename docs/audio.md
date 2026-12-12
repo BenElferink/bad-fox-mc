@@ -39,7 +39,8 @@ BFMC_MUSIC_DIR="<Music Remixes folder>" npm run upload   # puts only the files t
 - **Priming delay.** The encoder adds 1024 frames of silence at the start, recorded as `priming`. The m4a edit list tells
   decoders to drop it, and most do (the decoded length then equals `frames`). A decoder that ignores the edit list returns
   `frames + priming` or more; the player detects that from the buffer length (`decoderLead` in `src/audio/loops.ts`)
-  and shifts the loop points by `priming`.
+  and shifts the loop points by `priming`. `decodeAudioData` resamples to the context rate (48 kHz on most devices), so the
+  length is compared at the buffer's own rate, not 44.1 kHz.
 
 ## Player (`src/audio`)
 

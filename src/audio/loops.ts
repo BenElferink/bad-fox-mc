@@ -19,18 +19,20 @@ export interface TrackEntry {
 }
 
 /**
- * Frames to skip at the start of a decoded buffer. decodeAudioData in most browsers honours the m4a edit list
- * (buffer length === entry.frames, nothing to skip); one that does not returns the priming silence and the end padding
- * on top, so the buffer is at least frames + priming long.
+ * Frames (in the file's own 44.1 kHz frames) to skip at the start of a decoded buffer. decodeAudioData resamples to the
+ * context's rate (48 kHz on most devices), so the buffer is compared with the expected length at ITS rate. A decoder
+ * that honours the m4a edit list returns exactly that; one that does not returns the priming silence and end padding on
+ * top, so the buffer is at least `frames + priming` long (scaled).
  */
-export function decoderLead(bufferLength: number, e: Pick<TrackEntry, 'frames' | 'priming'>): number {
-  return bufferLength >= e.frames + e.priming ? e.priming : 0;
+export function decoderLead(bufferLength: number, bufferRate: number, e: Pick<TrackEntry, 'frames' | 'priming' | 'sampleRate'>): number {
+  const scale = bufferRate / e.sampleRate;
+  return bufferLength >= (e.frames + e.priming) * scale - 2 ? e.priming : 0;
 }
 
 /** Loop points in seconds for AudioBufferSourceNode.loopStart / loopEnd. */
-export function loopWindow(e: TrackEntry, bufferLength: number): { start: number; end: number } {
+export function loopWindow(e: TrackEntry, bufferLength: number, bufferRate = e.sampleRate): { start: number; end: number } {
   if (e.kind !== 'loop' || e.loopStart === undefined || e.loopEnd === undefined) throw new Error(`${e.title} is not a loop`);
-  const lead = decoderLead(bufferLength, e);
+  const lead = decoderLead(bufferLength, bufferRate, e);
   return { start: (lead + e.loopStart) / e.sampleRate, end: (lead + e.loopEnd) / e.sampleRate };
 }
 
