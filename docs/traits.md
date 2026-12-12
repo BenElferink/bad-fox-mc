@@ -74,6 +74,11 @@ value and gender, `?frame=bust` head and shoulders like the minted images, `?sav
 - **Camper (F) and Aqua Crown (F)**: the raw folder has no base colour map; the build takes it from minted foxes #0323 and #0811.
 - **Gold Toga (F)**: the raw diffuse is a duller yellow than what was minted (a colour-graded copy not in the raw folder);
   the build takes the base colour from minted fox #0145. Every other part's base colour matches its minted texture.
+- **Hotiego and Pink Visor (eyewear)**: the raw maps give a different finish than what was minted (Hotiego's raw lens is
+  a pale, fully metallic red that reflects as white; Pink Visor lacks its purple glow). The build takes the minted
+  material's colour, metal, roughness and glow (`"use": "material"` in `src/minted.json`) and keeps the raw opacity.
+- **Lenses rendered as glass**: the minted images were rendered offline, and a few glossy lenses (Pink Luxury Shades,
+  Pink Visor) read lighter and more see-through there than their minted GLB material does in a real-time renderer.
 - **Cyborg skin (M)**: the raw skin has only a left eye; foxes show it as minted.
 - **Tanned skin (F)**: its texture folder is spelled `F_Tanend`. Texture folders are matched to the raw mesh name
   first, and only among the fox's own gender and unisex folders, so it never picks up `M_Tanned`.

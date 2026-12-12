@@ -32,7 +32,7 @@ const T = +(q.get('tile') || 320), COLS = +(q.get('cols') || 4), LABEL = 26, row
 const sheet = document.getElementById('s'); sheet.width = COLS * T * 2; sheet.height = rows * (T + LABEL);
 const g = sheet.getContext('2d'); g.fillStyle = '#16161a'; g.fillRect(0, 0, sheet.width, sheet.height);
 const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
-renderer.setSize(T, T); renderer.setPixelRatio(1); renderer.outputColorSpace = THREE.SRGBColorSpace; renderer.toneMapping = THREE.NeutralToneMapping; renderer.toneMappingExposure = +(q.get('exposure') || 1.0);
+renderer.setSize(T, T); renderer.setPixelRatio(1); renderer.outputColorSpace = THREE.SRGBColorSpace; renderer.toneMapping = { none: THREE.NoToneMapping, aces: THREE.ACESFilmicToneMapping, agx: THREE.AgXToneMapping }[q.get('tone')] ?? THREE.NeutralToneMapping; renderer.toneMappingExposure = +(q.get('exposure') || 1.0);
 const scene = new THREE.Scene(); scene.background = new THREE.Color('#3a3d46');
 const pmrem = new THREE.PMREMGenerator(renderer); scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
 scene.environmentIntensity = +(q.get('env') || 1.2);
@@ -45,7 +45,7 @@ for (const [i, n] of ids.entries()) {
   const x = (i % COLS) * T * 2, y = Math.floor(i / COLS) * (T + LABEL);
   const img = new Image(); img.src = `/ipfs/${minted.foxes[n].img}`; await img.decode();
   g.drawImage(img, x, y, T, T);
-  const fox = await compose(n); fox.rotation.y = (+q.get('yaw') || 0) * Math.PI / 180; scene.add(fox);
+  const fox = await compose(n); fox.rotation.y = +(q.get('yaw') ?? (eyewear ? -30 : 0)) * Math.PI / 180; scene.add(fox);
   if (fox.userData.missing.length) missing.push(`#${n}: ${fox.userData.missing}`);
   renderer.render(scene, cam); g.drawImage(renderer.domElement, x + T, y, T, T); scene.remove(fox);
   const t = traitsOf(n);

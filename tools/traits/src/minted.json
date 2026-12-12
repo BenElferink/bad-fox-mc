@@ -1,5 +1,5 @@
 {
- "_": "Minted fox files on IPFS (public, from the on-chain metadata). Used only at build time: for the parts the raw files lack or whose raw base colour differs from the minted one, and for the contact and eyewear sheets.",
+ "_": "Minted fox files on IPFS (public, from the on-chain metadata). Used only at build time: for the parts the raw files lack or whose raw base colour or material differs from the minted one, and for the contact and eyewear sheets.",
  "parts": {
   "F_Clothes_Iron_Suit": {
    "fox": 189,
@@ -20,6 +20,21 @@
    "fox": 145,
    "node": "F_Gold_Toga",
    "use": "base"
+  },
+  "F_Eyewear_Hotiego": {
+   "fox": 315,
+   "node": "U_Hotiego",
+   "use": "material"
+  },
+  "M_Eyewear_Hotiego": {
+   "fox": 140,
+   "node": "U_Hotiego",
+   "use": "material"
+  },
+  "F_Eyewear_Pink_Visor": {
+   "fox": 131,
+   "node": "F_Pink_Visor",
+   "use": "material"
   }
  },
  "contactSheet": [

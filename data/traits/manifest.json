@@ -345,10 +345,10 @@
    "lodBytes": 42468
   },
   "F_Eyewear_Hotiego": {
-   "full": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/traits/F_Eyewear_Hotiego.4069cc5f6459.glb",
-   "lod": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/traits/lod/F_Eyewear_Hotiego.ad7195e7e7e7.glb",
-   "bytes": 27540,
-   "lodBytes": 22832
+   "full": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/traits/F_Eyewear_Hotiego.f1200430404c.glb",
+   "lod": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/traits/lod/F_Eyewear_Hotiego.4b9262319631.glb",
+   "bytes": 22596,
+   "lodBytes": 21876
   },
   "F_Eyewear_Neon_Glasses": {
    "full": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/traits/F_Eyewear_Neon_Glasses.fc2a7b85fc0e.glb",
@@ -369,10 +369,10 @@
    "lodBytes": 97864
   },
   "F_Eyewear_Pink_Visor": {
-   "full": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/traits/F_Eyewear_Pink_Visor.08a11ef2a9df.glb",
-   "lod": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/traits/lod/F_Eyewear_Pink_Visor.9d8bf7c0ac5f.glb",
-   "bytes": 36376,
-   "lodBytes": 26904
+   "full": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/traits/F_Eyewear_Pink_Visor.9b25dffbab8d.glb",
+   "lod": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/traits/lod/F_Eyewear_Pink_Visor.fa7a99726df4.glb",
+   "bytes": 34248,
+   "lodBytes": 26524
   },
   "F_Eyewear_Pixels": {
    "full": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/traits/F_Eyewear_Pixels.2ea415b0a7ef.glb",
@@ -1071,10 +1071,10 @@
    "lodBytes": 49188
   },
   "M_Eyewear_Hotiego": {
-   "full": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/traits/M_Eyewear_Hotiego.47fb940564ec.glb",
-   "lod": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/traits/lod/M_Eyewear_Hotiego.019a51586bc9.glb",
-   "bytes": 27124,
-   "lodBytes": 22416
+   "full": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/traits/M_Eyewear_Hotiego.fa473efdc687.glb",
+   "lod": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/traits/lod/M_Eyewear_Hotiego.7a004241c4e6.glb",
+   "bytes": 22180,
+   "lodBytes": 21460
   },
   "M_Eyewear_Leon": {
    "full": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/traits/M_Eyewear_Leon.2f62bf4e0d10.glb",
