@@ -1,20 +1,20 @@
-# World slice mockup
+# Bad Fox MC: Turf Wars mockup
 
-A playable three.js mockup of one slice of the Bad Fox MC world, in three directions for the look and setting. Each direction has the same three spots:
+A playable three.js mockup of Bad Fox MC: Turf Wars, in three directions for the world's look and setting. Each direction has the same three views:
 
-- **Lot**: the clubhouse lot as the Roll Call lobby. Your fox and four NPC foxes (solo session) stand beside their bikes, with a job board, a turf map and a street-race start line as props.
+- **Lobby**: the clubhouse lot as the Roll Call lobby. In a solo session the crew fills with your own foxes on their bikes (a demo wallet; pick how many foxes it holds), and only seats the wallet can't fill go to prospects, random foxes from the 6,000. A weekly leaderboard shows players by ADA Handle, or a shortened stake key without one. The job board, turf map and race start line are props.
 - **Garage**: pick a fox and a guest bike. All 6,000 foxes hang as keys on the wall, coloured by skin, Den-style: click one, search by number, or light up a trait.
-- **Ride**: a short ride from the hood, through the trees, over a crest and down to the water. Cruise on autopilot or take the bars (WASD or arrows; touch pads on phones).
+- **Game**: a playable Turf War slice. Ride out of the lot with your crew into a computer club's turf, hop off at their corner and take it in a brawl with your fox's back weapon (fists for wings and bare hands), with a HUD for turf control, crew, weapon and the minimap. Then ride on through the trees to the water. Autopilot plays it hands-free; take control any time (WASD or arrows, Space or click to swing, E to hop on or off; touch pads on phones).
 
-| Direction | Setting | Waterfront |
-|---|---|---|
-| Saltmarsh Point (`harbor`) | Coastal town at golden hour, clapboard and stucco, palms and pines | Marina with piers, boats and a lighthouse |
-| Millrace (`mill`) | Misty brick mill town in a pine valley | Brick quay on a river, with a steel truss footbridge |
-| Dry Wash (`desert`) | Desert strip at dusk, adobe shops, mesas | Reservoir with a boat ramp and a curved dam |
+| Direction | Setting | Rival club and corner | Waterfront |
+|---|---|---|---|
+| Saltmarsh Point (`harbor`) | Coastal town at golden hour, clapboard and stucco, palms and pines | Dockside Kings, the corner store on Gull Street | Marina with piers, boats and a lighthouse |
+| Millrace (`mill`) | Misty brick mill town in a pine valley | Ironworks Crows, the loading yard on Kiln Street | Brick quay on a river, with a steel truss footbridge |
+| Dry Wash (`desert`) | Desert strip at dusk, adobe shops, mesas | Mesa Vultures, the motel lot on Route 9 | Reservoir with a boat ramp and a curved dam |
 
-Mockup only: no multiplayer and no game modes. Jobs, races and turf on the props are set dressing.
+Mockup only: one solo fight against a computer club, no multiplayer, no real game systems. The wallet, handles, stake keys and leaderboard are sample data.
 
-URLs pick the view: `#harbor-lot`, `#mill-garage`, `#desert-ride`, and so on.
+URLs pick the view: `#harbor-lobby`, `#mill-garage`, `#desert-game`, and so on.
 
 ## Run it locally
 
@@ -36,7 +36,7 @@ ASSETS=/path/to/scratch SEED=/path/to/.seed/prototype node build-assets.mjs
 ASSETS=/path/to/scratch PORT=5173 node serve.mjs
 ```
 
-Then open <http://localhost:5173/#harbor-lot>. On localhost the page also exposes `window.__cap.shot(name)` and `window.__cap.record(seconds, name)`, which save PNG screenshots and WebM clips into `$ASSETS/captures`.
+Then open <http://localhost:5173/#harbor-lobby>. On localhost the page also exposes `window.__cap.shot(name)` and `window.__cap.record(seconds, name)`, which save PNG screenshots and WebM clips into `$ASSETS/captures`.
 
 `SEED` is the project's prototype folder (fox parts, `traits.json`, `parts_local.json`, the guest bikes `moto0003/0004/0005/0007.glb` and the brand badge). Those are Bad Fox MC's own assets and stay out of this folder too.
 
@@ -49,8 +49,10 @@ The mockup is also published as a private Claude artifact. Artifacts can't serve
 
 ## Layout
 
-- `src/index.html`: UI shell (direction and spot switches, panels, HUD, touch controls).
-- `src/js/app.js`: renderer, post-processing, the three spots, routing and the ride physics.
+- `src/index.html`: UI shell (direction and view switches, panels, leaderboard, game HUD, touch controls).
+- `src/js/app.js`: renderer, post-processing, the three views, routing, the ride physics and the Turf War slice (crew, rivals, capture point, HUD).
+- `src/js/fight.js`: back weapons taken from the back into the hands, weapon stats (reach, speed, damage), and the procedural walk, guard, swing and knockdown poses.
+- `src/js/sample.js`: the demo wallet, rival clubs and the weekly leaderboard (sample data).
 - `src/js/directions.js`: everything that differs between directions (sky, light, fog, palette, road path, terrain, water, building style, trees).
 - `src/js/world.js`: sky dome, terrain, road ribbons, water, foliage placement.
 - `src/js/town.js`: buildings, clubhouse, garage and key wall, waterfronts, props, signs.

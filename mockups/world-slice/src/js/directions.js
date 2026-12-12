@@ -1,4 +1,4 @@
-// The three directions: same three spots (clubhouse lot, garage, ride from the hood through trees to the water), different worlds.
+// The three directions: the same three views (lobby, garage, and a game from the hood into rival turf, through trees to the water), different worlds.
 import { smooth, fbm } from './lib.js';
 
 const dist = (x, z, pts) => { let b = 1e9; for (let i = 0; i < pts.length - 1; i++) { const [ax, az] = pts[i], [bx, bz] = pts[i + 1], dx = bx - ax, dz = bz - az, t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz))); b = Math.min(b, Math.hypot(x - ax - dx * t, z - az - dz * t)); } return b; };
