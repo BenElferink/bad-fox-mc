@@ -116,6 +116,7 @@ body[data-dir=store]{background:#0d0c0e}
 .card h3{margin:0;font:400 20px Anton;letter-spacing:.02em}.card .pr{margin:0;font:400 22px Anton;grid-column:1}.card .ls{margin:0;color:var(--mute);font-size:13px;grid-column:1}
 .card .buy{grid-column:2;grid-row:1/4;align-self:end;min-height:40px;padding:0 16px;clip-path:var(--cut);background:var(--or);color:#140a05;font:400 16px Anton;letter-spacing:.04em;opacity:.0;transition:opacity .2s}
 .card:hover .buy,.card:focus-within .buy{opacity:1}
+.card.bike .info{display:block}.card.bike .info p{margin:2px 0 0;color:var(--mute);font-size:13px}
 .card.bike{cursor:default}.card.bike .view{background:radial-gradient(60% 22% at 50% 88%,rgba(157,179,196,.35),transparent 70%),radial-gradient(120% 90% at 50% 20%,#24262b,#111214 70%)}
 .card.bike .view{aspect-ratio:5/4}.card.bike p{margin:0;color:var(--mute);font-size:14px}
 .empty{color:var(--mute)}
