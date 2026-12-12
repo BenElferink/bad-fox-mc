@@ -6,7 +6,7 @@ from the raw trait files (never from IPFS, nftcdn or the minted GLBs at runtime)
 - `data/traits/traits.json`: the on-chain traits of all 6,000 foxes, compact. `foxes[n - 1]` is fox #n: one value
   index per category in `cats` (`-1` = none), values in `values[cat]`.
 - `data/traits/manifest.json`: the library. `parts[slug]` gives the `full` and `lod` URLs and their sizes,
-  `bikes[id]` the guest bikes, `skinColor[slug]` an average colour per skin (for crowds and placeholders),
+  `bikes[id]` the guest bikes (below), `skinColor[slug]` an average colour per skin (for crowds and placeholders),
   `notes` the known workarounds below.
 - `tools/traits/`: the pipeline that builds the parts, uploads them and checks them (own `package.json`).
 - `tools/traits/preview/compose.js`: a reference composer for three.js.
@@ -54,14 +54,57 @@ npm run check                                     # every fox resolves and all 6
 6. `refit`: the female Iron Suit (below).
 7. `squeeze`: `full` (pruned, deduplicated, quantized) and `lod` (welded, simplified, textures ÷ 4).
 
-`upload` names each file by its content hash (`traits/<slug>.<hash>.glb`, `traits/lod/…`, `bikes/…`), uploads only what
-the store lacks (cached for a year, immutable) and rewrites the manifest. `upload -- --dry` writes the manifest without
-uploading. Guest bikes come from `BFMC_BIKES_DIR` (`moto<id>.glb`); without it the manifest keeps the current bikes.
+`upload` names each file by its content hash (`traits/<slug>.<hash>.glb`, `traits/lod/…`, `bikes/<id>.<hash>.glb`,
+`bikes/lod/…`), uploads only what the store lacks (cached for a year, immutable) and rewrites the manifest. `upload -- --dry`
+writes the manifest without uploading. Parts come from `build/out` and bikes from `build/bikes`; whichever was not built
+stays as in the current manifest, so the bikes can be rebuilt and published without the 30-minute fox build.
 `traits.json` is regenerated from a snapshot of the on-chain metadata with `node src/chain_traits.mjs <fox_meta.json>`.
 
 `npm run preview` serves `preview/contact.html`: composed foxes next to their minted images
 (`?src=local` uses `build/out`, `?lod=1` the lod files, `?ids=1,2,3` other foxes, `?sheet=eyewear` one fox per eyewear
 value and gender, `?frame=bust` head and shoulders like the minted images, `?save=sheet.png` writes the sheet to `build/proof/`).
+
+## Guest bikes
+
+Until the bike collection mints, everyone rides guest bikes: every base bike model, with no traits, free and never for
+sale (`guest: true`). `src/bikes.json` lists them: the source file, which mesh nodes are the wheels and the bars, the
+rider's anchors and a ride profile. The 11 base models: Champ (a cruiser bicycle), Chopper, Dirt Bike, Hog, Hover Bike,
+Lowrider, Ninja, Scrambler, Steampunk, Tron and Vespa.
+
+```bash
+BFMC_BIKES_DIR=/path/to/Base\ GLBs npm run bikes   # ~1 min, one bike at a time; `npm run bikes -- hog tron` rebuilds some
+npm run upload
+npm run check:bikes                                   # `-- --local` checks build/bikes before uploading
+```
+
+**Bike space**: metres, +Y up, the bike faces +Z (as the foxes do), the rider's left is +X, the ground at y = 0, the
+origin between the wheels. Each bike is built at its real length times `scale` (0.72): the foxes are 1.75 m tall with a
+big head and short legs (hips at 0.52 m, legs 41 cm), so real-size bikes would leave their feet dangling. The bikes keep
+their real sizes relative to each other.
+
+**Scene**: `bike` > `body` (static meshes), `steer` (pivot) > the bars, `wheel_front` and `wheel_rear` (pivot at the hub)
+> the wheel. Spin a wheel about X or turn the bars by rotating its pivot node. Files are meshopt-compressed
+(`EXT_meshopt_compression`): in three.js, `new GLTFLoader().setMeshoptDecoder(MeshoptDecoder)`. `full` has WebP textures
+at 1024 px and at most 80k triangles, `lod` a quarter of the triangles (Lowrider and Dirt Bike stop near half: many
+small separate parts) and 256 px textures.
+
+**Manifest** `bikes[id]`: `name`, `guest`, `full`, `lod`, `bytes`, `lodBytes`, and
+- `rig`: `length`, `width`, `height`, `bounds`, `wheelbase`, `wheels.front/rear` (`node`, hub `center`, `radius`,
+  `width`), `steer` (`node`, `pivot`), `groundOffset` (how high the bike's origin rides above the ground: 0 on wheels,
+  the hover height for the Hover Bike), and `anchors`: `seat` (where the rider's pelvis sits, on the seat surface),
+  `grip` and `peg` (the rider's left side; mirror x for the right). Footrests stand in for pegs on the Vespa, pedals on
+  the Champ.
+- `ride`, data only (the game tunes it): `class`, `topSpeedKmh`, `accel` (m/s²), `handling` (1–10), `weightKg`,
+  `offroadGrip` (0–1) and `hover` (Hover Bike only: `height`, `bob`, `bobHz`, `maxRollDeg`, `maxPitchDeg`).
+
+`preview/ride.js` mounts a fox: it seats the pelvis 10 cm above `seat`, leans the torso until the hands are at 85 % of the
+arm's reach from the grips, then poses arms and legs with two-bone IK. `check:bikes` uses the same maths on the male and
+female rest rigs: every bike must load (full and lod), keep its wheels on the ground at their radius, stay in size next
+to a 1.75 m fox, and let both reach the grips and pegs.
+
+`npm run preview` then `preview/bikes.html` is the contact sheet: a fox mounted on every bike with its ride profile
+(`?src=local` uses `build/bikes`, `?fox=<n>` another rider, `?marks=1` shows the anchors, `?view=measure` draws side and
+top views on a 10 cm grid for placing anchors, `?save=bikes.png` writes the sheet to `build/proof/`).
 
 ## Known gaps in the raw files and their workarounds
 
