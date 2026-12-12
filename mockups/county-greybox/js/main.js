@@ -136,7 +136,7 @@ if (location.hash === '#demo') { start(true); togglePressure(); }
 if (location.hash === '#map') { start(false); toggleMap(true); }
 if (['localhost', '127.0.0.1'].includes(location.hostname)) {
   // fixed-step playback for recording: tick(dt, n) runs n frames of dt seconds; grab() returns the last frame with its HUD
-  window.__gb = { P, sim, G, rider, toggleAuto, toggleMap, togglePressure, start,
+  window.__gb = { P, sim, G, rider, scene, camera, toggleAuto, toggleMap, togglePressure, start,
     tick(dt, n = 1, draw = true) { paused = true; for (let i = 0; i < n; i++) { recording = draw && i === n - 1; skip = !recording; frame(dt); } recording = skip = false; },
     grab: (q = 0.92) => comp.toDataURL('image/jpeg', q) };
   window.__cap = {

@@ -220,7 +220,17 @@ export function buildWorld(G, scene) {
       case 'screen': box(x, z, 36, 16, 1.2, '#e8e4da', 0, 3); box(x - 14, z, 1, 3, 1, '#555'); box(x + 14, z, 1, 3, 1, '#555'); break;
       case 'headframe': box(x - 6, z, 1.2, 26, 1.2, '#4a3a2e', 0.25); box(x + 6, z, 1.2, 26, 1.2, '#4a3a2e', -0.25); box(x, z, 14, 2, 3, '#4a3a2e', 0, 24, false); box(x + 18, z + 10, 16, 8, 12, '#6a5a4a'); break;
       case 'mesa': cyl(x, z, L.r * 0.82, L.r, L.h, '#a0583a', 0, 9); break;
-      case 'sign': box(x, z, 14, 4, 0.4, '#2a4a7a', 0, 3); break;
+      case 'sign': { // a roadside sign on two posts, set back from the road and facing the traffic, lettered on both faces
+        const n = G.nearestRoad(x, z, 200); let sx = x, sz = z, yaw = 0;
+        if (n) { const nx = -n.tz, nz = n.tx, side = Math.sign((x - n.x) * nx + (z - n.z) * nz) || 1, off = n.edge.cls.width / 2 + 9; sx = n.x + nx * side * off; sz = n.z + nz * side * off; yaw = Math.atan2(n.tx, n.tz); }
+        const cv = document.createElement('canvas'); cv.width = 512; cv.height = 160; const g = cv.getContext('2d');
+        g.fillStyle = '#2a4a7a'; g.fillRect(0, 0, 512, 160); g.strokeStyle = '#e9e4d6'; g.lineWidth = 6; g.strokeRect(10, 10, 492, 140);
+        g.fillStyle = '#f4efe2'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = '700 46px Barlow, sans-serif'; g.fillText('STATE LINE', 256, 62); g.font = '600 28px Barlow, sans-serif'; g.fillText('Leaving Redtail County', 256, 112);
+        const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace; const face = new THREE.MeshStandardMaterial({ map: tex }), edge = mat('#2a4a7a');
+        const board = new THREE.Mesh(new THREE.BoxGeometry(9, 2.8, 0.25), [edge, edge, edge, edge, face, face]); board.position.set(sx, 3.6, sz); board.rotation.y = yaw; board.castShadow = true; scene.add(board);
+        for (const k of [-3.6, 3.6]) box(sx + Math.cos(yaw) * k, sz - Math.sin(yaw) * k, 0.3, 3.6, 0.3, '#7d7a72', yaw, 0, false);
+        break;
+      }
       case 'pit': { const m = new THREE.Mesh(new THREE.CircleGeometry(110, 24), mat('#9a8a76')); m.rotation.x = -Math.PI / 2; m.position.set(x, 0.03, z); scene.add(m); for (let k = 0; k < 8; k++) box(x - 80 + k * 22, z + 60 + (k % 2) * 30, 12, 4 + (k % 3) * 3, 12, '#b0a08a'); break; }
       case 'station': box(x, z, 60, 7, 14, '#7a4434'); box(x, z - 14, 120, 1, 6, '#8a8278', 0, 0, false); break;
     }
@@ -237,8 +247,11 @@ export function buildWorld(G, scene) {
     const wall = new THREE.Mesh(new THREE.CylinderGeometry(t.radius, t.radius, 7, 64, 1, true), wallMat); wall.position.y = 3.5;
     const holdMat = new THREE.MeshBasicMaterial({ color: '#fff', transparent: true, opacity: 0.95 });
     const hold = new THREE.Mesh(new THREE.RingGeometry(t.radius - 6, t.radius - 3.5, 64, 1, 0, Math.PI * 2), holdMat); hold.rotation.x = -Math.PI / 2; hold.position.y = 0.32;
-    const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.25, 0.25, 16, 6), mat('#ddd')); pole.position.set(0, 8, 0);
-    const flagMat = new THREE.MeshStandardMaterial({ color: '#888', side: THREE.DoubleSide }); const flag = new THREE.Mesh(new THREE.PlaneGeometry(5, 3), flagMat); flag.position.set(2.6, 14.4, 0);
+    // the flag stands just inside the ring, at the point furthest from any road, so nobody rides through the pole
+    let fx = 0, fz = 0, best = -1;
+    for (let k = 0; k < 24; k++) { const a = (k / 24) * Math.PI * 2, px = Math.cos(a) * (t.radius - 8), pz = Math.sin(a) * (t.radius - 8), n = G.nearestRoad(t.x + px, t.z + pz, 80), d = n ? n.d : 80; if (d > best) { best = d; fx = px; fz = pz; } }
+    const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.25, 0.25, 16, 6), mat('#ddd')); pole.position.set(fx, 8, fz);
+    const flagMat = new THREE.MeshStandardMaterial({ color: '#888', side: THREE.DoubleSide }); const flag = new THREE.Mesh(new THREE.PlaneGeometry(5, 3), flagMat); flag.position.set(fx + 2.6, 14.4, fz);
     grp.add(ring, wall, hold, pole, flag); scene.add(grp);
     zones.set(t.id, { grp, ringMat, wallMat, holdMat, hold, flag, flagMat, r: t.radius, last: -1, lastOwner: '' });
   }
