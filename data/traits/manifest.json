@@ -1,5 +1,5 @@
 {
- "version": 1,
+ "version": 2,
  "base": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/",
  "parts": {
   "F_Back_Angel_Wings": {
@@ -1444,21 +1444,980 @@
   }
  },
  "bikes": {
-  "0003": {
-   "url": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/bikes/moto0003.f50bc731dcd3.glb",
-   "bytes": 3694112
+  "champ": {
+   "name": "Champ",
+   "guest": true,
+   "full": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/bikes/champ.4aebce52d93c.glb",
+   "lod": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/bikes/lod/champ.6058bf2972e8.glb",
+   "bytes": 891260,
+   "lodBytes": 234152,
+   "rig": {
+    "wheels": {
+     "front": {
+      "node": "wheel_front",
+      "center": [
+       -0.002,
+       0.222,
+       0.391
+      ],
+      "radius": 0.222,
+      "width": 0.078,
+      "roundness": 0.998
+     },
+     "rear": {
+      "node": "wheel_rear",
+      "center": [
+       -0.002,
+       0.222,
+       -0.391
+      ],
+      "radius": 0.222,
+      "width": 0.078,
+      "roundness": 0.998
+     }
+    },
+    "steer": {
+     "node": "steer",
+     "pivot": [
+      0,
+      0.512,
+      0.231
+     ]
+    },
+    "length": 1.26,
+    "width": 0.497,
+    "height": 0.891,
+    "bounds": {
+     "min": [
+      -0.249,
+      0,
+      -0.647
+     ],
+     "max": [
+      0.249,
+      0.891,
+      0.613
+     ]
+    },
+    "wheelbase": 0.782,
+    "groundOffset": 0,
+    "anchors": {
+     "seat": [
+      0,
+      0.54,
+      -0.2
+     ],
+     "grip": [
+      0.22,
+      0.86,
+      0.1
+     ],
+     "peg": [
+      0.14,
+      0.17,
+      -0.03
+     ]
+    }
+   },
+   "ride": {
+    "class": "bicycle",
+    "topSpeedKmh": 35,
+    "accel": 2,
+    "handling": 9,
+    "weightKg": 20,
+    "offroadGrip": 0.5,
+    "hover": null
+   },
+   "variants": {
+    "base": {
+     "full": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/bikes/champ.4aebce52d93c.glb",
+     "lod": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/bikes/lod/champ.6058bf2972e8.glb",
+     "bytes": 891260,
+     "lodBytes": 234152,
+     "traits": [],
+     "ride": {
+      "class": "bicycle",
+      "topSpeedKmh": 35,
+      "accel": 2,
+      "handling": 9,
+      "weightKg": 20,
+      "offroadGrip": 0.5,
+      "hover": null
+     }
+    },
+    "traited": {
+     "full": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/bikes/champ_traited.508fb09da350.glb",
+     "lod": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/bikes/lod/champ_traited.34bee48c3a32.glb",
+     "bytes": 1532408,
+     "lodBytes": 320388,
+     "traitsFrom": "Bad Motorcycle #0001",
+     "traits": [
+      {
+       "category": "Skin",
+       "value": "Champ",
+       "about": "the Champ itself (the base bike)",
+       "node": null,
+       "ride": {}
+      },
+      {
+       "category": "Above",
+       "value": "Champ",
+       "about": "open-face helmet hung on the right grip (turns with the bars); cosmetic",
+       "node": "trait_above",
+       "ride": {
+        "weightKg": 1
+       }
+      },
+      {
+       "category": "Right",
+       "value": "Champ",
+       "about": "small engine beside the rear wheel: a motorised bicycle",
+       "node": "trait_right",
+       "ride": {
+        "topSpeedKmh": 30,
+        "accel": 1.5,
+        "handling": -1,
+        "weightKg": 14
+       }
+      }
+     ],
+     "ride": {
+      "class": "bicycle",
+      "topSpeedKmh": 65,
+      "accel": 3.5,
+      "handling": 8,
+      "weightKg": 35,
+      "offroadGrip": 0.5,
+      "hover": null
+     }
+    }
+   }
   },
-  "0004": {
-   "url": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/bikes/moto0004.68039b92a734.glb",
-   "bytes": 1116712
+  "chopper": {
+   "name": "Chopper",
+   "guest": true,
+   "full": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/bikes/chopper.e92caf151945.glb",
+   "lod": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/bikes/lod/chopper.9b8ce29e83e7.glb",
+   "bytes": 1036956,
+   "lodBytes": 254524,
+   "rig": {
+    "wheels": {
+     "front": {
+      "node": "wheel_front",
+      "center": [
+       0,
+       0.218,
+       0.671
+      ],
+      "radius": 0.216,
+      "width": 0.088,
+      "roundness": 0.999
+     },
+     "rear": {
+      "node": "wheel_rear",
+      "center": [
+       0,
+       0.208,
+       -0.671
+      ],
+      "radius": 0.208,
+      "width": 0.096,
+      "roundness": 0.996
+     }
+    },
+    "steer": null,
+    "length": 1.764,
+    "width": 0.386,
+    "height": 0.798,
+    "bounds": {
+     "min": [
+      -0.193,
+      0,
+      -0.878
+     ],
+     "max": [
+      0.193,
+      0.798,
+      0.886
+     ]
+    },
+    "wheelbase": 1.342,
+    "groundOffset": 0,
+    "anchors": {
+     "seat": [
+      0,
+      0.38,
+      -0.4
+     ],
+     "grip": [
+      0.17,
+      0.69,
+      -0.1
+     ],
+     "peg": [
+      0.15,
+      0.16,
+      -0.06
+     ]
+    }
+   },
+   "ride": {
+    "class": "chopper",
+    "topSpeedKmh": 165,
+    "accel": 5,
+    "handling": 3,
+    "weightKg": 290,
+    "offroadGrip": 0.2,
+    "hover": null
+   }
   },
-  "0005": {
-   "url": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/bikes/moto0005.799ed5ec059a.glb",
-   "bytes": 2576856
+  "dirt_bike": {
+   "name": "Dirt Bike",
+   "guest": true,
+   "full": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/bikes/dirt_bike.714f8af09c35.glb",
+   "lod": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/bikes/lod/dirt_bike.da1f13e2418d.glb",
+   "bytes": 1796164,
+   "lodBytes": 664032,
+   "rig": {
+    "wheels": {
+     "front": {
+      "node": "wheel_front",
+      "center": [
+       -0.001,
+       0.266,
+       0.519
+      ],
+      "radius": 0.255,
+      "width": 0.071,
+      "roundness": 1
+     },
+     "rear": {
+      "node": "wheel_rear",
+      "center": [
+       -0.002,
+       0.254,
+       -0.519
+      ],
+      "radius": 0.255,
+      "width": 0.169,
+      "roundness": 0.999
+     }
+    },
+    "steer": {
+     "node": "steer",
+     "pivot": [
+      0,
+      0.529,
+      0.433
+     ]
+    },
+    "length": 1.548,
+    "width": 0.472,
+    "height": 0.888,
+    "bounds": {
+     "min": [
+      -0.236,
+      0,
+      -0.774
+     ],
+     "max": [
+      0.236,
+      0.888,
+      0.774
+     ]
+    },
+    "wheelbase": 1.038,
+    "groundOffset": 0,
+    "anchors": {
+     "seat": [
+      0,
+      0.68,
+      -0.1
+     ],
+     "grip": [
+      0.2,
+      0.84,
+      0.21
+     ],
+     "peg": [
+      0.13,
+      0.28,
+      0
+     ]
+    }
+   },
+   "ride": {
+    "class": "offroad",
+    "topSpeedKmh": 140,
+    "accel": 7.5,
+    "handling": 8,
+    "weightKg": 110,
+    "offroadGrip": 0.95,
+    "hover": null
+   }
   },
-  "0007": {
-   "url": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/bikes/moto0007.19d678c68799.glb",
-   "bytes": 2430100
+  "hog": {
+   "name": "Hog",
+   "guest": true,
+   "full": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/bikes/hog.749b74d12b53.glb",
+   "lod": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/bikes/lod/hog.2f30c17ba57d.glb",
+   "bytes": 1274288,
+   "lodBytes": 249844,
+   "rig": {
+    "wheels": {
+     "front": {
+      "node": "wheel_front",
+      "center": [
+       0.005,
+       0.251,
+       0.615
+      ],
+      "radius": 0.247,
+      "width": 0.101,
+      "roundness": 1
+     },
+     "rear": {
+      "node": "wheel_rear",
+      "center": [
+       -0.008,
+       0.251,
+       -0.615
+      ],
+      "radius": 0.251,
+      "width": 0.23,
+      "roundness": 1
+     }
+    },
+    "steer": {
+     "node": "steer",
+     "pivot": [
+      0,
+      0.597,
+      0.367
+     ]
+    },
+    "length": 1.728,
+    "width": 0.689,
+    "height": 0.969,
+    "bounds": {
+     "min": [
+      -0.345,
+      0,
+      -0.866
+     ],
+     "max": [
+      0.345,
+      0.969,
+      0.862
+     ]
+    },
+    "wheelbase": 1.23,
+    "groundOffset": 0,
+    "anchors": {
+     "seat": [
+      0,
+      0.51,
+      -0.37
+     ],
+     "grip": [
+      0.2,
+      0.8,
+      0.2
+     ],
+     "peg": [
+      0.17,
+      0.2,
+      -0.1
+     ]
+    }
+   },
+   "ride": {
+    "class": "cruiser",
+    "topSpeedKmh": 175,
+    "accel": 5.5,
+    "handling": 4,
+    "weightKg": 340,
+    "offroadGrip": 0.3,
+    "hover": null
+   }
+  },
+  "hover_bike": {
+   "name": "Hover Bike",
+   "guest": true,
+   "full": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/bikes/hover_bike.63b382d8f80b.glb",
+   "lod": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/bikes/lod/hover_bike.65f079dac7b5.glb",
+   "bytes": 664240,
+   "lodBytes": 161692,
+   "rig": {
+    "wheels": {},
+    "steer": {
+     "node": "steer",
+     "pivot": [
+      0,
+      0.666,
+      0.377
+     ]
+    },
+    "length": 1.512,
+    "width": 0.594,
+    "height": 0.829,
+    "bounds": {
+     "min": [
+      -0.297,
+      0,
+      -0.756
+     ],
+     "max": [
+      0.297,
+      0.829,
+      0.756
+     ]
+    },
+    "wheelbase": null,
+    "groundOffset": 0.45,
+    "anchors": {
+     "seat": [
+      0,
+      0.58,
+      -0.2
+     ],
+     "grip": [
+      0.24,
+      0.67,
+      0.4
+     ],
+     "peg": [
+      0.14,
+      0.3,
+      -0.05
+     ]
+    }
+   },
+   "ride": {
+    "class": "hover",
+    "topSpeedKmh": 220,
+    "accel": 8,
+    "handling": 7,
+    "weightKg": 180,
+    "offroadGrip": 0.85,
+    "hover": {
+     "height": 0.45,
+     "bob": 0.03,
+     "bobHz": 0.7,
+     "maxRollDeg": 35,
+     "maxPitchDeg": 8
+    }
+   }
+  },
+  "lowrider": {
+   "name": "Lowrider",
+   "guest": true,
+   "full": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/bikes/lowrider.78392d1150a2.glb",
+   "lod": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/bikes/lod/lowrider.aebaab985b5c.glb",
+   "bytes": 1665932,
+   "lodBytes": 603172,
+   "rig": {
+    "wheels": {
+     "front": {
+      "node": "wheel_front",
+      "center": [
+       0.003,
+       0.235,
+       0.647
+      ],
+      "radius": 0.235,
+      "width": 0.16,
+      "roundness": 1
+     },
+     "rear": {
+      "node": "wheel_rear",
+      "center": [
+       0,
+       0.235,
+       -0.647
+      ],
+      "radius": 0.235,
+      "width": 0.152,
+      "roundness": 1
+     }
+    },
+    "steer": {
+     "node": "steer",
+     "pivot": [
+      0,
+      0.617,
+      0.33
+     ]
+    },
+    "length": 1.764,
+    "width": 0.841,
+    "height": 1.024,
+    "bounds": {
+     "min": [
+      -0.42,
+      0,
+      -0.882
+     ],
+     "max": [
+      0.42,
+      1.024,
+      0.882
+     ]
+    },
+    "wheelbase": 1.294,
+    "groundOffset": 0,
+    "anchors": {
+     "seat": [
+      0,
+      0.46,
+      -0.35
+     ],
+     "grip": [
+      0.38,
+      0.97,
+      0.03
+     ],
+     "peg": [
+      0.15,
+      0.2,
+      -0.02
+     ]
+    }
+   },
+   "ride": {
+    "class": "chopper",
+    "topSpeedKmh": 150,
+    "accel": 4.5,
+    "handling": 4,
+    "weightKg": 280,
+    "offroadGrip": 0.15,
+    "hover": null
+   }
+  },
+  "ninja": {
+   "name": "Ninja",
+   "guest": true,
+   "full": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/bikes/ninja.424b8b1c03cd.glb",
+   "lod": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/bikes/lod/ninja.94364e96f200.glb",
+   "bytes": 1139800,
+   "lodBytes": 238860,
+   "rig": {
+    "wheels": {
+     "front": {
+      "node": "wheel_front",
+      "center": [
+       0,
+       0.221,
+       0.52
+      ],
+      "radius": 0.221,
+      "width": 0.107,
+      "roundness": 1
+     },
+     "rear": {
+      "node": "wheel_rear",
+      "center": [
+       0,
+       0.236,
+       -0.52
+      ],
+      "radius": 0.236,
+      "width": 0.212,
+      "roundness": 1
+     }
+    },
+    "steer": {
+     "node": "steer",
+     "pivot": [
+      0,
+      0.46,
+      0.433
+     ]
+    },
+    "length": 1.498,
+    "width": 0.557,
+    "height": 0.845,
+    "bounds": {
+     "min": [
+      -0.279,
+      0,
+      -0.756
+     ],
+     "max": [
+      0.279,
+      0.845,
+      0.741
+     ]
+    },
+    "wheelbase": 1.04,
+    "groundOffset": 0,
+    "anchors": {
+     "seat": [
+      0,
+      0.62,
+      -0.26
+     ],
+     "grip": [
+      0.18,
+      0.67,
+      0.3
+     ],
+     "peg": [
+      0.15,
+      0.3,
+      -0.12
+     ]
+    }
+   },
+   "ride": {
+    "class": "sport",
+    "topSpeedKmh": 285,
+    "accel": 10.5,
+    "handling": 9,
+    "weightKg": 195,
+    "offroadGrip": 0.1,
+    "hover": null
+   }
+  },
+  "scrambler": {
+   "name": "Scrambler",
+   "guest": true,
+   "full": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/bikes/scrambler.738ae96666c1.glb",
+   "lod": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/bikes/lod/scrambler.7bf19ba62373.glb",
+   "bytes": 1783616,
+   "lodBytes": 429212,
+   "rig": {
+    "wheels": {
+     "front": {
+      "node": "wheel_front",
+      "center": [
+       0,
+       0.251,
+       0.523
+      ],
+      "radius": 0.251,
+      "width": 0.092,
+      "roundness": 1
+     },
+     "rear": {
+      "node": "wheel_rear",
+      "center": [
+       -0.002,
+       0.251,
+       -0.523
+      ],
+      "radius": 0.251,
+      "width": 0.095,
+      "roundness": 1
+     }
+    },
+    "steer": {
+     "node": "steer",
+     "pivot": [
+      0,
+      0.484,
+      0.446
+     ]
+    },
+    "length": 1.548,
+    "width": 0.459,
+    "height": 0.879,
+    "bounds": {
+     "min": [
+      -0.229,
+      0,
+      -0.774
+     ],
+     "max": [
+      0.229,
+      0.879,
+      0.774
+     ]
+    },
+    "wheelbase": 1.046,
+    "groundOffset": 0,
+    "anchors": {
+     "seat": [
+      0,
+      0.59,
+      -0.29
+     ],
+     "grip": [
+      0.2,
+      0.7,
+      0.28
+     ],
+     "peg": [
+      0.14,
+      0.22,
+      -0.1
+     ]
+    }
+   },
+   "ride": {
+    "class": "scrambler",
+    "topSpeedKmh": 175,
+    "accel": 6.5,
+    "handling": 7,
+    "weightKg": 170,
+    "offroadGrip": 0.75,
+    "hover": null
+   }
+  },
+  "steampunk": {
+   "name": "Steampunk",
+   "guest": true,
+   "full": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/bikes/steampunk.fc87b9059b7e.glb",
+   "lod": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/bikes/lod/steampunk.f0968308d26d.glb",
+   "bytes": 1129488,
+   "lodBytes": 213692,
+   "rig": {
+    "wheels": {
+     "front": {
+      "node": "wheel_front",
+      "center": [
+       0,
+       0.239,
+       0.589
+      ],
+      "radius": 0.239,
+      "width": 0.098,
+      "roundness": 1
+     },
+     "rear": {
+      "node": "wheel_rear",
+      "center": [
+       0,
+       0.239,
+       -0.589
+      ],
+      "radius": 0.239,
+      "width": 0.089,
+      "roundness": 1
+     }
+    },
+    "steer": {
+     "node": "steer",
+     "pivot": [
+      0,
+      0.381,
+      0.336
+     ]
+    },
+    "length": 1.656,
+    "width": 0.554,
+    "height": 0.644,
+    "bounds": {
+     "min": [
+      -0.277,
+      0,
+      -0.828
+     ],
+     "max": [
+      0.277,
+      0.644,
+      0.828
+     ]
+    },
+    "wheelbase": 1.178,
+    "groundOffset": 0,
+    "anchors": {
+     "seat": [
+      0,
+      0.37,
+      -0.26
+     ],
+     "grip": [
+      0.2,
+      0.47,
+      0.18
+     ],
+     "peg": [
+      0.14,
+      0.12,
+      -0.08
+     ]
+    }
+   },
+   "ride": {
+    "class": "retro",
+    "topSpeedKmh": 155,
+    "accel": 5,
+    "handling": 5,
+    "weightKg": 260,
+    "offroadGrip": 0.45,
+    "hover": null
+   }
+  },
+  "tron": {
+   "name": "Tron",
+   "guest": true,
+   "full": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/bikes/tron.ba86a543c676.glb",
+   "lod": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/bikes/lod/tron.b272664d59d6.glb",
+   "bytes": 1041000,
+   "lodBytes": 161932,
+   "rig": {
+    "wheels": {
+     "front": {
+      "node": "wheel_front",
+      "center": [
+       0,
+       0.248,
+       0.788
+      ],
+      "radius": 0.244,
+      "width": 0.171,
+      "roundness": 1
+     },
+     "rear": {
+      "node": "wheel_rear",
+      "center": [
+       -0.001,
+       0.269,
+       -0.788
+      ],
+      "radius": 0.269,
+      "width": 0.347,
+      "roundness": 1
+     }
+    },
+    "steer": {
+     "node": "steer",
+     "pivot": [
+      0,
+      0.383,
+      0.497
+     ]
+    },
+    "length": 2.088,
+    "width": 0.846,
+    "height": 0.779,
+    "bounds": {
+     "min": [
+      -0.423,
+      0,
+      -1.056
+     ],
+     "max": [
+      0.423,
+      0.779,
+      1.032
+     ]
+    },
+    "wheelbase": 1.576,
+    "groundOffset": 0,
+    "anchors": {
+     "seat": [
+      0,
+      0.42,
+      -0.15
+     ],
+     "grip": [
+      0.2,
+      0.55,
+      0.35
+     ],
+     "peg": [
+      0.18,
+      0.22,
+      -0.35
+     ]
+    }
+   },
+   "ride": {
+    "class": "lightcycle",
+    "topSpeedKmh": 300,
+    "accel": 11,
+    "handling": 6,
+    "weightKg": 240,
+    "offroadGrip": 0.05,
+    "hover": null
+   }
+  },
+  "vespa": {
+   "name": "Vespa",
+   "guest": true,
+   "full": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/bikes/vespa.477aeffbf1a4.glb",
+   "lod": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/bikes/lod/vespa.a9a5826e17c9.glb",
+   "bytes": 1007012,
+   "lodBytes": 207416,
+   "rig": {
+    "wheels": {
+     "front": {
+      "node": "wheel_front",
+      "center": [
+       0,
+       0.159,
+       0.437
+      ],
+      "radius": 0.16,
+      "width": 0.079,
+      "roundness": 0.994
+     },
+     "rear": {
+      "node": "wheel_rear",
+      "center": [
+       0,
+       0.159,
+       -0.437
+      ],
+      "radius": 0.16,
+      "width": 0.079,
+      "roundness": 0.994
+     }
+    },
+    "steer": {
+     "node": "steer",
+     "pivot": [
+      0,
+      0.462,
+      0.334
+     ]
+    },
+    "length": 1.296,
+    "width": 0.576,
+    "height": 0.805,
+    "bounds": {
+     "min": [
+      -0.288,
+      0,
+      -0.698
+     ],
+     "max": [
+      0.288,
+      0.805,
+      0.598
+     ]
+    },
+    "wheelbase": 0.874,
+    "groundOffset": 0,
+    "anchors": {
+     "seat": [
+      0,
+      0.55,
+      -0.1
+     ],
+     "grip": [
+      0.24,
+      0.65,
+      0.14
+     ],
+     "peg": [
+      0.12,
+      0.14,
+      0.02
+     ]
+    }
+   },
+   "ride": {
+    "class": "scooter",
+    "topSpeedKmh": 95,
+    "accel": 3,
+    "handling": 9,
+    "weightKg": 110,
+    "offroadGrip": 0.3,
+    "hover": null
+   }
   }
  },
  "skinColor": {
