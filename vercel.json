@@ -23,6 +23,10 @@
     {
       "source": "/lab",
       "destination": "/lab/index.html"
+    },
+    {
+      "source": "/lab/art",
+      "destination": "/lab/art/index.html"
     }
   ]
 }

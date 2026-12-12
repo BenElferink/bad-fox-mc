@@ -1,0 +1,48 @@
+// Step 3: upload $ASSETS/out to Vercel Blob as content-hashed files under art/ and write src/lab/art/assets.json.
+// Auth as tools/traits: copy the repo's .vercel/project.json here (or `vercel link`), then right before uploading
+// `vercel env pull .env.local --yes` (VERCEL_OIDC_TOKEN, about 12 h, + BLOB_STORE_ID; gitignored).
+// Uploads only files the store lacks; they are immutable and cached for a year.
+import fs from 'node:fs';
+import path from 'node:path';
+import crypto from 'node:crypto';
+import { put, list } from '@vercel/blob';
+import { HDRI, MODELS, OUT, TEXTURES } from './list.mjs';
+
+const MANIFEST = path.resolve(import.meta.dirname, '../../../src/lab/art/assets.json');
+const hash = (buf) => crypto.createHash('sha256').update(buf).digest('hex').slice(0, 12);
+const TYPES = { webp: 'image/webp', jpg: 'image/jpeg', hdr: 'application/octet-stream', glb: 'model/gltf-binary' };
+
+const files = [];
+const add = (key, rel) => {
+  const file = path.join(OUT, rel);
+  const ext = rel.split('.').pop();
+  const buf = fs.readFileSync(file);
+  files.push({ key, file, buf, pathname: `art/${rel.replace(/\.[^.]+$/, '')}.${hash(buf)}.${ext}`, type: TYPES[ext] });
+};
+for (const id of Object.keys(HDRI)) { add(`sky/${id}/light`, `sky/${id}_1k.hdr`); add(`sky/${id}/back`, `sky/${id}_4k.jpg`); }
+for (const id of Object.keys(TEXTURES)) for (const m of ['diff', 'nor', 'arm']) add(`tex/${id}/${m}`, `tex/${id}_${m}.webp`);
+for (const id of Object.keys(MODELS)) add(`models/${id}`, `models/${id}.glb`);
+
+const { VERCEL_OIDC_TOKEN: oidcToken, BLOB_STORE_ID: storeId, BLOB_READ_WRITE_TOKEN: token } = process.env;
+if (!(oidcToken && storeId) && !token) throw new Error('No Blob credentials: run `vercel env pull .env.local --yes` in tools/art');
+const auth = oidcToken && storeId ? { oidcToken, storeId } : { token };
+const have = new Map();
+let cursor;
+do {
+  const r = await list({ cursor, limit: 1000, prefix: 'art/', ...auth });
+  r.blobs.forEach((b) => have.set(b.pathname, b.url));
+  cursor = r.hasMore ? r.cursor : null;
+} while (cursor);
+const todo = files.filter((f) => !have.has(f.pathname));
+let i = 0;
+await Promise.all(Array.from({ length: 4 }, async () => {
+  while (i < todo.length) {
+    const f = todo[i++];
+    const r = await put(f.pathname, f.buf, { access: 'public', addRandomSuffix: false, allowOverwrite: true, contentType: f.type, cacheControlMaxAge: 31536000, ...auth });
+    have.set(f.pathname, r.url);
+  }
+}));
+const out = { version: 1, licence: 'CC0 1.0, Poly Haven (https://polyhaven.com/license); see docs/art-direction.md', files: {} };
+for (const f of files) out.files[f.key] = { url: have.get(f.pathname), bytes: f.buf.length };
+fs.writeFileSync(MANIFEST, JSON.stringify(out, null, 1) + '\n');
+console.log(`uploaded ${todo.length} of ${files.length}; ${(files.reduce((a, f) => a + f.buf.length, 0) / 1e6).toFixed(1)} MB in all; wrote ${MANIFEST}`);

@@ -20,9 +20,13 @@ function devApi(): Plugin {
     name: 'bfmc-dev-api',
     apply: 'serve',
     configureServer(server) {
-      // /lab -> lab/index.html, as on Vercel (vercel.json rewrites it there)
+      // /lab -> lab/index.html and /lab/art -> lab/art/index.html, as on Vercel (vercel.json rewrites them there)
       server.middlewares.use((req, _res, next) => {
-        if (req.url === '/lab' || req.url?.startsWith('/lab?')) req.url = '/lab/' + req.url.slice(4)
+        for (const p of ['/lab/art', '/lab'])
+          if (req.url === p || req.url?.startsWith(p + '?')) {
+            req.url = p + '/' + req.url.slice(p.length)
+            break
+          }
         next()
       })
       server.middlewares.use('/api/holdings', (req: IncomingMessage & { originalUrl?: string }, res: ServerResponse) => {
@@ -50,7 +54,9 @@ export default defineConfig({
     rolldownOptions: {
       input: {
         main: resolve(import.meta.dirname, 'index.html'),
-        ...(withLab ? { lab: resolve(import.meta.dirname, 'lab/index.html') } : {}),
+        ...(withLab
+          ? { lab: resolve(import.meta.dirname, 'lab/index.html'), labArt: resolve(import.meta.dirname, 'lab/art/index.html') }
+          : {}),
       },
     },
   },

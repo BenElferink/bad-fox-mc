@@ -24,6 +24,7 @@ body {
 }
 
 .muted { color: rgba(242, 235, 221, 0.62); }
+.lab-link { color: var(--amber); }
 
 .lab { position: relative; height: 100svh; overflow: hidden; }
 .lab-canvas { position: absolute !important; inset: 0; touch-action: none; }
