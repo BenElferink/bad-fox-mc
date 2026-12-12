@@ -38,21 +38,21 @@ function touchPads(_m, _c) {
 }
 
 const SCREENS = {
-  ride: (m, c) => `${strip(m, c)}<div class="a-pin" data-pin="cap"><div><i></i><b>${c.core.esc(m.turfName)}</b><span><span data-k="distCap"></span> m</span></div></div>`,
-  turf: (m, c) => `${strip(m, c)}
+  ride: (m, c, st = strip) => `${st(m, c)}<div class="a-pin" data-pin="cap"><div><i></i><b>${c.core.esc(m.turfName)}</b><span><span data-k="distCap"></span> m</span></div></div>`,
+  turf: (m, c, st = strip) => `${st(m, c)}
     <div class="a-flag" data-pin="flag"><svg viewBox="0 0 120 120"><circle class="bg" cx="60" cy="60" r="52"/><circle class="fg" cx="60" cy="60" r="52" pathLength="100" data-arc="ctl"/></svg>
       <div><span data-a="phase"></span><b data-a="pct"></b></div></div>
     <div class="a-prompts no-touch">${c.core.prompt('swing', c.input)}${c.core.prompt('hop', c.input)}${c.core.prompt('call', c.input)}</div>
     <div class="a-heads"></div>`,
-  junction: (m, c) => {
+  junction: (m, c, st = strip) => {
     const { esc, glyph, fill } = c.core, b = JUNCTION.branches;
     const arm = (x, cls) => `<div class="arm ${cls}" data-branch="${x.dir}"><span class="ar">${icon({ left: 'M19 12H5M11 6l-6 6 6 6', right: 'M5 12h14M13 6l6 6-6 6', straight: 'M12 20V4M6 10l6-6 6 6', back: 'M12 4v16M6 14l6 6 6-6' }[x.dir])}</span><div><b>${esc(fill(x.to, m))}</b><small>${esc(fill(x.note, m))} · ${x.eta}</small></div>${glyph({ left: 'left', right: 'right', straight: 'straight', back: 'turnback' }[x.dir], c.input)}</div>`;
-    return `${strip(m, c)}<div class="a-sign" data-pin="junction"><div class="post"></div>${arm(b[1], 'up')}${arm(b[0], 'l')}${arm(b[2], 'r')}</div>
+    return `${st(m, c)}<div class="a-sign" data-pin="junction"><div class="post"></div>${arm(b[1], 'up')}${arm(b[0], 'l')}${arm(b[2], 'r')}</div>
       <div class="a-tell">${c.input === 'touch' ? 'Tap a road, or steer into it' : 'Steer into a road to take it'} · ${glyph('turnback', c.input)} back to ${esc(b[3].to)}</div>`;
   },
-  alert: (m, c) => {
+  alert: (m, c, st = strip) => {
     const { esc, prompt } = c.core, a = m.attack;
-    return `${strip(m, c).replace('a-peek', 'a-peek gone')}<div class="a-buzz">${phone('home', m, c, `<div class="ph-lock"><b>21:47</b><span>Thursday, week 50</span>
+    return `${st(m, c).replace('a-peek', 'a-peek gone')}<div class="a-buzz">${phone('home', m, c, `<div class="ph-lock"><b>21:47</b><span>Thursday, week 50</span>
       <div class="note urgent"><header><i style="background:${a.color}"></i><span>Crew chat</span><time>now</time></header><b>${esc(a.clubName)} are hitting ${esc(a.turfName)}</b><p>${a.crew} bikes at the tower yard. Hold it or it flips.</p><div class="clock"><span>Hold for</span><b data-a="left"></b></div></div>
       <div class="note"><header><i></i><span>$redline</span><time>4 min</time></header><p>Bluff Road. You and me. Now.</p></div></div>`, { mode: 'half' })}
       <div class="a-acts-k no-touch">${prompt('phone', c.input, 'Answer')}${prompt('call', c.input, 'Send the crew')}</div></div>`;
@@ -60,7 +60,7 @@ const SCREENS = {
   map: (m, c) => {
     const { esc, countySVG } = c.core, a = m.attack;
     return `<div class="a-dim"></div>${phone('map', m, c, `<div class="app map"><header><b>Map</b><span>${esc(m.district.name)}</span></header>
-      <div class="mapwrap">${countySVG(m, { id: 'a-county', view: c.phone ? null : '-10 60 640 640' })}</div>
+      <div class="mapwrap">${countySVG(m, { id: 'a-county', view: c.phone ? null : c.mapView || '-10 60 640 640', fit: c.mapFit })}</div>
       <div class="sheet"><i class="grab"></i><div class="row"><i class="sw" style="background:${a.color}"></i><div><b>${esc(a.turfName)}</b><small>Yours · under attack · <span data-a="left"></span></small></div><button class="btn">Set route</button></div>
       <div class="legend">${m.standings.map(s => `<span><i style="background:${s.color}"></i>${esc(s.short)} ${s.n}</span>`).join('')}</div></div></div>`)}`;
   },
@@ -101,6 +101,7 @@ const SCREENS = {
   },
 };
 
+export { phone, icon, touchPads, SCREENS };
 export default {
   name: 'Burner first',
   blurb: 'Almost no HUD. The road, the signs and the flags tell you where you are; everything else is an app on your Burner phone, which buzzes when your turf is hit.',

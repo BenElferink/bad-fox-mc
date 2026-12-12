@@ -91,6 +91,7 @@ const SCREENS = {
       <aside class="binds"><h3>${c.input === 'pad' ? 'GAMEPAD' : c.input === 'touch' ? 'TOUCH' : 'KEYBOARD'}</h3><dl>${show.map(k => `<dt>${esc(ACTIONS[k].label)}</dt><dd>${glyph(k, c.input)}</dd>`).join('')}</dl></aside></div>`; },
 };
 
+export { rocker, wings, patch, SCREENS };
 export default {
   name: 'Club colours',
   blurb: 'The club\'s own language from the Chrome badge: chrome, enamel and stitched patches. Rockers name the district and the turf, your crew ride as patches on a vest strip, the map is the clubhouse war table.',

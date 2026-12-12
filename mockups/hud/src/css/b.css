@@ -1,6 +1,6 @@
 /* Direction B: Club colours. Leather, chrome, enamel and embroidery from the Chrome badge. */
 /* every rule is scoped to this direction's HUD root by nesting */
-.dir-b{
+:is(.dir-b,.dir-ab){
   &{--lea:#1d1511;--lea2:#2c2019;--thread:#efe2c8;--enamel:#141011;--red:#d8432f;--chrome:linear-gradient(160deg,#fdfdfd 0,#9a9a9c 32%,#f1f1f1 50%,#6b6b6e 72%,#d4d4d6 100%);font-family:Oswald,Barlow,sans-serif;color:var(--thread)}
   & .b-root{position:absolute;inset:0}
   & .g kbd{background:var(--chrome);color:#141011;box-shadow:0 2px 0 #000,inset 0 0 0 1px rgba(0,0,0,.25);font-family:Oswald,sans-serif}

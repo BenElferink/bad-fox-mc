@@ -1,14 +1,14 @@
 // HUD mockup controller: picks the direction, screen, district, device and input; stages the live game for each
 // screen; renders the direction's HUD over it and updates it every frame.
 const $ = s => document.querySelector(s);
-const DIRS = ['a', 'b', 'c'], SCREENS = ['ride', 'junction', 'turf', 'alert', 'map', 'jobs', 'crew', 'burner', 'garage', 'pause'];
+const DIRS = ['ab', 'a', 'b', 'c'], DLABEL = { ab: 'A+B', a: 'A', b: 'B', c: 'C' }, SCREENS = ['ride', 'junction', 'turf', 'alert', 'map', 'jobs', 'crew', 'burner', 'garage', 'pause'];
 const WORLDS = ['harbor', 'mill', 'desert'], DEVICES = ['desktop', 'phone'], INPUTS = ['kb', 'pad', 'touch'];
 const LABEL = { ride: 'Riding', junction: 'Junction', turf: 'Turf fight', alert: 'Turf under attack', map: 'Turf map', jobs: 'Objectives', crew: 'Crew', burner: 'Burner phone', garage: 'Garage', pause: 'Pause' };
 const coarse = matchMedia('(pointer: coarse)').matches;
 
 // state from the hash (#b-map-mill-phone-pad, in any order), then the last visit
-const ui = { dir: 'a', screen: 'ride', world: 'harbor', device: coarse || innerWidth < 900 ? 'phone' : 'desktop', input: coarse ? 'touch' : 'kb', clean: false };
-try { Object.assign(ui, JSON.parse(localStorage.getItem('bfmc-hud') || '{}')); } catch {}
+const ui = { dir: 'ab', screen: 'ride', world: 'harbor', device: coarse || innerWidth < 900 ? 'phone' : 'desktop', input: coarse ? 'touch' : 'kb', clean: false };
+try { Object.assign(ui, JSON.parse(localStorage.getItem('bfmc-hud2') || '{}')); } catch {}
 function readHash() {
   for (const t of location.hash.slice(1).split('-')) {
     if (DIRS.includes(t)) ui.dir = t; else if (SCREENS.includes(t)) ui.screen = t; else if (WORLDS.includes(t)) ui.world = t;
@@ -20,14 +20,14 @@ globalThis.HUD_START = { dir: ui.world, spot: ui.screen === 'garage' ? 'garage' 
 
 const { game } = await import('./game.js');
 const core = await import('./core.js');
-const DIR = { a: (await import('./dir-a.js')).default, b: (await import('./dir-b.js')).default, c: (await import('./dir-c.js')).default };
+const DIR = { ab: (await import('./dir-ab.js')).default, a: (await import('./dir-a.js')).default, b: (await import('./dir-b.js')).default, c: (await import('./dir-c.js')).default };
 const hud = $('#hud'), stage = $('#stage');
 
 // ---------- picker ----------
 const seg = (name, list, label) => `<div class="pk" role="group" aria-label="${label}">${list.map(([v, t]) => `<button data-${name}="${v}">${t}</button>`).join('')}</div>`;
 $('#picker').innerHTML = `
-  <div class="pk-brand"><b>Turf Wars HUD</b><span>#18 · three directions</span></div>
-  ${seg('dir', DIRS.map(d => [d, `${d.toUpperCase()} · ${DIR[d].name}`]), 'Direction')}
+  <div class="pk-brand"><b>Turf Wars HUD</b><span>#18 · A+B, then A, B, C</span></div>
+  ${seg('dir', DIRS.map(d => [d, `${DLABEL[d]} · ${DIR[d].name}`]), 'Direction')}
   <label class="pk-sel"><span>Screen</span><select id="pk-screen">${SCREENS.map(s => `<option value="${s}">${LABEL[s]}</option>`).join('')}</select></label>
   ${seg('world', [['harbor', 'Saltmarsh'], ['mill', 'Millrace'], ['desert', 'Dry Wash']], 'District')}
   ${seg('device', [['desktop', 'Desktop'], ['phone', 'Phone']], 'Device')}
@@ -49,7 +49,7 @@ function sync() {
   document.body.dataset.device = ui.device; document.body.classList.toggle('clean', ui.clean);
   document.querySelectorAll('[data-about]').forEach(e => { e.hidden = e.dataset.about !== ui.dir; });
   hud.className = `hud dir-${ui.dir} s-${ui.screen} in-${ui.input} dev-${ui.device}`;
-  try { localStorage.setItem('bfmc-hud', JSON.stringify({ ...ui, clean: false })); } catch {}
+  try { localStorage.setItem('bfmc-hud2', JSON.stringify({ ...ui, clean: false })); } catch {}
   const h = `#${ui.dir}-${ui.screen}-${ui.world}-${ui.device}-${ui.input}${ui.clean ? '-clean' : ''}`;
   if (location.hash !== h) history.replaceState(null, '', h);
 }
