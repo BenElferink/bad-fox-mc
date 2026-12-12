@@ -151,3 +151,40 @@ export class Embers {
     (g.getAttribute('aLife') as THREE.BufferAttribute).needsUpdate = true;
   }
 }
+
+/** soft light rays fanning out from behind the badge, slowly turning */
+export class Rays {
+  readonly mesh: THREE.Mesh;
+  private mat: THREE.ShaderMaterial;
+  constructor(radius = 18) {
+    // pure additive light: adds colour, leaves the canvas alpha alone so the page shows through
+    this.mat = new THREE.ShaderMaterial({
+      transparent: true, depthWrite: false, toneMapped: false,
+      blending: THREE.CustomBlending, blendEquation: THREE.AddEquation,
+      blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor,
+      uniforms: { uTurn: { value: 0 }, uLevel: { value: 0 }, uR: { value: radius } },
+      vertexShader: 'varying vec2 vP; void main(){ vP = position.xy; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+      fragmentShader: /* glsl */ `
+        varying vec2 vP;
+        uniform float uTurn, uLevel, uR;
+        void main() {
+          float r = length(vP) / uR;
+          float a = atan(vP.y, vP.x) / 6.2831853 + uTurn;
+          float band = fract(a * 28.0);
+          float ray = smoothstep(0.0, 0.06, band) * smoothstep(0.33, 0.25, band);
+          float fall = 1.0 - smoothstep(0.02, 1.0, r);
+          float k = ray * fall * fall * uLevel * 0.08;
+          gl_FragColor = vec4(vec3(1.0, 0.77, 0.51) * k, 0.0);
+        }
+      `,
+    });
+    this.mesh = new THREE.Mesh(new THREE.PlaneGeometry(radius * 2, radius * 2), this.mat);
+    this.mesh.position.z = -2.5;
+    this.mesh.renderOrder = -1;
+    this.mesh.frustumCulled = false;
+  }
+  update(t: number, level: number) {
+    this.mat.uniforms.uTurn.value = t / 120;
+    this.mat.uniforms.uLevel.value = level;
+  }
+}

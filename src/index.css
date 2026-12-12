@@ -58,7 +58,7 @@ body {
   background:
     radial-gradient(ellipse at 50% 45%, transparent 35%, rgba(0, 0, 0, 0.7) 100%),
     url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='.5'/%3E%3C/svg%3E");
-  mix-blend-mode: overlay; opacity: 0.3;
+  opacity: 0.1;
 }
 
 .badge-canvas { opacity: 0; transition: opacity 0.4s ease; }
@@ -73,19 +73,15 @@ body {
   display: grid; place-items: center;
   pointer-events: none;
 }
-/* slow light rays fanning out from behind the badge (painted under the canvas) */
-.stage::before {
+/* the fallback's light rays behind the badge (the live badge draws its own, turning, in WebGL) */
+.static .stage::before {
   content: ''; position: absolute; left: 50%; top: 48%; z-index: -1;
   width: 240vmax; aspect-ratio: 1; translate: -50% -50%;
   background: repeating-conic-gradient(from 0deg, rgba(255, 196, 130, 0.075) 0deg 3.5deg, transparent 3.5deg 13deg);
   -webkit-mask: radial-gradient(closest-side, #000 4%, rgba(0, 0, 0, 0.5) 22%, transparent 48%);
   mask: radial-gradient(closest-side, #000 4%, rgba(0, 0, 0, 0.5) 22%, transparent 48%);
-  opacity: 0; transition: opacity 2s ease 0.2s;
-  animation: rays 120s linear infinite;
   pointer-events: none;
 }
-.revealed .stage::before { opacity: 1; }
-@keyframes rays { to { rotate: 360deg; } }
 .static-badge { width: 94%; height: 94%; object-fit: contain; filter: drop-shadow(0 18px 40px rgba(0, 0, 0, 0.6)); }
 
 .copy {

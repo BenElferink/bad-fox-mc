@@ -2,7 +2,7 @@
 // Plain three.js, driven once per frame by the React canvas.
 import * as THREE from 'three';
 import { buildBadge, studioEnvironment, type BadgeParts } from './badge';
-import { Embers, Sparks } from './sparks';
+import { Embers, Rays, Sparks } from './sparks';
 
 const clamp01 = (x: number) => Math.min(1, Math.max(0, x));
 const seg = (t: number, a: number, b: number) => clamp01((t - a) / (b - a));
@@ -42,6 +42,7 @@ export class BadgeShow {
   private parts: BadgeParts = buildBadge();
   private sparks = new Sparks();
   private embers = new Embers();
+  private rays = new Rays();
   private rig = new THREE.Group(); // placed and scaled to the stage box
   private pivot = new THREE.Group(); // turned by idle motion and the viewer
   private size = new THREE.Vector3();
@@ -62,7 +63,7 @@ export class BadgeShow {
     centred.position.set(-c.x, -c.y, -c.z);
     centred.add(this.parts.root);
     this.pivot.add(centred);
-    this.rig.add(this.pivot, this.sparks.points);
+    this.rig.add(this.rays.mesh, this.pivot, this.sparks.points);
     this.group.add(this.embers.points, this.rig);
   }
 
@@ -225,5 +226,6 @@ export class BadgeShow {
 
     this.sparks.update(dt);
     this.embers.update(dt, seg(t, 1.2, 3.5));
+    this.rays.update(t, inOutCubic(seg(t, 1.6, 3.6)));
   }
 }
