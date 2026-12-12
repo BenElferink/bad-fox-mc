@@ -65,9 +65,8 @@ export function handleOfUnits(units: Unit[]): string | null {
   return names.length ? `$${names[0]}` : null;
 }
 
-/** Units in a CIP-30 Value (`coin | [coin, {policy: {name: quantity}}]`), from its CBOR hex. */
-export function unitsOfValue(valueHex: string): Unit[] {
-  const v: Cbor = decodeCbor(valueHex);
+/** Units in a decoded Value (`coin | [coin, {policy: {name: quantity}}]`). */
+function unitsOfDecodedValue(v: Cbor): Unit[] {
   if (!Array.isArray(v) || !(v[1] instanceof Map)) return [];
   const out: Unit[] = [];
   for (const [policy, assets] of v[1]) {
@@ -78,6 +77,21 @@ export function unitsOfValue(valueHex: string): Unit[] {
     }
   }
   return out;
+}
+
+/** Units in a CIP-30 Value, from its CBOR hex (`api.getBalance()`). */
+export const unitsOfValue = (valueHex: string): Unit[] => unitsOfDecodedValue(decodeCbor(valueHex));
+
+/**
+ * The address and units of a transaction output, from its CBOR: a legacy array `[address, value, …]` or a
+ * post-Alonzo map `{0: address, 1: value, …}`. Null if it is neither.
+ */
+export function readTxOut(bytes: Uint8Array): { address: Uint8Array; units: Unit[] } | null {
+  const o = decodeCbor(bytes);
+  const address = Array.isArray(o) ? o[0] : o instanceof Map ? o.get(0) : undefined;
+  const value = Array.isArray(o) ? o[1] : o instanceof Map ? o.get(1) : undefined;
+  if (!(address instanceof Uint8Array) || value === undefined) return null;
+  return { address, units: unitsOfDecodedValue(value) };
 }
 
 /** Fox numbers in a CIP-30 wallet balance (`api.getBalance()`). */

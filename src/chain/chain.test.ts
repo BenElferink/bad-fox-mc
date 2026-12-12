@@ -154,7 +154,12 @@ describe('bech32 and stake keys', () => {
 
   it('finds the stake key of a base address, and none for an enterprise address', () => {
     expect(stakeKeyOfWalletAddress('01' + PAY_HASH + STAKE_HASH)).toBe(STAKE);
-    expect(parseStakeKey(stakeKeyOfWalletAddress('31' + PAY_HASH + STAKE_HASH))).toMatch(/^stake17/); // script stake part: header f1
+    // CIP-19: type 1 = script payment, key stake (e1); type 2 = key payment, script stake (f1); type 3 = both scripts
+    const SCRIPT_STAKE = bech32Encode('stake', Uint8Array.from([0xf1, ...STAKE_HASH.match(/../g)!.map((x) => parseInt(x, 16))]));
+    expect(stakeKeyOfWalletAddress('11' + PAY_HASH + STAKE_HASH)).toBe(STAKE);
+    expect(stakeKeyOfWalletAddress('21' + PAY_HASH + STAKE_HASH)).toBe(SCRIPT_STAKE);
+    expect(stakeKeyOfWalletAddress('31' + PAY_HASH + STAKE_HASH)).toBe(SCRIPT_STAKE);
+    expect(parseStakeKey(SCRIPT_STAKE)).toBe(SCRIPT_STAKE);
     expect(stakeKeyOfWalletAddress('61' + PAY_HASH)).toBe(null);
     expect(stakeKeyOfWalletAddress('nothex')).toBe(null);
     expect(stakeKeyOfWalletAddress('')).toBe(null);

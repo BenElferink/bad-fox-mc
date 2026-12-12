@@ -23,27 +23,40 @@ key (a signed message) is not built yet.
 
 ## The chain read
 
-The function calls a Blockfrost-compatible API (Demeter.run) at `GET /accounts/{stake}/addresses/assets`, 100 per page.
+The function reads Demeter's **UTxO RPC** port (u5c, served by Dolos) over gRPC with `@utxorpc/sdk`. For each policy
+(Bad Fox, ADA Handle) it makes one `SearchUtxos` call matching unspent outputs whose address delegates to the stake key
+**and** hold that policy, so a wallet costs two calls however many assets it holds. Dolos indexes the delegation part as
+the full reward-address bytes (header + credential hash), so that is what we send. Each output's raw CBOR is decoded
+with `src/chain/` and kept only if its address really carries the stake key.
 
-| Env (Vercel project `bad-fox-mc`) | |
+Why UTxO RPC: it is Demeter's native, typed interface; Dolos answers "delegates to this stake key and holds this
+policy" as one indexed query on the server; and the SDK's gRPC client (HTTP/2) runs in a Vercel Node function. Kupo
+would also work (`/matches/*/<stake key hash>?unspent&policy_id=…`) and is the fallback if the UTxO RPC port ever can't
+serve us. The Blockfrost-compatible port is only a migration path and pages through every asset an account holds.
+
+| Env (Vercel project `bad-fox-mc`, Preview) | |
 |---|---|
-| `BLOCKFROST_API_KEY` | the Demeter project key, sent only as the upstream `project_id` header. Never logged, never in a response, never in the browser bundle (only `VITE_*` variables reach the bundle). |
-| `BLOCKFROST_API_URL` | optional; defaults to Demeter's mainnet Blockfrost endpoint. |
+| `DEMETER_API_KEY` | the UTxO RPC port's key, sent only as the `dmtr-api-key` gRPC header to the port. Never logged, never in a response, never in the browser bundle (only `VITE_*` variables reach the bundle). |
+| `DEMETER_UTXORPC_URL` | the port's endpoint, `https://…` as Demeter's console shows it. The key is never sent to a non-https URL. |
 
-- No key: `503` "Chain reads are not configured". The lab then shows the foxes in the connected wallet's own balance.
-- A stake key the chain has never seen: `200` with no foxes.
-- `429` and `5xx` are retried after 1, 2 and 4 s; still busy: `503` with `Retry-After: 60`. Any other failure: `502`.
-- Caching: each instance reuses an answer for 60 s (and shares one read between concurrent requests); responses carry
-  `Cache-Control: s-maxage=60, stale-while-revalidate=300` so Vercel's CDN serves repeats. Errors are `no-store`.
+- Either missing: `503` "Chain reads are not configured". The lab then shows the foxes in the connected wallet's own
+  balance.
+- A stake key that holds nothing: `200` with no foxes.
+- gRPC `RESOURCE_EXHAUSTED` (rate limit), `UNAVAILABLE` and `DEADLINE_EXCEEDED` are retried after 0.5 and 1.5 s (each
+  call has a 20 s deadline); still rate-limited: `503` with `Retry-After: 60`. Any other failure: `502`.
+- Caching: each instance reuses an answer for 60 s, a failure for 10 s, and shares one read between concurrent requests;
+  answers carry `Cache-Control: s-maxage=60, stale-while-revalidate=300` so Vercel's CDN serves repeats. Errors are
+  `no-store`.
+- Demeter's free UTxO RPC tier allows 5 requests a second and 430,000 a day: about 2 wallet reads a second.
 
 ## The lab is preview-only
 
-`vite.config.ts` adds the `lab` entry only when `VERCEL_ENV` is not `production`, so a production build (the
-`release` branch, badfoxmc.com) has no `/lab` at all. Preview deployments, `npm run dev` and local builds include it.
-`/api/holdings` is deployed wherever the code is.
+`vite.config.ts` adds the `lab` entry only for Vercel preview builds (`VERCEL_ENV=preview`) and local builds (no
+`VERCEL` at all), and logs which it did. Any other Vercel build, production (the `release` branch, badfoxmc.com)
+included, has no `/lab`. `/api/holdings` is deployed wherever the code is.
 
 ## Local development
 
-`npm run dev` serves `/lab` and `/api/holdings` (through the same handler). Without `BLOCKFROST_API_KEY` in your shell
-the function answers `503`, and the lab falls back to the wallet's balance; the demo wallet needs no extension and no
-key. `npm test` runs the CBOR, stake key and holdings tests against a mocked provider.
+`npm run dev` serves `/lab` and `/api/holdings` (the same function). Without the Demeter env in your shell the
+function answers `503` and the lab falls back to the wallet's balance; the demo wallet needs no extension and no key.
+`npm test` runs the CBOR, stake key and holdings tests against a mocked port, plus one over a local gRPC server.

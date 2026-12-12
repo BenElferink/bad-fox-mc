@@ -1,5 +1,5 @@
 // /lab (preview deployments only): connect a wallet, read its foxes through /api/holdings, see them in 3D.
-import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { shortStakeKey } from '../chain/stake';
 import { plain } from '../fox/compose';
 import { connectWallet, listWallets, type WalletInfo } from '../wallet/cip30';
@@ -35,13 +35,15 @@ interface Player {
   note?: string;
 }
 
+const DEMO: Player = { source: 'demo', name: 'Demo wallet', stake: null, wallet: null, foxes: DEMO_FOXES };
+
 const SOURCE_LABEL: Record<Source, string> = {
   demo: 'Demo wallet, no extension needed',
   chain: 'Read from the chain by stake key, through Demeter',
   wallet: "Read from this wallet's balance (the chain read failed)",
 };
 
-function WalletDialog({ onClose, onPlayer }: { onClose: () => void; onPlayer: (p: Player) => void }) {
+function WalletDialog({ onClose, onPlayer, attempt }: { onClose: () => void; onPlayer: (p: Player) => void; attempt: () => () => boolean }) {
   const [wallets, setWallets] = useState<WalletInfo[]>(() => listWallets());
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -55,21 +57,25 @@ function WalletDialog({ onClose, onPlayer }: { onClose: () => void; onPlayer: (p
   async function connect(w: WalletInfo) {
     setBusy(w.key);
     setError(null);
+    const current = attempt(); // a later choice (another wallet, the demo, closing) makes this one stale
     try {
       const c = await connectWallet(w.key);
+      if (!current()) return;
       try {
         const h = await fetchHoldings(c.stake);
+        if (!current()) return;
         onPlayer({ source: 'chain', name: h.handle ?? shortStakeKey(c.stake), stake: c.stake, wallet: c.name, foxes: h.foxes });
       } catch (e) {
+        if (!current()) return;
         onPlayer({
           source: 'wallet', name: shortStakeKey(c.stake), stake: c.stake, wallet: c.name, foxes: c.walletFoxes,
           note: e instanceof Error ? e.message : 'The chain read failed.',
         });
       }
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'The wallet refused the connection.');
+      if (current()) setError(e instanceof Error ? e.message : 'The wallet refused the connection.');
     } finally {
-      setBusy(null);
+      if (current()) setBusy(null);
     }
   }
 
@@ -86,7 +92,7 @@ function WalletDialog({ onClose, onPlayer }: { onClose: () => void; onPlayer: (p
             </button>
           ))}
           {!wallets.length && <p className="muted">No Cardano wallet extension found in this browser (Eternl, Lace, Vespr, Typhon…).</p>}
-          <button className="lab-wallet demo" disabled={!!busy} onClick={() => onPlayer({ source: 'demo', name: 'Demo wallet', stake: null, wallet: null, foxes: DEMO_FOXES })}>
+          <button className="lab-wallet demo" disabled={!!busy} onClick={() => onPlayer(DEMO)}>
             <span className="lab-wallet-dot" />
             <span>Use the demo wallet ({DEMO_FOXES.length} foxes)</span>
           </button>
@@ -136,7 +142,18 @@ export default function Lab() {
   const shown = useMemo(() => foxes.slice(page * perPage, page * perPage + perPage), [foxes, page, perPage]);
   const onLoaded = useCallback((s: { loaded: number; failed: number[] }) => setLoad(s), []);
 
+  // every wallet attempt gets a number; choosing anything (or closing the dialog) moves it on
+  const attemptRef = useRef(0);
+  const attempt = useCallback(() => {
+    const n = ++attemptRef.current;
+    return () => attemptRef.current === n;
+  }, []);
+  const closeDialog = () => {
+    attemptRef.current++;
+    setDialog(false);
+  };
   const choose = (p: Player | null) => {
+    attemptRef.current++;
     setPlayer(p);
     setPage(0);
     setSelected(null);
@@ -180,7 +197,8 @@ export default function Lab() {
       {player && foxes.length === 0 && (
         <section className="lab-empty">
           <h1>No Bad Foxes here yet</h1>
-          <p className="muted">This stake key holds no Bad Fox. Try the demo wallet to see the line-up.</p>
+          <p className="muted">This stake key holds no Bad Fox. The demo wallet shows the line-up.</p>
+          <button className="lab-button" onClick={() => choose(DEMO)}>Use the demo wallet</button>
         </section>
       )}
 
@@ -197,7 +215,7 @@ export default function Lab() {
               </span>
             )}
           </div>
-          <div className="lab-controls">
+          {foxes.length > 0 && <div className="lab-controls">
             {pages > 1 && (
               <>
                 <button className="lab-button ghost" disabled={page === 0} onClick={() => { setPage(page - 1); setSelected(null); }}>←</button>
@@ -209,12 +227,12 @@ export default function Lab() {
               <input type="checkbox" checked={lod} onChange={(e) => setLod(e.target.checked)} />
               <span>LOD parts</span>
             </label>
-          </div>
+          </div>}
         </footer>
       )}
 
       {library && selected !== null && <TraitCard library={library} id={selected} onClose={() => setSelected(null)} />}
-      {dialog && <WalletDialog onClose={() => setDialog(false)} onPlayer={choose} />}
+      {dialog && <WalletDialog onClose={closeDialog} onPlayer={choose} attempt={attempt} />}
     </main>
   );
 }

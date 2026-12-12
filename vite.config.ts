@@ -3,19 +3,18 @@ import type { IncomingMessage, ServerResponse } from 'node:http'
 import { resolve } from 'node:path'
 import { defineConfig, type Plugin, type ViteDevServer } from 'vite'
 
-// /lab is preview-only: production builds (Vercel's VERCEL_ENV=production, the `release` branch) leave it out entirely,
-// so badfoxmc.com has no /lab. Local builds and preview deployments include it.
-const withLab = process.env.VERCEL_ENV !== 'production'
+// /lab is preview-only, and fails closed: it is built for Vercel preview deployments and local builds (no VERCEL),
+// and left out of every other Vercel build, production (the `release` branch, badfoxmc.com) included.
+const vercelEnv = process.env.VERCEL_ENV
+const withLab = vercelEnv === 'preview' || (!process.env.VERCEL && !vercelEnv)
+console.log(`[bfmc] /lab ${withLab ? 'included' : 'left out'} (VERCEL_ENV=${vercelEnv ?? 'unset'})`)
 
-/** `npm run dev` serves /lab and /api/holdings through the same handler Vercel runs (503 until BLOCKFROST_API_KEY is set). */
+/** `npm run dev` serves /lab and /api/holdings through the same function Vercel runs (503 without the Demeter env). */
 function devApi(): Plugin {
   let handler: ((req: Request) => Promise<Response>) | null = null
   const load = async (server: ViteDevServer) => {
-    if (!handler) {
-      const mod = await server.ssrLoadModule('/api/_lib/holdings.ts')
-      handler = mod.createHoldingsHandler({ apiKey: process.env.BLOCKFROST_API_KEY, apiUrl: process.env.BLOCKFROST_API_URL })
-    }
-    return handler!
+    handler ??= (await server.ssrLoadModule('/api/holdings.ts')).GET as (req: Request) => Promise<Response>
+    return handler
   }
   return {
     name: 'bfmc-dev-api',

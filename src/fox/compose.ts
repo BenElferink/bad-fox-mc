@@ -144,3 +144,15 @@ export function createComposer({ traits, manifest }: { traits: TraitsFile; manif
 }
 
 export type Composer = ReturnType<typeof createComposer>;
+
+/**
+ * Frees what compose() made for one fox: its skeletons (bone textures). Geometries, materials and textures are shared
+ * with the composer's part cache and stay.
+ */
+export function disposeFox(fox: Fox) {
+  fox.traverse((o) => {
+    const m = o as THREE.SkinnedMesh;
+    if (m.isSkinnedMesh) m.skeleton.dispose();
+  });
+  fox.removeFromParent();
+}

@@ -34,7 +34,7 @@ Before opening or updating a PR: `npm run lint`, `npm run build` and `npm test` 
   `show.ts` (intro timeline, sparks, idle motion, drag-to-turn), `BadgeCanvas.tsx` (the R3F canvas, lazy-loaded).
 - `src/chain/`: CBOR, bech32, stake keys, fox and ADA Handle assets (shared by the browser and `api/`).
 - `src/wallet/`: CIP-30 connect (read-only) and the `/api/holdings` client. `src/fox/`: the fox composer and poses.
-- `api/holdings.ts`: Vercel function reading a stake key's foxes through Demeter (`docs/wallet.md`).
+- `api/holdings.ts`: Vercel function reading a stake key's foxes from Demeter's UTxO RPC port (`docs/wallet.md`).
 - `lab/index.html`, `src/lab/`: the preview-only `/lab` (left out of production builds by `vite.config.ts`).
 - `src/assets/fonts/`: the Anton subset (content-hashed by Vite, so it can be cached forever); its licence is
   `public/fonts/OFL.txt` (SIL OFL).
@@ -46,7 +46,7 @@ Before opening or updating a PR: `npm run lint`, `npm run build` and `npm test` 
 
 - **Public repo.** Nothing private in any commit, issue or PR: no keys, tokens, wallet seeds, `.env` files,
   personal data or links to private repos.
-- The Demeter key (`BLOCKFROST_API_KEY`) lives only in Vercel env and `api/`: never in `src/`, a `VITE_*` variable,
+- The Demeter key (`DEMETER_API_KEY`) lives only in Vercel env and `api/`: never in `src/`, a `VITE_*` variable,
   a log line or a response.
 - The 3D chunk loads lazily; keep the first page load under about 1.5 MB transferred.
 - Reduced motion and no-WebGL show the static badge image; keep both paths working.

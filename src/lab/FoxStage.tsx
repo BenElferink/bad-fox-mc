@@ -3,7 +3,7 @@ import { Canvas, useFrame, useThree, type ThreeEvent } from '@react-three/fiber'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
-import { FOX_H, skinColorOf, type Fox } from '../fox/compose';
+import { FOX_H, disposeFox, skinColorOf, type Fox } from '../fox/compose';
 import { pose } from '../fox/pose';
 import type { Library } from './library';
 
@@ -24,7 +24,9 @@ function Environment() {
     const { gl, scene } = get();
     // glossy lenses and metal show their colour only by reflection (docs/traits.md)
     const pmrem = new THREE.PMREMGenerator(gl);
-    const env = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+    const room = new RoomEnvironment();
+    const env = pmrem.fromScene(room, 0.04).texture;
+    room.dispose();
     scene.environment = env;
     scene.environmentIntensity = 0.8;
     return () => {
@@ -63,11 +65,21 @@ function Slot({ library, id, x, lod, turn, selected, onSelect, onDone }: {
 
   useEffect(() => {
     let live = true;
+    let made: Fox | null = null;
     library.composer.compose(id, { lod }).then(
-      (f) => { if (live) { pose(f); setFox(f); onDone(id, true); } },
+      (f) => {
+        if (!live) return disposeFox(f);
+        made = f;
+        pose(f);
+        setFox(f);
+        onDone(id, true);
+      },
       () => { if (live) onDone(id, false); },
     );
-    return () => { live = false; };
+    return () => {
+      live = false;
+      if (made) disposeFox(made);
+    };
   }, [library, id, lod, onDone]);
 
   useFrame(() => {

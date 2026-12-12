@@ -12,11 +12,12 @@ export function stakeAddressBytes(addr: Uint8Array): Uint8Array | null {
   const net = addr[0] & 0x0f;
   // 14 = reward address, key credential; 15 = reward address, script credential
   if ((type === 14 || type === 15) && addr.length === 29) return addr;
-  // 0..3 = base addresses: payment credential (28 bytes), then stake credential (28 bytes);
-  // types 0 and 2 have a key stake credential, 1 and 3 a script one
+  // 0..3 = base addresses: payment credential (28 bytes), then stake credential (28 bytes).
+  // Bit 0 of the type marks a script payment credential, bit 1 a script stake credential:
+  // 0 key/key, 1 script/key, 2 key/script, 3 script/script
   if (type <= 3 && addr.length === 57) {
     const out = new Uint8Array(29);
-    out[0] = ((type & 1 ? 15 : 14) << 4) | net;
+    out[0] = ((type & 2 ? 15 : 14) << 4) | net;
     out.set(addr.subarray(29, 57), 1);
     return out;
   }

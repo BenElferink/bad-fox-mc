@@ -1,128 +1,184 @@
 import { describe, expect, it, vi } from 'vitest';
 import { FOX_POLICY, HANDLE_POLICY } from '../../src/chain/assets.js';
 import { createHoldingsHandler } from './holdings.js';
+import { createChainReader, demeterSearch, type SearchUtxos } from './utxorpc.js';
 
-const STAKE = 'stake1uyehkck0lajq8gr28t9uxnuvgcqrc6070x3k9r8048z8y5gh6ffgw'; // CIP-19 test vector
-const KEY = 'test-key-not-a-secret-0123456789';
-const URL_BASE = 'https://provider.test/api/v0';
-const hexAscii = (s: string) => Buffer.from(s).toString('hex');
-const foxUnit = (n: number) => FOX_POLICY + hexAscii(`BadFox${String(n).padStart(4, '0')}`);
-const req = (q: string, method = 'GET') => new Request(`https://lab.test/api/holdings${q}`, { method });
+// CIP-19 test vectors (public): a stake key and a payment key hash
+const STAKE = 'stake1uyehkck0lajq8gr28t9uxnuvgcqrc6070x3k9r8048z8y5gh6ffgw';
+const STAKE_HASH = '337b62cfff6403a06a3acbc34f8c46003c69fe79a3628cefa9c47251';
+const PAY_HASH = '9493315cd92eb5d8c4304e67b7e16ae36d61d34502694657811a2c8e';
+const OTHER_STAKE_HASH = 'ab'.repeat(28);
 
-type Page = { status: number; body?: unknown };
-/** A mocked Blockfrost-compatible provider: answers pages in order and records every call. */
-function provider(pages: Page[]) {
-  const calls: { url: string; headers: Record<string, string> }[] = [];
-  const fetch = vi.fn(async (url: string | URL | Request, init?: RequestInit) => {
-    calls.push({ url: String(url), headers: init?.headers as Record<string, string> });
-    const p = pages.shift() ?? { status: 200, body: [] };
-    return new Response(p.body === undefined ? '' : JSON.stringify(p.body), { status: p.status });
-  });
-  return { fetch: fetch as unknown as typeof globalThis.fetch, calls };
+const hex = (h: string) => Uint8Array.from(h.match(/../g) ?? [], (x) => parseInt(x, 16));
+const ascii = (s: string) => Buffer.from(s).toString('hex');
+const foxName = (n: number) => ascii(`BadFox${String(n).padStart(4, '0')}`);
+
+// --- a tiny CBOR writer for transaction outputs ---
+const head = (mt: number, n: number) => (n < 24 ? [(mt << 5) | n] : n < 256 ? [(mt << 5) | 24, n] : [(mt << 5) | 25, n >> 8, n & 255]);
+const bstr = (h: string) => [...head(2, h.length / 2), ...hex(h)];
+/** a post-Alonzo output `{0: address, 1: [coin, {policy: {name: 1}}]}` (or the legacy array form) */
+function txOut(addressHex: string, assets: Record<string, string[]>, legacy = false): Uint8Array {
+  const pols = Object.entries(assets);
+  const value = [0x82, 0x1a, 0, 0x1e, 0x84, 0x80, ...head(5, pols.length)];
+  for (const [pol, names] of pols) {
+    value.push(...bstr(pol), ...head(5, names.length));
+    for (const n of names) value.push(...bstr(n), 0x01);
+  }
+  const addr = bstr(addressHex);
+  return Uint8Array.from(legacy ? [0x82, ...addr, ...value] : [0xa2, 0x00, ...addr, 0x01, ...value]);
+}
+const baseAddr = (stakeHash = STAKE_HASH) => '01' + PAY_HASH + stakeHash;
+
+type Answer = { nativeBytes?: Uint8Array }[] | { code: number };
+/** A mocked UTxO RPC search: answers per policy, in order, and records every call. */
+function port(answers: Record<string, Answer[]>) {
+  const calls: { address: string; policy: string; timeoutMs: number }[] = [];
+  const search: SearchUtxos = async ({ address, policy }, timeoutMs) => {
+    const p = Buffer.from(policy).toString('hex');
+    calls.push({ address: Buffer.from(address).toString('hex'), policy: p, timeoutMs });
+    const a = answers[p]?.shift() ?? [];
+    if (!Array.isArray(a)) throw Object.assign(new Error('grpc'), { code: a.code });
+    return a;
+  };
+  return { search, calls };
 }
 
-const make = (pages: Page[], extra: Partial<Parameters<typeof createHoldingsHandler>[0]> = {}) => {
-  const p = provider(pages);
+const make = (answers: Record<string, Answer[]>, extra: Partial<Parameters<typeof createHoldingsHandler>[0]> = {}) => {
+  const p = port(answers);
   const logs: string[] = [];
   const sleep = vi.fn(async () => {});
-  const handler = createHoldingsHandler({ apiKey: KEY, apiUrl: URL_BASE + '/', fetch: p.fetch, sleep, log: (m) => logs.push(m), now: () => 1_700_000_000_000, ...extra });
+  const handler = createHoldingsHandler({ reader: createChainReader(p.search), sleep, log: (m) => logs.push(m), now: () => 1_700_000_000_000, ...extra });
   return { handler, calls: p.calls, logs, sleep };
 };
+const req = (q: string, method = 'GET') => new Request(`https://lab.test/api/holdings${q}`, { method });
+const get = (h: (r: Request) => Promise<Response>, stake = STAKE) => h(req(`?stake=${stake}`));
 
 describe('/api/holdings', () => {
-  it('returns the foxes and ADA Handle of a stake key, paging through its assets', async () => {
-    const page1 = Array.from({ length: 100 }, (_, i) => ({ unit: 'cd'.repeat(28) + hexAscii(`T${i}`), quantity: '1' }));
-    page1[10] = { unit: foxUnit(4804), quantity: '1' };
-    page1[20] = { unit: HANDLE_POLICY + '000de140' + hexAscii('foxrider'), quantity: '1' };
-    const page2 = [{ unit: foxUnit(77), quantity: '1' }, { unit: HANDLE_POLICY + hexAscii('fox'), quantity: '1' }];
-    const { handler, calls } = make([{ status: 200, body: page1 }, { status: 200, body: page2 }]);
+  it('returns the foxes and ADA Handle of a stake key, one search per policy', async () => {
+    const { handler, calls } = make({
+      [FOX_POLICY]: [[
+        { nativeBytes: txOut(baseAddr(), { [FOX_POLICY]: [foxName(4804), foxName(77)], ['cd'.repeat(28)]: [ascii('X')] }) },
+        { nativeBytes: txOut('e1' + STAKE_HASH, { [FOX_POLICY]: [foxName(1)] }, true) },
+      ]],
+      [HANDLE_POLICY]: [[{ nativeBytes: txOut(baseAddr(), { [HANDLE_POLICY]: ['000de140' + ascii('foxrider'), ascii('fox')] }) }]],
+    });
 
-    const res = await handler(req(`?stake=${STAKE}`));
+    const res = await get(handler);
     expect(res.status).toBe(200);
-    expect(await res.json()).toEqual({ stake: STAKE, handle: '$fox', foxes: [77, 4804], readAt: '2023-11-14T22:13:20.000Z' });
+    expect(await res.json()).toEqual({ stake: STAKE, handle: '$fox', foxes: [1, 77, 4804], readAt: '2023-11-14T22:13:20.000Z' });
     expect(res.headers.get('cache-control')).toContain('s-maxage=60');
-    expect(calls.map((c) => c.url)).toEqual([
-      `${URL_BASE}/accounts/${STAKE}/addresses/assets?count=100&page=1`,
-      `${URL_BASE}/accounts/${STAKE}/addresses/assets?count=100&page=2`,
+    // the delegation part is the full reward address (header e1 + key hash), as Dolos indexes it
+    expect(calls.map((c) => [c.address, c.policy])).toEqual([
+      ['e1' + STAKE_HASH, FOX_POLICY],
+      ['e1' + STAKE_HASH, HANDLE_POLICY],
     ]);
-    expect(calls[0].headers.project_id).toBe(KEY);
   });
 
-  it('treats a stake key the chain has never seen as holding nothing', async () => {
-    const { handler } = make([{ status: 404, body: { status_code: 404 } }]);
-    const res = await handler(req(`?stake=${STAKE}`));
-    expect(res.status).toBe(200);
-    expect(await res.json()).toMatchObject({ handle: null, foxes: [] });
+  it('ignores outputs that delegate to another stake key', async () => {
+    const { handler } = make({ [FOX_POLICY]: [[{ nativeBytes: txOut(baseAddr(OTHER_STAKE_HASH), { [FOX_POLICY]: [foxName(9)] }) }]] });
+    expect((await (await get(handler)).json()).foxes).toEqual([]);
   });
 
-  it('rejects anything but a mainnet stake key, without calling the provider', async () => {
-    const { handler, calls } = make([]);
+  it('answers an empty list for a stake key that holds nothing', async () => {
+    const { handler } = make({});
+    expect(await (await get(handler)).json()).toMatchObject({ handle: null, foxes: [] });
+  });
+
+  it('rejects anything but a mainnet stake key, without calling the port', async () => {
+    const { handler, calls } = make({});
     for (const q of ['', '?stake=', '?stake=addr1qx2fxv2umyhttkxyxp8x0dlpdt3k6cwng5pxj3jhsydzer3n0d3vllmyqwsx5wktcd8cc3sq835lu7drv2xwl2wywfgse35a3x', `?stake=${STAKE.slice(0, -1)}x`, '?stake=../../epochs/latest']) {
       expect((await handler(req(q))).status, q).toBe(400);
     }
     expect((await handler(req(`?stake=${STAKE}`, 'POST'))).status).toBe(405);
+    expect((await handler(req(`?stake=${STAKE}`, 'HEAD'))).status).toBe(405);
     expect(calls).toHaveLength(0);
   });
 
-  it('answers 503 when the key is not configured, and never calls the provider', async () => {
-    const { handler, calls } = make([], { apiKey: undefined });
-    const res = await handler(req(`?stake=${STAKE}`));
+  it('answers 503 when the deployment has no Demeter key', async () => {
+    const handler = createHoldingsHandler({ reader: null, log: () => {} });
+    const res = await get(handler);
     expect(res.status).toBe(503);
     expect(res.headers.get('cache-control')).toBe('no-store');
-    expect(calls).toHaveLength(0);
   });
 
   it('serves a repeat request from its cache, and shares one read between concurrent requests', async () => {
-    const { handler, calls } = make([{ status: 200, body: [{ unit: foxUnit(1), quantity: '1' }] }]);
-    const [a, b] = await Promise.all([handler(req(`?stake=${STAKE}`)), handler(req(`?stake=${STAKE}`))]);
-    const c = await handler(req(`?stake=${STAKE.toUpperCase()}`));
+    const { handler, calls } = make({ [FOX_POLICY]: [[{ nativeBytes: txOut(baseAddr(), { [FOX_POLICY]: [foxName(1)] }) }]] });
+    const [a, b] = await Promise.all([get(handler), get(handler)]);
+    const c = await get(handler, STAKE.toUpperCase());
     for (const r of [a, b, c]) expect((await r.json()).foxes).toEqual([1]);
-    expect(calls).toHaveLength(1);
+    expect(calls).toHaveLength(2);
   });
 
   it('reads again once the cached answer is older than its TTL', async () => {
     let t = 0;
-    const { handler, calls } = make([{ status: 200, body: [] }, { status: 200, body: [{ unit: foxUnit(2), quantity: '1' }] }], { now: () => t, ttlMs: 1000 });
-    expect((await (await handler(req(`?stake=${STAKE}`))).json()).foxes).toEqual([]);
+    const { handler, calls } = make({ [FOX_POLICY]: [[], [{ nativeBytes: txOut(baseAddr(), { [FOX_POLICY]: [foxName(2)] }) }]] }, { now: () => t, ttlMs: 1000 });
+    expect((await (await get(handler)).json()).foxes).toEqual([]);
     t = 1500;
-    expect((await (await handler(req(`?stake=${STAKE}`))).json()).foxes).toEqual([2]);
-    expect(calls).toHaveLength(2);
+    expect((await (await get(handler)).json()).foxes).toEqual([2]);
+    expect(calls).toHaveLength(4);
   });
 
-  it('retries rate limits and server errors, then succeeds', async () => {
-    const { handler, sleep } = make([{ status: 429 }, { status: 503 }, { status: 200, body: [{ unit: foxUnit(5), quantity: '1' }] }]);
-    const res = await handler(req(`?stake=${STAKE}`));
-    expect((await res.json()).foxes).toEqual([5]);
+  it('retries rate limits and unavailable, then succeeds', async () => {
+    const { handler, sleep } = make({ [FOX_POLICY]: [{ code: 8 }, { code: 14 }, [{ nativeBytes: txOut(baseAddr(), { [FOX_POLICY]: [foxName(5)] }) }]] });
+    expect((await (await get(handler)).json()).foxes).toEqual([5]);
     expect(sleep).toHaveBeenCalledTimes(2);
   });
 
-  it('gives up after its retries with a generic error that leaks neither the key nor the provider', async () => {
-    const { handler, logs } = make([{ status: 429 }, { status: 429 }, { status: 429 }, { status: 429 }]);
-    const res = await handler(req(`?stake=${STAKE}`));
+  it('gives up after its retries with a generic error, and remembers the failure briefly', async () => {
+    let t = 0;
+    const { handler, logs, calls } = make({ [FOX_POLICY]: [{ code: 8 }, { code: 8 }, { code: 8 }] }, { now: () => t });
+    const res = await get(handler);
     expect(res.status).toBe(503);
     expect(res.headers.get('retry-after')).toBe('60');
-    const text = await res.text();
-    for (const secret of [KEY, 'provider.test']) {
-      expect(text).not.toContain(secret);
-      expect(logs.join('\n')).not.toContain(secret);
+    expect(await res.text()).not.toMatch(/demeter|grpc|key/i);
+    expect(logs.join('\n')).toContain('grpc status 8');
+    const before = calls.length;
+    t = 5_000;
+    expect((await get(handler)).status).toBe(503); // within the failure TTL: no new chain calls
+    expect(calls.length).toBe(before);
+  });
+
+  it('does not retry an auth failure, and fails on an output it cannot read', async () => {
+    const auth = make({ [FOX_POLICY]: [{ code: 16 }] });
+    expect((await get(auth.handler)).status).toBe(502);
+    expect(auth.calls.filter((c) => c.policy === FOX_POLICY)).toHaveLength(1);
+    const junk = make({ [FOX_POLICY]: [[{ nativeBytes: Uint8Array.from([0x01]) }]] });
+    expect((await get(junk.handler)).status).toBe(502);
+  });
+});
+
+describe('demeterSearch (over the wire)', () => {
+  it('calls SearchUtxos with the dmtr-api-key header, the delegation part and the policy', async () => {
+    const http2 = await import('node:http2');
+    const { SearchUtxosRequest } = (await import('@utxorpc/spec')).query;
+    const seen: { path?: string; key?: string; body?: Buffer } = {};
+    const server = http2.createServer((req, res) => {
+      const chunks: Buffer[] = [];
+      req.on('data', (c: Buffer) => chunks.push(c));
+      req.on('end', () => {
+        seen.path = req.url;
+        seen.key = String(req.headers['dmtr-api-key']);
+        seen.body = Buffer.concat(chunks);
+        res.writeHead(200, { 'content-type': 'application/grpc' });
+        res.addTrailers({ 'grpc-status': '0' });
+        res.end(Buffer.from([0, 0, 0, 0, 0])); // one empty SearchUtxosResponse
+      });
+    });
+    await new Promise<void>((r) => server.listen(0, '127.0.0.1', r));
+    const { port: p } = server.address() as { port: number };
+    try {
+      const search = demeterSearch(`http://127.0.0.1:${p}`, 'test-key');
+      expect(await search({ address: hex('e1' + STAKE_HASH), policy: hex(FOX_POLICY) }, 5_000)).toEqual([]);
+      expect(seen.path).toBe('/utxorpc.v1alpha.query.QueryService/SearchUtxos');
+      expect(seen.key).toBe('test-key');
+      const msg = SearchUtxosRequest.fromBinary(seen.body!.subarray(5));
+      const pattern = msg.predicate?.match?.utxoPattern;
+      expect(pattern?.case).toBe('cardano');
+      const cardano = pattern?.value as { address?: { delegationPart: Uint8Array }; asset?: { policyId: Uint8Array } };
+      expect(Buffer.from(cardano.address!.delegationPart).toString('hex')).toBe('e1' + STAKE_HASH);
+      expect(Buffer.from(cardano.asset!.policyId).toString('hex')).toBe(FOX_POLICY);
+    } finally {
+      server.close();
     }
-  });
-
-  it('does not retry a 403 (bad key) and does not cache failures', async () => {
-    const { handler, calls } = make([{ status: 403 }, { status: 200, body: [] }]);
-    expect((await handler(req(`?stake=${STAKE}`))).status).toBe(502);
-    expect(calls).toHaveLength(1);
-    expect((await handler(req(`?stake=${STAKE}`))).status).toBe(200);
-  });
-
-  it('survives network errors and a malformed provider answer', async () => {
-    const p = provider([{ status: 200, body: { not: 'a list' } }]);
-    let first = true;
-    const fetch = (async (u: string, i?: RequestInit) => {
-      if (first) { first = false; throw new TypeError('fetch failed'); }
-      return p.fetch(u, i);
-    }) as unknown as typeof globalThis.fetch;
-    const handler = createHoldingsHandler({ apiKey: KEY, fetch, sleep: async () => {}, log: () => {} });
-    expect((await handler(req(`?stake=${STAKE}`))).status).toBe(502);
   });
 });
