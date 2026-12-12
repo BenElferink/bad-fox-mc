@@ -32,7 +32,9 @@ Needs Node 22+, Python 3.12+ and Blender 5.3 (`BLENDER` overrides the default ma
 ```bash
 cd tools/traits && npm ci
 BFMC_TRAITS_DIR=/path/to/Traits npm run build    # ~30 min, Blender runs one gender at a time
-npm run upload                                    # needs BLOB_READ_WRITE_TOKEN in tools/traits/.env.local
+vercel link --project bad-fox-mc                  # once; then, right before uploading:
+vercel env pull .env.local --yes                  # OIDC token (about 12 h) + BLOB_STORE_ID, gitignored
+npm run upload
 npm run check                                     # every fox resolves; a sample composes from the Blob URLs
 ```
 

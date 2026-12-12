@@ -1,5 +1,7 @@
 // Step 8: upload content-hashed parts (full + lod) and the guest bikes to Vercel Blob, write data/traits/manifest.json.
-// Needs BLOB_READ_WRITE_TOKEN (keep it in tools/traits/.env.local, gitignored). Uploads only files the store lacks.
+// Auth: Vercel OIDC. Link tools/traits to the project (vercel link) and run `vercel env pull .env.local --yes`
+// right before uploading: it writes VERCEL_OIDC_TOKEN (valid about 12 h) and BLOB_STORE_ID to the gitignored .env.local.
+// A static BLOB_READ_WRITE_TOKEN also works. Uploads only files the store lacks.
 // --dry: write the manifest from local files without uploading (URLs need BLOB_BASE_URL).
 // Bikes come from BFMC_BIKES_DIR (moto<id>.glb files) or, if unset, stay as in the current manifest.
 import fs from 'node:fs';
@@ -31,14 +33,16 @@ if (bikesDir) for (const f of fs.readdirSync(bikesDir).filter(f => /^moto\d+\.gl
 let base = process.env.BLOB_BASE_URL || old?.base;
 const have = new Set();
 if (!DRY) {
-  if (!process.env.BLOB_READ_WRITE_TOKEN) throw new Error('BLOB_READ_WRITE_TOKEN is not set (tools/traits/.env.local)');
+  const { VERCEL_OIDC_TOKEN: oidcToken, BLOB_STORE_ID: storeId, BLOB_READ_WRITE_TOKEN: token } = process.env;
+  if (!(oidcToken && storeId) && !token) throw new Error('No Blob credentials: run `vercel env pull .env.local --yes` in tools/traits (VERCEL_OIDC_TOKEN + BLOB_STORE_ID)');
+  const auth = oidcToken && storeId ? { oidcToken, storeId } : { token };
   let cursor;
-  do { const r = await list({ cursor, limit: 1000 }); r.blobs.forEach(b => { have.add(b.pathname); base ??= b.url.slice(0, b.url.length - b.pathname.length); }); cursor = r.hasMore ? r.cursor : null; } while (cursor);
+  do { const r = await list({ cursor, limit: 1000, ...auth }); r.blobs.forEach(b => { have.add(b.pathname); base ??= b.url.slice(0, b.url.length - b.pathname.length); }); cursor = r.hasMore ? r.cursor : null; } while (cursor);
   const todo = files.filter(f => !have.has(f.pathname)); let i = 0, up = 0;
   await Promise.all(Array.from({ length: 6 }, async () => {
     while (i < todo.length) {
       const f = todo[i++];
-      const r = await put(f.pathname, fs.readFileSync(f.file), { access: 'public', addRandomSuffix: false, allowOverwrite: true, contentType: 'model/gltf-binary', cacheControlMaxAge: 31536000 });
+      const r = await put(f.pathname, fs.readFileSync(f.file), { access: 'public', addRandomSuffix: false, allowOverwrite: true, contentType: 'model/gltf-binary', cacheControlMaxAge: 31536000, ...auth });
       base ??= r.url.slice(0, r.url.length - f.pathname.length); up++;
     }
   }));
