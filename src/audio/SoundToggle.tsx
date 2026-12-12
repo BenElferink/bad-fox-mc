@@ -78,7 +78,7 @@ export default function SoundToggle() {
       <span className="sr-only" role="status">
         {state === 'loading' ? 'Loading the music' : on ? 'Music on' : state === 'error' ? 'The music could not load' : 'Music off'}
       </span>
-      {armed && state === 'off' && <span className="sound-hint" aria-hidden="true">Tap anywhere for sound</span>}
+      {armed && state === 'off' && <span className="sound-hint" aria-hidden="true"><span className="tap">Click</span><span className="touch">Tap</span> anywhere for sound</span>}
       {state === 'error' && <span className="sound-err" aria-hidden="true">Couldn’t load the music. Tap to retry.</span>}
     </div>
   );
