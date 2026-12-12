@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bad Fox MC: Turf Wars HUD</title>
+<meta name="claude:search" content="Three game HUD and UI directions for Bad Fox MC: Turf Wars, a motorcycle-club browser game, shown over the live 3D game: riding, a junction choice, a turf fight, a turf under attack, the county turf map, objectives, crew, the Burner phone with its market app, the garage and pause. Switch direction, screen, district, desktop or phone, and keyboard, gamepad or touch prompts. Foxes and bikes are built live from their traits.">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Anton&family=Barlow:wght@400;500;600;700&family=Barlow+Condensed:wght@500;600;700&family=Pirata+One&family=Oswald:wght@500;600;700&family=Saira+Condensed:wght@500;600;700;800&family=Saira:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/base.css">
+<link rel="stylesheet" href="css/a.css">
+<link rel="stylesheet" href="css/b.css">
+<link rel="stylesheet" href="css/c.css">
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
+</head>
+<body>
+<header id="picker" aria-label="Mockup controls"></header>
+<main id="wrap">
+  <div id="stage">
+    <canvas id="c" aria-label="The live game: riding, brawling and the garage"></canvas>
+    <div id="hud" class="hud"></div>
+    <div id="loading"><div><b>Bad Fox MC</b><p id="load-txt">Loading the county…</p><div id="load-track"><div id="load-bar"></div></div></div></div>
+  </div>
+  <aside id="about" aria-label="About this direction"></aside>
+</main>
+<!-- the world-slice game's own HUD and panels: kept so its code runs unchanged, never shown -->
+<div id="legacy" aria-hidden="true">
+  <header><div class="brand"><span id="dshort"></span></div><nav><button data-dir="harbor"></button><button data-spot="lobby"></button></nav></header>
+  <section id="panel" hidden></section><aside id="about-ws"><b id="dname"></b><p id="dblurb"></p></aside><aside id="lb" hidden></aside>
+  <div id="hud-ws" hidden><canvas id="mini" width="180" height="180"></canvas><div id="spd-w"><b id="spd">0</b></div><div id="weap"></div></div>
+  <div id="turf" hidden></div><div id="crew" hidden></div><div id="tags" hidden></div><div id="banner" hidden></div><div id="prompt" hidden></div>
+  <div id="arrive" hidden><b id="arrive-t"></b><button id="arrive-lot"></button><button id="arrive-next"></button></div>
+  <div id="touch" hidden></div><div id="tip" hidden></div>
+</div>
+<script type="module" src="js/hud.js"></script>
+</body>
+</html>
