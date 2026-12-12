@@ -544,7 +544,9 @@ async function drywash(): Promise<Corner> {
   g.add(panel(route9, 3.3, 1.2, sx, 8.4, sz + 0.21), panel(route9, 3.3, 1.2, sx, 8.4, sz - 0.21, Math.PI));
   g.add(box(S.metal, 4.8, 2.0, 0.45, sx, 5.4, sz, 0, 0.05));
   g.add(panel(motel, 4.5, 1.75, sx, 6.4, sz + 0.235), panel(motel, 4.5, 1.75, sx, 6.4, sz - 0.235, Math.PI));
-  g.add(panel(vacancy, 2.8, 0.8, sx, 4.75, sz + 0.02), panel(vacancy, 2.8, 0.8, sx, 4.75, sz - 0.02, Math.PI));
+  // the VACANCY box hangs in front of the poles, so they don't cut its letters
+  g.add(box(S.metal, 2.9, 0.95, 0.3, sx, 4.275, sz, 0, 0.04));
+  g.add(panel(vacancy, 2.8, 0.8, sx, 4.75, sz + 0.16), panel(vacancy, 2.8, 0.8, sx, 4.75, sz - 0.16, Math.PI));
   // across Wash Rd: the gas station, canopy lit from beneath
   const gx = 17, gz = -17;
   g.add(flat(S.lot, 26, 20, gx + 2, 0.004, gz - 1));

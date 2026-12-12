@@ -130,5 +130,8 @@ window.__art = {
     // let shadows, AO and the bloom chain settle
     await new Promise((r) => setTimeout(r, 400));
   },
-  info: () => ({ ...stage.info, ...stage.stats(), fps, artMB: loadedBytes() / 1e6 }),
+  info: () => ({
+    ...stage.info, ...stage.stats(), fps, artMB: loadedBytes() / 1e6,
+    camera: [...stage.camera.position.toArray(), stage.camera.fov, ...stage.controls.target.toArray()].map((v) => Math.round(v * 100) / 100),
+  }),
 };

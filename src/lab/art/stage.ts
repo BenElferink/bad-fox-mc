@@ -53,7 +53,9 @@ export class Stage {
     this.scene.add(this.world, this.lights);
     this.controls = new OrbitControls(this.camera, canvas);
     this.controls.enableDamping = true;
-    this.controls.maxPolarAngle = Math.PI * 0.495;
+    // street-level shots look up at the buildings (camera below its target), so allow that; the loop keeps the
+    // camera above the street instead
+    this.controls.maxPolarAngle = Math.PI * 0.64;
     this.controls.minDistance = 2;
     this.controls.maxDistance = 90;
   }
@@ -67,6 +69,7 @@ export class Stage {
       const now = performance.now(), dt = (now - last) / 1000;
       last = now;
       this.controls.update();
+      if (this.camera.position.y < 0.5) this.camera.position.y = 0.5;
       if (this.cast) this.cast.update(this.ride === null ? (now - this.t0) / 1000 : this.ride * this.rideLen);
       if (this.pipeline) this.pipeline.render();
       this.onFrame?.(dt);

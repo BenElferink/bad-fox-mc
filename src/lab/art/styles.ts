@@ -216,7 +216,7 @@ const ink: Style = {
     scene.environment = null;
     scene.fog = new THREE.Fog(d.paint.horizon, 70, 320);
     // a flat poster sky: three bands, zenith to horizon glow
-    const y = screenUV.y;
+    const y = screenUV.y.oneMinus(); // screenUV.y runs down the screen; 1 is the top
     const skyNode = mix(mix(tslColor(new THREE.Color(d.paint.glow)), tslColor(new THREE.Color(d.paint.horizon)), smoothstep(0.38, 0.42, y)), tslColor(new THREE.Color(d.paint.top)), smoothstep(0.62, 0.66, y));
     scene.backgroundNode = skyNode;
     scene.backgroundIntensity = 1;
@@ -341,7 +341,7 @@ const toy: Style = {
     if (tier !== 'phone') {
       // tilt-shift: sharp in a band across the middle, softly blurred above and below
       const soft = gaussianBlur(out, 1, 2);
-      const band = smoothstep(0.3, 0.5, abs(screenUV.y.sub(0.45)));
+      const band = smoothstep(0.36, 0.52, abs(screenUV.y.sub(0.5))); // the sky and the nearest street, never the cast
       out = vec4(mix(out.rgb, soft.rgb, band), 1);
     }
     const pipe = new THREE.RenderPipeline(renderer);

@@ -52,6 +52,10 @@ try {
       const info = await page.evaluate(() => window.__art.info());
       console.log(size, d, s, `${Date.now() - t} ms`, JSON.stringify(info));
     }
+    // the last scene again with the page's own controls showing
+    await page.evaluate(() => document.documentElement.classList.remove('noui'));
+    await page.waitForTimeout(1500);
+    await page.screenshot({ path: path.join(OUT, `ui-${size}.png`) });
     await ctx.close();
   }
 } finally {
