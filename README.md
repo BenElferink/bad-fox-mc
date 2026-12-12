@@ -15,6 +15,11 @@ npm run dev
 `npm run lint` and `npm run build` are the checks. Add `?static` to the URL to see the no-WebGL / reduced-motion fallback.
 See [AGENTS.md](AGENTS.md) for the repo rules.
 
+## Deploy
+
+badfoxmc.com is deployed from the `release` branch on Vercel. Merges to `main` and pull requests only get preview
+deployments, so the live site stays on the coming-soon page until a release is approved.
+
 ## Credits
 
 The ribbon and headline type is [Anton](https://github.com/googlefonts/AntonFont) by The Anton Project Authors,
