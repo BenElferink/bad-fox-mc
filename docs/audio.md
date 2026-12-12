@@ -66,3 +66,11 @@ player.setMuted(true);                              // remembered in localStorag
 `src/audio/SoundToggle.tsx`: a pill button matching the social links, a native `<button aria-pressed>` named "Sound",
 with a visible Off/On state, a polite `role=status` announcement and a retry message if the load fails. It works the
 same in the reduced-motion and no-WebGL paths (only its glow pulse is turned off by reduced motion).
+
+### Click anywhere
+
+The first pointerdown or non-modifier key press anywhere on the page starts the loop (`armFirstGesture` in
+`src/audio/gesture.ts`, one capture listener on `document`, removed after it fires). The toggle's own press is skipped, so
+its click is the only gesture that counts there. A remembered off (`bfmc.muted` = `1`) means nothing is armed: the toggle
+shows Off and no hint. While armed the toggle shows a quiet "Tap anywhere for sound" line, hidden once the music loads. Nothing
+is fetched before the gesture; the `AudioContext` is still created synchronously inside it.
