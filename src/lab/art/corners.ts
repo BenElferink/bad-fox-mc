@@ -654,7 +654,7 @@ async function millrace(): Promise<Corner> {
   }
   for (const [x, z] of [[-70, -30], [-78, -24], [-86, -34], [-64, 26], [-90, 30], [60, -40], [72, -30]] as const) trees.push([x, 0, z, 14 + rnd() * 6]);
   g.add(pines(S.pine, S.trunk, trees));
-  const haze = mistSurface('mr-mist', '#eef0ea', 0.55);
+  const haze = mistSurface('mr-mist', '#f2f3ee', 0.38);
   const banks: [number, number, number, number][] = [];
   for (let i = 0; i < 26; i++) {
     const a = rnd() * Math.PI * 2, r = 70 + rnd() * 360;
@@ -947,7 +947,7 @@ export const DISTRICTS: Record<DistrictId, District> = {
     id: 'millrace', name: 'Millrace', where: 'Kiln St & Race Ln, on the mill race, misty morning',
     sky: 'qwantani_morning_puresky', skyTurn: -34,
     sun: { az: 20, el: 20, color: '#ffe0b4', i: 3.2 },
-    hemi: ['#c9daea', '#5c5a44', 0.6], env: 1.0, fog: ['#e6e4da', 0.009], exposure: 1.0,
+    hemi: ['#c9daea', '#5c5a44', 0.6], env: 1.0, fog: ['#e8ebe6', 0.006], exposure: 1.05,
     paint: { top: '#6e9ccc', horizon: '#dfe6e6', glow: '#fbf0dc', ink: '#1d2124' },
     cast: {
       foxes: [
@@ -961,7 +961,7 @@ export const DISTRICTS: Record<DistrictId, District> = {
     shots: {
       hero: { pos: [-3.4, 1.9, -1.8], look: [-20, 2.6, -9.6], fov: 46, ride: 0.62 },
       phone: { pos: [-5.0, 1.4, -2.0], look: [-11.5, 3.4, -10.5], fov: 60, ride: 0.9 },
-      wide: { pos: [16, 30, 34], look: [-34, -2, -82], fov: 52 },
+      wide: { pos: [4, 30, 30], look: [-30, 0, -36], fov: 52 },
     },
     build: millrace,
   },
