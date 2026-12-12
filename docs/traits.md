@@ -64,3 +64,5 @@ uploading. Guest bikes come from `BFMC_BIKES_DIR` (`moto<id>.glb`); without it t
 - **Female hockey stick**: only `Male.fbx` has it. The build moves the male mesh onto the same bone of the female rig.
 - **Camper (F) and Aqua Crown (F)**: the raw folder has no base colour map; the build takes it from minted foxes #0323 and #0811.
 - **Cyborg skin (M)**: the raw skin has only a left eye; foxes show it as minted.
+- **Tanned skin (F)**: its texture folder is spelled `F_Tanend`. Texture folders are matched to the raw mesh name
+  first, and only among the fox's own gender and unisex folders, so it never picks up `M_Tanned`.
