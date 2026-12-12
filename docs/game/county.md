@@ -136,6 +136,8 @@ anywhere. Then:
 3. **Siege.** If it arrives, the hold drains at 3 per second per four bikes. Unlinked, a value-1 turf at hold 50 falls in 17 s; linked
    in 24 s; with a crew fox on guard in 60 s. At hold 100: 33 s, 48 s, 2 minutes.
 4. **Repel.** Be inside the turf for 8 s while they're there and they're driven off.
+   A squad that's cut off or driven off costs its club half its war chest, and that turf gets a minute's respite before anyone rides
+   on it again, so a defence buys you time and not just a rematch.
 5. **Lost.** At 0 the turf is theirs at hold 50, with its own 2-minute grace.
 
 Solo, only one squad rides on you at a time; the next waits in the war chest. Clubs also hit each other (at 60% of the drain), so the
@@ -153,9 +155,9 @@ siege, but that fox no longer rides with you, so you take turf more slowly. Wher
 third of your turf before you're back.
 
 **What it feels like.** `tools/simulate.mjs` runs the rules with the autopilot bot riding, which takes the nearest linked turf,
-defends when it can make it in time and leaves guards on turf worth 2 or more. In 30 minutes solo it took 11 turfs, lost 6, drove 5
-attacks off, held at most 6 and ended with 5. The first squad rode out under 4 minutes after the first capture, when the bot was
-already two turfs further on, and that first turf fell while it took the next one. That is the target from #6: turf you took can be lost by the time you've ridden on to the next few,
+defends when it can make it in time and leaves guards on turf worth 2 or more. In 30 minutes solo it took 10 turfs, lost 6, drove 4
+attacks off, held at most 5 and ended with 4. The first squad rode out under 4 minutes after the first capture, when the bot was
+already two turfs further on, and the turf it hit fell while the bot took the next one. That is the target from #6: turf you took can be lost by the time you've ridden on to the next few,
 and holding a growing patch takes route choices, guards and riding back. A human who cuts squads off on the road should do better
 than the bot, which never does.
 

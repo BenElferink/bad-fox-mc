@@ -85,6 +85,13 @@ export function createSim(G, { humans = 1 } = {}) {
     return true;
   }
 
+  // a squad driven off or cut off costs its club half its war chest and buys that turf a minute before anyone rides on it again
+  function beaten(q) {
+    const c = clubs.get(q.club), t = turf.get(q.target);
+    if (c) c.warChest *= 1 - R.counterAttack.beatenChestLoss;
+    t.grace = Math.max(t.grace, R.counterAttack.beatenRespiteSec);
+  }
+
   function squadPos(q) {
     let i = 0; while (i < q.cum.length - 2 && q.cum[i + 1] < q.s) i++;
     const a = q.pts[i], b = q.pts[i + 1] || a, L = q.cum[i + 1] - q.cum[i] || 1, u = Math.min(1, (q.s - q.cum[i]) / L);
@@ -210,7 +217,7 @@ export function createSim(G, { humans = 1 } = {}) {
       const here = S.zone === t.id, slow = P.speed <= R.hold.captureMaxSpeed;
       const siege = S.squads.filter(q => !q.done && q.target === t.id && q.state === 'siege');
       if (here && t.owner === PLAYER) {
-        if (siege.length) { t.repel += dt; if (t.repel >= R.counterAttack.repelSec) { for (const q of siege) q.done = true; t.repel = 0; S.points += R.scoring.repel; say(`Drove ${clubName(siege[0].club)} off ${t.name}`, color(PLAYER), true); } }
+        if (siege.length) { t.repel += dt; if (t.repel >= R.counterAttack.repelSec) { for (const q of siege) { q.done = true; beaten(q); } t.repel = 0; S.points += R.scoring.repel; say(`Drove ${clubName(siege[0].club)} off ${t.name}`, color(PLAYER), true); } }
         else t.hold = Math.min(R.hold.max, t.hold + R.hold.fortifyPerSec * dt);
       } else if (here && slow) {
         if (!t.owner) { t.neutral += dt; if (t.neutral >= R.hold.neutralCaptureSec) capture(t, PLAYER); }
@@ -261,7 +268,7 @@ export function createSim(G, { humans = 1 } = {}) {
         if (q.s >= q.cum[q.cum.length - 1]) { q.s = q.cum[q.cum.length - 1]; q.state = 'siege'; q.eta = 0; if (t.owner === PLAYER) say(`${clubName(q.club)} hit ${t.name}`, color(q.club), true); }
       }
       const p = squadPos(q); Object.assign(q, p);
-      if (q.state === 'riding' && dist(P.x, P.z, q.x, q.z) < R.counterAttack.interceptRadius) { q.intercept += dt; if (q.intercept >= R.counterAttack.interceptSec) { q.done = true; S.points += R.scoring.repel; say(`Cut off ${clubName(q.club)} on the road`, color(PLAYER), true); } }
+      if (q.state === 'riding' && dist(P.x, P.z, q.x, q.z) < R.counterAttack.interceptRadius) { q.intercept += dt; if (q.intercept >= R.counterAttack.interceptSec) { q.done = true; beaten(q); S.points += R.scoring.repel; say(`Cut off ${clubName(q.club)} on the road`, color(PLAYER), true); } }
       else q.intercept = Math.max(0, q.intercept - dt * 0.5);
     }
     S.squads = S.squads.filter(q => !q.done);

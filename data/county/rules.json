@@ -43,6 +43,8 @@
     "siegeDrainPerSec": 3,
     "linkedDrainFactor": 0.7,
     "repelSec": 8,
+    "beatenChestLoss": 0.5,
+    "beatenRespiteSec": 60,
     "interceptRadius": 25,
     "interceptSec": 6,
     "weights": { "openHold": 1, "value": 12, "grudge": 40, "playerTarget": 25, "perKm": -10 },
