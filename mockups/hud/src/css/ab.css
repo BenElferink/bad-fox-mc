@@ -73,10 +73,23 @@
   .bikes button{font-family:Oswald,sans-serif;letter-spacing:.06em;background:#1d1511;border-color:#4a372b}
   .bikes button.on{background:var(--chrome);color:#141011;border-color:transparent}
   .foxes img{border-radius:50%}
-  /* the county map on the Burner is the war-table paper */
-  .app.map .mapwrap{background:#e4d3ad;border-radius:10px;margin:0;box-shadow:inset 0 0 40px rgba(120,80,30,.45)}
-  .app.map .sheet{background:#1d1511}
-  & .county .dl{font-size:40px}
+  /* the Burner's map app is A's: dark ground, quiet roads, owner-coloured turf (B's war-table colours stay off it) */
+  & .county .sea{fill:#1f3540}
+  & .county .river{fill:none;stroke:#1f3540;stroke-width:9}
+  & .county .d{fill:#22201d;stroke:#34302b;stroke-width:2;stroke-dasharray:none}
+  & .county .d.here{fill:#2a2622}
+  & .county .rd{stroke:#5e574e;stroke-width:4;stroke-linecap:round}
+  & .county .dl{fill:#8c847a;font:700 22px 'Barlow Condensed',sans-serif}
+  & .county .t .area{fill:var(--c);opacity:.22}
+  & .county .t .infl{fill:none;stroke:var(--c);stroke-width:4}
+  & .county .t .core{fill:var(--c);stroke:none}
+  & .county .tl{fill:#d8d0c4;font:600 15px Barlow,sans-serif;letter-spacing:0}
+  & .county .t .pulse{fill:none;stroke:#ff6a4a;stroke-width:3;stroke-dasharray:none;animation:a-pulse 1.4s infinite}
+  & .county .hq rect{fill:var(--org);stroke:#15120f;stroke-width:3}
+  & .county .ob circle{fill:#f2ede4}
+  & .county .ob path{fill:none;stroke:#15120f;stroke-width:2}
+  & .county .you .halo{fill:rgba(242,103,42,.25)}
+  & .county .you path{fill:var(--org);stroke:#fff;stroke-width:2}
   /* the garage keeps B's chrome nameplate beside the phone */
   .b-garage{pointer-events:none}
   /* pause is B's back patch; keep A's generic menu and binds rules off it */
@@ -101,7 +114,6 @@
     .a-tell{bottom:66px;font-size:13px}
     .app>header{margin-bottom:6px}
     .app>header b{font-size:26px}
-    .app.map .mapwrap{border-radius:10px}
     .ab-mini{transform:scale(.56);transform-origin:top right;right:8px;top:4px}
     .a-tphone{top:186px;right:14px}
     &.in-touch .b-crew{top:54px;gap:24px;transform:scale(.55)}

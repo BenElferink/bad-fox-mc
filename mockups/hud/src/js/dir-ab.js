@@ -35,8 +35,7 @@ const SCREENS = {
   turf: onRoad('turf'),
   junction: onRoad('junction'),
   alert: onRoad('alert', { peek: false }),
-  // the paper map shows all of your district and the turf under attack, uncropped
-  map: (m, c) => AS.map(m, { ...c, mapView: '-10 -10 620 720', mapFit: 'meet' }),
+  map: AS.map,
   jobs: AS.jobs, crew: AS.crew, burner: AS.burner,
   garage: (m, c) => { const { esc, pad4 } = c.core, g = c.game, t = g.F.traitsOf(g.state.fox);
     return `<div class="b-garage"><div class="nameplate"><small>BAD FOX</small><b>${pad4(g.state.fox)}</b><span>${esc(g.F.plain(t.Skin))}</span></div></div>${AS.garage(m, c)}`; },

@@ -60,7 +60,7 @@ const SCREENS = {
   map: (m, c) => {
     const { esc, countySVG } = c.core, a = m.attack;
     return `<div class="a-dim"></div>${phone('map', m, c, `<div class="app map"><header><b>Map</b><span>${esc(m.district.name)}</span></header>
-      <div class="mapwrap">${countySVG(m, { id: 'a-county', view: c.phone ? null : c.mapView || '-10 60 640 640', fit: c.mapFit })}</div>
+      <div class="mapwrap">${countySVG(m, { id: 'a-county', view: c.phone ? null : '-10 60 640 640' })}</div>
       <div class="sheet"><i class="grab"></i><div class="row"><i class="sw" style="background:${a.color}"></i><div><b>${esc(a.turfName)}</b><small>Yours · under attack · <span data-a="left"></span></small></div><button class="btn">Set route</button></div>
       <div class="legend">${m.standings.map(s => `<span><i style="background:${s.color}"></i>${esc(s.short)} ${s.n}</span>`).join('')}</div></div></div>`)}`;
   },
