@@ -3,13 +3,15 @@
 // right before uploading: it writes VERCEL_OIDC_TOKEN (valid about 12 h) and BLOB_STORE_ID to the gitignored .env.local.
 // A static BLOB_READ_WRITE_TOKEN also works. Uploads only files the store lacks.
 // --dry: write the manifest from local files without uploading (URLs need BLOB_BASE_URL).
-// Bikes come from BFMC_BIKES_DIR (moto<id>.glb files) or, if unset, stay as in the current manifest.
+// Parts come from build/out (npm run build), guest bikes from build/bikes (npm run bikes); whichever was not built
+// stays as in the current manifest.
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import sharp from 'sharp';
 import { put, list } from '@vercel/blob';
-import { BUILD, DATA, readJSON, writeJSON } from './config.mjs';
+import { BUILD, DATA, TOOL, readJSON, writeJSON } from './config.mjs';
+import { bikeEntries } from '../preview/bikes.js';
 
 const DRY = process.argv.includes('--dry');
 const OUT = path.join(BUILD, 'out');
@@ -17,18 +19,22 @@ const MANIFEST = path.join(DATA, 'manifest.json');
 const old = fs.existsSync(MANIFEST) ? readJSON(MANIFEST) : null;
 const hash = buf => crypto.createHash('sha256').update(buf).digest('hex').slice(0, 12);
 
-const files = []; // { key, pathname, file }
-const sizes = readJSON(path.join(OUT, 'sizes.json'));
+const files = []; // { slug | bike, kind, pathname, file }
+const PARTS = fs.existsSync(path.join(OUT, 'sizes.json')), BIKES = path.join(BUILD, 'bikes'), RIGS = path.join(BIKES, 'rig.json');
+const sizes = PARTS ? readJSON(path.join(OUT, 'sizes.json')) : {};
+if (!PARTS) console.log('no build/out: keeping the current parts');
 for (const slug of Object.keys(sizes).sort())
   for (const kind of ['full', 'lod']) {
     const file = path.join(OUT, kind, `${slug}.glb`); const h = hash(fs.readFileSync(file));
     files.push({ slug, kind, file, pathname: `traits/${kind === 'lod' ? 'lod/' : ''}${slug}.${h}.glb` });
   }
-const bikesDir = process.env.BFMC_BIKES_DIR;
-if (bikesDir) for (const f of fs.readdirSync(bikesDir).filter(f => /^moto\d+\.glb$/.test(f)).sort()) {
-  const file = path.join(bikesDir, f); const id = f.match(/\d+/)[0];
-  files.push({ bike: id, file, pathname: `bikes/moto${id}.${hash(fs.readFileSync(file))}.glb` });
-}
+const rigs = fs.existsSync(RIGS) ? readJSON(RIGS) : null;
+if (!rigs) console.log('no build/bikes: keeping the current bikes');
+for (const id of Object.keys(rigs ?? {}))
+  for (const kind of ['full', 'lod']) {
+    const file = path.join(BIKES, kind, `${id}.glb`);
+    files.push({ bike: id, kind, file, pathname: `bikes/${kind === 'lod' ? 'lod/' : ''}${id}.${hash(fs.readFileSync(file))}.glb` });
+  }
 
 let base = process.env.BLOB_BASE_URL || old?.base;
 const have = new Set();
@@ -52,19 +58,19 @@ if (!base) throw new Error('no store base URL: set BLOB_BASE_URL or publish once
 base = base.replace(/\/?$/, '/');
 
 // average skin colour per skin value, for instanced crowds and placeholders
-const spec = readJSON(path.join(BUILD, 'spec_tex.json'));
-const skinColor = {};
-for (const [s, e] of Object.entries(spec)) if (e.c === 'Skin') {
+const skinColor = PARTS ? {} : old.skinColor;
+if (PARTS) for (const [s, e] of Object.entries(readJSON(path.join(BUILD, 'spec_tex.json')))) if (e.c === 'Skin') {
   const p = e.parts.find(p => !p.eye && p.out?.base); if (!p) continue;
   const st = await sharp(p.out.base).resize(64, 64).stats();
   skinColor[s] = '#' + st.channels.slice(0, 3).map(c => Math.round(c.mean).toString(16).padStart(2, '0')).join('');
 }
-const parts = {};
+const parts = PARTS ? {} : old.parts;
 for (const f of files.filter(f => f.slug)) {
   const p = (parts[f.slug] ??= { full: null, lod: null, bytes: 0, lodBytes: 0 });
   p[f.kind] = base + f.pathname; p[f.kind === 'lod' ? 'lodBytes' : 'bytes'] = fs.statSync(f.file).size;
 }
-const bikes = bikesDir ? Object.fromEntries(files.filter(f => f.bike).map(f => [f.bike, { url: base + f.pathname, bytes: fs.statSync(f.file).size }])) : (old?.bikes ?? {});
+// guest bikes: free to ride, never for sale (preview/bikes.js: rig = the measured build plus the anchors, ride = the profile)
+const bikes = rigs ? bikeEntries(readJSON(path.join(TOOL, 'src/bikes.json')), rigs, (fid, kind) => base + files.find(f => f.bike === fid && f.kind === kind).pathname) : (old?.bikes ?? {});
 const notes = {
   F_Back_Hockey_Stick: 'Female.fbx has no hockey stick: the male mesh is moved onto the female rig at build time.',
   F_Clothes_Iron_Suit: 'Female.fbx has no Iron Suit mesh: the minted mesh (fox #0189) is refitted to the raw rest pose at build time, raw textures.',
@@ -72,6 +78,6 @@ const notes = {
   F_Headwear_Aqua_Crown: 'Base colour from the minted part (the raw folder has no base colour map).',
   M_Skin_Cyborg: 'The raw Cyborg skin has only a left eye.',
 };
-writeJSON(MANIFEST, { version: 1, base, parts, bikes, skinColor, notes }, true);
+writeJSON(MANIFEST, { version: 2, base, parts, bikes, skinColor, notes }, true);
 const tot = Object.values(parts).reduce((a, p) => a + p.bytes, 0), lot = Object.values(parts).reduce((a, p) => a + p.lodBytes, 0);
 console.log('manifest', Object.keys(parts).length, 'parts', Object.keys(bikes).length, 'bikes', `full ${(tot / 1e6).toFixed(1)} MB`, `lod ${(lot / 1e6).toFixed(1)} MB`);

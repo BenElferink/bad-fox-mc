@@ -1,0 +1,340 @@
+{
+ "about": "Guest bikes: every base model, no traits. Built by src/bikes.mjs from BFMC_BIKES_DIR. Bike space: metres, +Y up, the bike faces +Z (as the foxes do), the rider's left is +X, ground at y = 0, origin between the wheel contact points. length is the real-world length in metres; every bike is built at that times scale, so the bikes keep their real sizes relative to each other and fit the foxes' short legs. Anchors are in bike space after scaling; grip and peg anchors are the rider's left side, mirrored for the right. ride is data only: the game tunes it. traited (Champ only): the same bike with every trait of a collection bike, built from its own source (a path relative to BFMC_BIKES_DIR); each trait's ride adds to the base ride.",
+ "scale": 0.72,
+ "bikes": {
+  "champ": {
+   "name": "Champ",
+   "src": "Champ.glb",
+   "forward": "-z",
+   "length": 1.75,
+   "wheels": {
+    "front": "Champ_FrontWheel",
+    "rear": "Champ_BackWheel"
+   },
+   "steer": [
+    "Champ_Handlebar"
+   ],
+   "anchors": {
+    "seat": [0, 0.54, -0.2],
+    "grip": [0.22, 0.86, 0.1],
+    "peg": [0.14, 0.17, -0.03]
+   },
+   "ride": {
+    "class": "bicycle",
+    "topSpeedKmh": 35,
+    "accel": 2.0,
+    "handling": 9,
+    "weightKg": 20,
+    "offroadGrip": 0.5,
+    "hover": null
+   },
+   "traited": {
+    "src": "../Collection/GLB/Bad Motorcycle #0001.glb",
+    "traitsFrom": "Bad Motorcycle #0001",
+    "forward": "-x",
+    "traits": [
+     {
+      "category": "Skin",
+      "value": "Champ",
+      "about": "the Champ itself (the base bike)",
+      "ride": {}
+     },
+     {
+      "category": "Above",
+      "value": "Champ",
+      "about": "open-face helmet hung on the right grip (turns with the bars); cosmetic",
+      "node": "Champ",
+      "parent": "steer",
+      "ride": {
+       "weightKg": 1
+      }
+     },
+     {
+      "category": "Right",
+      "value": "Champ",
+      "about": "small engine beside the rear wheel: a motorised bicycle",
+      "node": "Right Champ",
+      "parent": "body",
+      "ride": {
+       "topSpeedKmh": 30,
+       "accel": 1.5,
+       "handling": -1,
+       "weightKg": 14
+      }
+     }
+    ]
+   }
+  },
+  "chopper": {
+   "name": "Chopper",
+   "src": "Chopper.glb",
+   "forward": "-x",
+   "length": 2.45,
+   "wheels": {
+    "front": "cahrkh",
+    "rear": "lastick R"
+   },
+   "steer": [],
+   "anchors": {
+    "seat": [0, 0.38, -0.4],
+    "grip": [0.17, 0.69, -0.1],
+    "peg": [0.15, 0.16, -0.06]
+   },
+   "ride": {
+    "class": "chopper",
+    "topSpeedKmh": 165,
+    "accel": 5.0,
+    "handling": 3,
+    "weightKg": 290,
+    "offroadGrip": 0.2,
+    "hover": null
+   }
+  },
+  "dirt_bike": {
+   "name": "Dirt Bike",
+   "src": "Dirt Bike.glb",
+   "forward": "-x",
+   "length": 2.15,
+   "wheels": {
+    "front": "Object086",
+    "rear": "Object089"
+   },
+   "steer": [
+    "Object085"
+   ],
+   "anchors": {
+    "seat": [0, 0.68, -0.1],
+    "grip": [0.2, 0.84, 0.21],
+    "peg": [0.13, 0.28, 0.0]
+   },
+   "ride": {
+    "class": "offroad",
+    "topSpeedKmh": 140,
+    "accel": 7.5,
+    "handling": 8,
+    "weightKg": 110,
+    "offroadGrip": 0.95,
+    "hover": null
+   }
+  },
+  "hog": {
+   "name": "Hog",
+   "src": "Hog.glb",
+   "forward": "-x",
+   "length": 2.4,
+   "wheels": {
+    "front": "HO_Front_Wheel",
+    "rear": "HO_Back_Wheel"
+   },
+   "steer": [
+    "HO_HandleBar"
+   ],
+   "anchors": {
+    "seat": [0, 0.51, -0.37],
+    "grip": [0.2, 0.8, 0.2],
+    "peg": [0.17, 0.2, -0.1]
+   },
+   "ride": {
+    "class": "cruiser",
+    "topSpeedKmh": 175,
+    "accel": 5.5,
+    "handling": 4,
+    "weightKg": 340,
+    "offroadGrip": 0.3,
+    "hover": null
+   }
+  },
+  "hover_bike": {
+   "name": "Hover Bike",
+   "src": "Hover Bike.glb",
+   "forward": "-z",
+   "length": 2.1,
+   "wheels": null,
+   "steer": [
+    "Object019"
+   ],
+   "anchors": {
+    "seat": [0, 0.58, -0.2],
+    "grip": [0.24, 0.67, 0.4],
+    "peg": [0.14, 0.3, -0.05]
+   },
+   "ride": {
+    "class": "hover",
+    "topSpeedKmh": 220,
+    "accel": 8.0,
+    "handling": 7,
+    "weightKg": 180,
+    "offroadGrip": 0.85,
+    "hover": {
+     "height": 0.45,
+     "bob": 0.03,
+     "bobHz": 0.7,
+     "maxRollDeg": 35,
+     "maxPitchDeg": 8
+    }
+   }
+  },
+  "lowrider": {
+   "name": "Lowrider",
+   "src": "Lowrider.glb",
+   "forward": "-x",
+   "length": 2.45,
+   "wheels": {
+    "front": "Object062",
+    "rear": "Object024"
+   },
+   "steer": [
+    "Object031"
+   ],
+   "anchors": {
+    "seat": [0, 0.46, -0.35],
+    "grip": [0.38, 0.97, 0.03],
+    "peg": [0.15, 0.2, -0.02]
+   },
+   "ride": {
+    "class": "chopper",
+    "topSpeedKmh": 150,
+    "accel": 4.5,
+    "handling": 4,
+    "weightKg": 280,
+    "offroadGrip": 0.15,
+    "hover": null
+   }
+  },
+  "ninja": {
+   "name": "Ninja",
+   "src": "Ninja.glb",
+   "forward": "-z",
+   "length": 2.08,
+   "wheels": {
+    "front": "(NI)_FrontWeheel",
+    "rear": "(NI)_BackWeheel"
+   },
+   "steer": [
+    "(NI)_HandelBar"
+   ],
+   "anchors": {
+    "seat": [0, 0.62, -0.26],
+    "grip": [0.18, 0.67, 0.3],
+    "peg": [0.15, 0.3, -0.12]
+   },
+   "ride": {
+    "class": "sport",
+    "topSpeedKmh": 285,
+    "accel": 10.5,
+    "handling": 9,
+    "weightKg": 195,
+    "offroadGrip": 0.1,
+    "hover": null
+   }
+  },
+  "scrambler": {
+   "name": "Scrambler",
+   "src": "Scrambler.glb",
+   "forward": "-x",
+   "length": 2.15,
+   "wheels": {
+    "front": "SC_Front_Wheel",
+    "rear": "SC_Back_Wheel"
+   },
+   "steer": [
+    "SC_HandleBar"
+   ],
+   "anchors": {
+    "seat": [0, 0.59, -0.29],
+    "grip": [0.2, 0.7, 0.28],
+    "peg": [0.14, 0.22, -0.1]
+   },
+   "ride": {
+    "class": "scrambler",
+    "topSpeedKmh": 175,
+    "accel": 6.5,
+    "handling": 7,
+    "weightKg": 170,
+    "offroadGrip": 0.75,
+    "hover": null
+   }
+  },
+  "steampunk": {
+   "name": "Steampunk",
+   "src": "Steampunk.glb",
+   "forward": "-x",
+   "length": 2.3,
+   "wheels": {
+    "front": "ST_Front_Wheel",
+    "rear": "ST_Back_Wheel"
+   },
+   "steer": [
+    "ST_HandleBar"
+   ],
+   "anchors": {
+    "seat": [0, 0.37, -0.26],
+    "grip": [0.2, 0.47, 0.18],
+    "peg": [0.14, 0.12, -0.08]
+   },
+   "ride": {
+    "class": "retro",
+    "topSpeedKmh": 155,
+    "accel": 5.0,
+    "handling": 5,
+    "weightKg": 260,
+    "offroadGrip": 0.45,
+    "hover": null
+   }
+  },
+  "tron": {
+   "name": "Tron",
+   "src": "Tron.glb",
+   "forward": "-x",
+   "length": 2.9,
+   "wheels": {
+    "front": "Tr_FrontWheel",
+    "rear": "Tr_BackWheel"
+   },
+   "steer": [
+    "Tr_HandleBar"
+   ],
+   "anchors": {
+    "seat": [0, 0.42, -0.15],
+    "grip": [0.2, 0.55, 0.35],
+    "peg": [0.18, 0.22, -0.35]
+   },
+   "ride": {
+    "class": "lightcycle",
+    "topSpeedKmh": 300,
+    "accel": 11.0,
+    "handling": 6,
+    "weightKg": 240,
+    "offroadGrip": 0.05,
+    "hover": null
+   }
+  },
+  "vespa": {
+   "name": "Vespa",
+   "src": "Vespa.glb",
+   "forward": "-z",
+   "length": 1.8,
+   "wheels": {
+    "front": "VE_Red_Wheel (1)",
+    "rear": "VE_Red_Wheel"
+   },
+   "steer": [
+    "VE_Red_Handlebar"
+   ],
+   "anchors": {
+    "seat": [0, 0.55, -0.1],
+    "grip": [0.24, 0.65, 0.14],
+    "peg": [0.12, 0.14, 0.02]
+   },
+   "ride": {
+    "class": "scooter",
+    "topSpeedKmh": 95,
+    "accel": 3.0,
+    "handling": 9,
+    "weightKg": 110,
+    "offroadGrip": 0.3,
+    "hover": null
+   }
+  }
+ }
+}

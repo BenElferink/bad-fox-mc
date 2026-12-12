@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Bad Fox guest bikes: contact sheet</title>
+<style>body{margin:0;background:#111;color:#ddd;font:14px system-ui}#s{display:block;max-width:100%}#log{padding:8px;white-space:pre}</style>
+<script type="importmap">{"imports":{"three":"/node_modules/three/build/three.module.js","three/addons/":"/node_modules/three/examples/jsm/"}}</script>
+</head>
+<body>
+<canvas id="s"></canvas>
+<div id="log">loading…</div>
+<script type="module">
+// Guest bikes contact sheet: every bike in a three-quarter view with a fox mounted at its anchors (posed by ride.js).
+// ?src=local loads build/bikes (and build/bikes/rig.json + src/bikes.json) instead of the manifest's Blob URLs;
+// ?lod=1 the lod files; ?ids=hog,tron picks bikes; ?fox=634 picks the rider; ?yaw=deg turns the view;
+// ?marks=1 shows the anchors (seat yellow, grips cyan, pegs magenta); ?view=measure draws orthographic side and top views on a 10 cm grid with the anchors, for placing them;
+// ?ref=<image url> puts a reference picture (e.g. a collection render) in the first tile; an id may carry its own view
+// angle (champ:traited@-120); ?fox=0 shows the bikes alone; ?save=name.png posts the sheet to build/proof.
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import { createComposer } from './compose.js';
+import { mountFox, anchorPoints } from './ride.js';
+import { bikeEntries } from './bikes.js';
+const q = new URLSearchParams(location.search);
+const log = m => (document.getElementById('log').textContent = m);
+const local = q.get('src') === 'local', lod = q.get('lod') === '1', measure = q.get('view') === 'measure';
+const [traits, manifest] = await Promise.all(['/data/traits/traits.json', '/data/traits/manifest.json'].map(u => fetch(u).then(r => r.json())));
+let bikes = manifest.bikes;
+if (local) { // the manifest's shape, from the local build
+  const [conf, rigs] = await Promise.all(['/src/bikes.json', '/build/bikes/rig.json'].map(u => fetch(u).then(r => r.json())));
+  bikes = bikeEntries(conf, rigs, (fid, kind) => `/build/bikes/${kind}/${fid}.glb`);
+}
+// one tile per bike, plus one per extra variant (id:variant, e.g. champ:traited)
+const ids = (q.get('ids') || Object.entries(bikes).flatMap(([id, b]) => [id, ...Object.keys(b.variants ?? {}).filter(v => v !== 'base').map(v => `${id}:${v}`)]).join(',')).split(',');
+const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
+const { compose } = createComposer({ traits, manifest });
+const foxId = +(q.get('fox') || 634);
+
+const T = +(q.get('tile') || (measure ? 560 : 420)), LABEL = measure ? 22 : 64;
+const REF = !measure && q.get('ref');
+const COLS = measure ? 2 : +(q.get('cols') || 4), tiles = measure ? ids.length * 2 : ids.length + (REF ? 1 : 0), rows = Math.ceil(tiles / COLS);
+const sheet = document.getElementById('s'); sheet.width = COLS * T; sheet.height = rows * (T + LABEL);
+const g = sheet.getContext('2d'); g.fillStyle = '#16161a'; g.fillRect(0, 0, sheet.width, sheet.height);
+const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
+renderer.setSize(T, T); renderer.setPixelRatio(1); renderer.outputColorSpace = THREE.SRGBColorSpace; renderer.toneMapping = THREE.NeutralToneMapping;
+const scene = new THREE.Scene(); scene.background = new THREE.Color('#3a3d46');
+scene.environment = new THREE.PMREMGenerator(renderer).fromScene(new RoomEnvironment(), 0.04).texture;
+scene.environmentIntensity = 1.2; scene.environmentRotation.y = Math.PI;
+const key = new THREE.DirectionalLight('#fff8f0', 1.8); key.position.set(3, 4, 4); scene.add(key);
+const floor = new THREE.Mesh(new THREE.CircleGeometry(3, 48), new THREE.MeshStandardMaterial({ color: '#2a2c33', roughness: 0.9 })); floor.rotation.x = -Math.PI / 2; floor.position.y = -0.001;
+
+const report = [];
+if (REF) { const img = new Image(); img.src = REF.split('/').map(encodeURIComponent).join('/'); await img.decode(); g.drawImage(img, 0, 0, T, T);
+  g.fillStyle = '#eee'; g.font = 'bold 16px system-ui'; g.fillText(REF.split('/').pop().replace(/\.png$/, ''), 10, T + 20);
+  g.font = '13px system-ui'; g.fillStyle = '#bbb'; g.fillText('collection render (reference)', 10, T + 38); }
+for (const [i0, tid] of ids.entries()) {
+  const i = i0 + (REF ? 1 : 0); const [id, yawOf] = tid.split('@');
+  const [bid, variant] = id.split(':'); const v = variant ? bikes[bid].variants[variant] : null;
+  const b = v ? { ...bikes[bid], ...v, name: `${bikes[bid].name} · ${variant}${v.traitsFrom ? ` (as ${v.traitsFrom})` : ''}` } : bikes[bid];
+  log(`${id} (${i + 1}/${ids.length})`);
+  const gl = await loader.loadAsync(lod ? b.lod : b.full); const bike = gl.scene;
+  bike.position.y = b.rig.groundOffset; scene.add(bike);
+  const marks = new THREE.Group(); bike.add(marks);
+  const pts = b.rig.anchors ? anchorPoints(b.rig.anchors) : {};
+  if (measure || q.get('marks') === '1') for (const [k, p] of Object.entries(pts)) { const m = new THREE.Mesh(new THREE.SphereGeometry(0.025), new THREE.MeshBasicMaterial({ color: k.startsWith('seat') ? '#ff3' : k.startsWith('grip') ? '#3ff' : '#f3f', depthTest: !measure })); m.position.fromArray(p); m.renderOrder = 9; marks.add(m); }
+  if (measure) {
+    let fox = null; if (b.rig.anchors && q.get('fox') !== '0') { fox = await compose(foxId); scene.add(fox); report.push(`${id}: ${mountFox(fox, b, THREE).summary}`); }
+    const L = b.rig.length, H = Math.max(b.rig.height + b.rig.groundOffset, 1.0), span = Math.max(L, H) * 1.15;
+    for (const [j, view] of ['side', 'top'].entries()) {
+      const cam = new THREE.OrthographicCamera(-span / 2, span / 2, span / 2, -span / 2, 0.01, 20);
+      if (view === 'side') { cam.position.set(5, H / 2, 0); cam.lookAt(0, H / 2, 0); } else { cam.position.set(0, 5, 0); cam.up.set(-1, 0, 0); cam.lookAt(0, 0, 0); }
+      const grid = new THREE.GridHelper(4, 40, '#aaa', '#666'); if (view === 'side') grid.rotation.z = Math.PI / 2; grid.material.depthTest = false; grid.renderOrder = 5; scene.add(grid);
+      if (view === 'top' && fox) scene.remove(fox);
+      renderer.render(scene, cam); scene.remove(grid);
+      const x = (j % 2) * T, y = i * (T + LABEL); g.drawImage(renderer.domElement, x, y, T, T);
+      // grid labels: metres from the origin (side: z across, y up; top: z across, x up)
+      const px = v => (v / span + 0.5) * T; g.fillStyle = '#ff8'; g.font = '11px system-ui';
+      for (let v = -2; v <= 2; v += 0.1) { const a = +v.toFixed(1); if (Math.abs(a) < span / 2) g.fillText(a, x + px(-a) + 2, y + T - 4); }
+      for (let v = -2; v <= 2; v += 0.1) { const a = +v.toFixed(1); const yy = view === 'side' ? T - px(a - H / 2) : T - px(a); if (yy > 10 && yy < T - 14) g.fillText(a, x + 3, y + yy - 2); }
+      g.fillStyle = '#ddd'; g.font = '14px system-ui'; g.fillText(`${id} ${view} (${view === 'side' ? 'front is left; z across, y up' : 'front is left; z across, rider\'s right up'})`, x + 8, y + T + 16);
+    }
+  } else {
+    let fox = null, res = null;
+    if (b.rig.anchors && q.get('fox') !== '0') { fox = await compose(foxId); scene.add(fox); res = mountFox(fox, b, THREE); }
+    scene.add(floor);
+    const yaw = (+(yawOf ?? q.get('yaw') ?? 55)) * Math.PI / 180, d = 3.1 + b.rig.length * 0.8, c = new THREE.Vector3(0, 0.8 + b.rig.groundOffset * 0.5, 0);
+    const cam = new THREE.PerspectiveCamera(32, 1, 0.05, 50); cam.position.set(Math.sin(yaw) * d, c.y + d * 0.25, Math.cos(yaw) * d); cam.lookAt(c);
+    renderer.render(scene, cam); scene.remove(floor); if (fox) scene.remove(fox);
+    const x = (i % COLS) * T, y = Math.floor(i / COLS) * (T + LABEL); g.drawImage(renderer.domElement, x, y, T, T);
+    const r = b.ride; g.fillStyle = '#eee'; g.font = 'bold 16px system-ui'; g.fillText(`${b.name}`, x + 10, y + T + 20);
+    g.font = '13px system-ui'; g.fillStyle = '#bbb';
+    g.fillText(`${r.class} · ${r.topSpeedKmh} km/h · ${r.accel} m/s² · handling ${r.handling}/10`, x + 10, y + T + 38);
+    g.fillText(`${r.weightKg} kg · off-road ${r.offroadGrip}${r.hover ? ` · hovers ${r.hover.height} m` : ''} · ${b.rig.length} m long`, x + 10, y + T + 55);
+    if (b.traits?.length) { g.fillStyle = '#e9b44c'; g.fillText(`traits: ${b.traits.map(t => `${t.category} ${t.value}`).join(' · ')}`, x + 10, y + 16); }
+    if (res) report.push(`${id}: ${res.summary}`); else report.push(`${id}: no anchors`);
+  }
+  scene.remove(bike);
+}
+if (!measure) { g.fillStyle = '#999'; g.font = '12px system-ui'; }
+const done = `done: ${ids.length} bikes\n${report.join('\n')}`;
+if (q.get('save')) { const blob = await new Promise(r => sheet.toBlob(r, 'image/png')); await fetch(`/save/${q.get('save')}`, { method: 'POST', body: blob }); }
+log(done); document.title = 'done';
+</script>
+</body>
+</html>

@@ -2,11 +2,13 @@
   "name": "@bad-fox-mc/traits",
   "private": true,
   "type": "module",
-  "description": "Builds the Bad Fox trait library from the raw FBX files and publishes it to Vercel Blob.",
+  "description": "Builds the Bad Fox trait library and the guest bikes from the raw files and publishes them to Vercel Blob.",
   "scripts": {
     "build": "node --env-file-if-exists=.env.local src/build.mjs",
+    "bikes": "node src/bikes.mjs",
     "upload": "node --env-file-if-exists=.env.local src/publish.mjs",
     "check": "node --env-file-if-exists=.env.local src/check.mjs",
+    "check:bikes": "node src/check_bikes.mjs",
     "preview": "node src/serve.mjs"
   },
   "dependencies": {
