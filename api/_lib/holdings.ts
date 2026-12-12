@@ -12,8 +12,10 @@ const RETRIES = [500, 1_500];
 const READS_PER_MINUTE = 20;
 
 export interface HoldingsDeps {
-  /** null when the deployment has no Demeter key or port URL */
+  /** null when the deployment has no usable Demeter key or port URL */
   reader: ChainReader | null;
+  /** why `reader` is null, for the log (env names only, never values) */
+  problem?: string;
   sleep?: (ms: number) => Promise<void>;
   now?: () => number;
   /** how long one stake key's answer is reused by this instance */
@@ -120,7 +122,7 @@ export function createHoldingsHandler(deps: HoldingsDeps) {
     const stake = parseStakeKey(new URL(req.url).searchParams.get('stake'));
     if (!stake) return json({ error: 'Pass a mainnet stake key: ?stake=stake1…' }, 400);
     if (!deps.reader) {
-      log('holdings: DEMETER_API_KEY or DEMETER_UTXORPC_URL is not set');
+      log(`holdings: chain reads are off (${deps.problem ?? 'DEMETER_API_KEY or DEMETER_UTXORPC_URL is not set'})`);
       return json({ error: 'Chain reads are not configured on this deployment.' }, 503);
     }
     const ip = req.headers.get('x-real-ip') ?? req.headers.get('x-forwarded-for')?.split(',')[0].trim() ?? 'unknown';

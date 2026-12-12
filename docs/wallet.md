@@ -38,9 +38,9 @@ serve us. The Blockfrost-compatible port is only a migration path and pages thro
 | Env (Vercel project `bad-fox-mc`, Preview) | |
 |---|---|
 | `DEMETER_API_KEY` | the UTxO RPC port's key, sent only as the `dmtr-api-key` gRPC header to the port. Never logged, never in a response, never in the browser bundle (only `VITE_*` variables reach the bundle). |
-| `DEMETER_UTXORPC_URL` | the port's endpoint, `https://…` as Demeter's console shows it. The key is never sent to a non-https URL. |
+| `DEMETER_UTXORPC_URL` | the port's endpoint as Demeter's console shows it: `https://host[:port]`, or a bare `host[:port]`, which means https. Any other scheme is refused, so the key is never sent without TLS. |
 
-- Either missing: `503` "Chain reads are not configured". The lab then shows the foxes in the connected wallet's own
+- Either missing or unusable: `503` "Chain reads are not configured", and the log names which variable (never its value). The lab then shows the foxes in the connected wallet's own
   balance.
 - A stake key that holds nothing: `200` with no foxes.
 - gRPC `RESOURCE_EXHAUSTED` (rate limit), `UNAVAILABLE` and `DEADLINE_EXCEEDED` are retried after 0.5 and 1.5 s (each

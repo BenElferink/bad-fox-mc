@@ -61,6 +61,33 @@ export function createChainReader(search: SearchUtxos, timeoutMs = CALL_TIMEOUT_
   };
 }
 
+/**
+ * The port URL to send the key to, or null. Demeter's console may show the endpoint as a bare `host[:port]`; that
+ * means https. Any other scheme, credentials in the URL, or anything unparsable is refused, so the key only ever
+ * travels over TLS.
+ */
+export function portUrl(raw: string | undefined): string | null {
+  const v = raw?.trim();
+  if (!v) return null;
+  const withScheme = /^[a-z][a-z0-9+.-]*:\/\//i.test(v) ? v : `https://${v}`;
+  let u: URL;
+  try {
+    u = new URL(withScheme);
+  } catch {
+    return null;
+  }
+  if (u.protocol !== 'https:' || u.username || u.password || !u.hostname) return null;
+  return u.origin;
+}
+
+/** Why a deployment can't read the chain (names only, never values), or null when it can. */
+export function configProblem(key: string | undefined, rawUrl: string | undefined): string | null {
+  if (!key?.trim()) return 'DEMETER_API_KEY is not set';
+  if (!rawUrl?.trim()) return 'DEMETER_UTXORPC_URL is not set';
+  if (!portUrl(rawUrl)) return 'DEMETER_UTXORPC_URL is not an https URL or host';
+  return null;
+}
+
 /** The real thing: Demeter's UTxO RPC port, authenticated with the `dmtr-api-key` header. */
 export function demeterSearch(url: string, apiKey: string): SearchUtxos {
   const client = new CardanoQueryClient({ uri: url, headers: { 'dmtr-api-key': apiKey } });

@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { FOX_POLICY, HANDLE_POLICY } from '../../src/chain/assets.js';
 import { bech32Encode } from '../../src/chain/bech32.js';
 import { createHoldingsHandler } from './holdings.js';
-import { CALL_TIMEOUT_MS, createChainReader, demeterSearch, type SearchUtxos } from './utxorpc.js';
+import { CALL_TIMEOUT_MS, configProblem, createChainReader, demeterSearch, portUrl, type SearchUtxos } from './utxorpc.js';
 
 // CIP-19 test vectors (public): a stake key and a payment key hash
 const STAKE = 'stake1uyehkck0lajq8gr28t9uxnuvgcqrc6070x3k9r8048z8y5gh6ffgw';
@@ -200,5 +200,24 @@ describe('demeterSearch (over the wire)', () => {
     } finally {
       server.close();
     }
+  });
+});
+
+describe('Demeter config', () => {
+  it('takes an https URL or a bare host as the port, and refuses anything else', () => {
+    expect(portUrl('https://port.example.run')).toBe('https://port.example.run');
+    expect(portUrl(' port.example.run:443 \n')).toBe('https://port.example.run');
+    expect(portUrl('port.example.run:9443')).toBe('https://port.example.run:9443');
+    expect(portUrl('https://port.example.run/')).toBe('https://port.example.run');
+    for (const bad of [undefined, '', '  ', 'http://port.example.run', 'grpc://port.example.run', 'https://user:pw@port.example.run', 'https://']) {
+      expect(portUrl(bad), String(bad)).toBeNull();
+    }
+  });
+
+  it('names the missing or unusable variable, never its value', () => {
+    expect(configProblem(undefined, 'port.example.run')).toBe('DEMETER_API_KEY is not set');
+    expect(configProblem('k', ' ')).toBe('DEMETER_UTXORPC_URL is not set');
+    expect(configProblem('secret-k', 'http://port.example.run')).toBe('DEMETER_UTXORPC_URL is not an https URL or host');
+    expect(configProblem('k', 'port.example.run')).toBeNull();
   });
 });
