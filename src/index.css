@@ -156,6 +156,10 @@ body {
 .sound-btn.loading { cursor: progress; opacity: 0.8; }
 .sound-btn.loading .state { animation: blink 0.9s steps(2) infinite; }
 /* the hint is the footer line's sibling: same type (the shared rule below); Click on a mouse, Tap on touch */
+/* it keeps its line box once the music starts, so nothing on the page moves: it only fades out */
+.sound-hint { transition: opacity 0.4s ease, visibility 0s; }
+.sound-hint.gone { opacity: 0; visibility: hidden; transition: opacity 0.4s ease, visibility 0s 0.4s; }
+@media (prefers-reduced-motion: reduce) { .sound-hint, .sound-hint.gone { transition: none; } }
 .sound-hint .tap { display: none; }
 @media (hover: hover) and (pointer: fine) { .sound-hint .tap { display: inline; } .sound-hint .touch { display: none; } }
 .sound-err { font-size: 12px; color: rgba(242, 235, 221, 0.7); }
