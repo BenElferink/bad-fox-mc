@@ -1,6 +1,6 @@
 @font-face {
   font-family: Anton;
-  src: url(/fonts/anton-subset.woff2) format('woff2');
+  src: url(./assets/fonts/anton-subset.woff2) format('woff2');
   font-display: swap;
 }
 

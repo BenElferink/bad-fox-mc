@@ -18,4 +18,4 @@ See [AGENTS.md](AGENTS.md) for the repo rules.
 ## Credits
 
 The ribbon and headline type is [Anton](https://github.com/googlefonts/AntonFont) by The Anton Project Authors,
-used under the SIL Open Font License 1.1 (`public/fonts/OFL.txt`).
+used under the SIL Open Font License 1.1 (`public/fonts/OFL.txt`); the subset lives in `src/assets/fonts/`.

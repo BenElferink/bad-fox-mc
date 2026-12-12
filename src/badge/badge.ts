@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { Font } from 'three/addons/loaders/FontLoader.js';
 import { TextGeometry } from 'three/addons/geometries/TextGeometry.js';
 import antonRibbon from '../assets/anton-ribbon.typeface.json';
-import { markMesh, PALETTE } from './mark';
+import { markMesh, markShapes, PALETTE } from './mark';
 
 export interface Feather { mesh: THREE.Mesh; rz: number; }
 export interface Wing { hinge: THREE.Group; feathers: Feather[]; }
@@ -18,11 +18,40 @@ export interface BadgeParts {
   sparkPoints: { ribbonL: THREE.Vector3; ribbonR: THREE.Vector3; chin: THREE.Vector3 };
 }
 
+/** Fine brushing streaks, used as the colour and roughness of the badge's steel back. */
+function brushedTexture() {
+  const c = document.createElement('canvas');
+  c.width = c.height = 512;
+  const x = c.getContext('2d')!;
+  x.fillStyle = '#808080';
+  x.fillRect(0, 0, 512, 512);
+  let seed = 7;
+  const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+  for (let i = 0; i < 2600; i++) {
+    const v = 128 + (rnd() - 0.5) * 120;
+    x.fillStyle = `rgba(${v},${v},${v},${0.25 + rnd() * 0.35})`;
+    x.fillRect(rnd() * 512 - 128, rnd() * 512, 64 + rnd() * 448, rnd() < 0.8 ? 1 : 2);
+  }
+  const t = new THREE.CanvasTexture(c);
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.repeat.set(1.5, 1.5);
+  t.anisotropy = 4;
+  return t;
+}
+
 export function materials() {
+  const brushed = brushedTexture();
   return {
     chrome: new THREE.MeshStandardMaterial({ color: 0xf2f2f6, metalness: 1, roughness: 0.07 }),
     chromeDark: new THREE.MeshStandardMaterial({ color: 0xa4a4ad, metalness: 1, roughness: 0.18 }),
     enamelBlack: new THREE.MeshPhysicalMaterial({ color: 0x0b0a0d, roughness: 0.35, clearcoat: 1, clearcoatRoughness: 0.12, envMapIntensity: 0.18 }),
+    // the back of the badge: darker brushed steel, so it reads as a finished plate and not as a mirror of the studio
+    steelBack: new THREE.MeshPhysicalMaterial({
+      color: 0x8e8e98, metalness: 1, roughness: 0.42, roughnessMap: brushed, map: brushed,
+      anisotropy: 0.7, envMapIntensity: 0.75,
+    }),
+    // the stamps on the back: darker blued steel, like a pressed maker's mark
+    stamp: new THREE.MeshStandardMaterial({ color: 0x5a5c66, metalness: 1, roughness: 0.3, envMapIntensity: 0.9 }),
   };
 }
 
@@ -48,19 +77,38 @@ function featherGeometry(len: number, w: number) {
     tris.push(f(P, back), f(Q, back), f(Q, qz), f(P, back), f(Q, qz), f(P, pz));
   }
   const g = new THREE.BufferGeometry();
-  g.setAttribute('position', new THREE.Float32BufferAttribute(tris.flat(), 3));
+  const pos = tris.flat();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  // uv along the feather, so the back's brushing runs down its length
+  const uv: number[] = [];
+  for (let i = 0; i < pos.length; i += 3) uv.push(pos[i] / 2.5, pos[i + 1] / 2.5);
+  g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
   g.computeVertexNormals();
+  // material 0 = the chrome face and sides, 1 = the flat back
+  g.addGroup(0, 6, 0);
+  g.addGroup(6, 6, 1);
+  g.addGroup(12, 24, 0);
   return g;
 }
 
 export function buildBadge(): BadgeParts {
-  const { chrome, chromeDark, enamelBlack } = materials();
+  const { chrome, chromeDark, enamelBlack, steelBack, stamp: stampMetal } = materials();
+  const font = new Font(antonRibbon as unknown as ConstructorParameters<typeof Font>[0]);
   const root = new THREE.Group();
 
   const head = new THREE.Group();
-  const mark = markMesh({ depth: 0.12, metal: chrome });
+  const mark = markMesh({ depth: 0.12, metal: chrome, back: steelBack });
   mark.scale.setScalar(2.2);
   head.add(mark);
+  // stamped on the back plate: a small polished fox mark, the way a maker's mark sits on the back of a badge
+  const stamp = new THREE.Mesh(
+    new THREE.ExtrudeGeometry(markShapes().head, { depth: 0.02, bevelEnabled: true, bevelThickness: 0.01, bevelSize: 0.01, bevelSegments: 2, curveSegments: 4 }),
+    stampMetal,
+  );
+  stamp.rotation.y = Math.PI; // faces the back, and reads the right way round from behind
+  stamp.scale.setScalar(0.34);
+  stamp.position.set(0, 0.1, -0.04);
+  mark.add(stamp);
   root.add(head);
 
   // wings: each side is mirrored; the hinge sits where the feathers meet the head so they can fold back
@@ -76,7 +124,7 @@ export function buildBadge(): BadgeParts {
     const feathers: Feather[] = [];
     for (let i = 0; i < 6; i++) {
       const len = 2.5 - i * 0.3;
-      const m = new THREE.Mesh(featherGeometry(len, 0.3 - i * 0.015), i % 2 ? chromeDark : chrome);
+      const m = new THREE.Mesh(featherGeometry(len, 0.3 - i * 0.015), [i % 2 ? chromeDark : chrome, steelBack]);
       const rz = 0.42 - i * 0.15;
       m.position.set(0, 0.55 - i * 0.24, -i * 0.012);
       m.rotation.z = rz;
@@ -93,8 +141,17 @@ export function buildBadge(): BadgeParts {
   const plate = new THREE.Mesh(new THREE.ExtrudeGeometry(s, { depth: 0.08, bevelEnabled: true, bevelSize: 0.03, bevelThickness: 0.03, bevelSegments: 3 }), enamelBlack);
   plate.position.z = 0.04;
   ribbon.add(plate);
-  ribbon.add(new THREE.Mesh(new THREE.ExtrudeGeometry(s, { depth: 0.05, bevelEnabled: true, bevelSize: 0.07, bevelThickness: 0.02, bevelSegments: 4 }), chrome));
-  const font = new Font(antonRibbon as unknown as ConstructorParameters<typeof Font>[0]);
+  // the rim's back cap is steel like the rest of the back (ExtrudeGeometry groups: 0 = caps, 1 = sides)
+  ribbon.add(new THREE.Mesh(new THREE.ExtrudeGeometry(s, { depth: 0.05, bevelEnabled: true, bevelSize: 0.07, bevelThickness: 0.02, bevelSegments: 4 }), [steelBack, chrome]));
+  // the club name inlaid in black enamel on the back of the ribbon, reading the right way round from behind
+  const backText = new TextGeometry('BAD FOX MC', { font, size: 0.26, depth: 0.01, curveSegments: 6, bevelEnabled: true, bevelThickness: 0.005, bevelSize: 0.004, bevelSegments: 2 });
+  backText.computeBoundingBox();
+  const bb = backText.boundingBox!;
+  backText.translate(-(bb.min.x + bb.max.x) / 2, -(bb.min.y + bb.max.y) / 2, 0);
+  backText.rotateY(Math.PI);
+  const backLabel = new THREE.Mesh(backText, enamelBlack);
+  backLabel.position.z = -0.02;
+  ribbon.add(backLabel);
   const tg = new TextGeometry('BAD FOX MC', { font, size: 0.36, depth: 0.05, curveSegments: 8, bevelEnabled: true, bevelThickness: 0.012, bevelSize: 0.0072, bevelSegments: 3 });
   tg.computeBoundingBox();
   const b = tg.boundingBox!;
