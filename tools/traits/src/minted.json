@@ -1,0 +1,88 @@
+{
+ "_": "Minted fox files on IPFS (public, from the on-chain metadata). Used only at build time: for the parts the raw files lack, and for the contact sheet.",
+ "parts": {
+  "F_Clothes_Iron_Suit": {
+   "fox": 189,
+   "node": "F_Iron_Suit",
+   "use": "mesh"
+  },
+  "F_Clothes_Camper": {
+   "fox": 323,
+   "node": "F_Camper",
+   "use": "base"
+  },
+  "F_Headwear_Aqua_Crown": {
+   "fox": 811,
+   "node": "F_Aqua_Crown",
+   "use": "base"
+  }
+ },
+ "contactSheet": [
+  189,
+  77,
+  2177,
+  323,
+  1,
+  7,
+  5,
+  8,
+  46,
+  40,
+  160,
+  69
+ ],
+ "foxes": {
+  "1": {
+   "glb": "QmNyfDBUNMJxfq1ojVwCF6sJJtLGJ1DwhR1pReLYfA8D4Q",
+   "img": "QmTrgC6JQE429MhBv1NVMuBwx58T7WNpRMxDF2rsUt4z4Q"
+  },
+  "5": {
+   "glb": "QmRenH5hfh8SzfQiU1BD42tyBmKyxPfwFcc6eeA9tci1Gb",
+   "img": "QmcSUhBTxBGcoTav16esBSzGZNSq94BDi1wRzfeH2ZUcQQ"
+  },
+  "7": {
+   "glb": "QmcoaW5aCBCupJ44XPpYDCV8DRxPkNUoH9wuDiJk9maufv",
+   "img": "Qme76X9x4NqxCTw4XYYjAVsWuAkLjEF6HhzJwxrN32dVD1"
+  },
+  "8": {
+   "glb": "QmPeMdZQM1CidxG17av5wxb5r6XSacrFcWuaathita5hg1",
+   "img": "QmSFVyBYtVvDQU3bqEUZeWSa8kcTJGNvmALoVXZhxiPHKG"
+  },
+  "40": {
+   "glb": "QmU2EuNjEQMBSQKKtokyfbqQfJqSmfwyLy5wbPN26Ffa5a",
+   "img": "QmWARZ88PRL7jkTk8UPD1bNjty7Nyv5pT3ptLQHuKmb9zy"
+  },
+  "46": {
+   "glb": "QmPuDKZqgWxDpgNdumTRY2iDAAbxbxrrts9eKn49GZbzDw",
+   "img": "QmS4aXm3sGLDCy6KRASgH2y5kLYfE3Mj5d9EVvKBwemuwp"
+  },
+  "69": {
+   "glb": "QmNxVnfQFkbff94BG1c5hDNSWQDFukQpxyLPYavgjoYY8J",
+   "img": "QmRLkxTW4pfCEA6mYks9qfaZqBMcA7yhU6Qu2Bh9roDdmV"
+  },
+  "77": {
+   "glb": "QmXryJWp73rbcbrT2gMguemK7yAhpjojdajk3gJVwEoDiz",
+   "img": "Qmd8XqwXGeE2byQ21ozFmFNsXwFAeUE43x8yd7Ntpz7e47"
+  },
+  "160": {
+   "glb": "QmYtjREHp4futXuKJB6S9wdxFiJ4v9ijXunqaHnsfbTP3y",
+   "img": "QmW1i1PMQhhERZ4MkfoCdj5S71RhxcWCuEHNz8boycWzwf"
+  },
+  "189": {
+   "glb": "QmR7U1iK3XAwWVCXGyhqcZMgQ5EtUaYcLwLbVGKfFxHAN1",
+   "img": "QmNoQbm4ra8eSN5N9LpQGdDQAbiPXaKeb6HYrw5nzkBM3f"
+  },
+  "323": {
+   "glb": "QmRRcu7THRT4aqBVBxx4QXswYLMwXUJZyn7xmN19pSxPc5",
+   "img": "QmTjxfMFvgUhi6izmdBq6jFPsJwYZmDpWB9YLYKQejb6zq"
+  },
+  "811": {
+   "glb": "QmXgBqPrBzaCKAvTyXE3XTPQik5htsXBvmT7gggBYqFoSV",
+   "img": "QmcNwfn1gfp5FEMufg5BG9ph8mX5nXXcSfLTUTMGd37pMh"
+  },
+  "2177": {
+   "glb": "QmVz8PsPVH9FKzd6vifVJ3U1zCYKpjoZPbt7uwfnWyQKVV",
+   "img": "QmfCrsWLXHC1nwi6mLPSztpSj2xchhqSDH3CSgZCxmUFWD"
+  }
+ }
+}

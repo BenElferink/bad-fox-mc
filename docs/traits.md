@@ -1,0 +1,66 @@
+# Trait library
+
+Every fox in the game is composed live from its on-chain traits with our own trait library. The library is built
+from the raw trait files (never from IPFS, nftcdn or the minted GLBs at runtime) and served from Vercel Blob.
+
+- `data/traits/traits.json`: the on-chain traits of all 6,000 foxes, compact. `foxes[n - 1]` is fox #n: one value
+  index per category in `cats` (`-1` = none), values in `values[cat]`.
+- `data/traits/manifest.json`: the library. `parts[slug]` gives the `full` and `lod` URLs and their sizes,
+  `bikes[id]` the guest bikes, `skinColor[slug]` an average colour per skin (for crowds and placeholders),
+  `notes` the known workarounds below.
+- `tools/traits/`: the pipeline that builds the parts, uploads them and checks them (own `package.json`).
+- `tools/traits/preview/compose.js`: a reference composer for three.js.
+
+## Slugs and composing a fox
+
+A part's slug is `<gender>_<category>_<value>`: gender `F` or `M` (from the Gender trait), category one of
+`Skin, Clothes, Headwear, Eyewear, Ear, Back`, value the trait value without its `(F)`/`(M)`/`(U)` prefix, every run of
+non-alphanumerics replaced by `_` (`(U) Hockey Stick` on a female fox is `F_Back_Hockey_Stick`).
+
+Each part GLB holds the full raw rig of its gender plus that trait's skinned meshes, in the raw rest pose (an A-pose).
+To compose a fox: clone the skin part's scene, then for every other part rebind each skinned mesh to the skin's bones
+by bone name (strip the `Female Fox _` / `MaleFox` prefix; three.js turns spaces into `_`) with the part's own inverse
+bind matrices. `compose.js` does this and normalises the fox to 1.75 m, feet on the ground.
+
+`lod` files are for crowds of NPC foxes: about a quarter of the triangles and textures at a quarter size.
+
+## Rebuilding
+
+Needs Node 22+, Python 3.12+ and Blender 5.3 (`BLENDER` overrides the default macOS path). The raw folder
+(`Female.fbx`, `Male.fbx`, `Textures/`) is not in git; point `BFMC_TRAITS_DIR` at it.
+
+```bash
+cd tools/traits && npm ci
+BFMC_TRAITS_DIR=/path/to/Traits npm run build    # ~30 min, Blender runs one gender at a time
+npm run upload                                    # needs BLOB_READ_WRITE_TOKEN in tools/traits/.env.local
+npm run check                                     # every fox resolves; a sample composes from the Blob URLs
+```
+
+`npm run build -- --from <step>` resumes at a step. Steps, all writing to `tools/traits/build/` (gitignored):
+
+1. `dump` (Blender): list the meshes and bones of each raw FBX.
+2. `minted`: fetch from IPFS the few minted foxes listed in `src/minted.json` (build time only, cached in `.cache/`).
+3. `spec`: map every trait value worn by the 6,000 foxes to raw meshes and raw texture maps; fails if any is missing.
+4. `tex`: glTF-ready textures (base × AO with opacity in alpha, packed metal/rough, normal, emissive; 1024 px, eyes 256).
+5. `parts` (Blender): one GLB per trait value, WebP textures.
+6. `refit`: the female Iron Suit (below).
+7. `squeeze`: `full` (pruned, deduplicated, quantized) and `lod` (welded, simplified, textures ÷ 4).
+
+`upload` names each file by its content hash (`traits/<slug>.<hash>.glb`, `traits/lod/…`, `bikes/…`), uploads only what
+the store lacks (cached for a year, immutable) and rewrites the manifest. `upload -- --dry` writes the manifest without
+uploading. Guest bikes come from `BFMC_BIKES_DIR` (`moto<id>.glb`); without it the manifest keeps the current bikes.
+`traits.json` is regenerated from a snapshot of the on-chain metadata with `node src/chain_traits.mjs <fox_meta.json>`.
+
+`npm run preview` serves `preview/contact.html`: composed foxes next to their minted images
+(`?src=local` uses `build/out`, `?lod=1` the lod files, `?ids=1,2,3` other foxes, `?save=sheet.png` writes the sheet to `build/proof/`).
+
+## Known gaps in the raw files and their workarounds
+
+- **Female Iron Suit**: `Female.fbx` has no Iron Suit mesh (its textures exist). The build takes the mesh from minted
+  fox #0189 and refits it to the raw rig: the minted export uses the same skeleton in another bind pose, with every bone
+  frame turned 90° about the bone axis. `refit.mjs` poses the minted joints onto the raw rest pose, skins the vertices
+  there and binds them to the raw rig with the raw textures. It picks the frame correction by measuring how closely the
+  suit hugs the fox's raw body and fails the build above 3 cm.
+- **Female hockey stick**: only `Male.fbx` has it. The build moves the male mesh onto the same bone of the female rig.
+- **Camper (F) and Aqua Crown (F)**: the raw folder has no base colour map; the build takes it from minted foxes #0323 and #0811.
+- **Cyborg skin (M)**: the raw skin has only a left eye; foxes show it as minted.

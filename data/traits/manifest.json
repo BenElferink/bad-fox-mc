@@ -1,0 +1,1493 @@
+{
+ "version": 1,
+ "base": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/",
+ "parts": {
+  "F_Back_Angel_Wings": {
+   "full": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/traits/F_Back_Angel_Wings.c591d9ef9d3b.glb",
+   "lod": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/traits/lod/F_Back_Angel_Wings.82a44efcb4cb.glb",
+   "bytes": 482008,
+   "lodBytes": 73320
+  },
+  "F_Back_Baseball_Bat": {
+   "full": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/traits/F_Back_Baseball_Bat.fa775c0083f8.glb",
+   "lod": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/traits/lod/F_Back_Baseball_Bat.de56bd7c614a.glb",
+   "bytes": 155580,
+   "lodBytes": 68320
+  },
+  "F_Back_Blue_Flag": {
+   "full": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/traits/F_Back_Blue_Flag.3ccac09c8898.glb",
+   "lod": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/traits/lod/F_Back_Blue_Flag.28576ab8a392.glb",
+   "bytes": 219708,
+   "lodBytes": 60356
+  },
+  "F_Back_Devil_Wings": {
+   "full": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/traits/F_Back_Devil_Wings.86ef3b91b9b8.glb",
+   "lod": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/traits/lod/F_Back_Devil_Wings.6923c970be65.glb",
+   "bytes": 354276,
+   "lodBytes": 71980
+  },
+  "F_Back_Hockey_Stick": {
+   "full": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/traits/F_Back_Hockey_Stick.f7f02aad576c.glb",
+   "lod": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/traits/lod/F_Back_Hockey_Stick.171fdbbd9baf.glb",
+   "bytes": 409760,
+   "lodBytes": 59988
+  },
+  "F_Back_Lightsabers": {
+   "full": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/traits/F_Back_Lightsabers.78afab8da7d5.glb",
+   "lod": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/traits/lod/F_Back_Lightsabers.12137c612689.glb",
+   "bytes": 283328,
+   "lodBytes": 152372
+  },
+  "F_Back_Machete": {
+   "full": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/traits/F_Back_Machete.5825b4d2dcb7.glb",
+   "lod": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/traits/lod/F_Back_Machete.7882736ffde9.glb",
+   "bytes": 343484,
+   "lodBytes": 80248
+  },
+  "F_Back_Nail_Bat": {
+   "full": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/traits/F_Back_Nail_Bat.4ded08ec123c.glb",
+   "lod": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/traits/lod/F_Back_Nail_Bat.2375af49748c.glb",
+   "bytes": 429352,
+   "lodBytes": 64744
+  },
+  "F_Back_Rifle": {
+   "full": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/traits/F_Back_Rifle.e1b024d4d663.glb",
+   "lod": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/traits/lod/F_Back_Rifle.2a4a86eebd44.glb",
+   "bytes": 371596,
+   "lodBytes": 100416
+  },
+  "F_Back_Samurai_Swords": {
+   "full": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/traits/F_Back_Samurai_Swords.3220c742ec37.glb",
+   "lod": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/traits/lod/F_Back_Samurai_Swords.2ca270b02a11.glb",
+   "bytes": 437228,
+   "lodBytes": 108152
+  },
+  "F_Back_Scythe": {
+   "full": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/traits/F_Back_Scythe.1c7e05298092.glb",
+   "lod": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/traits/lod/F_Back_Scythe.3565a0af29fa.glb",
+   "bytes": 198040,
+   "lodBytes": 38440
+  },
+  "F_Back_Trident": {
+   "full": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/traits/F_Back_Trident.3e6bff64a7c6.glb",
+   "lod": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/traits/lod/F_Back_Trident.368a56d1cdb7.glb",
+   "bytes": 150332,
+   "lodBytes": 46008
+  },
+  "F_Back_White_Flag": {
+   "full": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/traits/F_Back_White_Flag.7b9840e66d23.glb",
+   "lod": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/traits/lod/F_Back_White_Flag.42021f132108.glb",
+   "bytes": 318008,
+   "lodBytes": 56860
+  },
+  "F_Clothes_Biker": {
+   "full": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/traits/F_Clothes_Biker.10a39d39cda9.glb",
+   "lod": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/traits/lod/F_Clothes_Biker.d3106bf870f6.glb",
+   "bytes": 533248,
+   "lodBytes": 122456
+  },
+  "F_Clothes_Black_Dress": {
+   "full": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/traits/F_Clothes_Black_Dress.fbca2b0b0ce1.glb",
+   "lod": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/traits/lod/F_Clothes_Black_Dress.a5611de66891.glb",
+   "bytes": 330548,
+   "lodBytes": 61584
+  },
+  "F_Clothes_Camper": {
+   "full": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/traits/F_Clothes_Camper.3629e501d964.glb",
+   "lod": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/traits/lod/F_Clothes_Camper.a815c600fadb.glb",
+   "bytes": 239960,
+   "lodBytes": 71120
+  },
+  "F_Clothes_Cape": {
+   "full": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/traits/F_Clothes_Cape.ed20ae943ac8.glb",
+   "lod": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/traits/lod/F_Clothes_Cape.ca054b39f9b2.glb",
+   "bytes": 193972,
+   "lodBytes": 50592
+  },
+  "F_Clothes_Fur_Coat": {
+   "full": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/traits/F_Clothes_Fur_Coat.30756803d0ef.glb",
+   "lod": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/traits/lod/F_Clothes_Fur_Coat.8512ec1d69a0.glb",
+   "bytes": 269696,
+   "lodBytes": 67520
+  },
+  "F_Clothes_Gold_Toga": {
+   "full": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/traits/F_Clothes_Gold_Toga.2646a8bd70d2.glb",
+   "lod": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/traits/lod/F_Clothes_Gold_Toga.9176c10132a7.glb",
+   "bytes": 130020,
+   "lodBytes": 48012
+  },
+  "F_Clothes_Green_Bandana": {
+   "full": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/traits/F_Clothes_Green_Bandana.038332ac6063.glb",
+   "lod": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/traits/lod/F_Clothes_Green_Bandana.3287a4cc2750.glb",
+   "bytes": 306320,
+   "lodBytes": 67928
+  },
+  "F_Clothes_Hoodie": {
+   "full": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/traits/F_Clothes_Hoodie.1b08e072b389.glb",
+   "lod": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/traits/lod/F_Clothes_Hoodie.b1c1abdb5696.glb",
+   "bytes": 208576,
+   "lodBytes": 63860
+  },
+  "F_Clothes_Hooters": {
+   "full": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/traits/F_Clothes_Hooters.d0fd439247e1.glb",
+   "lod": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/traits/lod/F_Clothes_Hooters.d9c5a2945cea.glb",
+   "bytes": 397280,
+   "lodBytes": 55136
+  },
+  "F_Clothes_Iron_Suit": {
+   "full": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/traits/F_Clothes_Iron_Suit.acb04aec30e5.glb",
+   "lod": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/traits/lod/F_Clothes_Iron_Suit.675eae4a1bce.glb",
+   "bytes": 444512,
+   "lodBytes": 103212
+  },
+  "F_Clothes_Japanese_Robe": {
+   "full": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/traits/F_Clothes_Japanese_Robe.bd11606e1022.glb",
+   "lod": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/traits/lod/F_Clothes_Japanese_Robe.bf5d4ded3bda.glb",
+   "bytes": 167852,
+   "lodBytes": 57232
+  },
+  "F_Clothes_Jeans_Jacket": {
+   "full": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/traits/F_Clothes_Jeans_Jacket.3a4eed7f1351.glb",
+   "lod": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/traits/lod/F_Clothes_Jeans_Jacket.1a7deb12204d.glb",
+   "bytes": 821464,
+   "lodBytes": 88572
+  },
+  "F_Clothes_Khaleesi": {
+   "full": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/traits/F_Clothes_Khaleesi.347a711dac7f.glb",
+   "lod": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/traits/lod/F_Clothes_Khaleesi.05fdaff072a2.glb",
+   "bytes": 456152,
+   "lodBytes": 68440
+  },
+  "F_Clothes_Lace_Bra": {
+   "full": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/traits/F_Clothes_Lace_Bra.47f6253dadd6.glb",
+   "lod": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/traits/lod/F_Clothes_Lace_Bra.f2d4fefbd55e.glb",
+   "bytes": 703600,
+   "lodBytes": 128216
+  },
+  "F_Clothes_Leather_Jacket": {
+   "full": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/traits/F_Clothes_Leather_Jacket.4480b0c29a90.glb",
+   "lod": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/traits/lod/F_Clothes_Leather_Jacket.030f1cadd2ef.glb",
+   "bytes": 327064,
+   "lodBytes": 66056
+  },
+  "F_Clothes_Mustard_Stripes": {
+   "full": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/traits/F_Clothes_Mustard_Stripes.4fbedd7ee780.glb",
+   "lod": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/traits/lod/F_Clothes_Mustard_Stripes.2ab2740034c3.glb",
+   "bytes": 371660,
+   "lodBytes": 65172
+  },
+  "F_Clothes_Netted_Bra": {
+   "full": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/traits/F_Clothes_Netted_Bra.50af095e7db8.glb",
+   "lod": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/traits/lod/F_Clothes_Netted_Bra.fd5ee9e7babb.glb",
+   "bytes": 671952,
+   "lodBytes": 123704
+  },
+  "F_Clothes_None": {
+   "full": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/traits/F_Clothes_None.85ea1f288b47.glb",
+   "lod": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/traits/lod/F_Clothes_None.27c916221112.glb",
+   "bytes": 394856,
+   "lodBytes": 60664
+  },
+  "F_Clothes_Red_Dress": {
+   "full": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/traits/F_Clothes_Red_Dress.864ba0314920.glb",
+   "lod": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/traits/lod/F_Clothes_Red_Dress.c57c4e58e5ff.glb",
+   "bytes": 321600,
+   "lodBytes": 62824
+  },
+  "F_Clothes_Scarf": {
+   "full": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/traits/F_Clothes_Scarf.f0b7a5c397ea.glb",
+   "lod": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/traits/lod/F_Clothes_Scarf.242d3bb54b47.glb",
+   "bytes": 476828,
+   "lodBytes": 74072
+  },
+  "F_Clothes_Shoulder_Strap": {
+   "full": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/traits/F_Clothes_Shoulder_Strap.127f0328cc63.glb",
+   "lod": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/traits/lod/F_Clothes_Shoulder_Strap.072631008925.glb",
+   "bytes": 404376,
+   "lodBytes": 67416
+  },
+  "F_Clothes_Space_Suit": {
+   "full": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/traits/F_Clothes_Space_Suit.a4311a89e306.glb",
+   "lod": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/traits/lod/F_Clothes_Space_Suit.e711e3274d38.glb",
+   "bytes": 610276,
+   "lodBytes": 125516
+  },
+  "F_Clothes_Sport_Jacket": {
+   "full": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/traits/F_Clothes_Sport_Jacket.60df843a3b7a.glb",
+   "lod": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/traits/lod/F_Clothes_Sport_Jacket.050fd5c42cb3.glb",
+   "bytes": 391244,
+   "lodBytes": 70048
+  },
+  "F_Clothes_Sport_Vest": {
+   "full": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/traits/F_Clothes_Sport_Vest.ce844a408d3a.glb",
+   "lod": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/traits/lod/F_Clothes_Sport_Vest.09e221a0cc74.glb",
+   "bytes": 279864,
+   "lodBytes": 80436
+  },
+  "F_Clothes_Stripper": {
+   "full": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/traits/F_Clothes_Stripper.1f9f0a725767.glb",
+   "lod": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/traits/lod/F_Clothes_Stripper.1ce4bb2c5800.glb",
+   "bytes": 125612,
+   "lodBytes": 47432
+  },
+  "F_Clothes_Stripper_Spiked": {
+   "full": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/traits/F_Clothes_Stripper_Spiked.12281e22f447.glb",
+   "lod": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/traits/lod/F_Clothes_Stripper_Spiked.502eab7c00eb.glb",
+   "bytes": 246260,
+   "lodBytes": 72028
+  },
+  "F_Clothes_Torn": {
+   "full": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/traits/F_Clothes_Torn.e5d2a315d5ef.glb",
+   "lod": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/traits/lod/F_Clothes_Torn.66e1ab917bab.glb",
+   "bytes": 591336,
+   "lodBytes": 56764
+  },
+  "F_Clothes_White_Stripes": {
+   "full": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/traits/F_Clothes_White_Stripes.7515bb71c0e1.glb",
+   "lod": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/traits/lod/F_Clothes_White_Stripes.eab8c5def5fa.glb",
+   "bytes": 392912,
+   "lodBytes": 68380
+  },
+  "F_Clothes_Wonder_Woman": {
+   "full": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/traits/F_Clothes_Wonder_Woman.c8dace9b0f85.glb",
+   "lod": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/traits/lod/F_Clothes_Wonder_Woman.5e51b4970a31.glb",
+   "bytes": 601316,
+   "lodBytes": 109380
+  },
+  "F_Ear_Bone": {
+   "full": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/traits/F_Ear_Bone.c23506e8d485.glb",
+   "lod": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/traits/lod/F_Ear_Bone.0f3a6b751956.glb",
+   "bytes": 61092,
+   "lodBytes": 31012
+  },
+  "F_Ear_Diamond_Stud": {
+   "full": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/traits/F_Ear_Diamond_Stud.f7433cf6b453.glb",
+   "lod": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/traits/lod/F_Ear_Diamond_Stud.ad1da17f3081.glb",
+   "bytes": 81140,
+   "lodBytes": 31168
+  },
+  "F_Ear_Double_Gold_Rings": {
+   "full": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/traits/F_Ear_Double_Gold_Rings.36808327095f.glb",
+   "lod": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/traits/lod/F_Ear_Double_Gold_Rings.3c1998f82423.glb",
+   "bytes": 62000,
+   "lodBytes": 31092
+  },
+  "F_Ear_Double_Silver_Rings": {
+   "full": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/traits/F_Ear_Double_Silver_Rings.88bee668b44a.glb",
+   "lod": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/traits/lod/F_Ear_Double_Silver_Rings.4945d92d0cc7.glb",
+   "bytes": 42356,
+   "lodBytes": 29864
+  },
+  "F_Ear_Gold_Death_Arrow": {
+   "full": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/traits/F_Ear_Gold_Death_Arrow.3ebdc379e8f5.glb",
+   "lod": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/traits/lod/F_Ear_Gold_Death_Arrow.abe7e458dfee.glb",
+   "bytes": 91800,
+   "lodBytes": 41224
+  },
+  "F_Ear_Gold_Wing": {
+   "full": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/traits/F_Ear_Gold_Wing.dbf75aedf864.glb",
+   "lod": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/traits/lod/F_Ear_Gold_Wing.4ef75985e728.glb",
+   "bytes": 126692,
+   "lodBytes": 44388
+  },
+  "F_Ear_Quadriple_Silver_Rings": {
+   "full": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/traits/F_Ear_Quadriple_Silver_Rings.8899a633c196.glb",
+   "lod": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/traits/lod/F_Ear_Quadriple_Silver_Rings.7b85711aa915.glb",
+   "bytes": 50896,
+   "lodBytes": 38004
+  },
+  "F_Ear_Silver_Bull": {
+   "full": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/traits/F_Ear_Silver_Bull.788d9d6255aa.glb",
+   "lod": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/traits/lod/F_Ear_Silver_Bull.0f9b4638b3b2.glb",
+   "bytes": 42452,
+   "lodBytes": 27084
+  },
+  "F_Eyewear_3D_Glasses": {
+   "full": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/traits/F_Eyewear_3D_Glasses.a0fcc3ba3529.glb",
+   "lod": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/traits/lod/F_Eyewear_3D_Glasses.59faebfa2184.glb",
+   "bytes": 182584,
+   "lodBytes": 43232
+  },
+  "F_Eyewear_Big_Shades": {
+   "full": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/traits/F_Eyewear_Big_Shades.0127ab51186e.glb",
+   "lod": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/traits/lod/F_Eyewear_Big_Shades.5b5fa96a0f85.glb",
+   "bytes": 214896,
+   "lodBytes": 57396
+  },
+  "F_Eyewear_Broken_Visor": {
+   "full": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/traits/F_Eyewear_Broken_Visor.10ac9b70b184.glb",
+   "lod": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/traits/lod/F_Eyewear_Broken_Visor.756e418428e0.glb",
+   "bytes": 83380,
+   "lodBytes": 36344
+  },
+  "F_Eyewear_Carnival_Mask": {
+   "full": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/traits/F_Eyewear_Carnival_Mask.d0b4af60df5f.glb",
+   "lod": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/traits/lod/F_Eyewear_Carnival_Mask.759e4743ab6d.glb",
+   "bytes": 105372,
+   "lodBytes": 33988
+  },
+  "F_Eyewear_Cheek_Plaster": {
+   "full": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/traits/F_Eyewear_Cheek_Plaster.e688e9a47588.glb",
+   "lod": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/traits/lod/F_Eyewear_Cheek_Plaster.1b4e36a7c41a.glb",
+   "bytes": 191604,
+   "lodBytes": 32712
+  },
+  "F_Eyewear_Eye_Plaster": {
+   "full": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/traits/F_Eyewear_Eye_Plaster.cccc5bc1622e.glb",
+   "lod": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/traits/lod/F_Eyewear_Eye_Plaster.67bce9b6fa99.glb",
+   "bytes": 281344,
+   "lodBytes": 35916
+  },
+  "F_Eyewear_Fire_Shades": {
+   "full": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/traits/F_Eyewear_Fire_Shades.eac78b0427e2.glb",
+   "lod": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/traits/lod/F_Eyewear_Fire_Shades.6e369dcc3423.glb",
+   "bytes": 123096,
+   "lodBytes": 42388
+  },
+  "F_Eyewear_Hotiego": {
+   "full": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/traits/F_Eyewear_Hotiego.4069cc5f6459.glb",
+   "lod": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/traits/lod/F_Eyewear_Hotiego.ad7195e7e7e7.glb",
+   "bytes": 27540,
+   "lodBytes": 22832
+  },
+  "F_Eyewear_Neon_Glasses": {
+   "full": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/traits/F_Eyewear_Neon_Glasses.163c72f17698.glb",
+   "lod": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/traits/lod/F_Eyewear_Neon_Glasses.35a975f3771f.glb",
+   "bytes": 288508,
+   "lodBytes": 64888
+  },
+  "F_Eyewear_Nose_Plaster": {
+   "full": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/traits/F_Eyewear_Nose_Plaster.d86656fd741d.glb",
+   "lod": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/traits/lod/F_Eyewear_Nose_Plaster.b5f4865f3445.glb",
+   "bytes": 378960,
+   "lodBytes": 39060
+  },
+  "F_Eyewear_Pink_Laser_Shades": {
+   "full": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/traits/F_Eyewear_Pink_Laser_Shades.126ad21fdf65.glb",
+   "lod": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/traits/lod/F_Eyewear_Pink_Laser_Shades.2f45dcae6391.glb",
+   "bytes": 454792,
+   "lodBytes": 98936
+  },
+  "F_Eyewear_Pink_Visor": {
+   "full": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/traits/F_Eyewear_Pink_Visor.e9e07e9e6ca2.glb",
+   "lod": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/traits/lod/F_Eyewear_Pink_Visor.1b9444b236ca.glb",
+   "bytes": 44704,
+   "lodBytes": 28388
+  },
+  "F_Eyewear_Pixels": {
+   "full": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/traits/F_Eyewear_Pixels.43059f114d43.glb",
+   "lod": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/traits/lod/F_Eyewear_Pixels.6df30197c15f.glb",
+   "bytes": 39684,
+   "lodBytes": 30648
+  },
+  "F_Eyewear_Red_Laser_Particles": {
+   "full": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/traits/F_Eyewear_Red_Laser_Particles.222f4af869f3.glb",
+   "lod": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/traits/lod/F_Eyewear_Red_Laser_Particles.98b21e28259f.glb",
+   "bytes": 276112,
+   "lodBytes": 43916
+  },
+  "F_Eyewear_Red_Laser_Shades": {
+   "full": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/traits/F_Eyewear_Red_Laser_Shades.e10c5a505be8.glb",
+   "lod": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/traits/lod/F_Eyewear_Red_Laser_Shades.052e6744bb73.glb",
+   "bytes": 84324,
+   "lodBytes": 41104
+  },
+  "F_Eyewear_Retro_Shades": {
+   "full": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/traits/F_Eyewear_Retro_Shades.e6de205e60ea.glb",
+   "lod": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/traits/lod/F_Eyewear_Retro_Shades.3957fc3850f7.glb",
+   "bytes": 81532,
+   "lodBytes": 48184
+  },
+  "F_Eyewear_Scouter": {
+   "full": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/traits/F_Eyewear_Scouter.9faf1dcf5c9b.glb",
+   "lod": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/traits/lod/F_Eyewear_Scouter.27131b4e72b1.glb",
+   "bytes": 213852,
+   "lodBytes": 49964
+  },
+  "F_Eyewear_Snoop": {
+   "full": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/traits/F_Eyewear_Snoop.a35a464dc968.glb",
+   "lod": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/traits/lod/F_Eyewear_Snoop.9e3334d19647.glb",
+   "bytes": 65452,
+   "lodBytes": 35504
+  },
+  "F_Eyewear_Steampunk_Glasses_Round": {
+   "full": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/traits/F_Eyewear_Steampunk_Glasses_Round.31a7741224c4.glb",
+   "lod": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/traits/lod/F_Eyewear_Steampunk_Glasses_Round.405726055d60.glb",
+   "bytes": 259152,
+   "lodBytes": 80804
+  },
+  "F_Eyewear_Steampunk_Glasses_Spiked": {
+   "full": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/traits/F_Eyewear_Steampunk_Glasses_Spiked.73fab69d87ad.glb",
+   "lod": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/traits/lod/F_Eyewear_Steampunk_Glasses_Spiked.aa012f45f240.glb",
+   "bytes": 418828,
+   "lodBytes": 111272
+  },
+  "F_Eyewear_VR_Headset": {
+   "full": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/traits/F_Eyewear_VR_Headset.7f05954cf1db.glb",
+   "lod": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/traits/lod/F_Eyewear_VR_Headset.b86a7189f7cb.glb",
+   "bytes": 316088,
+   "lodBytes": 59004
+  },
+  "F_Headwear_Angel_Halo": {
+   "full": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/traits/F_Headwear_Angel_Halo.536ea495dcfb.glb",
+   "lod": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/traits/lod/F_Headwear_Angel_Halo.a0a82f3a3af7.glb",
+   "bytes": 26592,
+   "lodBytes": 26552
+  },
+  "F_Headwear_Aqua_Crown": {
+   "full": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/traits/F_Headwear_Aqua_Crown.c075aebfc106.glb",
+   "lod": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/traits/lod/F_Headwear_Aqua_Crown.d17ce7d88296.glb",
+   "bytes": 320016,
+   "lodBytes": 193488
+  },
+  "F_Headwear_Bandana": {
+   "full": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/traits/F_Headwear_Bandana.3d6fc297583a.glb",
+   "lod": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/traits/lod/F_Headwear_Bandana.59ecea11ba90.glb",
+   "bytes": 98560,
+   "lodBytes": 36916
+  },
+  "F_Headwear_Beanie": {
+   "full": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/traits/F_Headwear_Beanie.d520a00b5c81.glb",
+   "lod": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/traits/lod/F_Headwear_Beanie.5edd2df7db2b.glb",
+   "bytes": 624680,
+   "lodBytes": 53048
+  },
+  "F_Headwear_Camouflage": {
+   "full": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/traits/F_Headwear_Camouflage.385a8aaa76d1.glb",
+   "lod": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/traits/lod/F_Headwear_Camouflage.a885bbed50d9.glb",
+   "bytes": 652584,
+   "lodBytes": 134848
+  },
+  "F_Headwear_Cheese": {
+   "full": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/traits/F_Headwear_Cheese.466c6ba6bd82.glb",
+   "lod": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/traits/lod/F_Headwear_Cheese.c537cd29ad18.glb",
+   "bytes": 133428,
+   "lodBytes": 32812
+  },
+  "F_Headwear_Devil_Horns": {
+   "full": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/traits/F_Headwear_Devil_Horns.95b8032d432b.glb",
+   "lod": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/traits/lod/F_Headwear_Devil_Horns.4dbae02992a0.glb",
+   "bytes": 628972,
+   "lodBytes": 98324
+  },
+  "F_Headwear_Dragon_Ball_Crystal": {
+   "full": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/traits/F_Headwear_Dragon_Ball_Crystal.13a111d0c2f2.glb",
+   "lod": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/traits/lod/F_Headwear_Dragon_Ball_Crystal.d95fc0715626.glb",
+   "bytes": 511312,
+   "lodBytes": 59416
+  },
+  "F_Headwear_Heavy_Helmet": {
+   "full": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/traits/F_Headwear_Heavy_Helmet.cc278fb0a8a8.glb",
+   "lod": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/traits/lod/F_Headwear_Heavy_Helmet.9171c7df426f.glb",
+   "bytes": 287516,
+   "lodBytes": 91408
+  },
+  "F_Headwear_Jason_Mask": {
+   "full": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/traits/F_Headwear_Jason_Mask.62fc3af7912a.glb",
+   "lod": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/traits/lod/F_Headwear_Jason_Mask.c70d8625a2df.glb",
+   "bytes": 295444,
+   "lodBytes": 46588
+  },
+  "F_Headwear_Khaleesi": {
+   "full": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/traits/F_Headwear_Khaleesi.e9b0f793c737.glb",
+   "lod": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/traits/lod/F_Headwear_Khaleesi.7d59524e9c6a.glb",
+   "bytes": 417304,
+   "lodBytes": 192232
+  },
+  "F_Headwear_Kitsune_Mask": {
+   "full": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/traits/F_Headwear_Kitsune_Mask.227b492ef453.glb",
+   "lod": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/traits/lod/F_Headwear_Kitsune_Mask.dd5eaac7e1ee.glb",
+   "bytes": 212012,
+   "lodBytes": 45588
+  },
+  "F_Headwear_Leaf_Crown": {
+   "full": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/traits/F_Headwear_Leaf_Crown.1fb11b39dc44.glb",
+   "lod": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/traits/lod/F_Headwear_Leaf_Crown.19f955954e87.glb",
+   "bytes": 253376,
+   "lodBytes": 93708
+  },
+  "F_Headwear_Light_Helmet": {
+   "full": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/traits/F_Headwear_Light_Helmet.229dd622ae5b.glb",
+   "lod": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/traits/lod/F_Headwear_Light_Helmet.692ec2dd3861.glb",
+   "bytes": 384148,
+   "lodBytes": 78120
+  },
+  "F_Headwear_Medusa": {
+   "full": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/traits/F_Headwear_Medusa.e65599a3d575.glb",
+   "lod": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/traits/lod/F_Headwear_Medusa.b5669fda220b.glb",
+   "bytes": 713300,
+   "lodBytes": 112776
+  },
+  "F_Headwear_Opera_Mask": {
+   "full": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/traits/F_Headwear_Opera_Mask.3419e347aa1f.glb",
+   "lod": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/traits/lod/F_Headwear_Opera_Mask.823dad93a5b9.glb",
+   "bytes": 202240,
+   "lodBytes": 43796
+  },
+  "F_Headwear_Pink_Undercut": {
+   "full": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/traits/F_Headwear_Pink_Undercut.1c93609a519c.glb",
+   "lod": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/traits/lod/F_Headwear_Pink_Undercut.ecd5d8227bf9.glb",
+   "bytes": 165600,
+   "lodBytes": 46776
+  },
+  "F_Headwear_Pirate": {
+   "full": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/traits/F_Headwear_Pirate.a14ceb1651f4.glb",
+   "lod": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/traits/lod/F_Headwear_Pirate.0b5ede7fac3b.glb",
+   "bytes": 493668,
+   "lodBytes": 75364
+  },
+  "F_Headwear_Queen_Crown": {
+   "full": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/traits/F_Headwear_Queen_Crown.58294d2083c4.glb",
+   "lod": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/traits/lod/F_Headwear_Queen_Crown.40de07625c66.glb",
+   "bytes": 259832,
+   "lodBytes": 98432
+  },
+  "F_Headwear_Red_Mohawk": {
+   "full": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/traits/F_Headwear_Red_Mohawk.5e8f89a4240b.glb",
+   "lod": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/traits/lod/F_Headwear_Red_Mohawk.8c1a42e35125.glb",
+   "bytes": 216472,
+   "lodBytes": 59256
+  },
+  "F_Headwear_Sheikh_Bear": {
+   "full": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/traits/F_Headwear_Sheikh_Bear.322a817caef9.glb",
+   "lod": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/traits/lod/F_Headwear_Sheikh_Bear.6ffd8e7fe971.glb",
+   "bytes": 395356,
+   "lodBytes": 67572
+  },
+  "F_Headwear_Skrillex_Hair": {
+   "full": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/traits/F_Headwear_Skrillex_Hair.6b0005df44ec.glb",
+   "lod": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/traits/lod/F_Headwear_Skrillex_Hair.00be476d84bb.glb",
+   "bytes": 170296,
+   "lodBytes": 58084
+  },
+  "F_Headwear_Small_Top_Hat": {
+   "full": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/traits/F_Headwear_Small_Top_Hat.555fd9b38672.glb",
+   "lod": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/traits/lod/F_Headwear_Small_Top_Hat.66b63e08de4f.glb",
+   "bytes": 324076,
+   "lodBytes": 65428
+  },
+  "F_Headwear_Spiked_Hair": {
+   "full": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/traits/F_Headwear_Spiked_Hair.d5c0ed15554c.glb",
+   "lod": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/traits/lod/F_Headwear_Spiked_Hair.3d79462f15c2.glb",
+   "bytes": 283200,
+   "lodBytes": 44764
+  },
+  "F_Headwear_Straw_Hat": {
+   "full": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/traits/F_Headwear_Straw_Hat.997cad9123a0.glb",
+   "lod": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/traits/lod/F_Headwear_Straw_Hat.5b415c1b1a01.glb",
+   "bytes": 680416,
+   "lodBytes": 68048
+  },
+  "F_Headwear_Tengu_Mask": {
+   "full": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/traits/F_Headwear_Tengu_Mask.2eaeb64d37d9.glb",
+   "lod": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/traits/lod/F_Headwear_Tengu_Mask.e5e6c7fe0093.glb",
+   "bytes": 155120,
+   "lodBytes": 43732
+  },
+  "F_Headwear_Thorn_Crown": {
+   "full": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/traits/F_Headwear_Thorn_Crown.3e41bf389b42.glb",
+   "lod": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/traits/lod/F_Headwear_Thorn_Crown.149f3eb228d5.glb",
+   "bytes": 410780,
+   "lodBytes": 78772
+  },
+  "F_Headwear_Unicorn": {
+   "full": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/traits/F_Headwear_Unicorn.7b91d8c8803f.glb",
+   "lod": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/traits/lod/F_Headwear_Unicorn.1f1e3a757698.glb",
+   "bytes": 75196,
+   "lodBytes": 41356
+  },
+  "F_Headwear_Wonder_Woman": {
+   "full": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/traits/F_Headwear_Wonder_Woman.2d88e7e1de04.glb",
+   "lod": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/traits/lod/F_Headwear_Wonder_Woman.90b7207ba18a.glb",
+   "bytes": 1347496,
+   "lodBytes": 352184
+  },
+  "F_Skin_Aqua": {
+   "full": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/traits/F_Skin_Aqua.2f117a8d3f22.glb",
+   "lod": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/traits/lod/F_Skin_Aqua.466ecc441dc8.glb",
+   "bytes": 936824,
+   "lodBytes": 193604
+  },
+  "F_Skin_Dark_Tone": {
+   "full": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/traits/F_Skin_Dark_Tone.25eb84b39cf5.glb",
+   "lod": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/traits/lod/F_Skin_Dark_Tone.24cb7448134f.glb",
+   "bytes": 491736,
+   "lodBytes": 167432
+  },
+  "F_Skin_Devil": {
+   "full": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/traits/F_Skin_Devil.9c2cb7ab8d90.glb",
+   "lod": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/traits/lod/F_Skin_Devil.d6074c9e61ec.glb",
+   "bytes": 640056,
+   "lodBytes": 172932
+  },
+  "F_Skin_Fox": {
+   "full": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/traits/F_Skin_Fox.bc6d108cff11.glb",
+   "lod": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/traits/lod/F_Skin_Fox.c0e4406175f7.glb",
+   "bytes": 518380,
+   "lodBytes": 172540
+  },
+  "F_Skin_Gold": {
+   "full": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/traits/F_Skin_Gold.a279e94c8ddf.glb",
+   "lod": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/traits/lod/F_Skin_Gold.93662c6ede56.glb",
+   "bytes": 594360,
+   "lodBytes": 211736
+  },
+  "F_Skin_Huntress": {
+   "full": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/traits/F_Skin_Huntress.6b82035be6c7.glb",
+   "lod": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/traits/lod/F_Skin_Huntress.07edcd610779.glb",
+   "bytes": 500724,
+   "lodBytes": 170572
+  },
+  "F_Skin_Khaleesi": {
+   "full": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/traits/F_Skin_Khaleesi.99d40777123f.glb",
+   "lod": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/traits/lod/F_Skin_Khaleesi.3c5f45489b48.glb",
+   "bytes": 502220,
+   "lodBytes": 170396
+  },
+  "F_Skin_Kurama": {
+   "full": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/traits/F_Skin_Kurama.eff8aadd9656.glb",
+   "lod": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/traits/lod/F_Skin_Kurama.5a1afc7d223d.glb",
+   "bytes": 942052,
+   "lodBytes": 292284
+  },
+  "F_Skin_Lava": {
+   "full": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/traits/F_Skin_Lava.b8d35378bb20.glb",
+   "lod": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/traits/lod/F_Skin_Lava.bb86e58d8bc7.glb",
+   "bytes": 1119536,
+   "lodBytes": 205464
+  },
+  "F_Skin_Pink": {
+   "full": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/traits/F_Skin_Pink.04ffee083e8a.glb",
+   "lod": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/traits/lod/F_Skin_Pink.3b2391d3eb85.glb",
+   "bytes": 494880,
+   "lodBytes": 167928
+  },
+  "F_Skin_Platinum": {
+   "full": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/traits/F_Skin_Platinum.d2ff2c85888b.glb",
+   "lod": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/traits/lod/F_Skin_Platinum.25a9fa9c4de8.glb",
+   "bytes": 552364,
+   "lodBytes": 180252
+  },
+  "F_Skin_Scratched_Cute": {
+   "full": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/traits/F_Skin_Scratched_Cute.b94567e81e19.glb",
+   "lod": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/traits/lod/F_Skin_Scratched_Cute.d4c20a9ad90b.glb",
+   "bytes": 504004,
+   "lodBytes": 170916
+  },
+  "F_Skin_Scratched_Rough": {
+   "full": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/traits/F_Skin_Scratched_Rough.cc880d63f0e4.glb",
+   "lod": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/traits/lod/F_Skin_Scratched_Rough.e38deb701e30.glb",
+   "bytes": 583820,
+   "lodBytes": 172820
+  },
+  "F_Skin_Tanned": {
+   "full": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/traits/F_Skin_Tanned.b599d271398d.glb",
+   "lod": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/traits/lod/F_Skin_Tanned.332a6df0c982.glb",
+   "bytes": 532232,
+   "lodBytes": 172428
+  },
+  "F_Skin_Tron": {
+   "full": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/traits/F_Skin_Tron.ecb8f2d2476e.glb",
+   "lod": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/traits/lod/F_Skin_Tron.f5f51ed9f3fb.glb",
+   "bytes": 640808,
+   "lodBytes": 189200
+  },
+  "F_Skin_Vanilla": {
+   "full": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/traits/F_Skin_Vanilla.0b924fe169a2.glb",
+   "lod": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/traits/lod/F_Skin_Vanilla.955b2ec60121.glb",
+   "bytes": 499552,
+   "lodBytes": 168660
+  },
+  "F_Skin_Wonder_Woman": {
+   "full": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/traits/F_Skin_Wonder_Woman.8b9ccfcde66d.glb",
+   "lod": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/traits/lod/F_Skin_Wonder_Woman.8d469c2f0bc8.glb",
+   "bytes": 507752,
+   "lodBytes": 171928
+  },
+  "F_Skin_Zombie": {
+   "full": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/traits/F_Skin_Zombie.6fc59d0dcc00.glb",
+   "lod": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/traits/lod/F_Skin_Zombie.e148b6094702.glb",
+   "bytes": 506296,
+   "lodBytes": 169776
+  },
+  "M_Back_Angel_Wings": {
+   "full": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/traits/M_Back_Angel_Wings.59bad2c8fee3.glb",
+   "lod": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/traits/lod/M_Back_Angel_Wings.cdc1f045c911.glb",
+   "bytes": 337088,
+   "lodBytes": 60592
+  },
+  "M_Back_Baseball_Bat": {
+   "full": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/traits/M_Back_Baseball_Bat.e791852855dd.glb",
+   "lod": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/traits/lod/M_Back_Baseball_Bat.45cbb774c6cf.glb",
+   "bytes": 128728,
+   "lodBytes": 30716
+  },
+  "M_Back_Big_Sword": {
+   "full": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/traits/M_Back_Big_Sword.60e138c292ec.glb",
+   "lod": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/traits/lod/M_Back_Big_Sword.02a641ee60c6.glb",
+   "bytes": 466780,
+   "lodBytes": 107264
+  },
+  "M_Back_Blue_Flag": {
+   "full": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/traits/M_Back_Blue_Flag.cd706c4f6605.glb",
+   "lod": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/traits/lod/M_Back_Blue_Flag.cb28fc9b151b.glb",
+   "bytes": 219288,
+   "lodBytes": 60104
+  },
+  "M_Back_Devil_Wings": {
+   "full": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/traits/M_Back_Devil_Wings.c11a908f32bf.glb",
+   "lod": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/traits/lod/M_Back_Devil_Wings.d09e08505029.glb",
+   "bytes": 509712,
+   "lodBytes": 71308
+  },
+  "M_Back_Gara": {
+   "full": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/traits/M_Back_Gara.0b55f9f1526a.glb",
+   "lod": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/traits/lod/M_Back_Gara.48d6e332835e.glb",
+   "bytes": 370872,
+   "lodBytes": 48096
+  },
+  "M_Back_Hockey_Stick": {
+   "full": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/traits/M_Back_Hockey_Stick.2a45ac3689d6.glb",
+   "lod": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/traits/lod/M_Back_Hockey_Stick.f79b1d05e60d.glb",
+   "bytes": 409344,
+   "lodBytes": 59604
+  },
+  "M_Back_Lightsabers": {
+   "full": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/traits/M_Back_Lightsabers.ecc0bcc89f04.glb",
+   "lod": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/traits/lod/M_Back_Lightsabers.12aa87879b3c.glb",
+   "bytes": 282912,
+   "lodBytes": 151956
+  },
+  "M_Back_Machete": {
+   "full": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/traits/M_Back_Machete.f12edd92be1b.glb",
+   "lod": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/traits/lod/M_Back_Machete.819d5b8eb3a8.glb",
+   "bytes": 239272,
+   "lodBytes": 55296
+  },
+  "M_Back_Nail_Bat": {
+   "full": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/traits/M_Back_Nail_Bat.3e781bc614e2.glb",
+   "lod": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/traits/lod/M_Back_Nail_Bat.28d60b444389.glb",
+   "bytes": 428936,
+   "lodBytes": 64328
+  },
+  "M_Back_Rifle": {
+   "full": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/traits/M_Back_Rifle.245df1c66344.glb",
+   "lod": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/traits/lod/M_Back_Rifle.4dcaca66a7dd.glb",
+   "bytes": 371180,
+   "lodBytes": 99792
+  },
+  "M_Back_Scythe": {
+   "full": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/traits/M_Back_Scythe.ea2f54e03dbb.glb",
+   "lod": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/traits/lod/M_Back_Scythe.98a99494c1ed.glb",
+   "bytes": 197620,
+   "lodBytes": 37992
+  },
+  "M_Back_White_Flag": {
+   "full": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/traits/M_Back_White_Flag.f7374ed580ac.glb",
+   "lod": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/traits/lod/M_Back_White_Flag.d3e605cfa67f.glb",
+   "bytes": 317592,
+   "lodBytes": 56472
+  },
+  "M_Clothes_Archery": {
+   "full": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/traits/M_Clothes_Archery.4d238d22ac85.glb",
+   "lod": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/traits/lod/M_Clothes_Archery.72552d2c58cc.glb",
+   "bytes": 562548,
+   "lodBytes": 98252
+  },
+  "M_Clothes_Armor": {
+   "full": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/traits/M_Clothes_Armor.1f75cc57d038.glb",
+   "lod": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/traits/lod/M_Clothes_Armor.b1bd1ecf1e80.glb",
+   "bytes": 268720,
+   "lodBytes": 90708
+  },
+  "M_Clothes_Bath_Robe": {
+   "full": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/traits/M_Clothes_Bath_Robe.f04ff0560920.glb",
+   "lod": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/traits/lod/M_Clothes_Bath_Robe.d80359065657.glb",
+   "bytes": 180020,
+   "lodBytes": 54312
+  },
+  "M_Clothes_Biker": {
+   "full": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/traits/M_Clothes_Biker.8d9ce31c2867.glb",
+   "lod": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/traits/lod/M_Clothes_Biker.eb283fe1cbfd.glb",
+   "bytes": 871604,
+   "lodBytes": 599296
+  },
+  "M_Clothes_Chain": {
+   "full": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/traits/M_Clothes_Chain.971221f16b7d.glb",
+   "lod": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/traits/lod/M_Clothes_Chain.d986281cfc65.glb",
+   "bytes": 243356,
+   "lodBytes": 65812
+  },
+  "M_Clothes_Farmer": {
+   "full": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/traits/M_Clothes_Farmer.bf47445ef4b9.glb",
+   "lod": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/traits/lod/M_Clothes_Farmer.1981920be52d.glb",
+   "bytes": 435032,
+   "lodBytes": 75532
+  },
+  "M_Clothes_Floyd": {
+   "full": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/traits/M_Clothes_Floyd.f85cb3308816.glb",
+   "lod": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/traits/lod/M_Clothes_Floyd.6cefcd69f749.glb",
+   "bytes": 384028,
+   "lodBytes": 70044
+  },
+  "M_Clothes_Freddy": {
+   "full": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/traits/M_Clothes_Freddy.e944b51eb645.glb",
+   "lod": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/traits/lod/M_Clothes_Freddy.2d044df02cb0.glb",
+   "bytes": 339080,
+   "lodBytes": 51380
+  },
+  "M_Clothes_Green_Jacket": {
+   "full": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/traits/M_Clothes_Green_Jacket.5890e54f6fe7.glb",
+   "lod": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/traits/lod/M_Clothes_Green_Jacket.d1c8cd8ea753.glb",
+   "bytes": 176112,
+   "lodBytes": 61084
+  },
+  "M_Clothes_Janitor": {
+   "full": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/traits/M_Clothes_Janitor.a970512b3f3e.glb",
+   "lod": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/traits/lod/M_Clothes_Janitor.7511c0c52112.glb",
+   "bytes": 209420,
+   "lodBytes": 53648
+  },
+  "M_Clothes_Japanese_Robe": {
+   "full": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/traits/M_Clothes_Japanese_Robe.527d440a94ce.glb",
+   "lod": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/traits/lod/M_Clothes_Japanese_Robe.10bd08d72405.glb",
+   "bytes": 187908,
+   "lodBytes": 52644
+  },
+  "M_Clothes_Jason": {
+   "full": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/traits/M_Clothes_Jason.c9ee6f5e1f87.glb",
+   "lod": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/traits/lod/M_Clothes_Jason.9dc529bcb493.glb",
+   "bytes": 215632,
+   "lodBytes": 62432
+  },
+  "M_Clothes_Lab_Coat": {
+   "full": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/traits/M_Clothes_Lab_Coat.428fea876ad5.glb",
+   "lod": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/traits/lod/M_Clothes_Lab_Coat.3733adca6810.glb",
+   "bytes": 214720,
+   "lodBytes": 65240
+  },
+  "M_Clothes_Leon": {
+   "full": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/traits/M_Clothes_Leon.7640bdf7f99e.glb",
+   "lod": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/traits/lod/M_Clothes_Leon.c6d846154148.glb",
+   "bytes": 354412,
+   "lodBytes": 69344
+  },
+  "M_Clothes_Luxury_Robe": {
+   "full": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/traits/M_Clothes_Luxury_Robe.e78a0d09e013.glb",
+   "lod": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/traits/lod/M_Clothes_Luxury_Robe.c152e77990f5.glb",
+   "bytes": 324832,
+   "lodBytes": 79092
+  },
+  "M_Clothes_Luxury_Vest": {
+   "full": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/traits/M_Clothes_Luxury_Vest.e3f22feecbca.glb",
+   "lod": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/traits/lod/M_Clothes_Luxury_Vest.4c399ab53d4d.glb",
+   "bytes": 192952,
+   "lodBytes": 96728
+  },
+  "M_Clothes_None": {
+   "full": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/traits/M_Clothes_None.5811c11ca0a5.glb",
+   "lod": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/traits/lod/M_Clothes_None.104bd02cc0b3.glb",
+   "bytes": 79116,
+   "lodBytes": 30256
+  },
+  "M_Clothes_Pouch": {
+   "full": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/traits/M_Clothes_Pouch.c4a5a3b231bd.glb",
+   "lod": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/traits/lod/M_Clothes_Pouch.ea4c9b111dd8.glb",
+   "bytes": 317676,
+   "lodBytes": 61356
+  },
+  "M_Clothes_Prisoner": {
+   "full": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/traits/M_Clothes_Prisoner.d02fb0e047ad.glb",
+   "lod": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/traits/lod/M_Clothes_Prisoner.a3ac94065629.glb",
+   "bytes": 181636,
+   "lodBytes": 69808
+  },
+  "M_Clothes_Purple_Beads": {
+   "full": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/traits/M_Clothes_Purple_Beads.6a378e8cdd47.glb",
+   "lod": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/traits/lod/M_Clothes_Purple_Beads.f4334cb436d0.glb",
+   "bytes": 184728,
+   "lodBytes": 117192
+  },
+  "M_Clothes_Purple_Suit": {
+   "full": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/traits/M_Clothes_Purple_Suit.63fb7336bf32.glb",
+   "lod": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/traits/lod/M_Clothes_Purple_Suit.05dc34595e3e.glb",
+   "bytes": 273748,
+   "lodBytes": 96332
+  },
+  "M_Clothes_Robot_Arm": {
+   "full": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/traits/M_Clothes_Robot_Arm.fb7466039761.glb",
+   "lod": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/traits/lod/M_Clothes_Robot_Arm.7db37c1af9e0.glb",
+   "bytes": 489052,
+   "lodBytes": 116232
+  },
+  "M_Clothes_Scarf": {
+   "full": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/traits/M_Clothes_Scarf.3bc8a403e3da.glb",
+   "lod": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/traits/lod/M_Clothes_Scarf.403540512efd.glb",
+   "bytes": 378148,
+   "lodBytes": 120324
+  },
+  "M_Clothes_Secret_Agent": {
+   "full": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/traits/M_Clothes_Secret_Agent.3e48252d9203.glb",
+   "lod": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/traits/lod/M_Clothes_Secret_Agent.a24ef64fda04.glb",
+   "bytes": 447948,
+   "lodBytes": 91720
+  },
+  "M_Clothes_Snoop": {
+   "full": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/traits/M_Clothes_Snoop.377e2f228165.glb",
+   "lod": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/traits/lod/M_Clothes_Snoop.e5258d7074ec.glb",
+   "bytes": 285472,
+   "lodBytes": 81352
+  },
+  "M_Clothes_Space_Suit": {
+   "full": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/traits/M_Clothes_Space_Suit.fa61bb9c63ae.glb",
+   "lod": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/traits/lod/M_Clothes_Space_Suit.c0c991325b77.glb",
+   "bytes": 625764,
+   "lodBytes": 126204
+  },
+  "M_Clothes_Sport_Jacket": {
+   "full": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/traits/M_Clothes_Sport_Jacket.ef8547611051.glb",
+   "lod": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/traits/lod/M_Clothes_Sport_Jacket.895c67db626a.glb",
+   "bytes": 307020,
+   "lodBytes": 58440
+  },
+  "M_Clothes_Steampunk": {
+   "full": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/traits/M_Clothes_Steampunk.6a8c2492d900.glb",
+   "lod": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/traits/lod/M_Clothes_Steampunk.6f5a4988cefb.glb",
+   "bytes": 413592,
+   "lodBytes": 87080
+  },
+  "M_Clothes_Stripes": {
+   "full": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/traits/M_Clothes_Stripes.99f2a23c4fea.glb",
+   "lod": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/traits/lod/M_Clothes_Stripes.e891459c2712.glb",
+   "bytes": 286148,
+   "lodBytes": 59376
+  },
+  "M_Clothes_Tank_Top": {
+   "full": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/traits/M_Clothes_Tank_Top.781a591731a7.glb",
+   "lod": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/traits/lod/M_Clothes_Tank_Top.12ac1d198684.glb",
+   "bytes": 130504,
+   "lodBytes": 53724
+  },
+  "M_Clothes_Toga": {
+   "full": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/traits/M_Clothes_Toga.9e574d71dd54.glb",
+   "lod": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/traits/lod/M_Clothes_Toga.8faaff919e3f.glb",
+   "bytes": 288528,
+   "lodBytes": 73948
+  },
+  "M_Clothes_Torn": {
+   "full": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/traits/M_Clothes_Torn.769df83691b2.glb",
+   "lod": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/traits/lod/M_Clothes_Torn.0bd0a7c00bbc.glb",
+   "bytes": 224840,
+   "lodBytes": 57268
+  },
+  "M_Ear_Bone": {
+   "full": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/traits/M_Ear_Bone.95574ed1401e.glb",
+   "lod": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/traits/lod/M_Ear_Bone.82f72d3a777c.glb",
+   "bytes": 60676,
+   "lodBytes": 30596
+  },
+  "M_Ear_Diamond_Stud": {
+   "full": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/traits/M_Ear_Diamond_Stud.aaf2cfc39a84.glb",
+   "lod": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/traits/lod/M_Ear_Diamond_Stud.cf27cc75ed60.glb",
+   "bytes": 80724,
+   "lodBytes": 30748
+  },
+  "M_Ear_Double_Gold_Rings": {
+   "full": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/traits/M_Ear_Double_Gold_Rings.40639eea5a4c.glb",
+   "lod": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/traits/lod/M_Ear_Double_Gold_Rings.949b63fb7ce3.glb",
+   "bytes": 61580,
+   "lodBytes": 30676
+  },
+  "M_Ear_Double_Silver_Rings": {
+   "full": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/traits/M_Ear_Double_Silver_Rings.5546721bd4b8.glb",
+   "lod": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/traits/lod/M_Ear_Double_Silver_Rings.e2c7106d0930.glb",
+   "bytes": 41936,
+   "lodBytes": 29448
+  },
+  "M_Ear_Gold_Death_Arrow": {
+   "full": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/traits/M_Ear_Gold_Death_Arrow.dec98a5f3a28.glb",
+   "lod": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/traits/lod/M_Ear_Gold_Death_Arrow.98a21b576b6d.glb",
+   "bytes": 91384,
+   "lodBytes": 40576
+  },
+  "M_Ear_Gold_Wing": {
+   "full": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/traits/M_Ear_Gold_Wing.994b20e53c05.glb",
+   "lod": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/traits/lod/M_Ear_Gold_Wing.83d1f3a281e8.glb",
+   "bytes": 126276,
+   "lodBytes": 43972
+  },
+  "M_Ear_Quadriple_Silver_Rings": {
+   "full": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/traits/M_Ear_Quadriple_Silver_Rings.06e0f1c1c226.glb",
+   "lod": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/traits/lod/M_Ear_Quadriple_Silver_Rings.6ec2ef7cb741.glb",
+   "bytes": 50480,
+   "lodBytes": 37588
+  },
+  "M_Ear_Silver_Bull": {
+   "full": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/traits/M_Ear_Silver_Bull.c3bf6cef23d8.glb",
+   "lod": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/traits/lod/M_Ear_Silver_Bull.d6e9696497e3.glb",
+   "bytes": 42032,
+   "lodBytes": 26668
+  },
+  "M_Eyewear_3D_Glasses": {
+   "full": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/traits/M_Eyewear_3D_Glasses.78d52ad3af05.glb",
+   "lod": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/traits/lod/M_Eyewear_3D_Glasses.1e9266cb5414.glb",
+   "bytes": 182168,
+   "lodBytes": 42916
+  },
+  "M_Eyewear_Aviators": {
+   "full": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/traits/M_Eyewear_Aviators.dac364817b59.glb",
+   "lod": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/traits/lod/M_Eyewear_Aviators.0f1f5b77f76e.glb",
+   "bytes": 116964,
+   "lodBytes": 48192
+  },
+  "M_Eyewear_Big_Shades": {
+   "full": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/traits/M_Eyewear_Big_Shades.3a1e371fea08.glb",
+   "lod": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/traits/lod/M_Eyewear_Big_Shades.0e89244a468f.glb",
+   "bytes": 168640,
+   "lodBytes": 51396
+  },
+  "M_Eyewear_Broken_Visor": {
+   "full": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/traits/M_Eyewear_Broken_Visor.d748c852a4f1.glb",
+   "lod": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/traits/lod/M_Eyewear_Broken_Visor.ff0b3c91fc0d.glb",
+   "bytes": 82964,
+   "lodBytes": 35964
+  },
+  "M_Eyewear_Cheek_Plaster": {
+   "full": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/traits/M_Eyewear_Cheek_Plaster.906c9d6b9a3a.glb",
+   "lod": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/traits/lod/M_Eyewear_Cheek_Plaster.7453ac9272a2.glb",
+   "bytes": 191188,
+   "lodBytes": 32296
+  },
+  "M_Eyewear_Eye_Plaster": {
+   "full": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/traits/M_Eyewear_Eye_Plaster.f586377b3339.glb",
+   "lod": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/traits/lod/M_Eyewear_Eye_Plaster.4a6c125b3a73.glb",
+   "bytes": 280924,
+   "lodBytes": 35496
+  },
+  "M_Eyewear_Floyd": {
+   "full": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/traits/M_Eyewear_Floyd.d59215c37dae.glb",
+   "lod": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/traits/lod/M_Eyewear_Floyd.306419d83bce.glb",
+   "bytes": 181696,
+   "lodBytes": 53260
+  },
+  "M_Eyewear_Hotiego": {
+   "full": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/traits/M_Eyewear_Hotiego.47fb940564ec.glb",
+   "lod": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/traits/lod/M_Eyewear_Hotiego.019a51586bc9.glb",
+   "bytes": 27124,
+   "lodBytes": 22416
+  },
+  "M_Eyewear_Leon": {
+   "full": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/traits/M_Eyewear_Leon.318b58217260.glb",
+   "lod": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/traits/lod/M_Eyewear_Leon.2f38be076385.glb",
+   "bytes": 160788,
+   "lodBytes": 49812
+  },
+  "M_Eyewear_Nose_Plaster": {
+   "full": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/traits/M_Eyewear_Nose_Plaster.359deace024d.glb",
+   "lod": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/traits/lod/M_Eyewear_Nose_Plaster.d4350ff4dc7a.glb",
+   "bytes": 378544,
+   "lodBytes": 38640
+  },
+  "M_Eyewear_Pink_Laser_Shades": {
+   "full": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/traits/M_Eyewear_Pink_Laser_Shades.d3a030784cd5.glb",
+   "lod": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/traits/lod/M_Eyewear_Pink_Laser_Shades.53f16c0f9f59.glb",
+   "bytes": 454372,
+   "lodBytes": 98576
+  },
+  "M_Eyewear_Pink_Luxury_Shades": {
+   "full": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/traits/M_Eyewear_Pink_Luxury_Shades.94ba714fbdba.glb",
+   "lod": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/traits/lod/M_Eyewear_Pink_Luxury_Shades.4ce327fd5c9b.glb",
+   "bytes": 212528,
+   "lodBytes": 92012
+  },
+  "M_Eyewear_Red_Laser_Particles": {
+   "full": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/traits/M_Eyewear_Red_Laser_Particles.ab2803f45c27.glb",
+   "lod": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/traits/lod/M_Eyewear_Red_Laser_Particles.cd6f492db637.glb",
+   "bytes": 275692,
+   "lodBytes": 43500
+  },
+  "M_Eyewear_Red_Laser_Shades": {
+   "full": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/traits/M_Eyewear_Red_Laser_Shades.ec7d3f1e534b.glb",
+   "lod": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/traits/lod/M_Eyewear_Red_Laser_Shades.28fba0fce3ab.glb",
+   "bytes": 83904,
+   "lodBytes": 40552
+  },
+  "M_Eyewear_Retro_Shades": {
+   "full": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/traits/M_Eyewear_Retro_Shades.9faa5f7d5ec9.glb",
+   "lod": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/traits/lod/M_Eyewear_Retro_Shades.bbce22c32a26.glb",
+   "bytes": 81112,
+   "lodBytes": 47704
+  },
+  "M_Eyewear_Scouter": {
+   "full": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/traits/M_Eyewear_Scouter.469b218ba512.glb",
+   "lod": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/traits/lod/M_Eyewear_Scouter.3e88afce7c00.glb",
+   "bytes": 196628,
+   "lodBytes": 46540
+  },
+  "M_Eyewear_Ski_Goggles": {
+   "full": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/traits/M_Eyewear_Ski_Goggles.0fa756e8b751.glb",
+   "lod": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/traits/lod/M_Eyewear_Ski_Goggles.a28518fa6c8f.glb",
+   "bytes": 330488,
+   "lodBytes": 59592
+  },
+  "M_Eyewear_Snoop": {
+   "full": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/traits/M_Eyewear_Snoop.9cda148099e8.glb",
+   "lod": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/traits/lod/M_Eyewear_Snoop.b059dd1fa9c2.glb",
+   "bytes": 65036,
+   "lodBytes": 35088
+  },
+  "M_Eyewear_Steampunk_Glasses_Round": {
+   "full": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/traits/M_Eyewear_Steampunk_Glasses_Round.5854c8658e5c.glb",
+   "lod": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/traits/lod/M_Eyewear_Steampunk_Glasses_Round.c8c96003cfaf.glb",
+   "bytes": 258736,
+   "lodBytes": 80468
+  },
+  "M_Eyewear_Steampunk_Glasses_Spiked": {
+   "full": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/traits/M_Eyewear_Steampunk_Glasses_Spiked.598b2bf4a296.glb",
+   "lod": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/traits/lod/M_Eyewear_Steampunk_Glasses_Spiked.1d3c0c318ee4.glb",
+   "bytes": 418412,
+   "lodBytes": 110744
+  },
+  "M_Eyewear_VR_Headset": {
+   "full": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/traits/M_Eyewear_VR_Headset.799b42039dbc.glb",
+   "lod": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/traits/lod/M_Eyewear_VR_Headset.f0e953fd3dd0.glb",
+   "bytes": 315672,
+   "lodBytes": 58644
+  },
+  "M_Headwear_Angel_Halo": {
+   "full": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/traits/M_Headwear_Angel_Halo.7d9638032319.glb",
+   "lod": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/traits/lod/M_Headwear_Angel_Halo.26ff37dea28e.glb",
+   "bytes": 26152,
+   "lodBytes": 26112
+  },
+  "M_Headwear_Blonde_Undercut": {
+   "full": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/traits/M_Headwear_Blonde_Undercut.d25b34e23ce0.glb",
+   "lod": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/traits/lod/M_Headwear_Blonde_Undercut.6473f14d2eee.glb",
+   "bytes": 114960,
+   "lodBytes": 42396
+  },
+  "M_Headwear_Camouflage": {
+   "full": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/traits/M_Headwear_Camouflage.363503b46f35.glb",
+   "lod": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/traits/lod/M_Headwear_Camouflage.0b5286f1dc57.glb",
+   "bytes": 360164,
+   "lodBytes": 70804
+  },
+  "M_Headwear_Cheese": {
+   "full": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/traits/M_Headwear_Cheese.e77762b209b1.glb",
+   "lod": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/traits/lod/M_Headwear_Cheese.8c756d997e42.glb",
+   "bytes": 133012,
+   "lodBytes": 32304
+  },
+  "M_Headwear_Devil_Horns": {
+   "full": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/traits/M_Headwear_Devil_Horns.ca311b2013b6.glb",
+   "lod": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/traits/lod/M_Headwear_Devil_Horns.1290064f6a4c.glb",
+   "bytes": 176304,
+   "lodBytes": 37376
+  },
+  "M_Headwear_Dragon_Ball_Crystal": {
+   "full": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/traits/M_Headwear_Dragon_Ball_Crystal.cb855354d4c9.glb",
+   "lod": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/traits/lod/M_Headwear_Dragon_Ball_Crystal.eec86c61c625.glb",
+   "bytes": 510896,
+   "lodBytes": 58960
+  },
+  "M_Headwear_Freddy_Fedora": {
+   "full": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/traits/M_Headwear_Freddy_Fedora.b4fae368ebef.glb",
+   "lod": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/traits/lod/M_Headwear_Freddy_Fedora.e32f6f741eb1.glb",
+   "bytes": 446580,
+   "lodBytes": 50412
+  },
+  "M_Headwear_Green_Marine": {
+   "full": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/traits/M_Headwear_Green_Marine.ef92df5903f4.glb",
+   "lod": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/traits/lod/M_Headwear_Green_Marine.eace23149e3a.glb",
+   "bytes": 121336,
+   "lodBytes": 44356
+  },
+  "M_Headwear_Green_Snapback": {
+   "full": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/traits/M_Headwear_Green_Snapback.c6388b7ced37.glb",
+   "lod": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/traits/lod/M_Headwear_Green_Snapback.418a5afe5caf.glb",
+   "bytes": 321736,
+   "lodBytes": 64828
+  },
+  "M_Headwear_Grey_Snapback": {
+   "full": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/traits/M_Headwear_Grey_Snapback.aa4a5da18e3f.glb",
+   "lod": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/traits/lod/M_Headwear_Grey_Snapback.c22e7fa8cfda.glb",
+   "bytes": 311560,
+   "lodBytes": 63468
+  },
+  "M_Headwear_Heavy_Helmet": {
+   "full": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/traits/M_Headwear_Heavy_Helmet.85bc3d0c4d8f.glb",
+   "lod": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/traits/lod/M_Headwear_Heavy_Helmet.242477602745.glb",
+   "bytes": 287100,
+   "lodBytes": 91304
+  },
+  "M_Headwear_Jason_Mask": {
+   "full": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/traits/M_Headwear_Jason_Mask.5758c9e64b59.glb",
+   "lod": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/traits/lod/M_Headwear_Jason_Mask.653375d28e43.glb",
+   "bytes": 295028,
+   "lodBytes": 46100
+  },
+  "M_Headwear_Kitsune_Mask": {
+   "full": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/traits/M_Headwear_Kitsune_Mask.62282d7655ad.glb",
+   "lod": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/traits/lod/M_Headwear_Kitsune_Mask.8a30f35da365.glb",
+   "bytes": 211568,
+   "lodBytes": 45220
+  },
+  "M_Headwear_Leaf_Crown": {
+   "full": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/traits/M_Headwear_Leaf_Crown.6982be458431.glb",
+   "lod": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/traits/lod/M_Headwear_Leaf_Crown.119605256701.glb",
+   "bytes": 252960,
+   "lodBytes": 93288
+  },
+  "M_Headwear_Leon_Beanie": {
+   "full": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/traits/M_Headwear_Leon_Beanie.85cf68ef53f1.glb",
+   "lod": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/traits/lod/M_Headwear_Leon_Beanie.b5ec04fcf33c.glb",
+   "bytes": 384168,
+   "lodBytes": 62636
+  },
+  "M_Headwear_Light_Helmet": {
+   "full": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/traits/M_Headwear_Light_Helmet.d54130569079.glb",
+   "lod": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/traits/lod/M_Headwear_Light_Helmet.ddf6def18e59.glb",
+   "bytes": 383732,
+   "lodBytes": 77984
+  },
+  "M_Headwear_Opera_Mask": {
+   "full": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/traits/M_Headwear_Opera_Mask.9830db235758.glb",
+   "lod": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/traits/lod/M_Headwear_Opera_Mask.ff152fa17671.glb",
+   "bytes": 201820,
+   "lodBytes": 43380
+  },
+  "M_Headwear_Orange_Undercut": {
+   "full": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/traits/M_Headwear_Orange_Undercut.31c7951254e7.glb",
+   "lod": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/traits/lod/M_Headwear_Orange_Undercut.b1d5131dcd9a.glb",
+   "bytes": 211016,
+   "lodBytes": 52304
+  },
+  "M_Headwear_Pirate": {
+   "full": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/traits/M_Headwear_Pirate.fdc597073f0e.glb",
+   "lod": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/traits/lod/M_Headwear_Pirate.e1a9a4139e02.glb",
+   "bytes": 493248,
+   "lodBytes": 74984
+  },
+  "M_Headwear_Rapper": {
+   "full": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/traits/M_Headwear_Rapper.aa059722dda9.glb",
+   "lod": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/traits/lod/M_Headwear_Rapper.c084616abc3c.glb",
+   "bytes": 287504,
+   "lodBytes": 59812
+  },
+  "M_Headwear_Santa_Hat": {
+   "full": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/traits/M_Headwear_Santa_Hat.7a9c19b55204.glb",
+   "lod": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/traits/lod/M_Headwear_Santa_Hat.98a0e4b526a0.glb",
+   "bytes": 444840,
+   "lodBytes": 48692
+  },
+  "M_Headwear_Small_Top_Hat": {
+   "full": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/traits/M_Headwear_Small_Top_Hat.b466b2f53f0d.glb",
+   "lod": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/traits/lod/M_Headwear_Small_Top_Hat.8e4df2fd21f9.glb",
+   "bytes": 323680,
+   "lodBytes": 64868
+  },
+  "M_Headwear_Snoop": {
+   "full": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/traits/M_Headwear_Snoop.a4c3a6cc8985.glb",
+   "lod": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/traits/lod/M_Headwear_Snoop.62e03646bd73.glb",
+   "bytes": 353756,
+   "lodBytes": 59060
+  },
+  "M_Headwear_Spiked_Hair": {
+   "full": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/traits/M_Headwear_Spiked_Hair.9614fded852e.glb",
+   "lod": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/traits/lod/M_Headwear_Spiked_Hair.7771a24a2843.glb",
+   "bytes": 188576,
+   "lodBytes": 46640
+  },
+  "M_Headwear_Straw_Hat": {
+   "full": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/traits/M_Headwear_Straw_Hat.6c97f4558f29.glb",
+   "lod": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/traits/lod/M_Headwear_Straw_Hat.ff7665ed8bb6.glb",
+   "bytes": 680000,
+   "lodBytes": 67656
+  },
+  "M_Headwear_Sweat_Band": {
+   "full": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/traits/M_Headwear_Sweat_Band.573c1782bf18.glb",
+   "lod": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/traits/lod/M_Headwear_Sweat_Band.5df4f7bed2f7.glb",
+   "bytes": 484080,
+   "lodBytes": 48528
+  },
+  "M_Headwear_Tengu_Mask": {
+   "full": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/traits/M_Headwear_Tengu_Mask.4764b444bd4e.glb",
+   "lod": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/traits/lod/M_Headwear_Tengu_Mask.ee41045f7e8e.glb",
+   "bytes": 154704,
+   "lodBytes": 43136
+  },
+  "M_Headwear_Thorn_Crown": {
+   "full": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/traits/M_Headwear_Thorn_Crown.712fa50f3cb9.glb",
+   "lod": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/traits/lod/M_Headwear_Thorn_Crown.76f9ebc017c3.glb",
+   "bytes": 410360,
+   "lodBytes": 78356
+  },
+  "M_Headwear_Warrior_Helmet": {
+   "full": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/traits/M_Headwear_Warrior_Helmet.fb839c78c3d2.glb",
+   "lod": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/traits/lod/M_Headwear_Warrior_Helmet.5b05e712e93b.glb",
+   "bytes": 357176,
+   "lodBytes": 62444
+  },
+  "M_Skin_Cyborg": {
+   "full": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/traits/M_Skin_Cyborg.5a93c12148e9.glb",
+   "lod": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/traits/lod/M_Skin_Cyborg.a860b2c32776.glb",
+   "bytes": 679568,
+   "lodBytes": 195452
+  },
+  "M_Skin_Dark_Tone": {
+   "full": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/traits/M_Skin_Dark_Tone.152b67372cab.glb",
+   "lod": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/traits/lod/M_Skin_Dark_Tone.7ce722024b65.glb",
+   "bytes": 559248,
+   "lodBytes": 176156
+  },
+  "M_Skin_Devil": {
+   "full": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/traits/M_Skin_Devil.4d5bea3e4548.glb",
+   "lod": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/traits/lod/M_Skin_Devil.e5de1686c60a.glb",
+   "bytes": 543620,
+   "lodBytes": 175360
+  },
+  "M_Skin_Floyd": {
+   "full": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/traits/M_Skin_Floyd.2a215c7e0384.glb",
+   "lod": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/traits/lod/M_Skin_Floyd.77e2d6718211.glb",
+   "bytes": 586588,
+   "lodBytes": 181824
+  },
+  "M_Skin_Fox": {
+   "full": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/traits/M_Skin_Fox.33f1b260bce7.glb",
+   "lod": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/traits/lod/M_Skin_Fox.0f95815e73c6.glb",
+   "bytes": 568744,
+   "lodBytes": 178204
+  },
+  "M_Skin_Freddy": {
+   "full": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/traits/M_Skin_Freddy.21402e415223.glb",
+   "lod": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/traits/lod/M_Skin_Freddy.a59cc98580b2.glb",
+   "bytes": 905844,
+   "lodBytes": 208736
+  },
+  "M_Skin_Gara": {
+   "full": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/traits/M_Skin_Gara.9298bb7d73ed.glb",
+   "lod": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/traits/lod/M_Skin_Gara.8df7ceef2dec.glb",
+   "bytes": 600120,
+   "lodBytes": 180992
+  },
+  "M_Skin_Gold": {
+   "full": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/traits/M_Skin_Gold.8cac8fe7332c.glb",
+   "lod": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/traits/lod/M_Skin_Gold.e9e74982d394.glb",
+   "bytes": 635748,
+   "lodBytes": 194900
+  },
+  "M_Skin_Green_Scales": {
+   "full": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/traits/M_Skin_Green_Scales.af6890b4914f.glb",
+   "lod": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/traits/lod/M_Skin_Green_Scales.dab1a8b640f6.glb",
+   "bytes": 956400,
+   "lodBytes": 190004
+  },
+  "M_Skin_Olive": {
+   "full": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/traits/M_Skin_Olive.44bd1b3ca2b0.glb",
+   "lod": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/traits/lod/M_Skin_Olive.2a45df7d3651.glb",
+   "bytes": 566508,
+   "lodBytes": 178544
+  },
+  "M_Skin_Pale": {
+   "full": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/traits/M_Skin_Pale.4ccd5b5d688a.glb",
+   "lod": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/traits/lod/M_Skin_Pale.c412497b0710.glb",
+   "bytes": 565528,
+   "lodBytes": 178328
+  },
+  "M_Skin_Pink_Panther": {
+   "full": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/traits/M_Skin_Pink_Panther.dbfe1629bc46.glb",
+   "lod": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/traits/lod/M_Skin_Pink_Panther.d09eedbb8c6d.glb",
+   "bytes": 725680,
+   "lodBytes": 187560
+  },
+  "M_Skin_Platinum": {
+   "full": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/traits/M_Skin_Platinum.2b1e39a49471.glb",
+   "lod": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/traits/lod/M_Skin_Platinum.23c2480211e4.glb",
+   "bytes": 696068,
+   "lodBytes": 198452
+  },
+  "M_Skin_Scratched": {
+   "full": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/traits/M_Skin_Scratched.f85807efcfcf.glb",
+   "lod": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/traits/lod/M_Skin_Scratched.06864a7c4c1a.glb",
+   "bytes": 568968,
+   "lodBytes": 177512
+  },
+  "M_Skin_Sky_Blue": {
+   "full": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/traits/M_Skin_Sky_Blue.c95e4f8ca17f.glb",
+   "lod": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/traits/lod/M_Skin_Sky_Blue.a03fe9ec4ce3.glb",
+   "bytes": 561596,
+   "lodBytes": 177716
+  },
+  "M_Skin_Tanned": {
+   "full": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/traits/M_Skin_Tanned.aca7097f7a24.glb",
+   "lod": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/traits/lod/M_Skin_Tanned.a1d48cbb6e27.glb",
+   "bytes": 564152,
+   "lodBytes": 177684
+  },
+  "M_Skin_Vanilla": {
+   "full": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/traits/M_Skin_Vanilla.1286357cb5a5.glb",
+   "lod": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/traits/lod/M_Skin_Vanilla.98843ef3c28a.glb",
+   "bytes": 571172,
+   "lodBytes": 179104
+  },
+  "M_Skin_Yakuza": {
+   "full": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/traits/M_Skin_Yakuza.d68a624cab8b.glb",
+   "lod": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/traits/lod/M_Skin_Yakuza.f0c6b20b8f71.glb",
+   "bytes": 601648,
+   "lodBytes": 180716
+  },
+  "M_Skin_Zombie": {
+   "full": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/traits/M_Skin_Zombie.ace60d235ee4.glb",
+   "lod": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/traits/lod/M_Skin_Zombie.9acf25e0aa7c.glb",
+   "bytes": 607780,
+   "lodBytes": 181140
+  }
+ },
+ "bikes": {},
+ "skinColor": {
+  "F_Skin_Aqua": "#4c676e",
+  "F_Skin_Dark_Tone": "#573f33",
+  "F_Skin_Devil": "#5e2e5a",
+  "F_Skin_Fox": "#794b36",
+  "F_Skin_Gold": "#a67e2a",
+  "F_Skin_Huntress": "#483128",
+  "F_Skin_Khaleesi": "#796573",
+  "F_Skin_Kurama": "#703b27",
+  "F_Skin_Lava": "#461f14",
+  "F_Skin_Pink": "#9a7b90",
+  "F_Skin_Platinum": "#a6a4a2",
+  "F_Skin_Scratched_Cute": "#80453b",
+  "F_Skin_Scratched_Rough": "#763e35",
+  "F_Skin_Tanned": "#4d3728",
+  "F_Skin_Tron": "#273030",
+  "F_Skin_Vanilla": "#a79a77",
+  "F_Skin_Wonder_Woman": "#8b654d",
+  "F_Skin_Zombie": "#83957b",
+  "M_Skin_Cyborg": "#666340",
+  "M_Skin_Dark_Tone": "#463126",
+  "M_Skin_Devil": "#251617",
+  "M_Skin_Floyd": "#585360",
+  "M_Skin_Fox": "#82482e",
+  "M_Skin_Freddy": "#573528",
+  "M_Skin_Gara": "#733423",
+  "M_Skin_Gold": "#987925",
+  "M_Skin_Green_Scales": "#284017",
+  "M_Skin_Olive": "#625f4b",
+  "M_Skin_Pale": "#897375",
+  "M_Skin_Pink_Panther": "#3f1a39",
+  "M_Skin_Platinum": "#797979",
+  "M_Skin_Scratched": "#52403a",
+  "M_Skin_Sky_Blue": "#535a61",
+  "M_Skin_Tanned": "#4d3728",
+  "M_Skin_Vanilla": "#675434",
+  "M_Skin_Yakuza": "#594e35",
+  "M_Skin_Zombie": "#2e3525"
+ },
+ "notes": {
+  "F_Back_Hockey_Stick": "Female.fbx has no hockey stick: the male mesh is moved onto the female rig at build time.",
+  "F_Clothes_Iron_Suit": "Female.fbx has no Iron Suit mesh: the minted mesh (fox #0189) is refitted to the raw rest pose at build time, raw textures.",
+  "F_Clothes_Camper": "Base colour from the minted part (the raw folder has no base colour map).",
+  "F_Headwear_Aqua_Crown": "Base colour from the minted part (the raw folder has no base colour map).",
+  "M_Skin_Cyborg": "The raw Cyborg skin has only a left eye."
+ }
+}
