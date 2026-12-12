@@ -1,6 +1,6 @@
 // Headless check of the published library.
 //  1. every trait of all 6,000 foxes resolves to a manifest part with full and lod files
-//  2. composes a sample (every skin, #0189, #0077, #2177 and the contact-sheet foxes) from the manifest:
+//  2. composes every one of the 6,000 foxes, full and lod, one at a time (queued, never in parallel):
 //     fails on a missing part, a joint the skin's rig lacks, or a part whose bind pose is not the raw rest pose
 //     (each part joint's skin-bone x inverse-bind must place the mesh exactly where the skin's own bind does).
 // usage: node src/check.mjs [--local]   (--local reads build/out instead of the Blob URLs)
@@ -8,7 +8,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { NodeIO } from '@gltf-transform/core';
 import { ALL_EXTENSIONS } from '@gltf-transform/extensions';
-import { BUILD, CATS, DATA, TOOL, boneKey, readJSON, slugOf } from './config.mjs';
+import { BUILD, CATS, DATA, boneKey, readJSON, slugOf } from './config.mjs';
 import { mul, point } from './mat4.mjs';
 
 const LOCAL = process.argv.includes('--local');
@@ -28,7 +28,7 @@ for (let n = 1; n <= tr.foxes.length; n++) {
 const unused = Object.keys(man.parts).filter(s => !used.has(s));
 console.log(`resolve: ${resolved}/${tr.foxes.length} foxes resolve every trait; ${Object.keys(man.parts).length} parts, unused ${unused.length ? unused : 'none'}`);
 
-// 2. composition sample
+// 2. composition of every fox
 const cache = new Map();
 async function load(slug, kind) {
   const k = `${slug}:${kind}`;
@@ -42,24 +42,30 @@ async function load(slug, kind) {
 }
 // glTF skinning: world = sum w * J * IBM * v. At the raw rest pose every joint of a mesh must give the same J * IBM
 // (the mesh sits still, only its quantization transform remains); a different bind pose shows up as a spread.
+const bindCache = new WeakMap();
 function binds(doc) {
-  return doc.getRoot().listNodes().filter(x => x.getMesh() && x.getSkin()).map(x => {
+  if (bindCache.has(doc)) return bindCache.get(doc);
+  const r = doc.getRoot().listNodes().filter(x => x.getMesh() && x.getSkin()).map(x => {
     const s = x.getSkin(); const ibm = s.getInverseBindMatrices().getArray();
     const pos = x.getMesh().listPrimitives().map(p => p.getAttribute('POSITION'));
     return { node: x, pos, joints: s.listJoints().map((j, i) => ({ key: boneKey(j.getName()), ibm: Array.from(ibm.slice(i * 16, i * 16 + 16)) })) };
   });
+  bindCache.set(doc, r); return r;
+}
+const boneCache = new WeakMap();
+function bonesOf(skin) {
+  if (!boneCache.has(skin)) { const m = new Map(); skin.getRoot().listNodes().forEach(x => m.set(boneKey(x.getName()), x.getWorldMatrix())); boneCache.set(skin, m); }
+  return boneCache.get(skin);
 }
 const bbox = (K, pos) => { const mn = [Infinity, Infinity, Infinity], mx = [-Infinity, -Infinity, -Infinity];
   for (const a of pos) for (const c of [a.getMin([]), a.getMax([])]) { const q = point(K, c); for (let i = 0; i < 3; i++) { mn[i] = Math.min(mn[i], q[i]); mx[i] = Math.max(mx[i], q[i]); } }
   return { mn, mx }; };
-const skins = Object.keys(man.parts).filter(s => s.includes('_Skin_'));
-const sample = new Set([189, 77, 2177, ...readJSON(path.join(TOOL, 'src/minted.json')).contactSheet]);
-for (const s of skins) { const n = tr.foxes.findIndex((_, i) => slugsOf(i + 1)[0] === s) + 1; if (n) sample.add(n); }
-let composed = 0;
-for (const n of [...sample].sort((a, b) => a - b)) for (const kind of ['full', 'lod']) {
+let composed = 0; const total = tr.foxes.length; const t0 = Date.now();
+for (let n = 1; n <= total; n++) for (const kind of ['full', 'lod']) {
+  if (kind === 'full' && n % 500 === 0) console.log(`  ${n}/${total} foxes (${((Date.now() - t0) / 1000).toFixed(0)} s)`);
   const [skinSlug, ...partSlugs] = slugsOf(n);
   let skin; try { skin = await load(skinSlug, kind); } catch (e) { errs.push(`#${n} ${kind}: ${e.message}`); continue; }
-  const bones = new Map(); skin.getRoot().listNodes().forEach(x => bones.set(boneKey(x.getName()), x.getWorldMatrix()));
+  const bones = bonesOf(skin);
   let body = null; let ok = true;
   for (const slug of [skinSlug, ...partSlugs]) {
     let doc; try { doc = await load(slug, kind); } catch (e) { errs.push(`#${n} ${kind}: ${e.message}`); ok = false; continue; }
@@ -80,6 +86,6 @@ for (const n of [...sample].sort((a, b) => a - b)) for (const kind of ['full', '
   }
   if (ok) composed++;
 }
-console.log(`compose: ${composed}/${sample.size * 2} sample foxes (full + lod) compose cleanly from ${LOCAL ? 'build/out' : 'Vercel Blob'}`);
+console.log(`compose: ${composed}/${total * 2} foxes (all ${total}, full + lod) compose cleanly from ${LOCAL ? 'build/out' : 'Vercel Blob'}`);
 if (errs.length) { console.error(`FAIL ${errs.length}\n` + errs.slice(0, 40).join('\n')); process.exit(1); }
 console.log('OK');

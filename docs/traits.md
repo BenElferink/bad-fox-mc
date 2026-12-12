@@ -35,7 +35,7 @@ BFMC_TRAITS_DIR=/path/to/Traits npm run build    # ~30 min, Blender runs one gen
 vercel link --project bad-fox-mc                  # once; then, right before uploading:
 vercel env pull .env.local --yes                  # OIDC token (about 12 h) + BLOB_STORE_ID, gitignored
 npm run upload
-npm run check                                     # every fox resolves; a sample composes from the Blob URLs
+npm run check                                     # every fox resolves and all 6,000 compose (full + lod), one at a time, from the Blob URLs
 ```
 
 `npm run build -- --from <step>` resumes at a step. Steps, all writing to `tools/traits/build/` (gitignored):
