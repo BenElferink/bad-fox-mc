@@ -138,11 +138,30 @@ export function drawMini(ctx, W, H, style = {}) {
   }
   if (style.route) { ctx.strokeStyle = style.route; ctx.lineWidth = (style.roadW || 9) * 0.45; ctx.setLineDash(style.routeDash || []); line(clamp(st.s, 0, P.L), st.taken ? P.L : CAP_S); ctx.setLineDash([]); }
   ctx.lineWidth = style.ringW || 4; ctx.strokeStyle = st.taken ? '#F2672A' : rv; ctx.beginPath(); ctx.arc(CAP.x, CAP.z, CAP.r, 0, Math.PI * 2); ctx.stroke();
-  for (const u of sp.units) { if (u.player || u.ko || u.gone) continue; const x = u.mounted ? u.g.position.x : u.x, z = u.mounted ? u.g.position.z : u.z; ctx.fillStyle = u.team === 'rival' ? rv : (style.crew || '#F2672A'); ctx.beginPath(); ctx.arc(x, z, style.dot || 4.5, 0, Math.PI * 2); ctx.fill(); }
+  for (const u of sp.units) { if (u.player || u.ko || u.gone) continue; const x = u.mounted ? u.g.position.x : u.x, z = u.mounted ? u.g.position.z : u.z; ctx.fillStyle = u.team === 'rival' ? rv : (style.crew || '#F2672A'); ctx.beginPath(); ctx.arc(x, z, style.dot || 4.5, 0, Math.PI * 2); ctx.fill(); if (style.dotStroke) { ctx.lineWidth = 2 / S; ctx.strokeStyle = style.dotStroke; ctx.stroke(); } }
+  // the objective: a pin on the turf's corner, upright whatever the map's rotation
+  if (style.objective && !st.taken) {
+    const r = 13 / S; ctx.save(); ctx.translate(CAP.x, CAP.z); if (rot) ctx.rotate(-st.th);
+    ctx.fillStyle = style.objective; ctx.strokeStyle = style.pinStroke || '#fff'; ctx.lineWidth = 2.5 / S;
+    ctx.beginPath(); ctx.moveTo(0, 0); ctx.arc(0, -r * 1.6, r, Math.PI * 0.75, Math.PI * 2.25); ctx.closePath(); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = style.pinStroke || '#fff'; ctx.beginPath(); ctx.arc(0, -r * 1.6, r * 0.38, 0, Math.PI * 2); ctx.fill(); ctx.restore();
+  }
   ctx.restore();
+  // an attack elsewhere in the county: a pulsing marker on the rim, pointing the way (county map bearing)
+  if (style.alert) {
+    const a = NODES[SLICE[game.state.dir].turf], b = NODES[ATTACK.turf];
+    if (a !== b) {
+      let dx = b.x - a.x, dz = b.y - a.y; if (rot) { const c = Math.cos(st.th), n = Math.sin(st.th); [dx, dz] = [dx * c - dz * n, dx * n + dz * c]; }
+      const ang = Math.atan2(dz, dx), rr = Math.min(W, H) / 2 - 24, px = W / 2 + Math.cos(ang) * rr, py = H / 2 + Math.sin(ang) * rr, pulse = 0.5 + 0.5 * Math.sin(performance.now() / 180);
+      ctx.save(); ctx.translate(px, py);
+      ctx.fillStyle = style.alert; ctx.globalAlpha = 0.35 * pulse; ctx.beginPath(); ctx.arc(0, 0, 26, 0, Math.PI * 2); ctx.fill(); ctx.globalAlpha = 1;
+      ctx.beginPath(); ctx.arc(0, 0, 16, 0, Math.PI * 2); ctx.fill(); ctx.lineWidth = 3; ctx.strokeStyle = '#fff'; ctx.stroke();
+      ctx.fillStyle = '#fff'; ctx.fillRect(-2, -9, 4, 11); ctx.fillRect(-2, 5, 4, 4); ctx.restore();
+    }
+  }
   if (style.me !== false) {
     ctx.save(); ctx.translate(W / 2, H / 2 + (style.dy || 0)); if (!rot) ctx.rotate(-st.th);
-    ctx.fillStyle = style.me || '#F2672A'; ctx.strokeStyle = style.meStroke || '#15120f'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(0, -10); ctx.lineTo(7, 8); ctx.lineTo(0, 4); ctx.lineTo(-7, 8); ctx.closePath(); ctx.stroke(); ctx.fill(); ctx.restore();
+    const k = style.meSize || 1; ctx.scale(k, k); ctx.fillStyle = style.me || '#F2672A'; ctx.strokeStyle = style.meStroke || '#15120f'; ctx.lineWidth = 2 / k * 1.4; ctx.beginPath(); ctx.moveTo(0, -10); ctx.lineTo(7, 8); ctx.lineTo(0, 4); ctx.lineTo(-7, 8); ctx.closePath(); ctx.stroke(); ctx.fill(); ctx.restore();
   }
 }
 

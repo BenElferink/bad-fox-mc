@@ -20,7 +20,7 @@ function enterRocker(m, c) {
 function frame(m, c, { peek = true } = {}) {
   const { esc, prompt } = c.core;
   return `${enterRocker(m, c)}
-    <div class="b-mini">${wings()}<div class="bezel"><canvas width="300" height="300"></canvas></div><div class="medal" data-b="count"></div></div>
+    <div class="b-mini ab-mini">${wings()}<div class="bezel"><canvas width="440" height="440"></canvas></div><div class="medal" data-b="count"></div></div>
     <div class="b-crew">${m.crew.map((u, i) => patch(u.n, i, `<b>${u.you ? 'YOU' : esc(u.label)}</b>${u.kind === 'prospect' ? '<em>PROSPECT</em>' : ''}`)).join('')}</div>
     <div class="a-strip ab-strip"><div class="a-spd"><b data-k="speed">0</b><span>km/h</span></div><div class="a-hp"><i data-w="hp"></i></div><div class="a-meta"><span class="wpn" data-k="weapon"></span></div></div>
     ${peek ? `<div class="a-peek no-touch" data-go="burner">${phone('home', m, c, '<div class="ph-lock"><b>21:47</b></div>', { mode: 'peek' })}<span class="a-pk">${prompt('phone', c.input, 'Burner')}</span></div>` : ''}
@@ -47,6 +47,16 @@ export default {
   name: 'Club Burner',
   blurb: 'A\'s clean ride and Burner phone, in B\'s club colours. Your crew ride as stitched patches, a chrome minimap stays in the corner, the district rocker shows only as you enter, and pause is your back patch.',
   screen(s, m, c) { return `<div class="a-root ab-root" style="--rv:${m.rival.color}">${SCREENS[s](m, c)}</div>`; },
-  mount: B.mount,
-  tick(s, m, root, c, built) { A.tick(s, m, root, c); B.tick(s, m, root, c, built); },
+  mount(s, root) { const cv = root.querySelector('.ab-mini canvas'); return cv ? { abMini: cv.getContext('2d') } : null; },
+  tick(s, m, root, c, built) {
+    A.tick(s, m, root, c); B.tick(s, m, root, c, null);
+    // a real minimap: dark ground, roads at width, the next fork's branches, turf in club colours, pins, a big arrow
+    if (built?.abMini) c.core.drawMini(built.abMini, 440, 440, {
+      water: '#1f4a55', built: '#5c4838', road: '#efe2c8', roadW: 26, scale: 0.95, dy: 80,
+      turfW: 96, turfAlpha: '99', ringW: 10, dot: 10, dotStroke: '#141011', crew: '#F2672A',
+      branches: c.game.spot?.st && c.game.spot.st.s < c.core.JUNCTION_S + 12, branchRoad: '#c9b896',
+      objective: '#efe2c8', pinStroke: '#141011', alert: '#d8432f',
+      me: '#F2672A', meStroke: '#fff', meSize: 2.4,
+    });
+  },
 };
