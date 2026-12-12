@@ -1,0 +1,17 @@
+{
+  "name": "@bad-fox-mc/audio",
+  "private": true,
+  "type": "module",
+  "description": "Encodes the club music masters to AAC and publishes them to Vercel Blob, with the manifest the shared player reads.",
+  "scripts": {
+    "build": "node src/build.mjs",
+    "seams": "node src/seams.mjs",
+    "upload": "node --env-file-if-exists=.env.local src/build.mjs --upload"
+  },
+  "dependencies": {
+    "@vercel/blob": "^2.0.0"
+  },
+  "engines": {
+    "node": ">=22"
+  }
+}
