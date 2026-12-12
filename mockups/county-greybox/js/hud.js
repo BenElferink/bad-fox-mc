@@ -25,6 +25,11 @@ export function createHud(canvas, G, sim) {
     const X = x => v.ox + (x - v.cx) * v.k, Z = z => v.oy + (z - v.cz) * v.k;
     const path = pts => { ctx.beginPath(); pts.forEach(([x, z], i) => ctx[i ? 'lineTo' : 'moveTo'](X(x), Z(z))); };
     for (const d of C.districts) { path(d.polygon); ctx.closePath(); ctx.fillStyle = d.ground; ctx.globalAlpha = 0.55; ctx.fill(); ctx.globalAlpha = 1; }
+    if (!full) { // past the county line: dimmed land, so riding the edge never shows a void
+      const B = C.bounds; ctx.save(); ctx.beginPath(); ctx.rect(v.ox - 2000, v.oy - 2000, 4000, 4000); ctx.rect(X(B.minX), Z(B.minZ), (B.maxX - B.minX) * v.k, (B.maxZ - B.minZ) * v.k);
+      ctx.fillStyle = 'rgba(90,76,62,.55)'; ctx.fill('evenodd'); ctx.restore();
+      ctx.strokeStyle = 'rgba(242,235,221,.45)'; ctx.lineWidth = 1.5; ctx.setLineDash([5, 4]); ctx.strokeRect(X(B.minX), Z(B.minZ), (B.maxX - B.minX) * v.k, (B.maxZ - B.minZ) * v.k); ctx.setLineDash([]);
+    }
     for (const w of C.water) {
       if (w.polygon) { path(w.polygon); ctx.closePath(); ctx.fillStyle = w.kind === 'marsh' ? '#6f7a52' : '#2c5870'; ctx.fill(); }
       else { path(w.line); ctx.strokeStyle = w.kind === 'wash' ? 'rgba(235,205,160,.55)' : '#2c5870'; ctx.lineWidth = Math.max(2, w.width * v.k); ctx.lineCap = 'round'; ctx.stroke(); }
@@ -157,7 +162,7 @@ export function createHud(canvas, G, sim) {
     }
     // feed
     let fy = narrow ? ty + 16 : 130;
-    for (const f of S.feed) { const age = S.t - f.t; if (age > 14) continue; ctx.globalAlpha = Math.min(1, (14 - age) / 3); ctx.font = f.big ? F.b : F.r; ctx.lineWidth = 4; ctx.strokeStyle = 'rgba(14,12,10,.85)'; ctx.lineJoin = 'round'; ctx.strokeText(f.text, 16, fy); text(f.text, 16, fy, ctx.font, f.color); ctx.globalAlpha = 1; fy += 20; }
+    for (const f of S.feed) { const age = S.t - f.t; if (age > 14) continue; ctx.globalAlpha = Math.min(1, (14 - age) / 3); ctx.font = f.big ? F.b : F.r; ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(14,12,10,.85)'; ctx.lineJoin = 'round'; ctx.strokeText(f.text, 16, fy); text(f.text, 16, fy, ctx.font, f.color); ctx.globalAlpha = 1; fy += 20; }
     // minimap
     // phone: top right, clear of the touch pads and the junction grid; desktop: bottom left
     const mr = narrow ? 56 : 108, mx = narrow ? W - 12 - mr : 16 + mr, my = narrow ? 12 + mr : H - 16 - mr;
