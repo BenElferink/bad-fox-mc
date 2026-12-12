@@ -119,9 +119,9 @@ function frame(fixed) {
   sun.position.set(P.x + 160, 260, P.z + 90); sun.target.position.set(P.x, 0, P.z);
 
   // chase camera
-  const fx = Math.sin(P.yaw), fz = Math.cos(P.yaw), back = 9 + Math.abs(P.speed) * 0.12;
+  const fx = Math.sin(P.yaw), fz = Math.cos(P.yaw), back = 7.5 + Math.abs(P.speed) * 0.05;
   const want = new THREE.Vector3(P.x - fx * back, 3.4 + Math.abs(P.speed) * 0.04, P.z - fz * back);
-  camPos.lerp(want, 1 - Math.exp(-dt * 5)); camLook.lerp(new THREE.Vector3(P.x + fx * 9, 1.4, P.z + fz * 9), 1 - Math.exp(-dt * 8));
+  camPos.lerp(want, 1 - Math.exp(-dt * 9)); camLook.lerp(new THREE.Vector3(P.x + fx * 9, 1.4, P.z + fz * 9), 1 - Math.exp(-dt * 8));
   camera.position.copy(camPos); camera.lookAt(camLook); camera.fov = 60 + Math.min(14, Math.abs(P.speed) * 0.3); camera.updateProjectionMatrix();
 
   if (!skip) { renderer.render(scene, camera); hud.draw(P, { mapOpen, route, auto, pressure, fps }); }

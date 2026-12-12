@@ -41,9 +41,9 @@ export function createSim(G, { humans = 1 } = {}) {
     if (prev && prev !== by && clubs.has(prev)) clubs.get(prev).grudge.set(t.id, S.t + R.counterAttack.grudgeMin * 60);
     if (prev === PLAYER && t.stationed) { t.stationed = false; S.crew.stationed--; S.crew.riding = Math.min(S.crew.riding + 1, S.crew.seats - 1); say('Your guard rode home from ' + t.name, '#c9bfae'); }
     for (const q of S.squads) if (q.target === t.id && q.club === by) q.done = true;
-    if (by === PLAYER) { S.points += R.scoring.capture; say(`Took ${t.name} from ${clubName(prev)}`, color(PLAYER), true); }
+    if (by === PLAYER) { S.points += R.scoring.capture; say(prev ? `Took ${t.name} from ${clubName(prev)}` : `Took neutral ${t.name}`, color(PLAYER), true); }
     else if (prev === PLAYER) say(`${clubName(by)} took ${t.name}`, color(by), true);
-    else say(`${clubName(by)} took ${t.name} from ${clubName(prev)}`, '#a39a8c');
+    else say(prev ? `${clubName(by)} took ${t.name} from ${clubName(prev)}` : `${clubName(by)} took neutral ${t.name}`, '#a39a8c');
     checkDistricts();
   }
 
@@ -81,7 +81,7 @@ export function createSim(G, { humans = 1 } = {}) {
     const cum = [0]; for (let i = 1; i < pts.length; i++) cum.push(cum[i - 1] + dist(...pts[i - 1], ...pts[i]));
     S.squads.push({ id: ++sqId, club: c.id, target: best.t.id, pts, cum, s: 0, speed, wait, size, state: wait > 0 ? 'muster' : 'riding', intercept: 0, done: false, eta: wait + travel });
     if (best.t.owner === PLAYER) say(`${c.name} are riding on ${best.t.name}`, c.color, true);
-    else say(`${c.name} ride on ${clubName(best.t.owner)}'s ${best.t.name}`, '#a39a8c');
+    else say(best.t.owner ? `${c.name} ride on ${clubName(best.t.owner)}' ${best.t.name}` : `${c.name} ride on neutral ${best.t.name}`, '#a39a8c');
     return true;
   }
 

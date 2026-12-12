@@ -16,6 +16,8 @@ export function createHud(canvas, G, sim) {
   const panel = (x, y, w, h, r = 12) => { ctx.fillStyle = GLASS; ctx.beginPath(); ctx.roundRect(x, y, w, h, r); ctx.fill(); ctx.strokeStyle = 'rgba(242,235,221,.14)'; ctx.lineWidth = 1; ctx.stroke(); };
   const text = (s, x, y, font, color = INK, align = 'left') => { ctx.font = font; ctx.fillStyle = color; ctx.textAlign = align; ctx.fillText(s, x, y); };
   const bar = (x, y, w, h, v, color, back = 'rgba(242,235,221,.15)') => { ctx.fillStyle = back; ctx.fillRect(x, y, w, h); ctx.fillStyle = color; ctx.fillRect(x, y, w * Math.max(0, Math.min(1, v)), h); };
+  // text cut to a width with an ellipsis, so long road and turf names never run into the next card
+  const fit = (s, w, font) => { ctx.font = font; if (ctx.measureText(s).width <= w) return s; while (s.length > 1 && ctx.measureText(s + '…').width > w) s = s.slice(0, -1); return s.trimEnd() + '…'; };
   const ownerColor = id => (id ? sim.color(id) : '#9a948a');
 
   // ---- county drawing, shared by the minimap and the full map -----------------------------------------------------------
@@ -66,29 +68,40 @@ export function createHud(canvas, G, sim) {
   }
 
   // ---- junction chooser ------------------------------------------------------------------------------------------------
-  function junction(P) {
-    const n = P.ahead; if (!n || P.aheadDist > 150) return;
+  // Desktop: one row of three-line cards between the minimap and the crew panel. Phone: a two-column grid of two-line
+  // cards that sits above the touch pads. Returns the top of what it drew, so the prompt can sit above it.
+  function junction(P, narrow, bottom) {
+    const n = P.ahead; if (!n || P.aheadDist > 150) return bottom;
     const node = G.nodes.get(n);
-    if (node.edges.length < 3 || P.speed < 2) return;
+    if (node.edges.length < 3 || P.speed < 2) return bottom;
     const exits = node.edges.map(l => {
       const [dx, dz] = G.exitDir(n, l), rel = Math.atan2(dz * P.hx - dx * P.hz, dx * P.hx + dz * P.hz); // + = right of heading
       const far = G.nodes.get(l.other), t = G.turfByNode.get(far.id), back = l.edge === P.road;
       return { l, rel, far, t, back };
     }).sort((a, b) => a.rel - b.rel);
-    const cw = Math.min(210, (W - 40) / exits.length - 8), x0 = W / 2 - (exits.length * (cw + 8) - 8) / 2, y0 = H - 118;
-    text(`${node.name} · ${Math.round(P.aheadDist)} m`, W / 2, y0 - 10, F.b, INK, 'center');
+    const cols = narrow ? 2 : exits.length, rows = Math.ceil(exits.length / cols), ch = narrow ? 50 : 74, gap = narrow ? 6 : 8;
+    const cw = narrow ? (W - 24 - gap) / 2 : Math.min(210, (W - 520) / cols - gap);
+    const y0 = bottom - rows * (ch + gap) + gap, x0 = W / 2 - (cols * (cw + gap) - gap) / 2;
+    text(fit(`${node.name} · ${Math.round(P.aheadDist)} m`, W - 24, F.b), W / 2, y0 - 10, F.b, INK, 'center');
     exits.forEach((e, i) => {
-      const x = x0 + i * (cw + 8), pick = P.nextEdge === e.l.edge;
-      panel(x, y0, cw, 74, 10);
-      if (pick) { ctx.strokeStyle = '#f2672a'; ctx.lineWidth = 3; ctx.beginPath(); ctx.roundRect(x, y0, cw, 74, 10); ctx.stroke(); }
+      const x = x0 + (i % cols) * (cw + gap), y = y0 + Math.floor(i / cols) * (ch + gap), pick = P.nextEdge === e.l.edge;
+      panel(x, y, cw, ch, 10);
+      if (pick) { ctx.strokeStyle = '#f2672a'; ctx.lineWidth = 3; ctx.beginPath(); ctx.roundRect(x, y, cw, ch, 10); ctx.stroke(); }
       const a = e.back ? 4 : ((Math.round(((e.rel * 180) / Math.PI) / 45) % 8) + 8) % 8;
-      text(ARROWS[a], x + 22, y0 + 34, '700 30px Barlow, sans-serif', pick ? '#f2672a' : INK, 'center');
-      text(e.back ? 'Turn back' : e.l.edge.name, x + 42, y0 + 24, F.b, INK);
-      text(`to ${e.far.name}`, x + 42, y0 + 43, F.s, MUTE);
-      const turf = e.t ? sim.S.turf.get(e.t.id) : null;
-      if (turf) { ctx.fillStyle = ownerColor(turf.owner); ctx.beginPath(); ctx.arc(x + 48, y0 + 59, 5, 0, 7); ctx.fill(); text(`${turf.owner === PLAYER ? 'yours' : sim.clubName(turf.owner)} · ${(e.l.edge.length / 1000).toFixed(1)} km`, x + 58, y0 + 63, F.s, MUTE); }
-      else text(`${(e.l.edge.length / 1000).toFixed(1)} km · ${e.l.edge.cls.label.toLowerCase()}`, x + 42, y0 + 63, F.s, MUTE);
+      const turf = e.t ? sim.S.turf.get(e.t.id) : null, km = `${(e.l.edge.length / 1000).toFixed(1)} km`, tx = x + (narrow ? 34 : 42), tw = cw - (tx - x) - 8;
+      text(ARROWS[a], x + (narrow ? 17 : 22), y + (narrow ? 33 : 34), `700 ${narrow ? 24 : 30}px Barlow, sans-serif`, pick ? '#f2672a' : INK, 'center');
+      text(fit(e.back ? 'Turn back' : e.l.edge.name, tw, F.b), tx, y + (narrow ? 21 : 24), F.b, INK);
+      if (narrow) {
+        let lx = tx;
+        if (turf) { ctx.fillStyle = ownerColor(turf.owner); ctx.beginPath(); ctx.arc(lx + 4, y + 35, 4, 0, 7); ctx.fill(); lx += 12; }
+        text(fit(`${e.far.name} · ${km}`, tw - (lx - tx), F.s), lx, y + 39, F.s, MUTE);
+        return;
+      }
+      text(fit(`to ${e.far.name}`, tw, F.s), tx, y + 43, F.s, MUTE);
+      if (turf) { ctx.fillStyle = ownerColor(turf.owner); ctx.beginPath(); ctx.arc(tx + 6, y + 59, 5, 0, 7); ctx.fill(); text(fit(`${turf.owner === PLAYER ? 'yours' : turf.owner ? sim.clubName(turf.owner).split(' ').pop() : 'neutral'} · ${km}`, tw - 16, F.s), tx + 16, y + 63, F.s, MUTE); }
+      else text(fit(`${km} · ${e.l.edge.cls.label.toLowerCase()}`, tw, F.s), tx, y + 63, F.s, MUTE);
     });
+    return y0 - 30;
   }
 
   function draw(P, { mapOpen, route, auto, pressure, fps }) {
@@ -127,25 +140,27 @@ export function createHud(canvas, G, sim) {
         if (t.stationed) text('guard', x + 238, yy + 13, F.s, INK, 'right');
       });
     }
-    // alert
+    // alert, objective and feed stack down the left; on a phone they start below the minimap
+    let ty = narrow ? 152 : 12;
     if (S.alert) {
-      const { q, t } = S.alert, c = sim.color(q.club), w = Math.min(520, W - 24), x = W / 2 - w / 2, y = narrow ? 116 : 12;
+      const { q, t } = S.alert, c = sim.color(q.club), w = Math.min(520, W - 24), x = W / 2 - w / 2, y = ty; ty += 60;
       ctx.fillStyle = c; ctx.globalAlpha = 0.92; ctx.beginPath(); ctx.roundRect(x, y, w, 54, 12); ctx.fill(); ctx.globalAlpha = 1;
-      text(`${sim.clubName(q.club).toUpperCase()} → ${t.name.toUpperCase()}`, x + 16, y + 24, F.mid, '#111');
-      text(q.state === 'siege' ? `Under attack · hold ${Math.round(t.hold)}` : q.state === 'muster' ? `Gathering · arriving in ${fmt(q.eta)}` : `Riding in · ${fmt(q.eta)} · ${Math.round(dist(P.x, P.z, t.x, t.z))} m from you`, x + 16, y + 45, F.b, '#111');
+      text(fit(`${sim.clubName(q.club).toUpperCase()} → ${t.name.toUpperCase()}`, w - 32, F.mid), x + 16, y + 24, F.mid, '#111');
+      text(fit(q.state === 'siege' ? `Under attack · hold ${Math.round(t.hold)}` : q.state === 'muster' ? `Gathering · arriving in ${fmt(q.eta)}` : `Riding in · ${fmt(q.eta)} · ${Math.round(dist(P.x, P.z, t.x, t.z))} m from you`, w - 32, F.b), x + 16, y + 45, F.b, '#111');
     }
     // active objective
     if (S.active) {
-      const A = S.active, w = 300, x = W / 2 - w / 2, y = S.alert ? (narrow ? 176 : 72) : narrow ? 116 : 12; panel(x, y, w, 50);
+      const A = S.active, w = 300, x = W / 2 - w / 2, y = ty; ty += 56; panel(x, y, w, 50);
       text(A.label, x + 14, y + 22, F.b, INK);
       text(A.kind === 'sprint' ? `Checkpoint ${A.next}/${A.ob.route.length - 1} · ${A.target.name}` : `To ${A.dest.name}`, x + 14, y + 40, F.s, MUTE);
       text(fmt(A.left), x + w - 14, y + 32, F.mid, A.left < 10 ? '#ff7a6a' : INK, 'right');
     }
     // feed
-    let fy = narrow ? 128 : 130;
-    for (const f of S.feed) { const age = S.t - f.t; if (age > 14) continue; ctx.globalAlpha = Math.min(1, (14 - age) / 3); text(f.text, 16, fy, f.big ? F.b : F.r, f.color); ctx.globalAlpha = 1; fy += 20; }
+    let fy = narrow ? ty + 16 : 130;
+    for (const f of S.feed) { const age = S.t - f.t; if (age > 14) continue; ctx.globalAlpha = Math.min(1, (14 - age) / 3); ctx.font = f.big ? F.b : F.r; ctx.lineWidth = 4; ctx.strokeStyle = 'rgba(14,12,10,.85)'; ctx.lineJoin = 'round'; ctx.strokeText(f.text, 16, fy); text(f.text, 16, fy, ctx.font, f.color); ctx.globalAlpha = 1; fy += 20; }
     // minimap
-    const mr = narrow ? 76 : 108, mx = 16 + mr, my = H - 16 - mr - (narrow ? 90 : 0);
+    // phone: top right, clear of the touch pads and the junction grid; desktop: bottom left
+    const mr = narrow ? 56 : 108, mx = narrow ? W - 12 - mr : 16 + mr, my = narrow ? 12 + mr : H - 16 - mr;
     ctx.save(); ctx.beginPath(); ctx.arc(mx, my, mr, 0, 7); ctx.fillStyle = '#2a2622'; ctx.fill(); ctx.clip();
     drawCounty({ cx: P.x, cz: P.z, ox: mx, oy: my, k: mr / 650 }, { P, route });
     ctx.restore(); ctx.strokeStyle = 'rgba(242,235,221,.4)'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(mx, my, mr, 0, 7); ctx.stroke();
@@ -160,11 +175,17 @@ export function createHud(canvas, G, sim) {
     const zone = S.zone && S.turf.get(S.zone);
     let prompt = S.prompt;
     if (!prompt && zone) prompt = zone.owner === PLAYER ? `${zone.name} · yours · hold ${Math.round(zone.hold)}${zone.stationed ? ' · guarded' : ' · C: leave a guard'}` : P.speed > R.hold.captureMaxSpeed ? `${zone.name} · ${zone.owner ? sim.clubName(zone.owner) : 'neutral'} · slow down to take it` : `Taking ${zone.name} · ${zone.owner ? Math.round(zone.hold) : Math.round((zone.neutral / R.hold.neutralCaptureSec) * 100) + '%'}`;
-    if (prompt) { ctx.font = F.b; const w = ctx.measureText(prompt).width + 28; panel(W / 2 - w / 2, H - 170, w, 32, 16); text(prompt, W / 2, H - 149, F.b, INK, 'center'); }
-    junction(P);
-    if (auto) text(`AUTOPILOT${auto.goal ? ' · ' + auto.goal : ''}`, W / 2, H - 14, F.b, '#f2b48a', 'center');
-    if (pressure > 1) text(`Rival pressure ×${pressure}`, 16, H - 8, F.s, '#f0b060');
-    if (fps) text(`${fps} fps`, W - 12, H - 8, F.s, MUTE, 'right');
+    // bottom stack, from the bottom up: status line, junction choices, prompt. On a phone it all sits above the touch pads.
+    const status = narrow ? H - 92 : H - 14;
+    if (auto) text(fit(`AUTOPILOT${auto.goal ? ' · ' + auto.goal : ''}`, W - 24, F.b), W / 2, status, F.b, '#f2b48a', 'center');
+    const top = junction(P, narrow, status - (auto ? 26 : 8));
+    if (prompt) { const pw = Math.min(W - 24, (ctx.font = F.b, ctx.measureText(prompt).width + 28)), py = top === status - (auto ? 26 : 8) ? top - 32 : top - 8; panel(W / 2 - pw / 2, py - 24, pw, 32, 16); text(fit(prompt, pw - 24, F.b), W / 2, py - 3, F.b, INK, 'center'); }
+    const meta = [pressure > 1 ? `Rival pressure ×${pressure}` : '', fps ? `${fps} fps` : ''].filter(Boolean).join(' · ');
+    if (narrow && meta) { ctx.font = F.s; ctx.textAlign = 'right'; ctx.lineWidth = 4; ctx.strokeStyle = 'rgba(14,12,10,.85)'; ctx.lineJoin = 'round'; ctx.strokeText(meta, W - 12, 12 + 2 * mr + 18); text(meta, W - 12, 12 + 2 * mr + 18, F.s, '#f0b060', 'right'); }
+    if (!narrow) {
+      if (pressure > 1) text(`Rival pressure ×${pressure}`, 16, H - 8, F.s, '#f0b060');
+      if (fps) text(`${fps} fps`, W - 12, H - 8, F.s, MUTE, 'right');
+    }
   }
 
   let mapView = null;
