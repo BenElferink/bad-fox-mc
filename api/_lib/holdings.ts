@@ -40,6 +40,21 @@ const json = (body: Holdings | HoldingsError, status: number, headers: Record<st
 
 type Entry = { at: number; body: Holdings } | { at: number; error: ChainError };
 
+/**
+ * The rate-limit key for a client IP (Vercel sets `x-real-ip`). IPv6 clients usually hold a whole /64, so they are
+ * keyed by it; otherwise one client could rotate addresses past the limit.
+ */
+export function clientKey(ip: string): string {
+  const v = ip.trim().toLowerCase().replace(/^\[|\]$/g, '');
+  if (!v.includes(':') || v.includes('.')) return v; // IPv4, or IPv4-mapped/embedded IPv6
+  const [head, tail = ''] = v.split('::');
+  const h = head ? head.split(':') : [];
+  const t = v.includes('::') && tail ? tail.split(':') : [];
+  const groups = v.includes('::') ? [...h, ...Array(Math.max(0, 8 - h.length - t.length)).fill('0'), ...t] : h;
+  if (groups.length !== 8 || !groups.every((g) => /^[0-9a-f]{1,4}$/.test(g))) return v;
+  return groups.slice(0, 4).map((g) => g.replace(/^0+(?=.)/, '')).join(':') + '::/64';
+}
+
 export function createHoldingsHandler(deps: HoldingsDeps) {
   const sleep = deps.sleep ?? ((ms: number) => new Promise<void>((r) => setTimeout(r, ms)));
   const now = deps.now ?? Date.now;
@@ -56,7 +71,8 @@ export function createHoldingsHandler(deps: HoldingsDeps) {
     const t = now();
     let c = clients.get(ip);
     if (!c || t - c.start >= 60_000) {
-      if (!c && clients.size >= 5000) {
+      clients.delete(ip); // a renewed window moves to the back, so eviction takes the oldest window first
+      if (clients.size >= 5000) {
         for (const [k, v] of clients) if (t - v.start >= 60_000) clients.delete(k);
         if (clients.size >= 5000) clients.delete(clients.keys().next().value!);
       }
@@ -126,7 +142,7 @@ export function createHoldingsHandler(deps: HoldingsDeps) {
       return json({ error: 'Chain reads are not configured on this deployment.' }, 503);
     }
     const ip = req.headers.get('x-real-ip') ?? req.headers.get('x-forwarded-for')?.split(',')[0].trim() ?? 'unknown';
-    const pending = holdings(deps.reader, stake, ip);
+    const pending = holdings(deps.reader, stake, clientKey(ip));
     if (!pending) return json({ error: 'Too many lookups. Try again in a minute.' }, 429, { 'Retry-After': '60' });
     try {
       const body = await pending;

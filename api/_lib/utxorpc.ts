@@ -22,9 +22,12 @@ export class ChainError extends Error {
   }
 }
 
-/** The minimal slice of the u5c query API we use (the SDK's `inner` client), so tests can mock it. */
+/** One page of the u5c search (the SDK's `inner` client), so tests can mock it. */
 export interface SearchUtxos {
-  (request: { address: Uint8Array }, timeoutMs: number): Promise<{ nativeBytes?: Uint8Array }[]>;
+  (
+    request: { address: Uint8Array; startToken: string },
+    timeoutMs: number,
+  ): Promise<{ items: { nativeBytes?: Uint8Array }[]; nextToken: string }>;
 }
 
 export interface ChainReader {
@@ -34,18 +37,32 @@ export interface ChainReader {
 
 const sameBytes = (a: Uint8Array, b: Uint8Array) => a.length === b.length && a.every((x, i) => x === b[i]);
 
-/** Per call. With the retries in holdings.ts the worst case stays well under the function's 60 s limit. */
+/** Per read, across all its pages. With the retries in holdings.ts the worst case stays well under the 60 s limit. */
 export const CALL_TIMEOUT_MS = 10_000;
+/** Dolos answers in one page today; if a port ever pages, a wallet past this many pages fails rather than shows a partial list. */
+export const MAX_PAGES = 10;
 
-export function createChainReader(search: SearchUtxos, timeoutMs = CALL_TIMEOUT_MS): ChainReader {
+const grpcCode = (e: unknown) => (typeof (e as { code?: unknown })?.code === 'number' ? (e as { code: number }).code : 2);
+
+export function createChainReader(search: SearchUtxos, timeoutMs = CALL_TIMEOUT_MS, clock: () => number = Date.now): ChainReader {
   return {
     async units(stakeAddress, policiesHex) {
-      let items: { nativeBytes?: Uint8Array }[];
-      try {
-        items = await search({ address: stakeAddress }, timeoutMs);
-      } catch (e) {
-        const code = typeof (e as { code?: unknown })?.code === 'number' ? (e as { code: number }).code : 2;
-        throw new ChainError(code);
+      const items: { nativeBytes?: Uint8Array }[] = [];
+      const deadline = clock() + timeoutMs;
+      let startToken = '';
+      for (let page = 0; ; page++) {
+        if (page >= MAX_PAGES) throw new ChainError(13);
+        const left = deadline - clock();
+        if (left <= 0) throw new ChainError(4); // deadline exceeded
+        let res: Awaited<ReturnType<SearchUtxos>>;
+        try {
+          res = await search({ address: stakeAddress, startToken }, left);
+        } catch (e) {
+          throw new ChainError(grpcCode(e));
+        }
+        items.push(...res.items);
+        if (!res.nextToken || res.nextToken === startToken) break;
+        startToken = res.nextToken;
       }
       const units: Unit[] = [];
       for (const item of items) {
@@ -91,9 +108,12 @@ export function configProblem(key: string | undefined, rawUrl: string | undefine
 /** The real thing: Demeter's UTxO RPC port, authenticated with the `dmtr-api-key` header. */
 export function demeterSearch(url: string, apiKey: string): SearchUtxos {
   const client = new CardanoQueryClient({ uri: url, headers: { 'dmtr-api-key': apiKey } });
-  return async ({ address }, timeoutMs) => {
+  return async ({ address, startToken }, timeoutMs) => {
     const res = await client.inner.searchUtxos(
       {
+        // only the raw output CBOR: we decode it ourselves, so the parsed copy would just be extra bytes
+        fieldMask: { paths: ['native_bytes'] },
+        startToken,
         predicate: {
           match: {
             utxoPattern: {
@@ -105,6 +125,6 @@ export function demeterSearch(url: string, apiKey: string): SearchUtxos {
       },
       { timeoutMs },
     );
-    return res.items.map((i) => ({ nativeBytes: i.nativeBytes }));
+    return { items: res.items.map((i) => ({ nativeBytes: i.nativeBytes })), nextToken: res.nextToken };
   };
 }

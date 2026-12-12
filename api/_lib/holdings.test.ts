@@ -1,8 +1,8 @@
 import { describe, expect, it, vi } from 'vitest';
 import { FOX_POLICY, HANDLE_POLICY } from '../../src/chain/assets.js';
 import { bech32Encode } from '../../src/chain/bech32.js';
-import { createHoldingsHandler } from './holdings.js';
-import { CALL_TIMEOUT_MS, configProblem, createChainReader, demeterSearch, portUrl, type SearchUtxos } from './utxorpc.js';
+import { clientKey, createHoldingsHandler } from './holdings.js';
+import { CALL_TIMEOUT_MS, MAX_PAGES, configProblem, createChainReader, demeterSearch, portUrl, type SearchUtxos } from './utxorpc.js';
 
 // CIP-19 test vectors (public): a stake key and a payment key hash
 const STAKE = 'stake1uyehkck0lajq8gr28t9uxnuvgcqrc6070x3k9r8048z8y5gh6ffgw';
@@ -30,15 +30,16 @@ function txOut(addressHex: string, assets: Record<string, string[]>, legacy = fa
 }
 const baseAddr = (stakeHash = STAKE_HASH) => '01' + PAY_HASH + stakeHash;
 
-type Answer = { nativeBytes?: Uint8Array }[] | { code: number };
+type Items = { nativeBytes?: Uint8Array }[];
+type Answer = Items | { code: number } | { items: Items; nextToken: string };
 /** A mocked UTxO RPC search: answers in order (then empty), and records every call. */
 function port(answers: Answer[]) {
-  const calls: { address: string; timeoutMs: number }[] = [];
-  const search: SearchUtxos = async ({ address }, timeoutMs) => {
-    calls.push({ address: Buffer.from(address).toString('hex'), timeoutMs });
+  const calls: { address: string; startToken: string; timeoutMs: number }[] = [];
+  const search: SearchUtxos = async ({ address, startToken }, timeoutMs) => {
+    calls.push({ address: Buffer.from(address).toString('hex'), startToken, timeoutMs });
     const a = answers.shift() ?? [];
-    if (!Array.isArray(a)) throw Object.assign(new Error('grpc'), { code: a.code });
-    return a;
+    if ('code' in a) throw Object.assign(new Error('grpc'), { code: a.code });
+    return Array.isArray(a) ? { items: a, nextToken: '' } : a;
   };
   return { search, calls };
 }
@@ -47,7 +48,7 @@ const make = (answers: Answer[], extra: Partial<Parameters<typeof createHoldings
   const p = port(answers);
   const logs: string[] = [];
   const sleep = vi.fn(async () => {});
-  const handler = createHoldingsHandler({ reader: createChainReader(p.search), sleep, log: (m) => logs.push(m), now: () => 1_700_000_000_000, ...extra });
+  const handler = createHoldingsHandler({ reader: createChainReader(p.search, CALL_TIMEOUT_MS, () => 0), sleep, log: (m) => logs.push(m), now: () => 1_700_000_000_000, ...extra });
   return { handler, calls: p.calls, logs, sleep };
 };
 const req = (q: string, method = 'GET', ip = '203.0.113.7') => new Request(`https://lab.test/api/holdings${q}`, { method, headers: { 'x-real-ip': ip } });
@@ -68,7 +69,7 @@ describe('/api/holdings', () => {
     expect(await res.json()).toEqual({ stake: STAKE, handle: '$fox', foxes: [1, 77, 4804], readAt: '2023-11-14T22:13:20.000Z' });
     expect(res.headers.get('cache-control')).toContain('s-maxage=60');
     // the delegation part is the full reward address (header e1 + key hash), as Dolos indexes it
-    expect(calls).toEqual([{ address: 'e1' + STAKE_HASH, timeoutMs: CALL_TIMEOUT_MS }]);
+    expect(calls).toEqual([{ address: 'e1' + STAKE_HASH, startToken: '', timeoutMs: CALL_TIMEOUT_MS }]);
   });
 
   it('ignores outputs that delegate to another stake key', async () => {
@@ -133,6 +134,37 @@ describe('/api/holdings', () => {
     expect(calls).toHaveLength(4);
   });
 
+  it('follows next tokens across pages, and fails rather than show a partial list past the page cap', async () => {
+    const paged = make([{ items: fox(1), nextToken: 'p2' }, { items: fox(2), nextToken: '' }]);
+    expect((await (await get(paged.handler)).json()).foxes).toEqual([1, 2]);
+    expect(paged.calls.map((c) => c.startToken)).toEqual(['', 'p2']);
+    const endless = make(Array.from({ length: MAX_PAGES + 1 }, (_, i) => ({ items: [], nextToken: `p${i + 1}` })));
+    expect((await get(endless.handler)).status).toBe(502);
+    expect(endless.calls).toHaveLength(MAX_PAGES);
+  });
+
+  it('shares one deadline across pages', async () => {
+    let t = 0;
+    const p = port([{ items: fox(1), nextToken: 'p2' }, { items: fox(2), nextToken: '' }]);
+    const slow: SearchUtxos = async (r, ms) => {
+      const res = await p.search(r, ms);
+      t += 6_000;
+      return res;
+    };
+    const reader = createChainReader(slow, CALL_TIMEOUT_MS, () => t);
+    await reader.units(hex('e1' + STAKE_HASH), [FOX_POLICY]);
+    expect(p.calls.map((c) => c.timeoutMs)).toEqual([10_000, 4_000]);
+    t = 0;
+    const p2 = port([{ items: [], nextToken: 'a' }, { items: [], nextToken: 'b' }]);
+    const slower: SearchUtxos = async (r, ms) => {
+      const res = await p2.search(r, ms);
+      t += 11_000;
+      return res;
+    };
+    await expect(createChainReader(slower, CALL_TIMEOUT_MS, () => t).units(hex('e1' + STAKE_HASH), [FOX_POLICY])).rejects.toMatchObject({ code: 4 });
+    expect(p2.calls).toHaveLength(1);
+  });
+
   it('retries rate limits and unavailable, then succeeds', async () => {
     const { handler, sleep } = make([{ code: 8 }, { code: 14 }, fox(5)]);
     expect((await (await get(handler)).json()).foxes).toEqual([5]);
@@ -188,7 +220,7 @@ describe('demeterSearch (over the wire)', () => {
     const { port: p } = server.address() as { port: number };
     try {
       const search = demeterSearch(`http://127.0.0.1:${p}`, 'test-key');
-      expect(await search({ address: hex('e1' + STAKE_HASH) }, 5_000)).toEqual([]);
+      expect(await search({ address: hex('e1' + STAKE_HASH), startToken: '' }, 5_000)).toEqual({ items: [], nextToken: '' });
       expect(seen.path).toBe('/utxorpc.v1alpha.query.QueryService/SearchUtxos');
       expect(seen.key).toBe('test-key');
       const msg = SearchUtxosRequest.fromBinary(seen.body!.subarray(5));
@@ -197,6 +229,7 @@ describe('demeterSearch (over the wire)', () => {
       const cardano = pattern?.value as { address?: { delegationPart: Uint8Array }; asset?: { policyId: Uint8Array } };
       expect(Buffer.from(cardano.address!.delegationPart).toString('hex')).toBe('e1' + STAKE_HASH);
       expect(cardano.asset).toBeUndefined();
+      expect(msg.fieldMask?.paths).toEqual(['native_bytes']);
     } finally {
       server.close();
     }
@@ -219,5 +252,24 @@ describe('Demeter config', () => {
     expect(configProblem('k', ' ')).toBe('DEMETER_UTXORPC_URL is not set');
     expect(configProblem('secret-k', 'http://port.example.run')).toBe('DEMETER_UTXORPC_URL is not an https URL or host');
     expect(configProblem('k', 'port.example.run')).toBeNull();
+  });
+});
+
+describe('clientKey', () => {
+  it('keys IPv4 by address and IPv6 by its /64', () => {
+    expect(clientKey('203.0.113.7')).toBe('203.0.113.7');
+    expect(clientKey('2001:db8:1:2:aaaa::1')).toBe('2001:db8:1:2::/64');
+    expect(clientKey('2001:0DB8:0001:0002:ffff:1:2:3')).toBe('2001:db8:1:2::/64');
+    expect(clientKey('[2001:db8::5]')).toBe('2001:db8:0:0::/64');
+    expect(clientKey('::ffff:203.0.113.7')).toBe('::ffff:203.0.113.7');
+    expect(clientKey('unknown')).toBe('unknown');
+  });
+
+  it('counts two addresses of one IPv6 /64 as one client', async () => {
+    const { handler } = make([fox(1)], { readsPerMinute: 1 });
+    expect((await get(handler, STAKE, '2001:db8:1:2::a')).status).toBe(200);
+    const other = bech32Encode('stake', hex('e1' + '33'.repeat(28)));
+    expect((await get(handler, other, '2001:db8:1:2::b')).status).toBe(429);
+    expect((await get(handler, other, '2001:db8:1:3::b')).status).toBe(200);
   });
 });

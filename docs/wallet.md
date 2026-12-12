@@ -28,7 +28,7 @@ The function reads Demeter's **UTxO RPC** port (u5c, served by Dolos) over gRPC 
 ADA Handle units out of those outputs itself. Asking the port for "delegates here **and** holds this policy" would make
 Dolos build that policy's whole UTxO set first, and the ADA Handle policy alone has a very large one. Dolos indexes the
 delegation part as the full reward-address bytes (header + credential hash), so that is what we send. Each output's raw
-CBOR is decoded with `src/chain/` and kept only if its address really carries the stake key.
+CBOR is decoded with `src/chain/` and kept only if its address really carries the stake key. The request asks only for each output's raw CBOR (`field_mask: native_bytes`) and follows `next_token` if a port ever pages (up to 10 pages, all within one 10 s deadline; past that the read fails rather than shows a partial list).
 
 Why UTxO RPC: it is Demeter's native, typed interface; Dolos answers "everything delegating to this stake key" as one indexed query,
 with no paging; and the SDK's gRPC client (HTTP/2) runs in a Vercel Node function. Kupo
@@ -44,12 +44,12 @@ serve us. The Blockfrost-compatible port is only a migration path and pages thro
   balance.
 - A stake key that holds nothing: `200` with no foxes.
 - gRPC `RESOURCE_EXHAUSTED` (rate limit), `UNAVAILABLE` and `DEADLINE_EXCEEDED` are retried after 0.5 and 1.5 s (each
-  call has a 10 s deadline, so even three timeouts end well inside the function's 60 s limit); still rate-limited: `503` with `Retry-After: 60`. Any other failure: `502`.
+  read has a 10 s deadline, so even three timeouts end well inside the function's 60 s limit); still rate-limited: `503` with `Retry-After: 60`. Any other failure: `502`.
 - Caching: each instance reuses an answer for 60 s, a failure for 10 s, and shares one read between concurrent requests;
   answers carry `Cache-Control: s-maxage=60, stale-while-revalidate=300` so Vercel's CDN serves repeats. Errors are
   `no-store`.
 - Demeter's free UTxO RPC tier allows 5 requests a second and 430,000 a day, and a wallet read is one request.
-- Each client IP may start 20 fresh reads (cache misses) a minute on an instance; past that it gets `429` with
+- Each client IP (an IPv6 client by its /64) may start 20 fresh reads (cache misses) a minute on an instance; past that it gets `429` with
   `Retry-After: 60`, so a flood of made-up stake keys can't drain the daily quota. Cached answers are always served. A
   Vercel WAF rate-limit rule on `/api/holdings` would add a limit across instances.
 
