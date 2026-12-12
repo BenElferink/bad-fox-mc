@@ -21,16 +21,21 @@ npm ci            # install
 npm run dev       # local dev server
 npm run lint      # oxlint
 npm run build     # typecheck (tsc -b) + production build into dist/
+npm test          # vitest: chain parsing and /api/holdings (mocked provider)
 npm run preview   # serve dist/ locally
 ```
 
-Before opening or updating a PR: `npm run lint` and `npm run build` must pass.
+Before opening or updating a PR: `npm run lint`, `npm run build` and `npm test` must pass.
 
 ## Layout
 
 - `src/App.tsx`: the page shell (copy, links, fallbacks). Picks the live 3D badge or the static image.
 - `src/badge/`: the 3D badge. `mark.ts` (fox head shapes), `badge.ts` (wings, ribbon, studio reflections),
   `show.ts` (intro timeline, sparks, idle motion, drag-to-turn), `BadgeCanvas.tsx` (the R3F canvas, lazy-loaded).
+- `src/chain/`: CBOR, bech32, stake keys, fox and ADA Handle assets (shared by the browser and `api/`).
+- `src/wallet/`: CIP-30 connect (read-only) and the `/api/holdings` client. `src/fox/`: the fox composer and poses.
+- `api/holdings.ts`: Vercel function reading a stake key's foxes through Demeter (`docs/wallet.md`).
+- `lab/index.html`, `src/lab/`: the preview-only `/lab` (left out of production builds by `vite.config.ts`).
 - `src/assets/fonts/`: the Anton subset (content-hashed by Vite, so it can be cached forever); its licence is
   `public/fonts/OFL.txt` (SIL OFL).
 - `public/brand/`: the Chrome brand kit PNGs and the WebP fallback badge.
@@ -41,6 +46,8 @@ Before opening or updating a PR: `npm run lint` and `npm run build` must pass.
 
 - **Public repo.** Nothing private in any commit, issue or PR: no keys, tokens, wallet seeds, `.env` files,
   personal data or links to private repos.
+- The Demeter key (`BLOCKFROST_API_KEY`) lives only in Vercel env and `api/`: never in `src/`, a `VITE_*` variable,
+  a log line or a response.
 - The 3D chunk loads lazily; keep the first page load under about 1.5 MB transferred.
 - Reduced motion and no-WebGL show the static badge image; keep both paths working.
 - Branches `<type>/<issue>-<slug>`, PR titles `<type>(#<issue>): <subject>`. Never push to `main` directly.
