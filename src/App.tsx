@@ -46,7 +46,7 @@ export default function App() {
 
   return (
     <main className={`page ${mode} ${ready ? 'ready' : ''} ${revealed ? 'revealed' : ''}`}>
-      <div className="backdrop" aria-hidden="true" />
+      <div className="backdrop" aria-hidden="true"><div className="rays" /></div>
       {mode === 'live' && (
         <Fallback onError={toStatic}>
           <Suspense fallback={null}>

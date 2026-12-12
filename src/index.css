@@ -73,14 +73,14 @@ body {
   display: grid; place-items: center;
   pointer-events: none;
 }
-/* the fallback's light rays behind the badge (the live badge draws its own, turning, in WebGL) */
-.static .stage::before {
-  content: ''; position: absolute; left: 50%; top: 48%; z-index: -1;
-  width: 240vmax; aspect-ratio: 1; translate: -50% -50%;
-  background: repeating-conic-gradient(from 0deg, rgba(255, 196, 130, 0.075) 0deg 3.5deg, transparent 3.5deg 13deg);
-  -webkit-mask: radial-gradient(closest-side, #000 4%, rgba(0, 0, 0, 0.5) 22%, transparent 48%);
-  mask: radial-gradient(closest-side, #000 4%, rgba(0, 0, 0, 0.5) 22%, transparent 48%);
-  pointer-events: none;
+/* the fallback's light rays behind the badge (the live badge draws its own, turning, in WebGL); viewport-sized, so cheap on phones */
+.rays { display: none; }
+.static .rays {
+  --ray-y: 37%;
+  display: block; position: absolute; inset: 0;
+  background: repeating-conic-gradient(from 0deg at 50% var(--ray-y), rgba(255, 196, 130, 0.075) 0deg 3.5deg, transparent 3.5deg 13deg);
+  -webkit-mask: radial-gradient(circle at 50% var(--ray-y), #000 3%, rgba(0, 0, 0, 0.5) 25%, transparent 60%);
+  mask: radial-gradient(circle at 50% var(--ray-y), #000 3%, rgba(0, 0, 0, 0.5) 25%, transparent 60%);
 }
 .static-badge { width: 94%; height: 94%; object-fit: contain; filter: drop-shadow(0 18px 40px rgba(0, 0, 0, 0.6)); }
 
@@ -167,6 +167,7 @@ body {
 }
 
 @media (max-width: 600px) {
+  .static .rays { --ray-y: 33%; }
   .page { justify-content: center; gap: clamp(10px, 2.4svh, 24px); }
   .coming { font-size: min(14.2vw, 14svh); }
   .eyebrow { font-size: 11px; letter-spacing: 0.26em; }
