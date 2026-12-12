@@ -13,5 +13,16 @@
         }
       ]
     }
+  ],
+  "functions": {
+    "api/holdings.ts": {
+      "maxDuration": 60
+    }
+  },
+  "rewrites": [
+    {
+      "source": "/lab",
+      "destination": "/lab/index.html"
+    }
   ]
 }
