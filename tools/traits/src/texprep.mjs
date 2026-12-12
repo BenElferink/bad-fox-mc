@@ -1,4 +1,5 @@
-// Step 4: turn raw texture maps into glTF-ready PNGs: base (x AO, opacity in alpha), packed metal/rough, normal, emissive.
+// Step 4: turn raw texture maps into glTF-ready PNGs: base (opacity in alpha), packed metal/rough, normal, emissive.
+// AO is not baked into the base colour: the minted foxes use the raw base colour as is.
 import fs from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
@@ -17,7 +18,6 @@ async function job(slug, part) {
   if (m.base) rgb = await sharp(path.join(dir, m.base)).resize(n, n, { fit: 'fill' }).ensureAlpha().raw().toBuffer();
   else if (part.minted_base) { rgb = await sharp(part.minted_base).resize(n, n, { fit: 'fill' }).ensureAlpha().raw().toBuffer(); out.mintedBase = true; }
   if (rgb) {
-    if (m.ao) { const ao = await gray(path.join(dir, m.ao), n); for (let i = 0; i < n * n; i++) for (let c = 0; c < 3; c++) rgb[i * 4 + c] = Math.round(rgb[i * 4 + c] * (0.35 + 0.65 * ao[i] / 255)); }
     if (m.opacity) { const a = await gray(path.join(dir, m.opacity), n); for (let i = 0; i < n * n; i++) rgb[i * 4 + 3] = a[i]; }
     let alpha = false; for (let i = 3; i < rgb.length; i += 4) if (rgb[i] < 250) { alpha = true; break; }
     await sharp(rgb, { raw: { width: n, height: n, channels: 4 } }).png().toFile(`${base}_base.png`); out.base = `${base}_base.png`; out.alpha = alpha;

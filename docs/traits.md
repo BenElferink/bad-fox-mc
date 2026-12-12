@@ -41,7 +41,7 @@ npm run check                                     # every fox resolves; a sample
 1. `dump` (Blender): list the meshes and bones of each raw FBX.
 2. `minted`: fetch from IPFS the few minted foxes listed in `src/minted.json` (build time only, cached in `.cache/`).
 3. `spec`: map every trait value worn by the 6,000 foxes to raw meshes and raw texture maps; fails if any is missing.
-4. `tex`: glTF-ready textures (base × AO with opacity in alpha, packed metal/rough, normal, emissive; 1024 px, eyes 256).
+4. `tex`: glTF-ready textures (base colour with opacity in alpha, packed metal/rough, normal, emissive; 1024 px, eyes 256). AO is left out, as on the minted foxes.
 5. `parts` (Blender): one GLB per trait value, WebP textures.
 6. `refit`: the female Iron Suit (below).
 7. `squeeze`: `full` (pruned, deduplicated, quantized) and `lod` (welded, simplified, textures ÷ 4).
