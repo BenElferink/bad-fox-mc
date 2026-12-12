@@ -231,7 +231,7 @@ header.app .back{width:40px;height:40px;font-size:30px;line-height:1;color:var(-
 .meetcard h2{margin:2px 0 4px;font:400 40px/1 Anton}.meetcard h2 span{color:var(--mute);font-size:28px;margin-left:8px}
 .meetcard p{margin:0 0 12px;color:#d6cfc3}.meetcard .row{display:flex;gap:8px;flex-wrap:wrap}
 @media (max-width:760px){
-  #ui-phone .hud{top:112px;left:8px}#ui-phone .hud b{font-size:20px}
+  #ui-phone .hud{top:112px;left:8px;background:rgba(8,7,10,.82);border-radius:0 8px 8px 0}#ui-phone .hud b{font-size:20px}
   .phone{left:0;right:0;top:auto;bottom:0;height:64vh;aspect-ratio:auto;max-height:none}
   .phone .bezel{border-radius:28px 28px 0 0;padding:6px 6px 0}.phone .screen{border-radius:24px 24px 0 0}.phone .notch{display:none}
   .phone.down{transform:translateY(calc(100% - 40px))}
