@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bad Fox MC world slice</title>
+<meta name="claude:search" content="A 3D world-slice mockup for Bad Fox MC, a motorcycle-club browser game: three directions for the open world (a coastal hood at golden hour, a misty river mill town, a desert town by a reservoir at dusk), each with a clubhouse lot roll call, a garage with a wall of 6,000 fox keys, and a ride from the hood through the trees to the water. Foxes are built live from their traits.">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Anton&family=Barlow:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--ink:#f2ebdd;--mute:#c9bfae;--glass:rgba(20,17,14,.72);--line:rgba(242,235,221,.16);--org:#F2672A}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;height:100%;overflow:hidden;background:#15120f;color:var(--ink);font:16px/1.45 Barlow,system-ui,sans-serif}
+canvas#c{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none}
+header{position:fixed;z-index:4;left:0;right:0;top:0;display:flex;flex-wrap:wrap;gap:10px;align-items:center;padding:12px 16px;background:linear-gradient(rgba(12,10,8,.62),rgba(12,10,8,0))}
+.brand{display:flex;flex-direction:column;margin-right:auto}
+.brand b{font:28px/1 Anton,Impact,sans-serif;letter-spacing:.01em}
+.brand span{font-size:14px;color:var(--mute)}
+.seg{display:flex;background:var(--glass);border:1px solid var(--line);border-radius:12px;padding:3px;backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px)}
+.seg button{font:600 15px Barlow,sans-serif;color:var(--mute);background:none;border:0;border-radius:9px;min-height:40px;padding:0 14px;cursor:pointer}
+.seg button[aria-pressed=true]{background:var(--ink);color:#15120f}
+.seg button:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--org);outline-offset:2px}
+#panel{position:fixed;z-index:3;left:16px;bottom:16px;width:340px;max-height:calc(100% - 120px);overflow:auto;background:var(--glass);border:1px solid var(--line);border-radius:16px;padding:16px;backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px)}
+#panel h2{font:34px/1.05 Anton,Impact,sans-serif;margin:0 0 4px}
+#panel .sub{margin:0 0 12px;color:var(--mute);font-size:15px}
+#panel.compact .fox{margin-bottom:6px}
+#panel .fold{position:absolute;top:10px;right:10px;width:34px;height:34px;padding:0;border-radius:50%;font:20px/1 Barlow,sans-serif}
+#panel.folded>*:not(h2):not(.fold){display:none}#panel.folded h2{margin:0;padding-right:40px}
+.list{display:flex;flex-direction:column;gap:6px;margin-bottom:12px}
+.fox{display:flex;gap:10px;align-items:center;padding:8px 10px;border-radius:10px;background:rgba(242,235,221,.06)}
+.fox i{flex:none;width:26px;height:26px;border-radius:7px;border:1px solid rgba(255,255,255,.3)}
+.fox b{display:block;font-weight:600}.fox b.you::after{content:"you";margin-left:8px;font-size:13px;color:#15120f;background:var(--org);border-radius:5px;padding:1px 6px}
+.fox span{display:block;font-size:14px;color:var(--mute)}
+.row{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+button{font:600 16px Barlow,sans-serif;min-height:44px;padding:0 16px;border-radius:10px;border:1px solid var(--line);background:rgba(242,235,221,.1);color:var(--ink);cursor:pointer}
+button.go{background:var(--org);border-color:var(--org);color:#15120f;margin-left:auto}
+button.ghost{background:none}
+input,select{font:16px Barlow,sans-serif;min-height:44px;padding:0 10px;border-radius:10px;border:1px solid var(--line);background:rgba(10,8,6,.5);color:var(--ink);flex:1;width:100%}
+.lbl{display:block;font-size:14px;color:var(--mute);margin:12px 0 4px}
+.stat{font-size:14px;color:var(--mute);margin:6px 0 0;min-height:1em}
+.traits{display:grid;grid-template-columns:auto 1fr;gap:2px 12px;margin:10px 0 0;font-size:14px}.traits dt{color:var(--mute)}.traits dd{margin:0}
+.bikes{display:grid;grid-template-columns:1fr 1fr;gap:6px}.bikes button.on{background:var(--ink);color:#15120f}
+#about{position:fixed;z-index:3;right:16px;bottom:16px;width:300px;background:var(--glass);border:1px solid var(--line);border-radius:16px;padding:14px 16px;backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px)}
+#about b{font:24px/1.05 Anton,Impact,sans-serif;display:block}#about i{font-style:normal;color:var(--org);font-weight:600;font-size:14px}#about p{margin:6px 0 0;font-size:14px;color:var(--mute)}
+#hud{position:fixed;z-index:3;right:16px;top:118px;width:200px;display:flex;flex-direction:column;gap:8px;align-items:flex-end}
+#mini{width:180px;height:180px;border-radius:50%;background:rgba(20,17,14,.6);border:2px solid rgba(242,235,221,.5)}
+.speed{background:var(--glass);border:1px solid var(--line);border-radius:12px;padding:6px 12px;text-align:right}
+.speed b{font:40px/1 Anton,Impact,sans-serif}.speed span{font-size:14px;color:var(--mute);margin-left:4px}
+.trip{width:200px;background:var(--glass);border:1px solid var(--line);border-radius:12px;padding:8px 12px}
+.trip b{display:block;font-weight:600}.trip span{font-size:14px;color:var(--mute)}
+.bar{height:6px;border-radius:3px;background:rgba(242,235,221,.15);margin-top:6px;overflow:hidden}.bar i{display:block;height:100%;width:0;background:var(--org)}
+#arrive{position:fixed;z-index:5;left:50%;top:22%;transform:translateX(-50%);background:var(--glass);border:1px solid var(--line);border-radius:16px;padding:16px 20px;text-align:center;backdrop-filter:blur(10px)}
+#arrive b{font:30px/1.1 Anton,Impact,sans-serif;display:block;margin-bottom:10px}
+#touch{position:fixed;z-index:4;left:0;right:0;bottom:0;display:flex;justify-content:space-between;padding:14px;pointer-events:none}
+#touch div{display:flex;gap:10px;pointer-events:auto}
+#touch button{width:72px;height:72px;border-radius:50%;font:28px Anton,sans-serif;background:rgba(20,17,14,.55);touch-action:none}
+#touch button.on{background:var(--org);color:#15120f}
+#tip{position:fixed;z-index:6;pointer-events:none;transform:translate(12px,12px);background:#15120f;border:1px solid var(--line);border-radius:8px;padding:4px 8px;font-size:14px}
+#loading{position:fixed;z-index:9;inset:0;display:grid;place-items:center;background:radial-gradient(#2a221a,#110e0b)}
+#loading div{width:min(360px,80vw);text-align:center}#loading b{font:40px/1 Anton,Impact,sans-serif;display:block;margin-bottom:8px}#loading p{color:var(--mute);margin:0 0 14px}
+#load-track{height:6px;border-radius:3px;background:rgba(242,235,221,.15);overflow:hidden}#load-bar{height:100%;width:0;background:var(--org);transition:width .2s}
+[hidden]{display:none!important}
+@media (max-width:820px){
+  header{padding:8px 10px;gap:6px}.brand b{font-size:22px}.brand span{display:none}
+  .seg button{padding:0 9px;font-size:14px;min-height:38px}
+  #panel{left:8px;right:8px;bottom:8px;width:auto;max-height:40%;padding:12px}#panel h2{font-size:26px}
+  #panel.compact{bottom:104px;max-height:30%}#panel.compact .sub,#panel.compact .fox{display:none}
+  #about{display:none}#hud{top:auto;bottom:auto;top:96px;right:8px;width:120px}#mini{width:110px;height:110px}.trip{display:none}.speed b{font-size:28px}
+}
+@media (prefers-reduced-motion:reduce){#load-bar{transition:none}}
+</style>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
+</head>
+<body>
+<canvas id="c" aria-label="3D view of the selected world"></canvas>
+<header>
+  <div class="brand"><b>Bad Fox MC · world slice</b><span id="dshort">Three directions, three spots</span></div>
+  <nav class="seg" aria-label="World direction"><button data-dir="harbor">Saltmarsh Point</button><button data-dir="mill">Millrace</button><button data-dir="desert">Dry Wash</button></nav>
+  <nav class="seg" aria-label="Spot"><button data-spot="lot">Lot</button><button data-spot="garage">Garage</button><button data-spot="ride">Ride</button></nav>
+</header>
+<section id="panel" hidden></section>
+<aside id="about"><i>Direction</i><b id="dname">Saltmarsh Point</b><p id="dblurb"></p><p>Mockup: no multiplayer, no game modes. Foxes are built live from their on-chain traits; the bikes are the four guest bikes.</p></aside>
+<div id="hud" hidden>
+  <canvas id="mini" width="180" height="180" aria-label="Minimap"></canvas>
+  <div class="speed"><b id="spd">0</b><span>km/h</span></div>
+  <div class="trip"><b id="where">Leaving the clubhouse</b><span id="togo"></span><div class="bar"><i id="prog"></i></div></div>
+</div>
+<div id="arrive" hidden><b id="arrive-t">You made it to the water.</b><div class="row" style="justify-content:center"><button id="arrive-lot" class="ghost">Back to the lot</button><button id="arrive-next" class="go">Ride the next world</button></div></div>
+<div id="touch" hidden><div><button data-t="l" aria-label="Steer left">◀</button><button data-t="r" aria-label="Steer right">▶</button></div><div><button data-t="brake" aria-label="Brake">▼</button><button data-t="gas" aria-label="Gas">▲</button></div></div>
+<div id="tip" hidden></div>
+<div id="loading"><div><b>Bad Fox MC</b><p id="load-txt">Loading the world…</p><div id="load-track"><div id="load-bar"></div></div></div></div>
+<script type="module" src="js/app.js"></script>
+</body>
+</html>
