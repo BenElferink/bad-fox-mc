@@ -25,6 +25,17 @@ export interface Surface {
   water?: boolean;
   /** no shadow casting (decals, glass, water) */
   flat?: boolean;
+  /** the map's alpha cuts the shape out (leaves): alpha-tested, two-sided, not blended */
+  cut?: boolean;
+  /** the geometry carries vertex colours (terrain) */
+  vcol?: boolean;
+  /** a soft, blended bank of mist (map alpha × opacity), unlit, no depth writes */
+  mist?: boolean;
+  opacity?: number;
+  /** vertex-coloured terrain: rock strata (three colours) painted up its steep faces */
+  strata?: [string, string, string];
+  /** Grit: how much weathering (rising damp, streaks under sills, soot) to add to the texture, 0..1 */
+  grime?: number;
 }
 
 export const LOOK = { round: 0 };
@@ -194,6 +205,11 @@ export interface Facade {
   doorS?: Surface;
   /** share of windows lit from inside */
   lit?: number;
+  /** louvred shutters beside the upper windows */
+  shutters?: Surface;
+  /** window boxes under the upper windows, planted with `flowers` */
+  boxes?: Surface;
+  flowers?: Surface;
 }
 export interface BuildingSpec {
   x: number; z: number; w: number; d: number;
@@ -204,6 +220,12 @@ export interface BuildingSpec {
   facades: Facade[];
   /** cornice band at the top of the wall */
   cornice?: boolean;
+  /** gutters and downpipes (default: trim) */
+  pipe?: Surface;
+  /** rooftop kit on flat roofs: vents, an aircon box, a hatch (default on) */
+  clutter?: boolean;
+  /** a brick chimney stack on gable roofs */
+  chimney?: Surface;
 }
 
 const RECESS = 0.22;
@@ -235,7 +257,37 @@ export function building(b: BuildingSpec): THREE.Group {
   if (b.cornice !== false) g.add(box(b.trim, b.w + 0.24, 0.3, b.d + 0.24, 0, H - 0.3, 0));
   g.add(box(b.trim, b.w + 0.08, 0.35, b.d + 0.08, 0, 0, 0)); // plinth
   roof(g, b, H);
+  drainage(g, b, H);
   return g;
+}
+
+/** gutters along the eaves and downpipes at the corners; on flat roofs, scuppers and rooftop kit */
+function drainage(g: THREE.Group, b: BuildingSpec, H: number) {
+  const p = b.pipe ?? b.trim;
+  const top = b.roof === 'flat' ? H + 0.6 : H;
+  for (const [sx, sz] of [[1, 1], [-1, 1], [1, -1], [-1, -1]]) {
+    const x = sx * (b.w / 2 + 0.07), z = sz * (b.d / 2 - 0.35);
+    g.add(cyl(p, 0.055, top - 0.2, x, 0.2, z, 8));
+    g.add(cyl(p, 0.07, 0.25, x, 0.08, z + sz * 0.05, 8)); // the shoe
+  }
+  if (b.roof === 'gable-x') for (const s of [1, -1]) g.add(box(p, b.w + 0.7, 0.12, 0.14, 0, H - 0.02, s * (b.d / 2 + 0.38)));
+  else if (b.roof === 'gable-z') for (const s of [1, -1]) g.add(box(p, 0.14, 0.12, b.d + 0.7, s * (b.w / 2 + 0.38), H - 0.02, 0));
+  if (b.roof === 'flat' && b.clutter !== false) {
+    const k = 1 + Math.floor(rnd() * 3);
+    for (let i = 0; i < k; i++) {
+      const vx = (rnd() - 0.5) * (b.w - 3), vz = (rnd() - 0.5) * (b.d - 3);
+      if (i === 0) {
+        g.add(box(p, 1.4, 0.9, 1.0, vx, H, vz)); // aircon box
+        g.add(cyl(b.trim, 0.32, 0.06, vx, H + 0.9, vz, 12));
+      } else g.add(cyl(p, 0.18, 0.9, vx, H, vz, 10), cyl(p, 0.26, 0.12, vx, H + 0.9, vz, 10)); // vent
+    }
+    g.add(box(b.trim, 1.1, 0.4, 1.1, (rnd() - 0.5) * (b.w - 3), H, (rnd() - 0.5) * (b.d - 3))); // hatch
+  }
+  if (b.chimney && b.roof !== 'flat') {
+    const cx = (rnd() - 0.5) * b.w * 0.5, cz = (rnd() - 0.5) * b.d * 0.3;
+    const rise = (b.roof === 'gable-x' ? b.d : b.w) * 0.38;
+    g.add(box(b.chimney, 0.8, rise + 1.4, 0.6, cx, H, cz), box(b.trim, 0.95, 0.12, 0.75, cx, H + rise + 1.4, cz));
+  }
 }
 
 function facade(face: THREE.Group, f: Facade | undefined, len: number, H: number, fh: number, gh: number, b: BuildingSpec) {
@@ -263,6 +315,12 @@ function facade(face: THREE.Group, f: Facade | undefined, len: number, H: number
       face.add(panel(on ? b.glassLit! : b.glass, ww, winH, cx, y0 + sill + winH / 2, -T / 2 + 0.02));
       face.add(box(b.trim, ww + 0.16, 0.07, 0.16, cx, y0 + sill - 0.07, T / 2 - 0.02)); // sill
       face.add(box(b.trim, ww, 0.05, 0.05, cx, y0 + sill + winH - 0.05, -T / 2 + 0.05)); // head frame
+      const upper = y0 > 0.5;
+      if (upper && f.shutters) for (const s of [-1, 1]) face.add(box(f.shutters, ww * 0.5, winH + 0.06, 0.05, cx + s * (ww * 0.75 + 0.06), y0 + sill - 0.03, T / 2 + 0.03));
+      if (upper && f.boxes) {
+        face.add(box(f.boxes, ww + 0.1, 0.24, 0.26, cx, y0 + sill - 0.3, T / 2 + 0.13));
+        if (f.flowers) for (let k = 0; k < 4; k++) face.add(box(f.flowers, ww * 0.22, 0.16 + rnd() * 0.08, 0.2, cx - ww * 0.36 + k * ww * 0.24, y0 + sill - 0.08, T / 2 + 0.13, rnd(), 0.06));
+      }
       if (f.bars) {
         const [nx, ny] = f.bars;
         for (let k = 1; k < nx; k++) face.add(box(b.trim, 0.035, winH, 0.04, cx - ww / 2 + (k * ww) / nx, y0 + sill, -T / 2 + 0.05));
@@ -284,6 +342,7 @@ function door(face: THREE.Group, f: Facade, len: number, b: BuildingSpec) {
   const dx = f.door === 'start' ? -len / 2 + 1.4 : f.door === 'end' ? len / 2 - 1.4 : 0;
   face.add(box(f.doorS ?? b.trim, 1.0, 2.2, 0.08, dx, 0, RECESS / 2 + 0.03));
   face.add(box(b.trim, 1.25, 0.12, 0.14, dx, 2.2, RECESS / 2 + 0.05));
+  face.add(box(b.trim, 1.5, 0.16, 0.55, dx, 0, RECESS / 2 + 0.28)); // step
 }
 
 function shop(face: THREE.Group, f: Facade, len: number, gh: number, b: BuildingSpec) {
@@ -380,6 +439,8 @@ export interface StreetSpec {
   noWalk?: string[];
   crosswalks?: boolean;
   centre?: 'double-yellow' | 'dashed' | 'none';
+  /** a T: the z-road only runs to +z */
+  tee?: boolean;
 }
 
 /** Two crossing roads (along x and along z) with sidewalks, curbs and paint; the intersection at the origin. */
@@ -387,7 +448,7 @@ export function streets(s: StreetSpec): THREE.Group {
   const g = new THREE.Group();
   const rw = s.rw ?? 5, sw = s.sw ?? 3.4, L = s.len ?? 60, ch = 0.15;
   g.add(flat(s.road, L * 2, rw * 2, 0, 0, 0));
-  g.add(flat(s.roadZ ?? s.road, rw * 2, L - rw, 0, 0.002, -(L + rw) / 2));
+  if (!s.tee) g.add(flat(s.roadZ ?? s.road, rw * 2, L - rw, 0, 0.002, -(L + rw) / 2));
   g.add(flat(s.roadZ ?? s.road, rw * 2, L - rw, 0, 0.002, (L + rw) / 2));
   for (const [sx, sz] of [[1, 1], [1, -1], [-1, 1], [-1, -1]]) {
     const q = `${sx > 0 ? '+' : '-'}${sz > 0 ? '+' : '-'}`;
@@ -403,14 +464,15 @@ export function streets(s: StreetSpec): THREE.Group {
   // paint: stop lines, crosswalks, centre lines
   const stripe = (w: number, d: number, x: number, z: number, sfc = s.paint) => g.add(flat(sfc, w, d, x, 0.012, z));
   for (const k of [1, -1]) {
+    const zArm = !(s.tee && k < 0);
     if (s.crosswalks !== false) {
       for (let i = -rw + 0.5; i < rw - 0.3; i += 0.9) {
-        stripe(0.5, 2.6, i + 0.25, k * (rw + 2.0)); // zebra across the z-road
+        if (zArm) stripe(0.5, 2.6, i + 0.25, k * (rw + 2.0)); // zebra across the z-road
         stripe(2.6, 0.5, k * (rw + 2.0), i + 0.25); // and across the x-road
       }
     }
     // stop lines across the lane that drives into the intersection (right-hand traffic)
-    stripe(rw - 0.4, 0.35, (k * (rw - 0.4)) / 2, k * (rw + 3.8));
+    if (zArm) stripe(rw - 0.4, 0.35, (k * (rw - 0.4)) / 2, k * (rw + 3.8));
     stripe(0.35, rw - 0.4, k * (rw + 3.8), (-k * (rw - 0.4)) / 2);
   }
   const centre = s.centre ?? 'double-yellow';
@@ -420,12 +482,12 @@ export function streets(s: StreetSpec): THREE.Group {
       if (centre === 'double-yellow') {
         for (const o of [-0.12, 0.12]) {
           stripe(to - from, 0.12, k * (from + to) / 2, o, s.yellow);
-          stripe(0.12, to - from, o, k * (from + to) / 2, s.yellow);
+          if (!(s.tee && k < 0)) stripe(0.12, to - from, o, k * (from + to) / 2, s.yellow);
         }
       } else
         for (let p = from; p < to; p += 6) {
           stripe(3, 0.14, k * (p + 1.5), 0);
-          stripe(0.14, 3, 0, k * (p + 1.5));
+          if (!(s.tee && k < 0)) stripe(0.14, 3, 0, k * (p + 1.5));
         }
     }
   return g;
@@ -444,7 +506,7 @@ export function bake(root: THREE.Object3D): THREE.Group {
   root.traverse((o) => {
     const m = o as THREE.Mesh;
     const s = m.userData?.surface as Surface | undefined;
-    if (!m.isMesh || !s) return;
+    if (!m.isMesh || !s || m.userData.nobake || (m as THREE.InstancedMesh).isInstancedMesh) return;
     let geo = m.geometry.index ? m.geometry.toNonIndexed() : m.geometry.clone();
     for (const k of Object.keys(geo.attributes)) if (k !== 'position' && k !== 'normal' && k !== 'uv') geo.deleteAttribute(k);
     if (!geo.getAttribute('uv')) geo.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array((geo.getAttribute('position').count) * 2), 2));

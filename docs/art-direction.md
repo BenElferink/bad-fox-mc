@@ -8,9 +8,9 @@ frame-rate numbers and the renderer decision follow in a separate step (see the 
 
 | District | Corner | Light | Cast |
 |---|---|---|---|
-| Saltmarsh Point (coast) | Gull St & Pier Rd: a clapboard bait shop, coffee shop, seawall, pier, lighthouse, boats, palms | golden hour, low sun | foxes #4804, #1165, #77; Vespa and scrambler parked; #911 riding the chopper |
-| Millrace (river mill town) | Kiln St & Race Ln: four-storey brick mill with a ghost sign, engine house, dock, water tower, smokestack, diner with neon, the mill race and footbridge, rails | misty morning | foxes #3930, #5150, #2650; steampunk parked, #2177 on the hog; #1 riding the dirt bike |
-| Dry Wash (desert) | Route 9 & Wash Rd: adobe motel with neon pole sign, gas station canopy and pumps, tin shed, power lines, mesas, quiver trees | dusk | foxes #2177, #3930, #5150; hog parked, #77 on the lowrider; #4804 riding the tron bike |
+| Saltmarsh Point (coast) | Gull St & Pier Rd on the bay: promenade and seawall with palms, the bait shop on its pile deck, clam shack, the pier with its gate, bunting and harbour master's hut, a dozen boats, beach, rocky headlands with cottages, the lighthouse | sunny day, partly cloudy | foxes #4804, #1165, #77; Vespa and scrambler parked; #911 riding the chopper |
+| Millrace (river mill town) | Kiln St & Race Ln: four-storey brick mill and engine house standing in a stone mill race, the turning waterwheel, footbridges, ghost sign, water tower, smokestack, diner with neon, rails; the river winding down a valley of wooded hills | misty morning: blue sky, mist lying in the valley | foxes #3930, #5150, #2650; steampunk parked, #2177 on the hog; #1 riding the dirt bike |
+| Dry Wash (desert) | Route 9 & Wash Rd: adobe motel office and rooms, neon pole sign, pool, covered car, gas station canopy and pumps, power lines, the dry wash and culvert, sand drifts, saguaros, agaves, scrub, boulders, mesas with strata and talus | late afternoon, clear | foxes #2177, #3930, #5150; hog parked, #77 on the lowrider; #4804 riding the tron bike |
 
 Foxes and bikes are the real trait library (the Blob manifest, composed by `src/fox/compose.ts`), posed and
 mounted with the same rider rig as the trait preview.
@@ -19,15 +19,20 @@ mounted with the same rider rig as the trait preview.
 
 - **Grit**: grounded and cinematic. Scanned CC0 PBR materials (1–2K), real HDR skies for light and background,
   soft sun shadows, ground-truth AO (GTAO), restrained bloom, AgX tone mapping, a filmic split-tone grade, vignette
-  and grain. Closest to a modern open-world game.
-- **Ink**: graphic novel. Three-tone cel shading, ink outlines drawn from depth and normal edges, halftone dots in
-  the shade, paper grain, flat poster skies in each district's palette. No textures, so the lightest to download.
+  and grain. Walls weather in the shader (rising damp, rain streaks, patches); water has rippling normals.
+  Closest to a modern open-world game.
+- **Ink**: graphic novel. Three-tone cel shading, ink outlines drawn from depth and normal edges (fading out in the
+  distance), halftone dots in the shade, paper grain, a poster sky with flat clouds in each district's palette. No
+  textures, so the lightest to download.
 - **Toy**: soft stylised. Bevelled toy-box shapes, saturated painted colour with a gentle height gradient, a
-  painted sky with drifting cloud, warm soft light, deep AO and a tilt-shift focus band on desktop.
+  painted sky with soft cloud, warm soft light, deep AO and a tilt-shift focus band on desktop.
 
-All three share the same kit geometry (`src/lab/art/kit.ts`): buildings with recessed windows, piers, lintels,
-shop fronts and awnings; streets with curbs, crosswalks and stop lines. Kit meshes are merged per material
-(`bake`), so a whole corner is about 190–220 draw calls including the foxes and bikes.
+All three share the same geometry. `src/lab/art/kit.ts` builds the town: buildings with recessed windows,
+piers, lintels, shop fronts, awnings, shutters, window boxes, doors with steps, downpipes, gutters, chimneys and
+rooftop clutter; streets with curbs, crosswalks and stop lines. `src/lab/art/nature.ts` builds the land: noise
+terrain painted per vertex (rock strata on steep faces), palms with curved ringed trunks and cut-out fronds,
+instanced pine forests, banks of mist, saguaros, agaves and bushes. Kit meshes are merged per material (`bake`);
+a whole corner is about 250–410 draw calls including the foxes and bikes.
 
 ## Renderer (so far)
 
@@ -35,9 +40,10 @@ three.js `WebGPURenderer` with TSL post-processing: one code path that runs on W
 falls back to its WebGL2 backend otherwise (`?backend=webgl` forces the fallback). WebGPU is on by default in
 Chrome and Edge 113+, Safari 26 and Firefox 141+.
 
-Scene size per corner: 0.9–2.1 M triangles (the composed foxes are most of it; Toy's bevels add the rest),
-190–220 draw calls. Art per corner on first visit: about 11–13 MB in Grit, about 4 MB in Ink and Toy (no
-textures), plus the fox and bike parts.
+Scene size per corner: 1.1–2.6 M triangles (the composed foxes, the terrain and the forests are most of it;
+Toy's bevels add more), 250–410 draw calls. Scanned props are simplified to about 24k triangles each when they are
+built. Art per corner on first visit: about 15–30 MB in Grit, less in Ink and Toy (no textures), plus the fox and
+bike parts.
 
 **Not measured yet**: frame rates on desktop, a throttled phone profile and the iOS Simulator, per style. That is a
 heavy job that waits for its own go-ahead; the decision (WebGPU with WebGL2 fallback, or WebGL only) comes from
@@ -45,15 +51,21 @@ those numbers. The lab shows a live fps counter, but it is not a benchmark.
 
 ## Assets: what we build, what CC0 covers
 
-**Built in code** (no assets): every building, street, sidewalk, sign, awning, fence, pier, water tower, canopy,
-power line, hill and mesa. Signs are canvas textures, so names and neon are free to change.
+**Built in code** (no assets): every building, street, sidewalk, sign, awning, fence, pier, boat, lighthouse,
+waterwheel, mill race, water tower, canopy, power line, terrain, palm, pine, cactus and mesa. Signs, posters and
+graffiti are canvas textures, so names and neon are free to change.
 
-**CC0 from Poly Haven** (`tools/art`; public domain, safe in this public repo): 3 HDR skies, 20 PBR texture sets
-and 25 props (hydrant, lamps, fire escape, manhole, bins, crates, barrels, propane tank, lifebuoy, bench,
-jerrycan, barrier, tyre, quiver tree, boulder, lights and more). `npm run fetch && npm run build && npm run upload`
-in `tools/art` downloads, compresses (WebP textures, meshopt GLBs) and uploads them to Vercel Blob under `art/`;
-only `src/lab/art/assets.json` (the URLs) is committed. Total on Blob: 30.7 MB (skies 4.2, textures 18.3,
-models 8.2).
+**CC0 from Poly Haven** (`tools/art`; public domain, safe in this public repo): 3 HDR skies, 24 PBR texture sets
+(asphalt, brick, planks, sand, grass, mossy stone, river rocks and more) and 28 props (hydrant, lamp, manhole,
+bins, crates, barrels, propane tank, lifebuoy, bench, jerrycan, tyre, quiver tree, succulents, rooibos bush,
+boulders, coast rocks, mossy rocks, grass, covered car, potted plant, bucket and more).
+`npm run fetch && npm run build && npm run upload` in `tools/art` downloads, compresses (WebP textures,
+simplified meshopt GLBs) and uploads them to Vercel Blob under `art/`; only `src/lab/art/assets.json` (the URLs)
+is committed. Total: 34.0 MB (skies 4.1, textures 22.0, models 7.9).
+
+Blob URLs carry each file's content hash, so `node src/publish.mjs --plan` writes the manifest without any
+credentials and lists the files that are not on Blob yet. Uploading needs the Blob token and is Ben's step; until
+then the capture tool serves those files from the local build (`LOCAL_ART`).
 
 **Other CC0 sources** for the full districts: [ambientCG](https://ambientcg.com) (materials),
 [Kenney](https://kenney.nl) (city, road and vehicle kits), [Quaternius](https://quaternius.com) (nature, buildings,

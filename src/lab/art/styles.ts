@@ -7,7 +7,7 @@
 import * as THREE from 'three/webgpu';
 type V2 = THREE.Node<'vec2'>;
 import {
-  abs, cameraPosition, color as tslColor, materialColor, float, fract, hash, luminance, max, mix, mrt, mx_noise_float, normalView, output, pass, perspectiveDepthToViewZ,
+  abs, color as tslColor, materialColor, normalWorld, vertexColor, float, fract, hash, luminance, max, mix, mrt, mx_noise_float, normalView, output, pass, perspectiveDepthToViewZ,
   positionWorld, renderOutput, screenCoordinate, screenSize, screenUV, smoothstep, time, uniform, vec2, vec3, vec4,
 } from 'three/tsl';
 import { ao } from 'three/addons/tsl/display/GTAONode.js';
@@ -15,6 +15,7 @@ import { bloom } from 'three/addons/tsl/display/BloomNode.js';
 import { fxaa } from 'three/addons/tsl/display/FXAANode.js';
 import { gaussianBlur } from 'three/addons/tsl/display/GaussianBlurNode.js';
 import { sky, textureSet, type TexSet } from './assets';
+import { fbm } from './nature';
 import type { District } from './corners';
 import type { Surface } from './kit';
 
@@ -87,6 +88,59 @@ const toyColour = (hex: string, sat = 1.3, light = 1.06) => {
   return new THREE.Color().setHSL(hsl.h, Math.min(1, hsl.s * sat + 0.04), Math.min(0.92, hsl.l * light));
 };
 
+/** the sky image and its lighting turned about y so its sun sits where the district's sun is */
+const turnSky = (scene: THREE.Scene, d: District) => {
+  const r = THREE.MathUtils.degToRad(d.skyTurn);
+  scene.backgroundRotation.set(0, r, 0);
+  scene.environmentRotation.set(0, r, 0);
+};
+
+/** terrain colour: its vertex colours, with rock strata in bands up the steep faces */
+function terrainColor(s: Surface) {
+  if (!s.strata) return vertexColor();
+  const p = positionWorld;
+  const warp = mx_noise_float(vec3(p.x.mul(0.006), 0.5, p.z.mul(0.006))).mul(2.2).add(mx_noise_float(p.mul(0.05)).mul(0.25));
+  const y = p.y.mul(0.075).add(warp);
+  // two incommensurate layerings, so bands vary in width and never repeat evenly
+  const t = fract(y).mul(0.6).add(fract(y.mul(0.37).add(0.2)).mul(0.4));
+  const [a, b, c] = s.strata.map((h) => tslColor(new THREE.Color(h)));
+  const band = mix(mix(a, b, smoothstep(0.25, 0.4, t)), c, smoothstep(0.62, 0.8, t));
+  const steep = smoothstep(0.32, 0.55, float(1).sub(normalWorld.y.abs()));
+  return mix(vertexColor(), mix(vertexColor(), band, 0.75).mul(float(0.9).add(mx_noise_float(p.mul(0.15)).mul(0.12))), steep);
+}
+
+/** materials every style shares: banks of mist */
+function common(s: Surface): THREE.Material | null {
+  if (s.mist) return new THREE.MeshBasicMaterial({ color: s.color, map: s.map, transparent: true, opacity: s.opacity ?? 0.6, depthWrite: false, fog: true });
+  return null;
+}
+
+/** a tiling ripple normal map for water (built once) */
+let ripples: THREE.Texture | null = null;
+function rippleMap() {
+  if (ripples) return ripples;
+  const N = 256, h = new Float32Array(N * N);
+  for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
+    const u = (x / N) * Math.PI * 2, v = (y / N) * Math.PI * 2; // periodic: sample noise on a torus
+    h[y * N + x] = fbm(Math.cos(u) * 3 + 10, Math.sin(u) * 3 + Math.cos(v) * 3, 4) + 0.5 * fbm(Math.sin(v) * 3 + 4, Math.cos(u + v) * 2, 3);
+  }
+  const data = new Uint8Array(N * N * 4);
+  for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
+    const dx = h[y * N + ((x + 1) % N)] - h[y * N + ((x + N - 1) % N)];
+    const dy = h[((y + 1) % N) * N + x] - h[((y + N - 1) % N) * N + x];
+    const n = new THREE.Vector3(-dx * 6, -dy * 6, 1).normalize();
+    data.set([(n.x * 0.5 + 0.5) * 255, (n.y * 0.5 + 0.5) * 255, (n.z * 0.5 + 0.5) * 255, 255], (y * N + x) * 4);
+  }
+  const t = new THREE.DataTexture(data, N, N);
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.repeat.set(1 / 7, 1 / 7);
+  t.generateMipmaps = true;
+  t.minFilter = THREE.LinearMipmapLinearFilter;
+  t.magFilter = THREE.LinearFilter;
+  t.needsUpdate = true;
+  return (ripples = t);
+}
+
 // ---------------------------------------------------------------- Grit
 
 const texCache = new Map<string, TexSet>();
@@ -105,15 +159,27 @@ const grit: Style = {
     await Promise.all(ids.map(async (id) => texCache.set(id, await textureSet(id))));
   },
   material(s) {
+    const c = common(s);
+    if (c) return c;
+    if (s.cut) return new THREE.MeshStandardMaterial({ map: s.map, roughness: s.rough ?? 0.75, alphaTest: 0.5, side: THREE.DoubleSide });
     if (s.map) {
       const m = new THREE.MeshStandardMaterial({ map: s.map, roughness: s.rough ?? 0.6, transparent: true, alphaTest: 0.02 });
       if (s.glow) { m.emissiveMap = s.map; m.emissive = new THREE.Color(s.glow); m.emissiveIntensity = s.glowI ?? 1; }
       return m;
     }
     if (s.glass) return new THREE.MeshStandardMaterial({ color: s.color, roughness: s.rough ?? 0.06, metalness: 0.65, envMapIntensity: 1.4 });
-    if (s.water) return new THREE.MeshPhysicalMaterial({ color: s.color, roughness: 0.04, metalness: 0, clearcoat: 1, clearcoatRoughness: 0.08, envMapIntensity: 1.2 });
+    if (s.water) return new THREE.MeshPhysicalMaterial({ color: s.color, roughness: 0.05, metalness: 0, clearcoat: 1, clearcoatRoughness: 0.05, envMapIntensity: 1.3, normalMap: rippleMap(), normalScale: new THREE.Vector2(0.55, 0.55) });
     const t = s.tex ? texCache.get(s.tex) : undefined;
-    const m = new THREE.MeshStandardMaterial({ color: t ? (s.tint ?? '#ffffff') : s.color, roughness: s.rough ?? (t ? 1 : 0.8), metalness: s.metal ?? 0 });
+    const m = new THREE.MeshStandardNodeMaterial({ color: t ? (s.tint ?? '#ffffff') : s.color, roughness: s.rough ?? (t ? 1 : 0.8), metalness: s.metal ?? 0 });
+    if (s.vcol) m.colorNode = terrainColor(s);
+    if (s.grime) {
+      // weathering: rising damp at the foot of the wall, rain streaks, a patchy tone
+      const p = positionWorld;
+      const foot = float(1).sub(smoothstep(0, 1.4, p.y)).mul(0.3);
+      const streak = smoothstep(0.15, 0.75, mx_noise_float(vec3(p.x.add(p.z).mul(2.2), p.y.mul(0.09), p.z.sub(p.x).mul(0.4)))).mul(0.32);
+      const patch = mx_noise_float(p.mul(0.35)).mul(0.12);
+      m.colorNode = materialColor.mul(float(1).sub(foot.add(streak).add(patch).mul(s.grime)).clamp(0.4, 1.1));
+    }
     if (t) {
       const tile = s.tile ?? 2;
       m.map = tiled(t.diff, tile);
@@ -137,6 +203,7 @@ const grit: Style = {
     scene.environmentIntensity = d.env * 0.55;
     scene.background = back;
     scene.backgroundIntensity = 1.35;
+    turnSky(scene, d);
     scene.fog = new THREE.FogExp2(d.fog[0], d.fog[1] * 0.4);
     renderer.toneMapping = THREE.AgXToneMapping;
     renderer.toneMappingExposure = d.exposure;
@@ -190,6 +257,14 @@ const ink: Style = {
   blurb: 'Graphic novel: three-tone cel shading, hand-inked outlines, halftone shadows and flat poster skies.',
   async prepare() {},
   material(s, d) {
+    const c = common(s);
+    if (c) return c;
+    if (s.cut) return new THREE.MeshToonMaterial({ map: s.map, gradientMap: RAMP, alphaTest: 0.5, side: THREE.DoubleSide });
+    if (s.vcol) {
+      const m = new THREE.MeshToonNodeMaterial({ gradientMap: RAMP });
+      m.colorNode = terrainColor(s).mul(tslColor(new THREE.Color('#ffffff').lerp(new THREE.Color(d.paint.glow), 0.1)));
+      return m;
+    }
     if (s.map) return new THREE.MeshBasicMaterial({ map: s.map, transparent: true, alphaTest: 0.02 });
     if (s.glow && !s.glass) return new THREE.MeshBasicMaterial({ color: s.glow });
     if (s.glass) return new THREE.MeshToonMaterial({ color: new THREE.Color(d.paint.ink).lerp(new THREE.Color(d.paint.top), 0.35), gradientMap: RAMP });
@@ -214,10 +289,13 @@ const ink: Style = {
   async stage(ctx) {
     const { renderer, scene, camera, d, tier } = ctx;
     scene.environment = null;
-    scene.fog = new THREE.Fog(d.paint.horizon, 70, 320);
-    // a flat poster sky: three bands, zenith to horizon glow
+    const fogFar = Math.min(1100, 2.4 / d.fog[1]);
+    scene.fog = new THREE.Fog(d.paint.horizon, fogFar * 0.15, fogFar);
+    // a poster sky: horizon glow into the zenith, with flat-shaded drifting clouds
     const y = screenUV.y.oneMinus(); // screenUV.y runs down the screen; 1 is the top
-    const skyNode = mix(mix(tslColor(new THREE.Color(d.paint.glow)), tslColor(new THREE.Color(d.paint.horizon)), smoothstep(0.38, 0.42, y)), tslColor(new THREE.Color(d.paint.top)), smoothstep(0.62, 0.66, y));
+    const base = mix(mix(tslColor(new THREE.Color(d.paint.glow)), tslColor(new THREE.Color(d.paint.horizon)), smoothstep(0.3, 0.52, y)), tslColor(new THREE.Color(d.paint.top)), smoothstep(0.5, 0.92, y));
+    const cl = mx_noise_float(vec3(screenUV.x.mul(3.2), y.mul(7.5), 1.7)).add(mx_noise_float(vec3(screenUV.x.mul(7), y.mul(15), 4.1)).mul(0.4));
+    const skyNode = mix(base, tslColor(new THREE.Color('#ffffff').lerp(new THREE.Color(d.paint.glow), 0.25)), smoothstep(0.3, 0.36, cl).mul(smoothstep(0.55, 0.75, y)).mul(0.85));
     scene.backgroundNode = skyNode;
     scene.backgroundIntensity = 1;
     renderer.toneMapping = THREE.NeutralToneMapping;
@@ -247,7 +325,8 @@ const ink: Style = {
     const n0 = nAt(vec2(0, 0));
     const nd = n0.sub(nAt(ox)).length().add(n0.sub(nAt(oy)).length()).add(n0.sub(nAt(ox.negate())).length());
     const normalEdge = smoothstep(0.45, 0.9, nd);
-    const edge = max(depthEdge, normalEdge).mul(float(1).sub(smoothstep(60, 220, z0)));
+    // silhouettes are inked out to the horizon (mesas, headlands, hills); creases only near the camera
+    const edge = max(depthEdge.mul(float(1).sub(smoothstep(600, 1300, z0))), normalEdge.mul(float(1).sub(smoothstep(60, 220, z0))));
     const toned = renderOutput(color);
     // halftone: dots grow in the shade, on a 45° screen
     const lum = luminance(toned.rgb);
@@ -277,6 +356,15 @@ const toy: Style = {
   blurb: 'Soft stylised: bevelled toy-box shapes, saturated painted colour, warm soft light, deep AO and tilt-shift focus.',
   async prepare() {},
   material(s, d) {
+    const c = common(s);
+    if (c) return c;
+    if (s.cut) return new THREE.MeshStandardNodeMaterial({ map: s.map, roughness: 0.7, alphaTest: 0.5, side: THREE.DoubleSide });
+    if (s.vcol) {
+      const m = new THREE.MeshStandardNodeMaterial({ roughness: 0.85 });
+      const c = terrainColor(s);
+      m.colorNode = mix(vec3(luminance(c)), c, 1.1);
+      return m;
+    }
     if (s.map) {
       const m = new THREE.MeshStandardNodeMaterial({ map: s.map, roughness: 0.55, transparent: true, alphaTest: 0.02 });
       if (s.glow) { m.emissiveMap = s.map; m.emissive = new THREE.Color(s.glow); m.emissiveIntensity = (s.glowI ?? 1) * 0.8; }
@@ -284,7 +372,7 @@ const toy: Style = {
     }
     if (s.glow && !s.glass) return new THREE.MeshStandardNodeMaterial({ color: s.glow, emissive: s.glow, emissiveIntensity: (s.glowI ?? 1) * 0.7 });
     if (s.glass) return new THREE.MeshStandardNodeMaterial({ color: toyColour(d.paint.top, 1.2, 1.35), roughness: 0.12, metalness: 0.2 });
-    if (s.water) return new THREE.MeshStandardNodeMaterial({ color: toyColour('#2f9fb0', 1.1, 1), roughness: 0.08 });
+    if (s.water) return new THREE.MeshStandardNodeMaterial({ color: toyColour('#2f9fb0', 1.1, 1), roughness: 0.1, normalMap: rippleMap(), normalScale: new THREE.Vector2(0.35, 0.35) });
     const m = new THREE.MeshStandardNodeMaterial({ color: toyColour(s.color), roughness: 0.62, metalness: 0 });
     // painted: a gentle gradient up each building, darker at the foot
     m.colorNode = materialColor.mul(mix(float(0.84), float(1.06), smoothstep(0, 9, positionWorld.y)));
@@ -310,13 +398,15 @@ const toy: Style = {
     scene.environment = pmrem.fromEquirectangular(light).texture;
     pmrem.dispose();
     scene.environmentIntensity = d.env * 0.6;
-    scene.fog = new THREE.Fog(toyColour(d.paint.horizon, 1.1, 1.05), 90, 420);
-    // a painted sky: a saturated gradient with soft drifting cloud
-    const dir = positionWorld.sub(cameraPosition).normalize();
-    const h = dir.y.max(0);
-    const clouds = smoothstep(0.15, 0.55, mx_noise_float(vec3(dir.x.mul(3).add(time.mul(0.004)), dir.y.mul(9), dir.z.mul(3))).mul(0.5).add(0.5)).mul(smoothstep(0.02, 0.18, h)).mul(0.55);
-    const skyNode = mix(mix(tslColor(toyColour(d.paint.glow, 1.2, 1)), tslColor(toyColour(d.paint.horizon, 1.25, 1)), smoothstep(0, 0.12, h)), tslColor(toyColour(d.paint.top, 1.3, 1.05)), smoothstep(0.1, 0.55, h));
-    scene.backgroundNode = mix(skyNode, vec3(1, 0.98, 0.95), clouds);
+    turnSky(scene, d);
+    const far = Math.min(1100, 2.6 / d.fog[1]);
+    scene.fog = new THREE.Fog(toyColour(d.paint.horizon, 1.1, 1.05), far * 0.18, far);
+    // a painted sky in screen space (as Ink's): a saturated gradient from the horizon glow up, with soft round clouds
+    const h = screenUV.y.oneMinus();
+    const cl = mx_noise_float(vec3(screenUV.x.mul(2.4).add(time.mul(0.003)), h.mul(5), 3.3)).add(mx_noise_float(vec3(screenUV.x.mul(6), h.mul(12), 7.7)).mul(0.35));
+    const clouds = smoothstep(0.18, 0.42, cl).mul(smoothstep(0.55, 0.78, h)).mul(0.8);
+    const skyNode = mix(mix(tslColor(toyColour(d.paint.glow, 1.15, 1)), tslColor(toyColour(d.paint.horizon, 1.2, 1)), smoothstep(0.32, 0.5, h)), tslColor(toyColour(d.paint.top, 1.35, 1.0)), smoothstep(0.45, 0.9, h));
+    scene.backgroundNode = mix(skyNode, vec3(1, 0.99, 0.97), clouds);
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
     renderer.toneMappingExposure = d.exposure * 1.05;
     sun(ctx, { color: toyColour(d.sun.color, 1.1, 1.05).getStyle(), i: Math.max(2.6, d.sun.i * 1.05), radius: 6, size: tier === 'phone' ? 1024 : 2048 });

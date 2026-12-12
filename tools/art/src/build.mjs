@@ -1,14 +1,15 @@
 // Step 2: prepare the raw assets for the browser, into $ASSETS/out.
 // - textures: WebP at their listed size (colour, GL normal, ARM = AO/rough/metal in R/G/B, as three.js reads them)
 // - skies: the 1k HDR as is (scene lighting) and the 4k HDR as an 8-bit JPG background (exposure + filmic curve)
-// - props: one GLB each, textures WebP at most 512 px, welded, quantized and meshopt-compressed
+// - props: one GLB each, simplified to about MAX_TRIS triangles (the 1k files ship full scan meshes), textures WebP
+//   at most 512 px, welded, quantized and meshopt-compressed
 import { mkdir, readdir, readFile, writeFile, copyFile, stat } from 'node:fs/promises';
 import path from 'node:path';
 import sharp from 'sharp';
 import { NodeIO } from '@gltf-transform/core';
 import { ALL_EXTENSIONS } from '@gltf-transform/extensions';
-import { dedup, prune, weld, quantize, meshopt, textureCompress, resample } from '@gltf-transform/functions';
-import { MeshoptEncoder, MeshoptDecoder } from 'meshoptimizer';
+import { dedup, prune, weld, quantize, meshopt, textureCompress, resample, simplify } from '@gltf-transform/functions';
+import { MeshoptEncoder, MeshoptDecoder, MeshoptSimplifier } from 'meshoptimizer';
 import { HDRI, MODELS, OUT, RAW, TEXTURES } from './list.mjs';
 
 const only = process.argv.slice(2);
@@ -79,13 +80,19 @@ for (const [id, { size }] of Object.entries(TEXTURES).filter(([id]) => want(id))
 
 await MeshoptEncoder.ready;
 await MeshoptDecoder.ready;
+await MeshoptSimplifier.ready;
+const MAX_TRIS = 24000;
+const tris = (doc) => doc.getRoot().listMeshes().flatMap((m) => m.listPrimitives()).reduce((a, p) => a + (p.getIndices()?.getCount() ?? p.getAttribute('POSITION').getCount()) / 3, 0);
 const io = new NodeIO().registerExtensions(ALL_EXTENSIONS).registerDependencies({ 'meshopt.encoder': MeshoptEncoder, 'meshopt.decoder': MeshoptDecoder });
 for (const id of Object.keys(MODELS).filter(want)) {
   const dir = path.join(RAW, 'models', id);
   const gltf = (await readdir(dir)).find((f) => f.endsWith('.gltf'));
   const doc = await io.read(path.join(dir, gltf));
+  await doc.transform(dedup(), prune(), resample(), weld());
+  const before = tris(doc);
+  if (before > MAX_TRIS) await doc.transform(simplify({ simplifier: MeshoptSimplifier, ratio: MAX_TRIS / before, error: 0.01 }));
+  console.log('model', id, Math.round(before), '->', Math.round(tris(doc)), 'triangles');
   await doc.transform(
-    dedup(), prune(), resample(), weld(),
     textureCompress({ encoder: sharp, targetFormat: 'webp', resize: [512, 512], quality: 80 }),
     quantize(), meshopt({ encoder: MeshoptEncoder, level: 'medium' }),
   );

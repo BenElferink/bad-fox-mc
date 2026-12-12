@@ -2,29 +2,29 @@
  "version": 1,
  "licence": "CC0 1.0, Poly Haven (https://polyhaven.com/license); see docs/art-direction.md",
  "files": {
-  "sky/evening_road_01_puresky/light": {
-   "url": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/art/sky/evening_road_01_puresky_1k.f5523ccff787.hdr",
-   "bytes": 1309268
+  "sky/kloofendal_48d_partly_cloudy_puresky/light": {
+   "url": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/art/sky/kloofendal_48d_partly_cloudy_puresky_1k.fd94c84997b8.hdr",
+   "bytes": 1435119
   },
-  "sky/evening_road_01_puresky/back": {
-   "url": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/art/sky/evening_road_01_puresky_4k.e935e2686ec6.jpg",
-   "bytes": 270079
+  "sky/kloofendal_48d_partly_cloudy_puresky/back": {
+   "url": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/art/sky/kloofendal_48d_partly_cloudy_puresky_4k.af423d034d82.jpg",
+   "bytes": 267273
   },
-  "sky/kloofendal_28d_misty_puresky/light": {
-   "url": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/art/sky/kloofendal_28d_misty_puresky_1k.43a9e877c083.hdr",
-   "bytes": 1235831
+  "sky/qwantani_morning_puresky/light": {
+   "url": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/art/sky/qwantani_morning_puresky_1k.13bb5d5bfbcc.hdr",
+   "bytes": 1118343
   },
-  "sky/kloofendal_28d_misty_puresky/back": {
-   "url": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/art/sky/kloofendal_28d_misty_puresky_4k.7d4ca251fa7e.jpg",
-   "bytes": 89003
+  "sky/qwantani_morning_puresky/back": {
+   "url": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/art/sky/qwantani_morning_puresky_4k.b0463c87718d.jpg",
+   "bytes": 90158
   },
-  "sky/qwantani_dusk_2_puresky/light": {
-   "url": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/art/sky/qwantani_dusk_2_puresky_1k.56dc9cb681f2.hdr",
-   "bytes": 1166018
+  "sky/qwantani_late_afternoon_puresky/light": {
+   "url": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/art/sky/qwantani_late_afternoon_puresky_1k.9ac3609a3b13.hdr",
+   "bytes": 1115880
   },
-  "sky/qwantani_dusk_2_puresky/back": {
-   "url": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/art/sky/qwantani_dusk_2_puresky_4k.3a19607659cf.jpg",
-   "bytes": 85408
+  "sky/qwantani_late_afternoon_puresky/back": {
+   "url": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/art/sky/qwantani_late_afternoon_puresky_4k.f520b535d84f.jpg",
+   "bytes": 92709
   },
   "tex/asphalt_02/diff": {
    "url": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/art/tex/asphalt_02_diff.a97d9e50038a.webp",
@@ -218,18 +218,6 @@
    "url": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/art/tex/weathered_planks_arm.6d0c17965395.webp",
    "bytes": 40334
   },
-  "tex/coast_sand_01/diff": {
-   "url": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/art/tex/coast_sand_01_diff.9611be84b2e5.webp",
-   "bytes": 270280
-  },
-  "tex/coast_sand_01/nor": {
-   "url": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/art/tex/coast_sand_01_nor.2fbe952f9e9e.webp",
-   "bytes": 445424
-  },
-  "tex/coast_sand_01/arm": {
-   "url": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/art/tex/coast_sand_01_arm.fda5eb4daa91.webp",
-   "bytes": 72832
-  },
   "tex/cracked_red_ground/diff": {
    "url": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/art/tex/cracked_red_ground_diff.9e7f930371a1.webp",
    "bytes": 83076
@@ -266,21 +254,73 @@
    "url": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/art/tex/rusty_metal_02_arm.5d8eba363aef.webp",
    "bytes": 92738
   },
+  "tex/leafy_grass/diff": {
+   "url": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/art/tex/leafy_grass_diff.bd4aea2ed763.webp",
+   "bytes": 347224
+  },
+  "tex/leafy_grass/nor": {
+   "url": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/art/tex/leafy_grass_nor.cdf5de824bff.webp",
+   "bytes": 605346
+  },
+  "tex/leafy_grass/arm": {
+   "url": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/art/tex/leafy_grass_arm.075b60db83b4.webp",
+   "bytes": 269736
+  },
+  "tex/red_sand/diff": {
+   "url": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/art/tex/red_sand_diff.1a3212a39c5e.webp",
+   "bytes": 17096
+  },
+  "tex/red_sand/nor": {
+   "url": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/art/tex/red_sand_nor.02087f5eb9d6.webp",
+   "bytes": 430238
+  },
+  "tex/red_sand/arm": {
+   "url": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/art/tex/red_sand_arm.72d1c5ed30c2.webp",
+   "bytes": 81074
+  },
+  "tex/dry_riverbed_rock/diff": {
+   "url": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/art/tex/dry_riverbed_rock_diff.aeee2a976fda.webp",
+   "bytes": 325706
+  },
+  "tex/dry_riverbed_rock/nor": {
+   "url": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/art/tex/dry_riverbed_rock_nor.0db6403c8e26.webp",
+   "bytes": 339070
+  },
+  "tex/dry_riverbed_rock/arm": {
+   "url": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/art/tex/dry_riverbed_rock_arm.9290eea0aef2.webp",
+   "bytes": 162482
+  },
+  "tex/mossy_stone_wall/diff": {
+   "url": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/art/tex/mossy_stone_wall_diff.32b9adbc9446.webp",
+   "bytes": 254994
+  },
+  "tex/mossy_stone_wall/nor": {
+   "url": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/art/tex/mossy_stone_wall_nor.ba9153155583.webp",
+   "bytes": 503242
+  },
+  "tex/mossy_stone_wall/arm": {
+   "url": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/art/tex/mossy_stone_wall_arm.bb2622fb1ccd.webp",
+   "bytes": 102754
+  },
+  "tex/river_small_rocks/diff": {
+   "url": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/art/tex/river_small_rocks_diff.f246e34aa0d5.webp",
+   "bytes": 286448
+  },
+  "tex/river_small_rocks/nor": {
+   "url": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/art/tex/river_small_rocks_nor.7b8cf73ab411.webp",
+   "bytes": 533538
+  },
+  "tex/river_small_rocks/arm": {
+   "url": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/art/tex/river_small_rocks_arm.6707c5575554.webp",
+   "bytes": 205334
+  },
   "models/fire_hydrant": {
-   "url": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/art/models/fire_hydrant.3fbc4d3d23f5.glb",
-   "bytes": 563480
+   "url": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/art/models/fire_hydrant.a5824f548181.glb",
+   "bytes": 309244
   },
   "models/street_lamp_01": {
-   "url": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/art/models/street_lamp_01.95cb9884b206.glb",
-   "bytes": 297912
-  },
-  "models/street_lamp_02": {
-   "url": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/art/models/street_lamp_02.783ef9de0c13.glb",
-   "bytes": 240108
-  },
-  "models/modular_fire_escape": {
-   "url": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/art/models/modular_fire_escape.b10f7d161b54.glb",
-   "bytes": 307900
+   "url": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/art/models/street_lamp_01.0b4bd50f0b2e.glb",
+   "bytes": 254936
   },
   "models/water_manhole_cover": {
    "url": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/art/models/water_manhole_cover.a66a51b61dce.glb",
@@ -297,10 +337,6 @@
   "models/utility_box_01": {
    "url": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/art/models/utility_box_01.5d86e4053c22.glb",
    "bytes": 112884
-  },
-  "models/power_box_01": {
-   "url": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/art/models/power_box_01.589f868ccfa8.glb",
-   "bytes": 314212
   },
   "models/exterior_aircon_unit": {
    "url": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/art/models/exterior_aircon_unit.d4a2feab635f.glb",
@@ -334,37 +370,61 @@
    "url": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/art/models/plastic_crate_01.09ad0defdf5b.glb",
    "bytes": 357512
   },
-  "models/cardboard_box_01": {
-   "url": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/art/models/cardboard_box_01.acf6c9d5b2b0.glb",
-   "bytes": 205496
-  },
   "models/metal_jerrycan": {
    "url": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/art/models/metal_jerrycan.1895dbeb3318.glb",
    "bytes": 277196
-  },
-  "models/concrete_road_barrier": {
-   "url": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/art/models/concrete_road_barrier.bb8d200e7a4f.glb",
-   "bytes": 531828
   },
   "models/old_tyre": {
    "url": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/art/models/old_tyre.255c46b8fd36.glb",
    "bytes": 127860
   },
   "models/quiver_tree_01": {
-   "url": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/art/models/quiver_tree_01.ddcc17f26556.glb",
-   "bytes": 1531132
+   "url": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/art/models/quiver_tree_01.76f04f50bcbc.glb",
+   "bytes": 475792
   },
   "models/namaqualand_boulder_02": {
-   "url": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/art/models/namaqualand_boulder_02.4556f893abd2.glb",
-   "bytes": 978728
+   "url": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/art/models/namaqualand_boulder_02.876f4c2fc865.glb",
+   "bytes": 400172
   },
-  "models/security_light": {
-   "url": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/art/models/security_light.1a8b75fd31ff.glb",
-   "bytes": 169932
+  "models/cheiridopsis_succulent": {
+   "url": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/art/models/cheiridopsis_succulent.6fdbee84f7c3.glb",
+   "bytes": 472176
   },
-  "models/hanging_industrial_lamp": {
-   "url": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/art/models/hanging_industrial_lamp.ff4eecffb41b.glb",
-   "bytes": 244176
+  "models/wild_rooibos_bush": {
+   "url": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/art/models/wild_rooibos_bush.ffb6f1ca0fdb.glb",
+   "bytes": 490016
+  },
+  "models/namaqualand_boulder_03": {
+   "url": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/art/models/namaqualand_boulder_03.2ee233f4cad7.glb",
+   "bytes": 319780
+  },
+  "models/namaqualand_rocks_01": {
+   "url": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/art/models/namaqualand_rocks_01.9f402c2a3e5c.glb",
+   "bytes": 399452
+  },
+  "models/coast_rocks_01": {
+   "url": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/art/models/coast_rocks_01.f9925ff00b44.glb",
+   "bytes": 305616
+  },
+  "models/rock_moss_set_01": {
+   "url": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/art/models/rock_moss_set_01.6a69ae36d6a6.glb",
+   "bytes": 309304
+  },
+  "models/grass_medium_01": {
+   "url": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/art/models/grass_medium_01.fab712436926.glb",
+   "bytes": 552344
+  },
+  "models/covered_car": {
+   "url": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/art/models/covered_car.a91eb28de055.glb",
+   "bytes": 216724
+  },
+  "models/potted_plant_02": {
+   "url": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/art/models/potted_plant_02.a2b48305c6eb.glb",
+   "bytes": 403072
+  },
+  "models/wooden_bucket_01": {
+   "url": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/art/models/wooden_bucket_01.4658b582ca03.glb",
+   "bytes": 152584
   }
  }
 }

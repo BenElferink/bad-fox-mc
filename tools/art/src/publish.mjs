@@ -2,6 +2,8 @@
 // Auth as tools/traits: copy the repo's .vercel/project.json here (or `vercel link`), then right before uploading
 // `vercel env pull .env.local --yes` (VERCEL_OIDC_TOKEN, about 12 h, + BLOB_STORE_ID; gitignored).
 // Uploads only files the store lacks; they are immutable and cached for a year.
+// `--plan` uploads nothing and needs no credentials: it writes the manifest with the URLs the files will have (the
+// store's public base, taken from the current manifest) and lists the ones the store doesn't serve yet.
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
@@ -10,6 +12,7 @@ import { HDRI, MODELS, OUT, TEXTURES } from './list.mjs';
 
 const MANIFEST = path.resolve(import.meta.dirname, '../../../src/lab/art/assets.json');
 const hash = (buf) => crypto.createHash('sha256').update(buf).digest('hex').slice(0, 12);
+const LICENCE = 'CC0 1.0, Poly Haven (https://polyhaven.com/license); see docs/art-direction.md';
 const TYPES = { webp: 'image/webp', jpg: 'image/jpeg', hdr: 'application/octet-stream', glb: 'model/gltf-binary' };
 
 const files = [];
@@ -22,6 +25,22 @@ const add = (key, rel) => {
 for (const id of Object.keys(HDRI)) { add(`sky/${id}/light`, `sky/${id}_1k.hdr`); add(`sky/${id}/back`, `sky/${id}_4k.jpg`); }
 for (const id of Object.keys(TEXTURES)) for (const m of ['diff', 'nor', 'arm']) add(`tex/${id}/${m}`, `tex/${id}_${m}.webp`);
 for (const id of Object.keys(MODELS)) add(`models/${id}`, `models/${id}.glb`);
+
+if (process.argv.includes('--plan')) {
+  const prev = JSON.parse(fs.readFileSync(MANIFEST, 'utf8'));
+  const base = new URL(Object.values(prev.files)[0].url).origin;
+  const out = { version: 1, licence: LICENCE, files: {} };
+  const missing = [];
+  for (const f of files) {
+    const u = `${base}/${f.pathname}`;
+    out.files[f.key] = { url: u, bytes: f.buf.length };
+    const r = await fetch(u, { method: 'HEAD' });
+    if (!r.ok) missing.push(f.pathname);
+  }
+  fs.writeFileSync(MANIFEST, JSON.stringify(out, null, 1) + '\n');
+  console.log(`planned ${files.length} files; ${missing.length} not on Blob yet:\n${missing.join('\n')}`);
+  process.exit(0);
+}
 
 const { VERCEL_OIDC_TOKEN: oidcToken, BLOB_STORE_ID: storeId, BLOB_READ_WRITE_TOKEN: token } = process.env;
 if (!(oidcToken && storeId) && !token) throw new Error('No Blob credentials: run `vercel env pull .env.local --yes` in tools/art');
@@ -42,7 +61,7 @@ await Promise.all(Array.from({ length: 4 }, async () => {
     have.set(f.pathname, r.url);
   }
 }));
-const out = { version: 1, licence: 'CC0 1.0, Poly Haven (https://polyhaven.com/license); see docs/art-direction.md', files: {} };
+const out = { version: 1, licence: LICENCE, files: {} };
 for (const f of files) out.files[f.key] = { url: have.get(f.pathname), bytes: f.buf.length };
 fs.writeFileSync(MANIFEST, JSON.stringify(out, null, 1) + '\n');
 console.log(`uploaded ${todo.length} of ${files.length}; ${(files.reduce((a, f) => a + f.buf.length, 0) / 1e6).toFixed(1)} MB in all; wrote ${MANIFEST}`);

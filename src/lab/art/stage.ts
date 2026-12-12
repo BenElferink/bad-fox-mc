@@ -32,6 +32,8 @@ export class Stage {
   private t0 = performance.now();
   /** fixed point of the rider's loop (0..1) for stills; null lets it ride */
   ride: number | null = null;
+  /** the corner's own motion (a waterwheel), by seconds since it was built */
+  private spin: ((t: number) => void) | null = null;
   /** stills mode: each shot puts the rider at its own point */
   stills = false;
   private rideLen = 1;
@@ -71,6 +73,7 @@ export class Stage {
       this.controls.update();
       if (this.camera.position.y < 0.5) this.camera.position.y = 0.5;
       if (this.cast) this.cast.update(this.ride === null ? (now - this.t0) / 1000 : this.ride * this.rideLen);
+      this.spin?.((now - this.t0) / 1000);
       if (this.pipeline) this.pipeline.render();
       this.onFrame?.(dt);
     });
@@ -139,6 +142,7 @@ export class Stage {
     cast.group.traverse((o) => { if ((o as THREE.Mesh).isMesh) style.skin(o as THREE.Mesh); });
     this.world.add(corner.group, cast.group);
     this.cast = cast;
+    this.spin = corner.update ?? null;
     const r = d.cast.rider;
     this.rideLen = r ? Math.hypot(r.to[0] - r.from[0], r.to[1] - r.from[1]) / r.speed : 1;
     this.scene.background = null;
