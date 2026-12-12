@@ -1,0 +1,273 @@
+/* Direction A: Burner first. White type with soft shadows straight on the world, no panels; the phone is the only object. */
+/* every rule is scoped to this direction's HUD root by nesting */
+:is(.dir-a,.dir-ab){
+  &{--a-ink:#fbf7ef;--a-sh:0 1px 2px rgba(0,0,0,.55),0 0 18px rgba(0,0,0,.35);font-family:'Barlow Condensed',Barlow,sans-serif;color:var(--a-ink)}
+  & .a-root{position:absolute;inset:0}
+  & .g kbd{background:rgba(251,247,239,.92);color:#15120f;box-shadow:none}
+  & .prompt{font:600 15px/1 'Barlow Condensed',sans-serif;text-shadow:var(--a-sh)}
+  /* riding strip: speed, health, weapon, crew dots, centred under the bike */
+  .a-strip{position:absolute;left:50%;bottom:22px;transform:translateX(-50%);display:grid;grid-template-columns:auto 220px;grid-template-rows:auto auto;column-gap:14px;align-items:end;text-shadow:var(--a-sh)}
+  .a-spd{grid-row:span 2;display:flex;align-items:baseline;gap:4px}
+  .a-spd b{font:700 64px/.8 'Barlow Condensed',sans-serif;font-variant-numeric:tabular-nums;min-width:1.6ch;text-align:right}
+  .a-spd span{font-size:15px;opacity:.8}
+  .a-hp{height:4px;border-radius:2px;background:rgba(251,247,239,.25);overflow:hidden;box-shadow:0 0 12px rgba(0,0,0,.35)}
+  .a-hp i{display:block;height:100%;background:var(--a-ink)}
+  .a-meta{display:flex;justify-content:space-between;gap:10px;margin-top:7px;font:600 15px/1 'Barlow Condensed',sans-serif;letter-spacing:.02em}
+  .a-crewdots{display:flex;gap:4px}
+  .a-crewdots i{position:relative;width:14px;height:14px;border-radius:50%;border:1.5px solid var(--a-ink);overflow:hidden}
+  .a-crewdots i::after{content:"";position:absolute;inset:auto 0 0;height:var(--h,100%);background:var(--a-ink)}
+  .a-crewdots i.down{border-color:#ff7a6b}
+  .a-crewdots i:first-child{border-color:var(--org)}
+  .a-crewdots i:first-child::after{background:var(--org)}
+  .a-where{position:absolute;left:26px;top:22px;text-shadow:var(--a-sh)}
+  .a-where b{display:block;font:700 26px/1 'Barlow Condensed',sans-serif;letter-spacing:.01em}
+  .a-own{display:flex;align-items:center;gap:7px;margin-top:4px;font:600 16px/1 'Barlow Condensed',sans-serif;opacity:.92}
+  .a-own i{width:10px;height:10px;border-radius:2px;transform:rotate(45deg)}
+  .a-hints{position:absolute;left:26px;bottom:24px;display:flex;flex-direction:column;gap:9px;opacity:.85}
+  /* the phone in your pocket: its top edge peeks in the corner */
+  .a-peek{position:absolute;right:34px;bottom:-238px;width:170px;transition:transform .3s}
+  .a-peek:hover{transform:translateY(-14px)}
+  .a-peek.gone{display:none}
+  .a-peek .burner{position:static;transform:rotate(-7deg)}
+  .a-peek .ph-keys{display:none}
+  .a-pk{position:absolute;right:0;top:-34px}
+  /* in-world pin over the objective */
+  .a-pin{position:absolute;left:0;top:0;width:0;height:0;text-shadow:var(--a-sh);white-space:nowrap}
+  .a-pin>div{position:absolute;left:0;bottom:0;translate:-50% 0;display:flex;flex-direction:column;align-items:center}
+  .a-pin i{width:16px;height:16px;border:2.5px solid var(--a-ink);background:var(--rv);transform:rotate(45deg);box-shadow:0 0 14px rgba(0,0,0,.4);margin-bottom:8px}
+  .a-pin b{font:700 20px/1.05 'Barlow Condensed',sans-serif}
+  .a-pin span{font:600 16px/1.1 'Barlow Condensed',sans-serif}
+  .a-pin.off i{background:var(--org)}
+  /* turf fight: the flag's control ring hangs over the corner */
+  .a-flag{position:absolute;left:0;top:0;width:112px;height:112px;margin:-56px 0 0 -56px;display:grid;place-items:center;text-align:center;text-shadow:var(--a-sh)}
+  .a-flag svg{position:absolute;inset:0;transform:rotate(-90deg)}
+  .a-flag circle{fill:none;stroke-width:7}
+  .a-flag .bg{stroke:var(--rv);opacity:.75}
+  .a-flag .fg{stroke:var(--org);stroke-linecap:round;transition:stroke-dasharray .2s}
+  .a-flag span{display:block;font:600 14px/1 'Barlow Condensed',sans-serif}
+  .a-flag b{font:700 30px/1 'Barlow Condensed',sans-serif}
+  .a-flag.won .bg{stroke:var(--org)}
+  .a-prompts{position:absolute;right:236px;bottom:26px;display:flex;flex-direction:column;align-items:flex-end;gap:9px}
+  .a-heads i{position:absolute;left:0;top:0;width:46px;height:4px;margin-left:-23px;border-radius:2px;background:rgba(0,0,0,.45);overflow:hidden}
+  .a-heads u{display:block;height:100%;background:#9fe08a}
+  .a-heads i.rival u{background:#ff7a6b}
+  .a-heads i.ko{opacity:.4}
+  /* junction: a road sign planted at the fork, one arm per road */
+  .a-sign{position:absolute;left:0;top:0;width:0;height:0;transform-origin:0 0}
+  .a-sign .post{position:absolute;left:-4px;top:-10px;width:8px;height:260px;background:linear-gradient(90deg,#5a5650,#a8a39a 45%,#4a4640);border-radius:3px}
+  .a-sign .arm{position:absolute;display:flex;align-items:center;gap:10px;min-width:300px;white-space:nowrap;padding:10px 14px;background:#1f5d3a;color:#f4f1e8;border:3px solid #f4f1e8;border-radius:8px;box-shadow:0 8px 20px rgba(0,0,0,.4);font-family:'Barlow Condensed',sans-serif;transition:transform .2s,background .2s}
+  .a-sign .arm b{display:block;font:700 22px/1.05 'Barlow Condensed',sans-serif}
+  .a-sign .arm small{display:block;font:600 14px/1.15 Barlow,sans-serif;opacity:.88}
+  .a-sign .arm .ar svg{width:30px;height:30px;fill:none;stroke:currentColor;stroke-width:2.8;stroke-linecap:round;stroke-linejoin:round}
+  .a-sign .arm>div{flex:1}
+  .a-sign .arm .g kbd{background:#f4f1e8;color:#1f5d3a}
+  .a-sign .arm.up{top:-150px;left:-150px}
+  .a-sign .arm.l{top:-84px;right:14px;flex-direction:row}
+  .a-sign .arm.r{top:-84px;left:14px}
+  .a-sign .arm.l{clip-path:polygon(18px 0,100% 0,100% 100%,18px 100%,0 50%);padding-left:26px}
+  .a-sign .arm.r{clip-path:polygon(0 0,calc(100% - 18px) 0,100% 50%,calc(100% - 18px) 100%,0 100%);padding-right:26px}
+  .a-sign .arm:hover,.a-sign .arm.picked{transform:scale(1.05);background:#c94f1d}
+  .a-tell{position:absolute;left:50%;bottom:118px;transform:translateX(-50%);font:600 18px/1 'Barlow Condensed',sans-serif;text-shadow:var(--a-sh);display:flex;align-items:center;gap:8px;white-space:nowrap}
+  /* the Burner: a rugged phone; peek, half (a buzz), full (an app) */
+  .burner{position:absolute;right:7cqw;top:50%;width:380px;height:min(760px,90cqh);transform:translateY(-50%) rotate(-2.5deg);filter:drop-shadow(0 30px 50px rgba(0,0,0,.6))}
+  .burner .bz{position:absolute;inset:0;padding:12px;border-radius:44px;background:linear-gradient(145deg,#3a3631,#151310 40%,#24211d);box-shadow:inset 0 0 0 2px #4b463f,inset 0 0 0 5px #0d0b09}
+  .burner .scr{position:relative;height:100%;border-radius:33px;overflow:hidden;background:#0f0e0d;display:flex;flex-direction:column;font-family:Barlow,sans-serif;color:#f2ede4}
+  .sb{display:flex;justify-content:space-between;align-items:center;padding:12px 22px 6px;font:600 13px/1 Barlow,sans-serif}
+  .sb span{display:flex;gap:6px}
+  .sb svg{width:16px;height:12px;fill:currentColor}
+  .burner .ph-keys{position:absolute;left:0;right:0;bottom:-38px;display:flex;justify-content:center;align-items:center;gap:7px;font:600 14px/1 'Barlow Condensed',sans-serif;text-shadow:var(--a-sh)}
+  .ph-keys i{width:14px}
+  .dock{display:flex;justify-content:space-around;padding:8px 8px 14px;border-top:1px solid #26231f;background:#141210}
+  .dock button{display:flex;flex-direction:column;align-items:center;gap:3px;border:0;background:none;color:#8c847a;font:600 11px/1 Barlow,sans-serif;padding:4px 2px;min-width:44px;min-height:44px}
+  .dock svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+  .dock button.on{color:var(--org)}
+  .burner.peek{position:relative;right:auto;top:auto;width:170px;height:340px;transform:none}
+  .burner.peek .bz{border-radius:26px;padding:7px}
+  .burner.peek .scr{border-radius:20px}
+  .burner.peek .dock{display:none}
+  .burner.peek .sb{padding:8px 12px 4px;font-size:10px}
+  .ph-lock{flex:1;padding:18px 16px;background:radial-gradient(120% 80% at 50% 0,#3b2a1f,#0f0e0d 70%);overflow:hidden}
+  .ph-lock>b{display:block;text-align:center;font:300 64px/1 Barlow,sans-serif;letter-spacing:-.02em}
+  .ph-lock>span{display:block;text-align:center;font-size:14px;opacity:.75;margin:4px 0 18px}
+  .burner.peek .ph-lock>b{font-size:34px}
+  .note{background:rgba(242,237,228,.1);backdrop-filter:blur(12px);border-radius:18px;padding:12px 14px;margin-bottom:10px}
+  .note header{display:flex;align-items:center;gap:7px;font-size:13px;opacity:.85}
+  .note header i{width:16px;height:16px;border-radius:5px;background:#8c847a}
+  .note header time{margin-left:auto}
+  .note b{display:block;font:600 17px/1.2 Barlow,sans-serif;margin:6px 0 2px}
+  .note p{margin:0;font-size:15px;opacity:.9}
+  .note.urgent{background:rgba(242,103,42,.2);box-shadow:inset 0 0 0 1.5px rgba(242,103,42,.7)}
+  .note .clock{display:flex;justify-content:space-between;align-items:baseline;margin-top:10px;padding-top:8px;border-top:1px solid rgba(242,237,228,.18)}
+  .note .clock b{font:700 30px/1 'Barlow Condensed',sans-serif;color:var(--org);margin:0}
+  .a-buzz{position:absolute;inset:0}
+  .a-buzz .burner.half{top:auto;bottom:-23%;right:6cqw;transform:rotate(-4deg);animation:a-buzz .5s 2}
+  .a-acts-k{position:absolute;right:calc(6cqw + 400px);bottom:70px;display:flex;flex-direction:column;gap:10px;align-items:flex-end}
+  .a-buzz .ph-keys{display:none}
+  .a-dim{position:absolute;inset:0;background:linear-gradient(90deg,rgba(10,8,6,.15),rgba(10,8,6,.55));backdrop-filter:blur(2px)}
+  .a-dim.deep{background:rgba(10,8,6,.55);backdrop-filter:blur(6px) saturate(.7)}
+  .a-paused{position:absolute;left:7cqw;top:50%;transform:translateY(-50%);font:700 clamp(48px,9cqw,120px)/.9 'Barlow Condensed',sans-serif;letter-spacing:-.01em;color:rgba(251,247,239,.92)}
+  /* apps */
+  .app{flex:1;display:flex;flex-direction:column;min-height:0;padding:4px 16px 10px;overflow:hidden}
+  .app>header{display:flex;align-items:baseline;justify-content:space-between;gap:8px;padding:6px 0 10px}
+  .app>header b{font:700 28px/1 'Barlow Condensed',sans-serif}
+  .app>header span{font-size:13px;color:#a39a8e}
+  .app h4{margin:12px 0 6px;font:600 13px/1 Barlow,sans-serif;color:#a39a8e}
+  .btn{border:0;border-radius:12px;background:var(--org);color:#15120f;font:700 15px Barlow,sans-serif;min-height:40px;padding:0 14px}
+  .btn.wide{width:100%;margin-top:auto;min-height:48px}
+  .mock{font-size:12px;color:#8c847a;margin:8px 0 0}
+  .app.map .mapwrap{flex:1;min-height:0;margin:0 -16px;background:#171a1b;display:grid;place-items:center;overflow:hidden}
+  .app.map .county{width:100%;height:100%}
+  .app.map .sheet{margin:0 -16px -10px;padding:6px 16px 12px;background:#1a1816;border-radius:18px 18px 0 0}
+  .sheet .grab{display:block;width:36px;height:4px;border-radius:2px;background:#4b463f;margin:0 auto 8px}
+  .sheet .row{display:flex;align-items:center;gap:10px}
+  .sheet .row>div{flex:1}
+  .sheet .sw{width:14px;height:14px;border-radius:4px}
+  .sheet small{display:block;font-size:13px;color:#ff9a7a}
+  .sheet .legend{display:flex;flex-wrap:wrap;gap:4px 12px;margin-top:10px;font-size:13px;color:#c8c0b4}
+  .legend i{display:inline-block;width:9px;height:9px;border-radius:2px;margin-right:5px}
+  /* county map in the phone: dark, quiet roads, owner-coloured turf */
+  & .county .sea{fill:#1f3540}
+  & .county .river{fill:none;stroke:#1f3540;stroke-width:9}
+  & .county .d{fill:#22201d;stroke:#34302b;stroke-width:2}
+  & .county .d.here{fill:#2a2622}
+  & .county .rd{stroke:#5e574e;stroke-width:4;stroke-linecap:round}
+  & .county .dl{fill:#8c847a;font:700 22px 'Barlow Condensed',sans-serif}
+  & .county .t .area{fill:var(--c);opacity:.22}
+  & .county .t .infl{fill:none;stroke:var(--c);stroke-width:4}
+  & .county .t .core{fill:var(--c)}
+  & .county .tl{fill:#d8d0c4;font:600 15px Barlow,sans-serif}
+  & .county .t .pulse{fill:none;stroke:#ff6a4a;stroke-width:3;animation:a-pulse 1.4s infinite}
+  & .county .hq rect{fill:var(--org);stroke:#15120f;stroke-width:3}
+  & .county .ob circle{fill:#f2ede4}
+  & .county .ob path{fill:none;stroke:#15120f;stroke-width:2}
+  & .county .you .halo{fill:rgba(242,103,42,.25)}
+  & .county .you path{fill:var(--org);stroke:#fff;stroke-width:2}
+  .app.jobs ul{list-style:none;margin:0 -4px;padding:0;overflow:auto;display:flex;flex-direction:column;gap:8px}
+  .app.jobs li{background:#1b1917;border-radius:16px;padding:11px 13px}
+  .app.jobs li b{display:block;font:700 19px/1.1 'Barlow Condensed',sans-serif;margin:5px 0 3px}
+  .app.jobs li p{margin:0;font-size:14px;color:#c8c0b4;line-height:1.3}
+  .app.jobs li small{display:block;margin-top:6px;font-size:12.5px;color:var(--org)}
+  .app.jobs li.urgent{box-shadow:inset 0 0 0 1.5px rgba(242,103,42,.7)}
+  .k{font-style:normal;font:700 11px/1 Barlow,sans-serif;padding:3px 7px;border-radius:99px;background:#2e2a26;color:#e6ddd0}
+  .k-turfwar,.k-defend{background:var(--org);color:#15120f}
+  .app.crew>header{flex-direction:column;align-items:flex-start}
+  .faces{display:flex;margin-bottom:8px}
+  .faces img{width:38px;height:38px;border-radius:50%;background:#2a2622;border:2px solid #0f0e0d;margin-right:-10px;object-fit:cover}
+  .roster{display:flex;flex-direction:column;gap:6px}
+  .mem{display:flex;align-items:center;gap:10px;padding:6px 8px;border-radius:12px;background:#1b1917}
+  .mem img{width:40px;height:40px;border-radius:10px;background:#2a2622;object-fit:cover}
+  .mem>div{flex:1}
+  .mem b{display:block;font:600 15px Barlow,sans-serif}
+  .mem em{font-style:normal;font-size:11px;margin-left:6px;padding:1px 6px;border-radius:99px;background:#2e2a26}
+  .mem small{font-size:12.5px;color:#a39a8e}
+  .hpr{width:56px;height:5px;border-radius:3px;background:#2e2a26;overflow:hidden}
+  .hpr i{display:block;height:100%;background:#9fe08a}
+  .chat{flex:1;overflow:hidden;display:flex;flex-direction:column;justify-content:flex-end;gap:6px;padding:10px 0}
+  .chat p{margin:0;max-width:85%;padding:8px 11px;border-radius:16px 16px 16px 4px;background:#24211e;font-size:14px}
+  .chat p small{display:block;font-size:11px;color:#a39a8e}
+  .chat p.me{align-self:flex-end;background:var(--org);color:#15120f;border-radius:16px 16px 4px 16px}
+  .chat p.me small{color:#5a2a10}
+  .cta{display:flex;justify-content:center;padding:8px;border-radius:12px;background:#1b1917;font-weight:600}
+  .chips{display:flex;gap:6px;overflow:hidden;margin-bottom:10px}
+  .chips button{flex:none;border:1px solid #34302b;background:none;color:#c8c0b4;border-radius:99px;font:600 13px Barlow,sans-serif;min-height:32px;padding:0 11px}
+  .chips button.on{background:#f2ede4;color:#15120f;border-color:#f2ede4}
+  .app.market .grid{display:grid;grid-template-columns:1fr 1fr;gap:8px;overflow:hidden}
+  .lst{background:#1b1917;border-radius:14px;padding:6px 6px 9px;display:grid;grid-template-columns:1fr auto;gap:0 6px}
+  .lst img{grid-column:span 2;width:100%;aspect-ratio:1;border-radius:10px;background:radial-gradient(#3b2a1f,#1b1917);object-fit:cover}
+  .lst b{font:700 16px 'Barlow Condensed',sans-serif;margin-top:5px}
+  .lst span{font:700 15px 'Barlow Condensed',sans-serif;color:var(--org);margin-top:5px;text-align:right}
+  .lst small{grid-column:span 2;font-size:12px;color:#a39a8e}
+  .app.garage .me{display:flex;gap:12px;align-items:center}
+  .app.garage .me img{width:96px;height:96px;border-radius:18px;background:radial-gradient(#3b2a1f,#1b1917)}
+  .app.garage .me b{display:block;font:700 22px 'Barlow Condensed',sans-serif}
+  .app.garage .me small{color:#a39a8e;font-size:13px}
+  .foxes{display:flex;gap:6px;margin-top:10px}
+  .foxes img{width:52px;height:52px;border-radius:12px;background:#1b1917;border:2px solid transparent}
+  .foxes img.on{border-color:var(--org)}
+  .bikes{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+  .wstat{display:grid;grid-template-columns:70px 1fr;gap:7px 10px;align-items:center;margin:0 0 6px;font:600 12px/1 Barlow,sans-serif;text-transform:capitalize;color:rgba(255,255,255,.7)}
+  .wstat dd{margin:0;height:6px;border-radius:3px;background:rgba(255,255,255,.12);overflow:hidden}
+  .wstat i{display:block;height:100%;background:#F2672A}
+  .bikes button{min-height:40px;border-radius:12px;border:1px solid #34302b;background:#1b1917;color:#f2ede4;font:600 14px Barlow,sans-serif}
+  .bikes button.on{background:#f2ede4;color:#15120f}
+  .menu{display:flex;flex-direction:column;gap:6px}
+  .menu button{text-align:left;min-height:46px;padding:0 14px;border-radius:12px;border:0;background:#1b1917;color:#f2ede4;font:600 16px Barlow,sans-serif}
+  .menu button.on{background:var(--org);color:#15120f}
+  .binds{display:grid;grid-template-columns:1fr auto;gap:7px 10px;margin:0;font-size:14px;align-items:center}
+  .binds dt{color:#c8c0b4}
+  .binds dd{margin:0;text-align:right}
+  & .binds .g kbd{background:#f2ede4}
+  & .binds .g{color:#f2ede4}
+  /* touch: big ghost zones, nothing boxed */
+  .a-touch>*{position:absolute;pointer-events:auto}
+  .a-touch button{display:grid;place-items:center;border:2px solid rgba(251,247,239,.55);background:rgba(10,8,6,.18);color:var(--a-ink);border-radius:50%;backdrop-filter:blur(3px)}
+  .a-touch svg{width:26px;height:26px;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
+  .a-touch button.on{background:rgba(242,103,42,.6);border-color:var(--org)}
+  .a-steer{left:20px;bottom:20px;display:flex;gap:12px}
+  .a-steer button{width:76px;height:76px}
+  .a-throttle{right:20px;bottom:20px;display:flex;flex-direction:column;gap:10px}
+  .a-throttle button{width:76px;height:64px;border-radius:32px}
+  .a-acts{right:112px;bottom:24px;display:flex;flex-direction:column;gap:10px}
+  .a-acts button{width:62px;height:62px;font:700 14px 'Barlow Condensed',sans-serif}
+  .a-tphone{right:22px;top:20px;width:52px;height:52px}
+  &.in-touch .a-strip{bottom:14px}
+  &.in-touch .a-hints{display:none}
+  /* ---------- phone (landscape) ---------- */
+  @container stage (max-width:900px){
+    .a-spd b{font-size:44px}
+    .a-strip{grid-template-columns:auto 150px;bottom:12px}
+    .a-meta{font-size:13px}
+    .a-where{left:16px;top:12px}
+    .a-where b{font-size:19px}
+    .a-own{font-size:13px}
+    .a-hints{display:none}
+    .a-peek{right:18px;bottom:-262px}
+    .a-pin b{font-size:15px}
+    .a-flag{transform-origin:center;scale:.75}
+    .a-prompts{right:200px;bottom:14px;gap:6px}
+    & .prompt{font-size:13px}
+    .a-sign{scale:.72}
+    .a-tell{bottom:70px;font-size:15px}
+    /* on a phone the Burner is the screen */
+    .burner:not(.peek):not(.half){inset:0;width:auto;height:auto;transform:none;filter:none}
+    .burner:not(.peek):not(.half) .bz{padding:0;border-radius:0;background:none;box-shadow:none}
+    .burner:not(.peek):not(.half) .scr{border-radius:0;display:grid;grid-template-columns:76px 1fr;grid-template-rows:auto 1fr}
+    .burner:not(.peek):not(.half) .sb{grid-column:2;padding:8px 18px 0 6px}
+    .burner:not(.peek):not(.half) .dock{grid-row:1/3;grid-column:1;flex-direction:column;justify-content:center;border:0;border-right:1px solid #26231f;padding:6px}
+    .burner:not(.peek):not(.half) .app{grid-column:2;padding:0 18px 8px 8px}
+    .burner .ph-keys{display:none}
+    .app.map{display:grid;grid-template-columns:1fr 230px;grid-template-rows:auto 1fr;column-gap:12px}
+    .app.map>header{grid-column:1/3}
+    .app.map .mapwrap{margin:0;border-radius:14px}
+    .app.map .county{width:100%}
+    .app.map .sheet{margin:0;border-radius:14px;align-self:start}
+    .app.jobs ul{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+    .app.jobs li{padding:8px 10px}
+    .app.jobs li p{font-size:12.5px}
+    .app.crew{display:grid;grid-template-columns:1fr 1fr;grid-template-rows:auto 1fr auto;column-gap:12px}
+    .app.crew>header{grid-column:1/3;flex-direction:row;align-items:center}
+    .app.crew .faces{display:none}
+    .app.crew .chat{grid-row:2/4;grid-column:2;padding:0}
+    .app.crew .roster{gap:4px}
+    .mem{padding:4px 6px}
+    .mem img{width:32px;height:32px}
+    .app.market .grid{grid-template-columns:repeat(6,1fr)}
+    .lst b,.lst span{font-size:14px}
+    .app.garage{display:grid;grid-template-columns:auto 1fr;column-gap:16px;align-content:start}
+    .app.garage>header{grid-column:1/3}
+    .app.garage .btn{grid-column:2}
+    .app.settings{display:grid;grid-template-columns:240px 1fr;grid-template-rows:auto auto 1fr;column-gap:18px}
+    .app.settings>header{grid-column:1/3}
+    .app.settings .menu{grid-row:2/4}
+    .app.settings h4{margin-top:0}
+    .a-paused,.a-dim{display:none}
+    .a-buzz .burner.half{width:300px;height:520px;right:16px;bottom:-250px}
+    .a-acts-k{right:330px;bottom:20px}
+    .a-steer button{width:64px;height:64px}
+    .a-throttle button{width:64px;height:54px}
+    .a-acts{right:96px}
+    .a-acts button{width:54px;height:54px}
+  }
+}
+@keyframes a-buzz{0%,100%{translate:0}20%{translate:-3px 1px}40%{translate:3px -1px}60%{translate:-2px 0}80%{translate:2px 1px}}
+@keyframes a-pulse{from{r:22px;opacity:1}to{r:44px;opacity:0}}

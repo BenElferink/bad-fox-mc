@@ -1,0 +1,125 @@
+/* Direction A+B: Club Burner. A's layout and Burner, wearing B's leather, chrome, enamel and stitching.
+   A's and B's own rules also apply here (a.css and b.css are scoped to .dir-ab too); this file settles the overlap
+   and re-skins A's pieces. Everything is nested under the direction's HUD root. */
+.dir-ab{
+  /* ---------- riding: crew patches bottom-left, the strip bottom-centre, chrome minimap top-right ---------- */
+  .ab-strip{bottom:20px;grid-template-columns:auto 230px;text-shadow:0 2px 4px rgba(0,0,0,.7)}
+  .ab-strip .a-spd b{font:700 62px/.8 Oswald,sans-serif}
+  .ab-strip .a-spd span{font:500 13px/1 Oswald,sans-serif;letter-spacing:.14em;text-transform:uppercase}
+  .ab-strip .a-hp{height:8px;border-radius:2px;background:repeating-linear-gradient(90deg,rgba(239,226,200,.28) 0 7px,transparent 7px 10px);box-shadow:none;overflow:hidden}
+  .ab-strip .a-hp i{background:repeating-linear-gradient(90deg,var(--org) 0 7px,transparent 7px 10px)}
+  .ab-strip .a-meta{margin-top:8px}
+  .ab-strip .wpn{padding:3px 9px 2px;border-radius:4px;background:var(--org);color:#141011;font:700 13px/1.1 Oswald,sans-serif;letter-spacing:.08em;text-transform:uppercase;text-shadow:none;box-shadow:0 3px 8px rgba(0,0,0,.5)}
+  .ab-hints{position:absolute;left:28px;bottom:132px;display:flex;flex-direction:column;gap:8px}
+  .b-crew{bottom:24px}
+  /* the minimap, 1.5x B's medallion: a dark ground so roads, turf and pins read at a glance */
+  .ab-mini{right:22px;top:14px;width:330px;height:330px}
+  .ab-mini .wings{top:51px;width:330px;height:225px}
+  .ab-mini .bezel{left:52px;top:28px;width:226px;height:226px;padding:8px}
+  .ab-mini canvas{background:radial-gradient(#2a201a,#15100d 80%);box-shadow:inset 0 0 22px rgba(0,0,0,.8)}
+  .ab-mini .medal{left:137px;top:224px;width:56px;height:56px}
+  /* the district rocker, only on the way in */
+  .ab-enter{position:absolute;left:50%;top:9%;transform:translateX(-50%);width:440px;pointer-events:none}
+  .ab-enter>div{display:flex;flex-direction:column;align-items:center;animation:ab-enter 3.6s ease forwards}
+  .ab-enter .rocker{width:440px}
+  .ab-enter span{margin-top:-2px;padding:4px 14px 5px;background:var(--enamel);border:2px solid #3a2d24;border-radius:6px;font:600 14px/1 Oswald,sans-serif;letter-spacing:.14em;box-shadow:0 4px 12px rgba(0,0,0,.5)}
+  /* in-world markers in club colours */
+  .a-pin b{font:24px/1.05 'Pirata One',serif;letter-spacing:.03em;text-shadow:0 2px 4px rgba(0,0,0,.8)}
+  .a-pin span{font:600 14px/1.2 Oswald,sans-serif;letter-spacing:.1em}
+  .a-pin i{border-color:var(--thread)}
+  .a-flag::before{content:"";position:absolute;inset:12px;border-radius:50%;background:rgba(20,16,17,.72);box-shadow:inset 0 0 0 2px rgba(239,226,200,.45)}
+  .a-flag>div{position:relative}
+  .a-flag span{font:600 12px/1 Oswald,sans-serif;letter-spacing:.1em;text-transform:uppercase}
+  .a-flag b{font:700 30px/1 Oswald,sans-serif}
+  .a-prompts{bottom:30px}
+  /* junction: A's signpost, B's enamel plates */
+  .a-sign .post{background:linear-gradient(90deg,#6b6b6e,#f1f1f1 45%,#8d8d8f)}
+  .a-sign .arm{background:var(--enamel);color:var(--thread);border-color:var(--thread);box-shadow:0 8px 20px rgba(0,0,0,.55)}
+  .a-sign .arm b{font:26px/1 'Pirata One',serif;letter-spacing:.04em}
+  .a-sign .arm small{font:500 14px/1.2 Barlow,sans-serif}
+  .a-sign .arm .ar{color:var(--org)}
+  .a-sign .arm:hover,.a-sign .arm.picked{background:var(--org);color:#141011}
+  .a-sign .arm:hover .ar,.a-sign .arm.picked .ar{color:#141011}
+  .a-tell{bottom:126px;font:600 16px/1 Oswald,sans-serif;letter-spacing:.08em;text-transform:uppercase}
+
+  /* ---------- the Burner, in a stitched leather case ---------- */
+  .burner .bz{background:radial-gradient(100% 70% at 30% 8%,#4a3428,#1d1511 70%);box-shadow:inset 0 0 0 2px #5a4234,inset 0 0 0 5px #1d1511,0 0 0 1px #0d0907}
+  .burner .bz::after{content:"";position:absolute;inset:5px;border:1.5px dashed rgba(239,226,200,.45);border-radius:40px;pointer-events:none}
+  .burner.peek .bz::after{inset:3px;border-radius:24px}
+  .burner .scr{background:#120e0d;box-shadow:inset 0 0 0 2px #0a0706}
+  .ph-lock{background:radial-gradient(120% 80% at 50% 0,#4a3022,#120e0d 70%)}
+  .ph-lock>b{font:500 64px/1 Oswald,sans-serif}
+  .burner.peek .ph-lock>b{font-size:34px}
+  .note b{font:600 17px/1.2 Oswald,sans-serif;letter-spacing:.02em}
+  .note.urgent{background:rgba(216,67,47,.28);box-shadow:inset 0 0 0 1.5px var(--red)}
+  .note .clock b{font-family:Oswald,sans-serif}
+  .dock{background:#1a120e;border-top:1px dashed rgba(239,226,200,.22)}
+  .dock button{font:600 10px/1 Oswald,sans-serif;letter-spacing:.08em;text-transform:uppercase;color:#9a8a78}
+  .app>header{border-bottom:2px solid rgba(239,226,200,.16);margin-bottom:10px}
+  .app>header b{font:34px/1 'Pirata One',serif;letter-spacing:.02em;color:var(--thread)}
+  .app>header span{font:600 11px/1 Oswald,sans-serif;letter-spacing:.16em;text-transform:uppercase}
+  .app h4{font:600 11px/1 Oswald,sans-serif;letter-spacing:.18em;text-transform:uppercase}
+  .btn{font:700 14px Oswald,sans-serif;letter-spacing:.1em;text-transform:uppercase}
+  .k{font:700 10px/1 Oswald,sans-serif;letter-spacing:.1em;text-transform:uppercase}
+  .app.jobs li,.mem,.lst,.cta{background:#1d1511;box-shadow:inset 0 0 0 1px rgba(239,226,200,.1)}
+  .app.jobs li b{font:24px/1.05 'Pirata One',serif;letter-spacing:.02em}
+  .app.jobs li.urgent{box-shadow:inset 0 0 0 1.5px var(--red)}
+  .app.jobs li small,.lst span{font-family:Oswald,sans-serif}
+  .lst b,.mem b{font:600 15px Oswald,sans-serif;letter-spacing:.04em}
+  .mem img,.faces img{border-radius:50%;box-shadow:0 0 0 2px #120e0d,0 0 0 3.5px rgba(239,226,200,.5)}
+  .chat p{background:#241a15}
+  .chips button{font:600 12px Oswald,sans-serif;letter-spacing:.08em;text-transform:uppercase;border-color:#4a372b}
+  .chips button.on{background:var(--thread);border-color:var(--thread)}
+  .bikes button{font-family:Oswald,sans-serif;letter-spacing:.06em;background:#1d1511;border-color:#4a372b}
+  .bikes button.on{background:var(--chrome);color:#141011;border-color:transparent}
+  .foxes img{border-radius:50%}
+  /* the Burner's map app is A's: dark ground, quiet roads, owner-coloured turf (B's war-table colours stay off it) */
+  & .county .sea{fill:#1f3540}
+  & .county .river{fill:none;stroke:#1f3540;stroke-width:9}
+  & .county .d{fill:#22201d;stroke:#34302b;stroke-width:2;stroke-dasharray:none}
+  & .county .d.here{fill:#2a2622}
+  & .county .rd{stroke:#5e574e;stroke-width:4;stroke-linecap:round}
+  & .county .dl{fill:#8c847a;font:700 22px 'Barlow Condensed',sans-serif}
+  & .county .t .area{fill:var(--c);opacity:.22}
+  & .county .t .infl{fill:none;stroke:var(--c);stroke-width:4}
+  & .county .t .core{fill:var(--c);stroke:none}
+  & .county .tl{fill:#d8d0c4;font:600 15px Barlow,sans-serif;letter-spacing:0}
+  & .county .t .pulse{fill:none;stroke:#ff6a4a;stroke-width:3;stroke-dasharray:none;animation:a-pulse 1.4s infinite}
+  & .county .hq rect{fill:var(--org);stroke:#15120f;stroke-width:3}
+  & .county .ob circle{fill:#f2ede4}
+  & .county .ob path{fill:none;stroke:#15120f;stroke-width:2}
+  & .county .you .halo{fill:rgba(242,103,42,.25)}
+  & .county .you path{fill:var(--org);stroke:#fff;stroke-width:2}
+  /* the garage keeps B's chrome nameplate beside the phone */
+  .b-garage{pointer-events:none}
+  /* pause is B's back patch; keep A's generic menu and binds rules off it */
+  .b-cut .menu button{text-align:center;padding:0}
+  .b-cut .binds{display:block}
+  /* touch: A's ghost controls, chrome-rimmed */
+  .a-touch button{border:0;background:rgba(20,16,17,.55);color:var(--thread);box-shadow:inset 0 0 0 3px #e8e8ea,inset 0 0 0 4.5px #6b6b6e,0 6px 14px rgba(0,0,0,.5)}
+  .a-touch button.on{background:var(--org);color:#141011}
+  .a-acts button{font:600 13px Oswald,sans-serif;letter-spacing:.08em;text-transform:uppercase}
+  .a-tphone{top:316px}
+  &.in-touch .b-crew{top:96px}
+
+  /* ---------- phone (landscape) ---------- */
+  @container stage (max-width:900px){
+    .ab-strip{grid-template-columns:auto 150px;bottom:10px}
+    .ab-strip .a-spd b{font-size:42px}
+    .ab-strip .wpn{font-size:11px}
+    .ab-hints{display:none}
+    .b-crew{bottom:12px}
+    .ab-enter{top:6%;transform:translateX(-50%) scale(.62);transform-origin:top center}
+    .a-pin b{font-size:18px}
+    .a-tell{bottom:66px;font-size:13px}
+    .app>header{margin-bottom:6px}
+    .app>header b{font-size:26px}
+    .ab-mini{transform:scale(.56);transform-origin:top right;right:8px;top:4px}
+    .a-tphone{top:186px;right:14px}
+    &.in-touch .b-crew{top:54px;gap:24px;transform:scale(.55)}
+    /* the buzz sits left of the thumb controls, notification first */
+    .a-buzz .burner.half{width:270px;height:430px;right:186px;bottom:-262px}
+    .a-buzz .ph-lock>b,.a-buzz .ph-lock>span{display:none}
+  }
+}
+@keyframes ab-enter{0%{opacity:0;transform:scale(1.18)}9%{opacity:1;transform:scale(1)}78%{opacity:1;transform:none}100%{opacity:0;transform:translateY(-14px)}}

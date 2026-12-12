@@ -1,0 +1,63 @@
+/* Shell: the picker, the stage (desktop, or a phone in landscape), loading, and what every direction shares. */
+:root{color-scheme:dark;--org:#F2672A;--cream:#f2ebdd;--ink:#15120f;--mute:#b9ae9c}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;height:100%;overflow:hidden;background:#0c0a08;color:var(--cream);font:16px/1.4 Barlow,system-ui,sans-serif}
+button{font:inherit;color:inherit;cursor:pointer}
+button:focus-visible,select:focus-visible{outline:2px solid var(--org);outline-offset:2px}
+[hidden]{display:none!important}
+#legacy{display:none!important}
+
+/* ---------- picker ---------- */
+#picker{position:fixed;z-index:20;left:0;right:0;top:0;height:56px;display:flex;align-items:center;gap:10px;padding:0 12px;background:#0c0a08;border-bottom:1px solid #2a241e;overflow-x:auto;scrollbar-width:none}
+#picker::-webkit-scrollbar{display:none}
+.pk-brand{display:flex;flex-direction:column;flex:none;margin-right:6px}.pk-brand b{font:22px/1 Anton,sans-serif}.pk-brand span{font-size:13px;color:var(--mute)}
+.pk{display:flex;flex:none;background:#1a1612;border:1px solid #2e2720;border-radius:10px;padding:3px}
+.pk button{border:0;background:none;color:var(--mute);font:600 14px Barlow,sans-serif;min-height:38px;padding:0 11px;border-radius:7px;white-space:nowrap}
+.pk button[aria-pressed=true]{background:var(--cream);color:var(--ink)}
+.pk-sel{display:flex;align-items:center;gap:6px;flex:none;font-size:13px;color:var(--mute)}
+.pk-sel select{font:600 15px Barlow,sans-serif;min-height:44px;padding:0 10px;border-radius:10px;border:1px solid #2e2720;background:#1a1612;color:var(--cream)}
+.pk-x{flex:none;margin-left:auto;min-height:44px;padding:0 14px;border-radius:10px;border:1px solid #2e2720;background:none;font-weight:600;color:var(--mute)}
+
+/* ---------- stage ---------- */
+#wrap{position:fixed;inset:56px 0 0;display:grid;place-items:center}
+#stage{position:relative;width:100%;height:100%;overflow:hidden;container:stage/size;background:#000}
+#c{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none}
+.hud{position:absolute;inset:0;z-index:2;pointer-events:none;user-select:none;-webkit-user-select:none}
+.hud :is(button,a,[data-go],[data-branch],[data-tab],[data-touch],[data-tap],.live){pointer-events:auto}
+#stage.staging .hud{opacity:.0;transition:none}
+.hud{transition:opacity .25s}
+#about{position:fixed;z-index:19;right:12px;bottom:12px;width:300px;padding:12px 14px;border-radius:12px;background:rgba(12,10,8,.82);border:1px solid #2e2720;font-size:14px;color:var(--mute);pointer-events:none}
+#about b{display:block;font:20px/1.1 Anton,sans-serif;color:var(--cream)}#about p{margin:4px 0 0}
+body[data-device=phone] #about{display:none}
+
+/* phone: an 844 x 390 landscape phone (the most common size), scaled to fit; full screen on a real phone */
+body[data-device=phone] #wrap{background:radial-gradient(#211b15,#0c0a08 70%)}
+body[data-device=phone] #stage{width:844px;height:390px;border-radius:44px;outline:12px solid #050403;box-shadow:0 0 0 13px #2b2520,0 30px 80px rgba(0,0,0,.7);transform:scale(var(--fit,1))}
+@media (max-width:900px),(pointer:coarse){body[data-device=phone] #stage{width:100%;height:100%;border-radius:0;outline:0;box-shadow:none;transform:none}}
+
+body.clean #picker,body.clean #about{display:none}
+body.clean #wrap{inset:0}
+body.clean[data-device=phone] #wrap{background:#000}
+body.clean[data-device=phone] #stage{border-radius:0;outline:0;box-shadow:none}
+
+#loading{position:absolute;z-index:9;inset:0;display:grid;place-items:center;background:radial-gradient(#2a221a,#110e0b)}
+#loading div{width:min(360px,80%);text-align:center}#loading b{font:40px/1 Anton,sans-serif;display:block;margin-bottom:8px}#loading p{color:var(--mute);margin:0 0 14px}
+#load-track{height:6px;border-radius:3px;background:rgba(242,235,221,.15);overflow:hidden}#load-bar{height:100%;width:0;background:var(--org);transition:width .2s}
+
+/* ---------- input glyphs (each direction recolours them) ---------- */
+.g{display:inline-flex;align-items:center;gap:3px;vertical-align:middle;flex:none}
+.g kbd{display:inline-grid;place-items:center;min-width:1.7em;height:1.7em;padding:0 .4em;border-radius:.35em;font:700 .78em/1 Barlow,sans-serif;background:var(--cream);color:var(--ink);box-shadow:0 2px 0 rgba(0,0,0,.45)}
+.g-pad svg{width:1.7em;height:1.7em}
+.pad-face circle{fill:none;stroke:currentColor;stroke-width:1.4;opacity:.55}.pad-face circle.on{fill:currentColor;opacity:1;stroke:none}
+.pad-dpad .base{fill:none;stroke:currentColor;stroke-width:1.3;opacity:.55}.pad-dpad .on{fill:currentColor}
+.pad-sys .base{fill:none;stroke:currentColor;stroke-width:1.4}.pad-sys .on{fill:currentColor}.pad-sys .ln{stroke:currentColor;stroke-width:1.4}
+.pad-trig{display:inline-grid;place-items:center;height:1.6em;min-width:2.3em;padding:0 .35em;border-radius:.55em .55em .3em .3em;border:1.5px solid currentColor;font:700 .72em/1 Barlow,sans-serif}
+.pad-stick{position:relative;display:inline-grid;place-items:center;width:1.75em;height:1.75em;border-radius:50%;border:1.5px solid currentColor;font:700 .72em/1 Barlow,sans-serif}.pad-stick i{position:absolute;right:-.55em;top:-.45em;font-style:normal;font-size:.95em}
+.g-touch{font:600 .78em/1 Barlow,sans-serif;padding:.32em .55em;border-radius:99px;border:1.5px solid currentColor}
+.prompt{display:inline-flex;align-items:center;gap:.45em;white-space:nowrap}
+
+/* touch controls are only drawn in touch mode */
+.hud:not(.in-touch) .touch{display:none!important}
+.hud.in-touch .no-touch{display:none!important}
+
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
