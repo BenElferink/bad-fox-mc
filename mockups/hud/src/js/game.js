@@ -21,6 +21,8 @@ const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 // ---------- renderer + post ----------
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance', preserveDrawingBuffer: location.hostname === 'localhost' });
+// a long click-through can lose the GPU context; reload onto the same screen (the hash keeps it)
+canvas.addEventListener('webglcontextlost', e => { e.preventDefault(); setTimeout(() => location.reload(), 250); });
 const DPR = Math.min(devicePixelRatio, isPhone ? 1.3 : 1.5);
 renderer.setPixelRatio(DPR);
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
