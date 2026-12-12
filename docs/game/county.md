@@ -223,11 +223,14 @@ node mockups/county-greybox/tools/serve.mjs
 
 Then open <http://localhost:5180/> (or `#demo` for the autopilot with pressure ×3, `#map` for the map).
 
-## Open questions for Ben
+## Decisions
 
-1. **One shared county or one per crew?** This design runs a county per crew (solo or friends): the clubs, counter-attacks and turf
-   are yours, saved for the week, and clubs compare on the weekly board (#33). One persistent county shared by every player is
-   possible later, but it needs a server running the rules for everyone: a bigger build and a running cost.
-2. **The name.** "Redtail County" is a working name.
-3. **Scale.** 5.2 × 3.6 km gives 1–2 minute rides between neighbouring turfs and about 4 minutes corner to corner. Bigger means more
-   riding between fights; smaller, less room for route choices.
+Ben approved this layout and these rules on [#36](https://github.com/BenElferink/bad-fox-mc/pull/36), including the rule that
+beating a squad costs its club half its war chest and gives that turf a minute's respite. He also settled the three questions the
+first draft left open:
+
+1. **One county per crew.** Each crew, solo or with friends, gets its own county: the clubs, counter-attacks and turf are theirs,
+   saved for the week. Crews are ranked against each other on weekly leaderboards (#33). One county shared by every player comes
+   later, as a season event, since it needs a server running the rules for everyone.
+2. **The name stays "Redtail County".**
+3. **The size stays 5.2 × 3.6 km:** 1–2 minute rides between neighbouring turfs and about 4 minutes corner to corner.
