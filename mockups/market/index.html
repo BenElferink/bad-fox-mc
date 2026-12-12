@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bad Fox MC market mockup</title>
+<meta name="claude:search" content="A mockup of the Bad Fox MC marketplace in three directions, with every fox built live in 3D from its on-chain traits. A chop shop in the county where listed foxes stand in floor bays with paper price tags, a fast game-store market with a live 3D grid, trait rarity filters and floor prices, and an in-game burner phone app used on a night street. Each shows browsing, a fox detail view with trait rarity, list-for-sale and make-an-offer flows, and where bikes will appear. All prices and listings are sample data.">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Anton&family=Barlow+Condensed:wght@500;600;700&family=Barlow:wght@400;500;600;700&family=Permanent+Marker&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#0b0a0c;--ink:#F2EBDD;--mute:#a69e92;--or:#F2672A;--or2:#ff8a4f;--cream:#F2EBDD;--steel:#1a191c;--panel:rgba(14,13,15,.86);--line:rgba(242,235,221,.14);--chrome:linear-gradient(180deg,#fdfdfd 0%,#c9cbd1 40%,#7b7e86 50%,#e6e7eb 62%,#9c9ea5 100%);--cut:polygon(12px 0,calc(100% - 12px) 0,100% 50%,calc(100% - 12px) 100%,12px 100%,0 50%)}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:16px/1.45 Barlow,system-ui,sans-serif;overflow:hidden}
+button,input,select{font:inherit;color:inherit}
+button{cursor:pointer;border:0;background:none}
+:focus-visible{outline:2px solid var(--or);outline-offset:2px}
+[hidden]{display:none!important}
+#c{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none;outline:none;z-index:0}
+body[data-dir=store] #c{z-index:30;pointer-events:none}
+#prog{position:fixed;z-index:90;left:0;top:0;height:3px;width:0;background:linear-gradient(90deg,var(--or),var(--cream));transition:width .25s,opacity .6s}
+#busy{position:fixed;z-index:80;inset:0;display:grid;place-items:center;background:radial-gradient(circle at 50% 45%,#1b1714,#08070a 70%);font:400 15px 'Barlow Condensed';letter-spacing:.06em;color:var(--mute)}
+#busy img{width:min(320px,70vw);display:block;margin:0 auto 12px;filter:drop-shadow(0 10px 30px rgba(242,103,42,.25));animation:pulse 1.6s ease-in-out infinite alternate}
+@keyframes pulse{to{transform:scale(1.03);filter:drop-shadow(0 10px 40px rgba(242,103,42,.45))}}
+
+/* header */
+#top{position:fixed;z-index:60;top:0;left:0;right:0;display:flex;align-items:center;gap:12px;padding:10px 14px;pointer-events:none;background:linear-gradient(180deg,rgba(8,7,9,.8),rgba(8,7,9,0))}
+#top>*{pointer-events:auto}
+.brand img{height:44px;display:block}
+#dirs{display:flex;gap:4px;padding:4px;border-radius:14px;background:rgba(12,11,13,.8);border:1px solid var(--line);backdrop-filter:blur(10px);overflow-x:auto}
+#dirs a{display:flex;flex-direction:column;justify-content:center;min-height:44px;padding:2px 14px;border-radius:10px;color:var(--ink);text-decoration:none;font:400 17px/1.05 Anton,sans-serif;letter-spacing:.03em;white-space:nowrap}
+#dirs a small{font:600 12px 'Barlow Condensed';letter-spacing:.04em;color:var(--mute)}
+#dirs a[aria-current=page]{background:var(--chrome);color:#111;box-shadow:inset 0 -2px 0 var(--or)}
+#dirs a[aria-current=page] small{color:#3a3a3e}
+.mockpill{margin-left:auto;padding:6px 10px;border:1px dashed rgba(242,103,42,.7);color:var(--or2);border-radius:8px;font:600 13px 'Barlow Condensed';letter-spacing:.04em;background:rgba(20,10,6,.7);white-space:nowrap}
+.wallet{display:flex;align-items:center;gap:8px;min-height:44px;padding:0 14px;border-radius:12px;background:rgba(12,11,13,.8);border:1px solid var(--line);font:600 15px 'Barlow Condensed';white-space:nowrap}
+.wallet i{width:9px;height:9px;border-radius:50%;background:var(--or);box-shadow:0 0 10px var(--or)}
+@media (max-width:860px){#top{flex-wrap:wrap;gap:8px;padding:8px}#dirs{order:3;width:100%}#dirs a{flex:1;align-items:center;padding:2px 8px;font-size:15px}#dirs a small{font-size:11px}.brand img{height:30px}.wallet{min-height:32px;padding:0 10px;font-size:13px}.wallet .wx{display:none}.mockpill{font-size:12px;padding:5px 8px}}
+
+/* shared controls */
+.btn{min-height:48px;padding:0 24px;clip-path:var(--cut);background:var(--or);color:#140a05;font:400 19px Anton,sans-serif;letter-spacing:.04em;display:inline-flex;align-items:center;justify-content:center;gap:8px;transition:filter .15s,transform .15s}
+.btn:hover{filter:brightness(1.1)}.btn:active{transform:translateY(1px)}
+.btn.ghost{background:var(--chrome);color:#151517}
+.btn.dark{background:#2a2a2e;color:var(--ink)}
+.chip{min-height:38px;padding:0 14px;border-radius:999px;border:1px solid var(--line);background:rgba(255,255,255,.04);font:600 15px 'Barlow Condensed';letter-spacing:.02em;white-space:nowrap}
+.chip[aria-pressed=true]{background:var(--cream);color:#151313;border-color:var(--cream)}
+input.field{width:100%;min-height:48px;padding:0 14px;border-radius:10px;border:1px solid var(--line);background:rgba(255,255,255,.05);font-size:18px}
+.tier{display:inline-flex;align-items:center;gap:6px;font:700 13px 'Barlow Condensed';letter-spacing:.06em;text-transform:uppercase}
+.tier::before{content:'';width:8px;height:8px;transform:rotate(45deg);background:currentColor}
+.mockline{font-size:13px;color:var(--or2);margin:10px 0 0}
+ul.traits{list-style:none;margin:0;padding:0;display:grid;gap:6px}
+ul.traits li{display:grid;grid-template-columns:76px minmax(0,1fr) 70px 54px auto;align-items:center;gap:8px;font-size:14px;padding:6px 0;border-bottom:1px solid var(--line)}
+ul.traits .k{font:600 12px 'Barlow Condensed';letter-spacing:.08em;text-transform:uppercase;color:var(--mute)}
+ul.traits .v{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+ul.traits .bar{height:6px;border-radius:3px;background:rgba(255,255,255,.08);overflow:hidden}
+ul.traits .bar i{display:block;height:100%;background:var(--mute)}
+ul.traits .hot .bar i{background:var(--or)}
+ul.traits .hot .p{color:var(--or2)}
+ul.traits .p{text-align:right;font-variant-numeric:tabular-nums}
+ul.traits .fl{color:var(--mute);font-size:13px;text-align:right;min-width:64px}
+.spark{width:100%;height:64px;display:block}.spark .l{fill:none;stroke:var(--or);stroke-width:2}.spark .a{fill:rgba(242,103,42,.14)}.spark circle{fill:var(--cream)}
+
+/* callouts */
+#labels{position:fixed;inset:0;z-index:20;pointer-events:none}
+#labels svg{position:absolute;inset:0;width:100%;height:100%}
+#labels polyline{fill:none;stroke:rgba(242,235,221,.55);stroke-width:1.2}
+#labels circle{fill:var(--cream)}
+.co{position:absolute;padding:5px 10px;border-radius:6px;background:rgba(10,9,11,.86);border:1px solid var(--line);font-size:13px;line-height:1.25;white-space:nowrap;transform:translateY(-50%)}
+.co b{display:block;font:700 11px 'Barlow Condensed';letter-spacing:.12em;text-transform:uppercase;color:var(--mute)}
+.co i{font-style:normal;color:var(--mute)}
+.co.hot{border-color:rgba(242,103,42,.7)}.co.hot b,.co.hot i{color:var(--or2)}
+
+/* modal + toast */
+#modal{position:fixed;inset:0;z-index:85;display:grid;place-items:center;background:rgba(4,4,5,.6);backdrop-filter:blur(4px);padding:16px}
+#modal .sheet{width:min(440px,100%);background:#141315;border:1px solid var(--line);border-radius:16px;padding:20px;box-shadow:0 30px 80px #000}
+#modal h2{margin:0 0 12px;font:400 26px Anton,sans-serif;letter-spacing:.02em}
+#modal dl{margin:0;display:grid;gap:6px}
+#modal dl div{display:flex;justify-content:space-between;gap:12px;padding:6px 0;border-bottom:1px solid var(--line)}
+#modal dt{color:var(--mute)}#modal dd{margin:0;font-weight:600;text-align:right}
+#modal dl .big dd{font:400 22px Anton,sans-serif}
+#modal .row{display:flex;gap:10px;justify-content:flex-end;margin-top:16px;flex-wrap:wrap}
+#toast{position:fixed;z-index:95;left:50%;bottom:24px;transform:translate(-50%,20px);opacity:0;max-width:min(520px,calc(100vw - 24px));padding:12px 16px;border-radius:12px;background:#f2ebdd;color:#141313;font-weight:600;box-shadow:0 20px 50px rgba(0,0,0,.6);transition:.3s}
+#toast.in{opacity:1;transform:translate(-50%,0)}
+#toast small{display:block;font-weight:500;color:#8a3a14}
+.dir{position:fixed;inset:0;z-index:10;pointer-events:none}
+.dir>*{pointer-events:auto}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+</style>
+<link rel="stylesheet" href="market.css">
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
+</head>
+<body data-dir="shop">
+<div id="busy"><div><img data-badge alt="Bad Fox MC">Rolling up the doors…</div></div>
+<canvas id="c" tabindex="0" aria-label="3D view"></canvas>
+<div id="prog"></div>
+<div id="labels"><svg aria-hidden="true"></svg></div>
+<header id="top">
+  <a class="brand" href="#shop" aria-label="Bad Fox MC"><img data-badge alt="Bad Fox MC"></a>
+  <nav id="dirs" aria-label="Market directions">
+    <a href="#shop" data-dir="shop">Chop Shop<small>A · in the county</small></a>
+    <a href="#store" data-dir="store">Store<small>B · fast market</small></a>
+    <a href="#phone" data-dir="phone">Burner<small>C · in-game phone</small></a>
+  </nav>
+  <span class="mockpill" title="Every price, listing, seller and sale is sample data">Mock market · sample prices</span>
+  <span class="wallet" title="Demo wallet: three foxes to list"><i></i><span>$yourhandle<span class="wx"> · 3 foxes</span></span></span>
+</header>
+<section id="ui-shop" class="dir" hidden></section>
+<section id="ui-store" class="dir" hidden></section>
+<section id="ui-phone" class="dir" hidden></section>
+<div id="modal" hidden></div>
+<div id="toast" role="status" hidden></div>
+<script type="module">
+import { start } from './app.js';
+import './shop.js'; import './store.js'; import './phone.js';
+start();
+</script>
+</body>
+</html>
