@@ -14,7 +14,8 @@
 // ?src=local loads build/out instead of the Blob URLs; ?lod=1 uses the lod files; ?yaw=deg turns the foxes;
 // ?ids=1,2 picks foxes; ?sheet=eyewear shows one fox per eyewear value and gender, framed on the head;
 // ?frame=bust frames head and shoulders like the minted images; ?save=name.png posts the sheet to build/proof.
-// Lit with an image-based environment (RoomEnvironment): the parts are PBR, and metal or glossy surfaces such as
+// Lit with an image-based environment (RoomEnvironment, turned so its brightest panel is not behind the camera, where
+// mirror-smooth lenses facing the viewer would reflect it as white): the parts are PBR, and metal or glossy surfaces such as
 // lenses only show colour when there is something to reflect. The game needs an environment map for the same reason.
 import * as THREE from 'three';
 import { createComposer } from './compose.js';
@@ -35,7 +36,7 @@ const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffe
 renderer.setSize(T, T); renderer.setPixelRatio(1); renderer.outputColorSpace = THREE.SRGBColorSpace; renderer.toneMapping = { none: THREE.NoToneMapping, aces: THREE.ACESFilmicToneMapping, agx: THREE.AgXToneMapping }[q.get('tone')] ?? THREE.NeutralToneMapping; renderer.toneMappingExposure = +(q.get('exposure') || 1.0);
 const scene = new THREE.Scene(); scene.background = new THREE.Color('#3a3d46');
 const pmrem = new THREE.PMREMGenerator(renderer); scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
-scene.environmentIntensity = +(q.get('env') || 1.2);
+scene.environmentIntensity = +(q.get('env') || 1.2); scene.environmentRotation.y = +(q.get('envrot') ?? 180) * Math.PI / 180;
 const key = new THREE.DirectionalLight('#fff8f0', +(q.get('key') || 1.8)); key.position.set(1.5, 3, 4); scene.add(key);
 const cam = new THREE.PerspectiveCamera(28, 1, 0.1, 50);
 if (bust) { cam.position.set(0, 1.3, 2.7); cam.lookAt(0, 1.25, 0); } else { cam.position.set(0, 1.0, 4.4); cam.lookAt(0, 0.9, 0); }
