@@ -756,7 +756,7 @@ async function drywash(): Promise<Corner> {
   const motel = sign('dw-motel', 'MOTEL', 2.6, { bg: '#16121c', fg: '#ff5fa2', neon: true, border: '#5fd6ff', font: 'Georgia, "Times New Roman", serif', weight: 700 });
   const route9 = sign('dw-route9', 'ROUTE 9', 3, { bg: '#16121c', fg: '#5fd6ff', neon: true });
   const vacancy = sign('dw-vacancy', 'VACANCY', 3.4, { bg: '#120f14', fg: '#ff4a3d', neon: true });
-  const office = sign('dw-office', 'OFFICE', 3.4, { bg: '#f1e3cf', fg: '#7b2d26', border: '#7b2d26', sub: 'ICE · COLOR TV · AIR COOLED' });
+  const office = sign('dw-office', 'OFFICE', 3.4, { bg: '#f1e3cf', fg: '#7b2d26', border: '#7b2d26', sub: 'ICE · COLOR TV' });
   const fuel = sign('dw-fuel', 'DRY WASH FUEL', 6, { bg: '#b4362c', fg: '#fff3e0' });
   const price = sign('dw-price', 'GAS 3.89', 2.4, { bg: '#121212', fg: '#ffd060', neon: true, sub: 'DIESEL 4.19' });
   const r9 = sign('dw-r9', 'ROUTE 9', 4.6, { bg: '#1d5a3e', fg: '#ffffff', border: '#ffffff' });
@@ -785,7 +785,7 @@ async function drywash(): Promise<Corner> {
   g.add(flat(S.lot, 48, 9.5, -29, 0.004, -9.8));
   for (let x = -26; x > -52; x -= 3.2) g.add(flat(S.paint, 0.12, 5, x, 0.012, -11.8));
   g.add(ground(S.oil, 1.8, 1.1, -30, -11.5, 0.4), ground(S.oil, 1.4, 0.9, -36.2, -12, 1.2), ground(S.oil, 2, 1.2, 6.4, -2.4, 0.3, 0.012));
-  for (const [x, z, r] of [[-53.5, -6, 2.4], [-6.2, -4.6, 1.6], [-45, -5.2, 1.8], [-8.4, 6.8, 2.2], [12, 6.4, 1.8], [-22, 6.2, 2.6], [30, -6.2, 2.2]] as const)
+  for (const [x, z, r] of [[-53.5, -6, 2.4], [-2.0, -6.0, 1.6], [-45, -5.2, 1.8], [-8.4, 6.8, 2.2], [12, 6.4, 1.8], [-22, 6.2, 2.6], [30, -6.2, 2.2]] as const)
     g.add(bush(S.sand, x, -0.02, z, r, 0.16));
 
   // the hero corner: the motel office (adobe) with its sign raised on the parapet, and a block wing of rooms
@@ -938,7 +938,7 @@ export const DISTRICTS: Record<DistrictId, District> = {
     },
     shots: {
       hero: { pos: [0.2, 2.3, 7.6], look: [-1.2, 1.1, -30], fov: 42, ride: 0.455 },
-      phone: { pos: [-1.3, 1.8, 7.2], look: [-1.3, 1.4, -30], fov: 58, ride: 0.1 },
+      phone: { pos: [-1.3, 1.8, 8.8], look: [-1.3, 1.4, -30], fov: 58, ride: 0.1 },
       wide: { pos: [32, 16, 22], look: [0, 0, -30], fov: 52 },
     },
     build: saltmarsh,
@@ -955,7 +955,7 @@ export const DISTRICTS: Record<DistrictId, District> = {
         { id: 5150, x: -8.8, z: -7.1, ry: 0.75, pose: 'hips' },
         { id: 2650, x: -10.4, z: -6.6, ry: 0.65 },
       ],
-      parked: [{ bike: 'steampunk', x: -13.4, z: -4.2, ry: 0.5 }, { bike: 'hog', x: -19.2, z: -4.0, ry: 0.45, rider: 2177 }],
+      parked: [{ bike: 'steampunk', x: -13.4, z: -4.2, ry: 0.5 }, { bike: 'hog', x: -23.5, z: -3.6, ry: 0.45, rider: 2177 }],
       rider: { bike: 'dirt_bike', fox: 1, from: [52, 2.4], to: [-52, 2.4], speed: 8 },
     },
     shots: {
@@ -975,14 +975,14 @@ export const DISTRICTS: Record<DistrictId, District> = {
       foxes: [
         { id: 2177, x: -8.7, z: -8.3, ry: 0.55, pose: 'hips' },
         { id: 3930, x: -9.4, z: -6.7, ry: 0.68 },
-        { id: 5150, x: -10.4, z: -6.6, ry: 0.78, pose: 'point' },
+        { id: 5150, x: -11.0, z: -5.6, ry: 0.85, pose: 'point' },
       ],
       parked: [{ bike: 'hog', x: -13.6, z: -8.4, ry: 0.45 }, { bike: 'lowrider', x: -12.6, z: -11.6, ry: 0.3, rider: 77 }],
       rider: { bike: 'tron', fox: 4804, from: [70, 2.4], to: [-70, 2.4], speed: 10 },
     },
     shots: {
       hero: { pos: [-4.4, 1.35, -1.8], look: [-17, 3.6, -13], fov: 44, ride: 0.55 },
-      phone: { pos: [-5.6, 1.4, -1.6], look: [-12.4, 3.4, -10.3], fov: 60, ride: 0.9 },
+      phone: { pos: [-4.6, 1.5, 0.2], look: [-10.6, 3.4, -7.8], fov: 60, ride: 0.9 },
       wide: { pos: [22, 14, 24], look: [-14, 2, -12], fov: 52 },
     },
     build: drywash,
