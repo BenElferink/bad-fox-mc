@@ -29,10 +29,15 @@ def maps(files, eye):
         for k, rx in MAPS:
             if re.search(rx, b) and k not in out: out[k] = f; break
     return out
-def texfolder(c, v):
-    cf = f'{T}/{CATF[c]}'; dirs = [d for d in os.listdir(cf) if not d.startswith('.')]
-    fd = difflib.get_close_matches(vkey(v), [norm(d) for d in dirs], n=1, cutoff=0.6)
-    folder = next(d for d in dirs if norm(d) == fd[0]) if fd else None
+def texfolder(g, c, v, mesh=None):
+    # Texture folder of a trait value: the folder named like the raw mesh, else the closest name among this gender's
+    # and unisex folders (the raw folder spells the female Tanned skin "F_Tanend": never fall through to M_Tanned).
+    cf = f'{T}/{CATF[c]}'
+    dirs = [d for d in os.listdir(cf) if not d.startswith('.') and not re.match(r'^[FM]_', d) or d.startswith(f'{g}_')]
+    folder = next((d for d in dirs if mesh and norm(d) == norm(mesh)), None)
+    if not folder:
+        fd = difflib.get_close_matches(vkey(v), [norm(d) for d in dirs], n=1, cutoff=0.6)
+        folder = next(d for d in dirs if norm(d) == fd[0]) if fd else None
     return folder, (sorted(os.listdir(f'{cf}/{folder}')) if folder else [])
 raw = {gn[0]: json.load(open(f'{B}/raw/{gn}.json'))['objects'] for gn in ['Female', 'Male']}
 spec = {}; pending = []
@@ -46,7 +51,7 @@ for g in ['F', 'M']:
         if not ms:
             best = difflib.get_close_matches(vkey(v), list(body), n=1, cutoff=0.6)
             ms = [body[best[0]]] if best else None
-        folder, files = texfolder(c, v)
+        folder, files = texfolder(g, c, v, ms[0] if ms else None)
         if not ms: pending.append((g, c, v, s, folder, files)); continue
         parts = [{'mesh': m, 'tex': f'{CATF[c]}/{folder}', 'maps': maps(files, False if c == 'Skin' else None)} for m in ms]
         if c == 'Skin':
