@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="data:,">
+<title>Redtail County greybox</title>
+<meta name="claude:search" content="A rideable greybox of Redtail County, the open-world map for the motorcycle-club browser game Bad Fox MC: Turf Wars. Ride a bike through three districts (a coast, a river mill town and a desert) on a road network with real junction choices, take turfs from computer-controlled rival clubs, and defend them while those clubs counter-attack. Blocky grey shapes, a minimap, a full county map and an autopilot.">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Anton&family=Barlow:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--ink:#f2ebdd;--mute:#c9bfae;--glass:rgba(18,16,14,.78);--line:rgba(242,235,221,.18);--org:#f2672a}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;height:100%;overflow:hidden;background:#15120f;color:var(--ink);font:16px/1.45 Barlow,system-ui,sans-serif}
+canvas{position:fixed;inset:0;width:100%;height:100%;display:block}
+#gl{touch-action:none}
+#hud{pointer-events:none}
+#intro{position:fixed;inset:0;z-index:5;display:grid;place-items:center;padding:16px;background:rgba(12,10,8,.55)}
+#intro[hidden]{display:none}
+.card{width:min(560px,100%);max-height:100%;overflow:auto;background:var(--glass);border:1px solid var(--line);border-radius:18px;padding:22px;backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px)}
+.card h1{font:44px/1.02 Anton,Impact,sans-serif;margin:0 0 6px}
+.card p{margin:0 0 12px;color:var(--mute)}
+.keys{display:grid;grid-template-columns:auto 1fr;gap:4px 12px;margin:0 0 16px;font-size:15px}
+.keys b{font-weight:700;color:var(--ink);white-space:nowrap}
+.keys span{color:var(--mute)}
+.row{display:flex;flex-wrap:wrap;gap:10px}
+button{font:700 16px Barlow,sans-serif;color:#15120f;background:var(--ink);border:0;border-radius:12px;min-height:44px;padding:0 18px;cursor:pointer}
+button.alt{background:rgba(242,235,221,.12);color:var(--ink);border:1px solid var(--line)}
+button:focus-visible{outline:2px solid var(--org);outline-offset:2px}
+#load{font-size:14px;color:var(--mute);margin-top:10px}
+#bar{position:fixed;z-index:4;top:10px;right:10px;display:flex;gap:6px}
+#bar button{min-height:40px;padding:0 12px;font-size:14px;background:var(--glass);color:var(--ink);border:1px solid var(--line)}
+#bar button[aria-pressed=true]{background:var(--ink);color:#15120f}
+#touch{position:fixed;z-index:4;inset:auto 0 0 0;display:none;justify-content:space-between;padding:0 12px 14px;pointer-events:none}
+#touch .pad{display:flex;gap:10px;pointer-events:auto}
+#touch button{width:64px;height:64px;border-radius:50%;padding:0;font-size:22px;background:var(--glass);color:var(--ink);border:1px solid var(--line);touch-action:none;user-select:none;-webkit-user-select:none}
+@media (pointer:coarse){#touch{display:flex}}
+</style>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js"}}</script>
+</head>
+<body>
+<canvas id="gl"></canvas>
+<canvas id="hud"></canvas>
+<div id="bar">
+  <button id="bMap" aria-pressed="false" title="County map (M)">Map</button>
+  <button id="bAuto" aria-pressed="false" title="Autopilot (P)">Autopilot</button>
+  <button id="bTime" aria-pressed="false" title="Rival pressure ×3 (T)">Pressure ×1</button>
+  <button id="bHelp" title="Controls (H)">?</button>
+</div>
+<div id="touch">
+  <div class="pad"><button data-k="left" aria-label="Steer left">◀</button><button data-k="right" aria-label="Steer right">▶</button></div>
+  <div class="pad"><button data-k="act" aria-label="Interact">E</button><button data-k="brake" aria-label="Brake">▼</button><button data-k="gas" aria-label="Throttle">▲</button></div>
+</div>
+<div id="intro">
+  <div class="card">
+    <h1>Redtail County</h1>
+    <p>Greybox of the Turf Wars county: Saltmarsh Point on the coast, Millrace on the river, Dry Wash in the desert, and the Bad Fox MC clubhouse at Three Forks where they meet. Blocks and colours only: this tests the layout and the rules, not the art.</p>
+    <p>Ride out, choose your road at every junction, slow down inside a rival's turf to take it, and keep it: the clubs fill their war chests and ride back on what you took.</p>
+    <div class="keys">
+      <b>W A S D / arrows</b><span>ride (W throttle, S brake, A D steer)</span>
+      <b>E</b><span>start a sprint or run at its board, help a stranded fox</span>
+      <b>C</b><span>leave a crew fox to guard the turf you're in (again: pick them up)</span>
+      <b>M</b><span>county map; click a turf or junction to set a route</span>
+      <b>P</b><span>autopilot: the bot takes, defends and chooses its own roads</span>
+      <b>T</b><span>rival pressure ×3, to see counter-attacks sooner</span>
+    </div>
+    <div class="row"><button id="go">Ride</button><button id="goAuto" class="alt">Watch the autopilot</button></div>
+    <div id="load">Loading the county…</div>
+  </div>
+</div>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>

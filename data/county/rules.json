@@ -1,0 +1,73 @@
+{
+  "version": 1,
+  "about": "Tunables for Turf Wars across the county: road classes, holding turf, counter-attacks, objectives and crew balance. Times in seconds unless a key says Min; hold runs 0-100. docs/game/county.md explains every rule.",
+  "roadClasses": {
+    "highway": { "label": "Highway", "width": 14, "topSpeed": 40, "color": "#3a3a3e" },
+    "main": { "label": "Main road", "width": 11, "topSpeed": 32, "color": "#46464a" },
+    "street": { "label": "Town street", "width": 9, "topSpeed": 24, "color": "#55534f" },
+    "back": { "label": "Back road", "width": 8, "topSpeed": 28, "color": "#6a6257" },
+    "dirt": { "label": "Dirt track", "width": 6, "topSpeed": 20, "color": "#8c7454" },
+    "rail": { "label": "Freight line (rideable)", "width": 5, "topSpeed": 26, "color": "#5b4a3d" },
+    "offroad": { "label": "Off road", "topSpeed": 13 }
+  },
+  "hold": {
+    "max": 100,
+    "onCapture": 50,
+    "fortifyPerSec": 2,
+    "neutralCaptureSec": 8,
+    "graceSec": 120,
+    "captureDrainPerSec": 3,
+    "captureMaxSpeed": 10
+  },
+  "decay": {
+    "linkMaxMetres": 1450,
+    "linkedPerMin": 0.5,
+    "isolatedPerMin": 3,
+    "aiLinkedRegenPerMin": 1,
+    "stationedRegenPerMin": 2
+  },
+  "crew": {
+    "seats": 4,
+    "power": { "leader": 1.0, "npcFox": 0.35, "human": 0.8 },
+    "stationDrainFactor": 0.4,
+    "humansAggression": 0.3
+  },
+  "counterAttack": {
+    "warChestPerSec": 1,
+    "warChestPerTurfValuePerSec": 0.15,
+    "threshold": 600,
+    "playerTurfScaling": 0.12,
+    "warnSec": { "solo": 60, "crew": 40 },
+    "maxActiveOnPlayer": { "solo": 1, "crew2": 2, "crew4": 3 },
+    "squad": { "min": 3, "max": 6, "speed": 24 },
+    "siegeDrainPerSec": 3,
+    "linkedDrainFactor": 0.7,
+    "repelSec": 8,
+    "beatenChestLoss": 0.5,
+    "beatenRespiteSec": 60,
+    "interceptRadius": 25,
+    "interceptSec": 6,
+    "weights": { "openHold": 1, "value": 12, "grudge": 40, "playerTarget": 25, "perKm": -10 },
+    "grudgeMin": 10
+  },
+  "styles": {
+    "raiders": { "label": "Raiders: small, fast squads that hit soon after you leave", "warChest": 1.2, "squad": -1, "speed": 1.15 },
+    "wall": { "label": "The wall: slow to start, big squads, roadblocks on the bridges", "warChest": 0.8, "squad": 2, "speed": 0.9 },
+    "scavengers": { "label": "Scavengers: go for the weakest turf anywhere, ambush on the highway", "warChest": 1.0, "squad": 0, "speed": 1.0, "weakBias": 2 },
+    "wildcard": { "label": "Wildcard: no home; take anyone's turf and let it rot to neutral", "warChest": 0.7, "squad": 0, "speed": 1.05 }
+  },
+  "stronghold": { "unlockTurfs": 4, "raidSec": 45, "shakenMin": 10 },
+  "district": { "controlBonus": 1.5, "homeClubSlow": 0.5 },
+  "offline": { "simRate": 0.25, "maxLossShare": 0.34 },
+  "scoring": { "pointsPerValueMinute": 1, "capture": 50, "repel": 40, "objective": 30 },
+  "objectiveTypes": {
+    "ambush": { "label": "Ambush", "kind": "encounter", "how": "Rivals wait on the road. Keep above 70% of the road's top speed for 250 m to break through, or stop and fight them.", "escapeSpeedShare": 0.7, "escapeDistance": 250, "fightSec": 8, "reward": { "points": 30 }, "respawnSec": 240 },
+    "roadblock": { "label": "Roadblock", "kind": "encounter", "how": "A rival club shuts a bridge or causeway. Route round it, or stop at it and clear it.", "clearSec": 6, "reward": { "points": 40 }, "respawnSec": 300 },
+    "sprint": { "label": "Sprint", "kind": "race", "how": "Ride the checkpoints at the junctions in order, any route between them, under the par time.", "parFactor": 1.25, "reward": { "points": 60, "holdBonus": 20 } },
+    "delivery": { "label": "Run", "kind": "job", "how": "Pick up at the job board and bring it to one of your turfs before time runs out. It tops that turf's hold up.", "parFactor": 1.4, "reward": { "points": 50, "hold": 30 } },
+    "stranded": { "label": "Stranded fox", "kind": "encounter", "how": "A fox broken down by the road. Stop beside them for a few seconds: they join your crew as a prospect.", "stopSec": 4, "reward": { "points": 20, "prospect": 1 }, "respawnSec": 600 },
+    "stash": { "label": "Stash", "kind": "pickup", "how": "Hidden on the back roads and tracks. Ride through it.", "reward": { "points": 15 } },
+    "bounty": { "label": "Bounty", "kind": "encounter", "how": "A rival lieutenant rides a patrol loop. Catch them: their club's war chest drops by half.", "warChestCut": 0.5, "reward": { "points": 80 }, "respawnSec": 420 },
+    "defend": { "label": "Defend", "kind": "dynamic", "how": "A rival squad is riding on one of your turfs. Cut them off on the road or be there when they arrive.", "reward": { "points": 40 } }
+  }
+}
