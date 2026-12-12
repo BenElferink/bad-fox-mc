@@ -1,0 +1,19 @@
+{
+  "name": "bfmc-world-slice-tools",
+  "private": true,
+  "type": "module",
+  "description": "Fetch and prepare the CC0 assets for the world-slice mockup. Assets live outside git.",
+  "scripts": {
+    "fetch": "node fetch-assets.mjs",
+    "build": "node build-assets.mjs",
+    "serve": "node serve.mjs"
+  },
+  "dependencies": {
+    "@gltf-transform/core": "4.1.1",
+    "@gltf-transform/extensions": "4.1.1",
+    "@gltf-transform/functions": "4.1.1",
+    "meshoptimizer": "0.22.0",
+    "sharp": "0.33.5",
+    "three": "0.170.0"
+  }
+}
