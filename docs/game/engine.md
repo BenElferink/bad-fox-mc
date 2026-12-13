@@ -49,7 +49,10 @@ deterministic and has no three.js in it, so the physics worker and tests use it 
    then a low bank, a floodplain whose width wanders, and valley sides that start gentle and steepen into the hills.
 3. **Roads.** Each road gets a height profile: its ends meet at the junction's height, the profile is smoothed per class and then
    held under the class `grade` (a highway never climbs more than 6%). Where a road crosses open water it becomes a deck at least
-   4 m above the water. The ground is graded flat across the road and eased back to the hills over a 14 m shoulder.
+   4 m above the water. The ground is graded flat across the road and eased back to the hills over a 14 m shoulder. Where
+   shoulders overlap, each road pulls the land toward its bed by a weight that fades out across its shoulder, and the pulls
+   blend, so the land stays continuous beside a road on fill; each road also caps the land at its bed across the road and
+   verge, so at a junction the ground stays under every deck.
 
 `ground(x, z).surface` is a key into `data/surfaces.json`: the road's class surface on a road, the water's surface in the marsh and
 the wash, `water` in open water, the district's `shore` surface along the sea, and its `offroad` surface elsewhere. Changing grip is a data edit.
@@ -57,14 +60,21 @@ the wash, `water` in open water, the district's `shore` surface along the sea, a
 ## The meshes
 
 - **Ground tiles** of 256 m, finer near the view (4 m cells close by, 8 m, then 16 m; always 4 m under a mesa, so its walls
-  stay sheer from across the county), with skirts so tiles of different detail
-  meet without cracks. Colour comes from the surface table, blended by district weight; steep faces turn to rock; in a district with strata (Dry Wash) they take the lab's cliff colours, bands of rust,
-  terracotta, cream and red wandering up the face, and a mesa's cap is redder caprock. Up to four
+  stay sheer from across the county). A tile's edge beside a coarser tile takes that tile's edge heights, so the two meet
+  without a step, and skirts hide any crack left. Colour comes from the surface table, blended by district weight; steep faces turn to rock. Up to four
   ground texture sets (the lab's Poly Haven grass, dirt and sand) are blended by a per-vertex weight from the surface data:
-  colour grain (each set over its own average colour, so the data keeps the hue), normal, roughness and AO, with a finer
-  normal within about 40 m of the camera. Steep faces, and more of the slopes the higher the ground, take scanned rock
-  (`dry_riverbed_rock`) projected from the side (triplanar), so it never stretches down a cliff. Wide, slow patches of
-  tint (drier and warmer, or deeper and cooler) keep a field from reading as one flat colour.
+  colour grain (each sample over its own blurred self, so only fine detail is boosted and no tile repeat shows), normal,
+  roughness and AO, with a finer normal within about 40 m of the camera. The land's cover varies in patches at every
+  scale from 5 m to 250 m: on green ground drier straw among the summer grass, on bare ground paler and darker drifts.
+  Steep faces elsewhere take scanned rock (`dry_riverbed_rock`), triplanar so it never stretches down a slope.
+- **Cliffs** in a district with strata (Dry Wash; the vertex colour's alpha says how much) are drawn per pixel: the lab's
+  rust, terracotta, cream and red bands at uneven thicknesses, a dark lip under each harder layer, weathering streaks
+  running down the face, and vertical fractures in the normal. The mesas' shape adds a ledge part way down, gullies cut
+  back along fractures, and a wandering plan; a mesa's cap is redder caprock.
+- **Tracks.** Dirt and gravel roads are the land worn bare: painted like the ground round them, turned toward the
+  surface's colour, with wheel ruts, a grassy crown and edges that fray back into the land. Paved decks and the freight
+  line's ballast keep the surface table's colour, with the scan adding only its grain; the freight line carries its
+  sleepers and rails as a mipmapped texture, like the lane markings.
 - **The horizon**: one coarse mesh from the tiles' edge out to 32 km. Past 15 km the haze turns into the sky's own pale horizon colour and closes in by 31 km, so the land fades into the distance and its edge never shows.
 - **Roads**: strips along each smoothed road sitting just above a bed graded flat 2.5 m past each edge, with a verge, painted and
   shaded like the ground round it, sloping down into the land, and the class's `markings` (edge lines, a double yellow or a dashed

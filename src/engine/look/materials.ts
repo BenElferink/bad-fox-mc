@@ -2,7 +2,7 @@
 // weathering, rippling water, painted terrain with rock strata, and banks of mist. Sunlit builds on these; the lab's
 // Grit style uses them as they are.
 import * as THREE from 'three/webgpu';
-import { attribute, cameraPosition, color as tslColor, float, fract, materialColor, mix, mx_noise_float, normalWorld, positionWorld, smoothstep, texture, transformNormalToView, vec2, vec3, vertexColor } from 'three/tsl';
+import { attribute, cameraPosition, color as tslColor, float, fract, materialColor, mix, mx_noise_float, normalWorld, positionWorld, smoothstep, texture, transformNormalToView, uv, vec2, vec3, vertexColor } from 'three/tsl';
 import { textureSet, type TexSet } from '../assets';
 import { fbm } from '../noise';
 import type { Surface } from './surface';
@@ -66,10 +66,16 @@ function groundNodes(m: THREE.MeshStandardNodeMaterial, s: Surface) {
   const p = positionWorld, N = normalWorld.normalize();
   const sets = splat.map((t) => ({ ...t, set: texCache.get(t.tex) })).filter((t) => t.set);
   const rock = texCache.get(ROCK);
-  // how much is bare rock: steep faces, and more of it the higher the ground (thin soil on hilltops and ridges)
+  // the vertex colour is the land's colour; its alpha says how much the district has rock strata
+  const vc = attribute<'vec4'>('color', 'vec4'), land = vc.rgb, strataW = vc.a;
+  // cliffs in a district with strata (the edge where wall meets talus soft and broken up, so it never follows the
+  // triangles of the ground grid into teeth)
+  const breakup = mx_noise_float(p.mul(0.05)).mul(0.14).add(mx_noise_float(p.mul(0.2)).mul(0.06));
+  const cliffs = smoothstep(0.1, 0.32, float(1).sub(N.y).add(breakup.mul(0.5))).mul(strataW);
+  // elsewhere bare rock: steep faces, and more of it the higher the ground (thin soil on hilltops and ridges)
   const high = smoothstep(45, 150, p.y).mul(smoothstep(0.08, 0.3, float(1).sub(N.y))).mul(0.6);
-  const steep = smoothstep(0.3, 0.6, float(1).sub(N.y.abs())).max(high);
-  const flat = float(1).sub(steep);
+  const steep = smoothstep(0.3, 0.6, float(1).sub(N.y.abs())).max(high).mul(float(1).sub(strataW));
+  const flat = float(1).sub(steep).sub(cliffs).max(0);
   // the up-close fade for the fine normal
   const near = float(1).sub(smoothstep(12, 40, p.sub(cameraPosition).length()));
   let grain: THREE.Node<'vec3'> = vec3(float(1).sub(ws.reduce((a, b) => a.add(b), float(0)) as THREE.Node<'float'>));
@@ -115,18 +121,45 @@ function groundNodes(m: THREE.MeshStandardNodeMaterial, s: Surface) {
     rockBump = vec3(0, nx.y, nx.x).mul(wx).add(vec3(ny.x, 0, ny.y).mul(wy)).add(vec3(nz.x, nz.y, 0).mul(wz)).mul(0.4);
     rockRough = ax.g.mul(wx).add(ay.g.mul(wy)).add(az.g.mul(wz));
   }
-  // wide, slow patches: some ground a little drier and warmer, some a little deeper and cooler, and the value wanders
-  const big = mx_noise_float(vec3(p.x.mul(0.0017), 0.3, p.z.mul(0.0017))), mid = mx_noise_float(vec3(p.x.mul(0.007), 1.7, p.z.mul(0.007)));
-  const tint = mix(vec3(0.8, 0.9, 0.82), vec3(1.08, 1.0, 0.84), smoothstep(-0.4, 0.4, big)).mul(float(1).add(mid.mul(0.16)));
-  const base = vec3(terrainColor(s)).mul(mix(grain, rockGrain, steep)).mul(tint);
-  // a touch deeper and richer than the flat data colour, so open ground under a high sun never washes out
-  const l = base.dot(vec3(0.2126, 0.7152, 0.0722));
-  m.colorNode = mix(vec3(l), base, 1.18).mul(0.9).max(vec3(0));
+  // the land's cover in patches at every scale, so a field never reads as one flat colour from near or far: on green
+  // ground, drier straw among the summer grass; on bare ground, paler and darker drifts
+  const q = p.xz;
+  const field = mx_noise_float(vec3(q.mul(0.004), 0.3)).mul(0.5).add(mx_noise_float(vec3(q.mul(0.014), 1.7)).mul(0.3))
+    .add(mx_noise_float(vec3(q.mul(0.05), 4.1)).mul(0.14)).add(mx_noise_float(vec3(q.mul(0.2), 6.3)).mul(0.06));
+  const green = smoothstep(0.0, 0.04, land.g.sub(land.r.max(land.b)));
+  const dry = smoothstep(0.1, 0.38, field);
+  const straw = tslColor(new THREE.Color('#ab9c62')).mul(float(0.85).add(mx_noise_float(vec3(q.mul(0.09), 8.8)).mul(0.15)));
+  const patched = mix(land.mul(float(1).add(field.mul(0.22))), straw, dry.mul(green).mul(0.7));
+  // fine mottle between the texture's reach and the far distance (clumps, bare spots, shadowed tussocks)
+  const mottle = float(1).add(mx_noise_float(vec3(q.mul(0.35), 2.2)).mul(0.1)).add(mx_noise_float(vec3(q.mul(1.1), 5.5)).mul(0.06));
+  const ground = patched.mul(mottle).mul(mix(grain, rockGrain, steep));
+  // the cliffs: bands of uneven thickness (two layerings that never line up), a dark lip under each harder layer where
+  // it stands out as a ledge, weathering streaks running down the face, and the grain of the rock
+  const yw = p.y.add(mx_noise_float(vec3(p.x.mul(0.004), 0.7, p.z.mul(0.004))).mul(9)).add(mx_noise_float(p.mul(0.035)).mul(1.6));
+  const t1 = fract(yw.mul(0.11)), t = t1.mul(0.55).add(fract(yw.mul(0.043).add(0.31)).mul(0.45));
+  // each layer its own shade, and eroded back in patches along the face (noise stretched sideways), so no stripe
+  // runs clean round the mesa
+  const band = fract(yw.mul(0.11).floor().mul(0.618).add(0.13)), erode = smoothstep(0.05, 0.5, mx_noise_float(vec3(p.x.mul(0.045), p.y.mul(0.32), p.z.mul(0.045))));
+  const stop = (h: string) => tslColor(new THREE.Color(h));
+  const ramp = mix(mix(mix(mix(stop('#9c4a30'), stop('#c06a3e'), smoothstep(0.0, 0.35, t)), stop('#d99a68'), smoothstep(0.35, 0.6, t)),
+    stop('#e8c49a'), smoothstep(0.6, 0.8, t)), stop('#b2593a'), smoothstep(0.8, 1.0, t));
+  const lip = float(1).sub(float(1).sub(smoothstep(0.0, 0.07, t1)).mul(0.32));
+  const streak = smoothstep(0.1, 0.65, mx_noise_float(vec3(p.x.mul(0.28), p.y.mul(0.011), p.z.mul(0.28))))
+    .mul(smoothstep(-0.2, 0.4, mx_noise_float(vec3(p.x.mul(0.03), 2.9, p.z.mul(0.03)))));
+  const layered = mix(ramp.mul(float(0.82).add(band.mul(0.3))), stop('#a8603e'), erode.mul(0.55));
+  const cliff = mix(layered, layered.mul(vec3(0.5, 0.4, 0.36)), streak.mul(0.6)).mul(lip)
+    .mul(float(0.86).add(mx_noise_float(p.mul(0.45)).mul(0.14)));
+  // a touch deeper than the flat data colour, so open ground under a high sun never washes out
+  m.colorNode = mix(ground, cliff, cliffs).mul(0.94);
+  // the cliffs' relief: vertical fractures (noise stretched up the face, its slope across it bending the normal)
+  const frac = (o: THREE.Node<'vec3'>) => mx_noise_float(vec3(p.x.add(o.x).mul(0.2), p.y.mul(0.02), p.z.add(o.z).mul(0.2)));
+  const e = 0.6, fx = frac(vec3(e, 0, 0)).sub(frac(vec3(-e, 0, 0))), fz = frac(vec3(0, 0, e)).sub(frac(vec3(0, 0, -e)));
+  const cliffBump = vec3(fx.negate(), float(1).sub(smoothstep(0.0, 0.07, t1)).mul(-0.35), fz.negate()).mul(1.6);
   // the bumped normal: tangent frame on the ground's own slope (x along +x, z along +z), in view space
   const T = vec3(1, 0, 0).sub(N.mul(N.x)).normalize(), flatBump = T.mul(bump.x).add(T.cross(N).mul(bump.z));
-  const nWorld = N.add(flatBump.mul(flat).mul(0.9)).add(rockBump.mul(steep)).normalize();
+  const nWorld = N.add(flatBump.mul(flat).mul(0.9)).add(rockBump.mul(steep)).add(cliffBump.mul(cliffs)).normalize();
   m.normalNode = transformNormalToView(nWorld);
-  m.roughnessNode = mix(rough, rockRough, steep).clamp(0.45, 1);
+  m.roughnessNode = mix(mix(rough, rockRough, steep), float(0.9), cliffs).clamp(0.45, 1);
   m.aoNode = mix(float(1), ao, 0.7);
 }
 /** the scanned rock on steep ground (triplanar), loaded with the ground's own sets */
@@ -172,7 +205,11 @@ export function pbrMaterial(s: Surface): THREE.Material {
   }
   if (t) {
     const tile = s.tile ?? 2;
-    m.map = tiled(t.diff, tile);
+    if (s.grain) {
+      const q = uv().div(tile), mean = texture(t.diff, vec2(0.5, 0.5)).level(float(16)).rgb.max(vec3(0.03));
+      m.colorNode = texture(t.diff, q).rgb.div(mean).mul(tslColor(new THREE.Color(s.color)));
+      m.color.set('#ffffff');
+    } else m.map = tiled(t.diff, tile);
     m.normalMap = tiled(t.nor, tile);
     const arm = tiled(t.arm, tile);
     m.roughnessMap = arm;

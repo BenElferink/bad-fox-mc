@@ -3,9 +3,9 @@
 // decides its material. Geometry is in metres; UVs are in metres so a texture's tile holds everywhere.
 import * as THREE from 'three/webgpu';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { fbm, noise, smooth } from '../noise';
+import { fbm, smooth } from '../noise';
 import type { Surface } from '../look/surface';
-import { BED, lineLevels, SEA, type CountyWorld, type Roadway } from './world';
+import { BED, lineLevels, SEA, VERGE, type CountyWorld, type Roadway } from './world';
 import { polylineNearest } from './geom';
 import type { RoadClass, Water, XZ } from './types';
 
@@ -42,15 +42,6 @@ export function groundSurface(world: CountyWorld): Surface {
  * ground, blended across borders, and the beach, varied in patches, turning to rock on steep faces (`up`: the normal's
  * y). Writes into `c` and `sw` (one weight per texture of `groundTextures`).
  */
-/** the lab's Dry Wash cliff colours, 0..1 up a band */
-const CLIFF: [number, THREE.Color][] = ([[0, '#9c4a30'], [0.35, '#c06a3e'], [0.6, '#d99a68'], [0.8, '#e8c49a'], [1, '#b2593a']] as const).map(([t, c]) => [t, new THREE.Color(c)]);
-function cliff(t: number, out: THREE.Color) {
-  let i = 0;
-  while (i < CLIFF.length - 2 && CLIFF[i + 1][0] < t) i++;
-  const [a, ca] = CLIFF[i], [b, cb] = CLIFF[i + 1];
-  return out.copy(ca).lerp(cb, Math.min(1, Math.max(0, (t - a) / (b - a))));
-}
-
 export function groundPaint(world: CountyWorld) {
   const S = world.surfaces.surfaces, tex = groundTextures(world).map((t) => t.tex), colour = new Map<string, THREE.Color>();
   const shade = (s: string) => {
@@ -85,14 +76,13 @@ export function groundPaint(world: CountyWorld) {
       }
     }
     c.multiplyScalar(0.92 + 0.16 * fbm(x * 0.013, z * 0.013, 3) + 0.06 * fbm(x * 0.11, z * 0.11, 2));
-    // steep faces are bare rock: in a district with strata, the lab's Dry Wash cliffs (bands of rust, terracotta, cream
-    // and red, wandering up the face), elsewhere plain rock
-    const strata = world.groundDistrict(x, z).terrain.strata, steep = smooth(strata ? 0.25 : 0.35, strata ? 0.55 : 0.7, 1 - up);
+    // how much of this ground belongs to a district with rock strata: there the shader draws the cliffs itself (bands,
+    // ledges, fractures, weathering streaks), finer than any vertex could; elsewhere steep faces are plain rock
+    let strata = 0;
+    for (const [d, w] of world.districtWeights(x, z)) if (d.terrain.strata) strata += w;
+    const steep = smooth(0.35, 0.7, 1 - up) * (1 - strata);
     for (let i = 0; i < sw.length; i++) sw[i] *= 1 - steep;
-    if (strata && steep > 0) {
-      const y = world.baseHeight(x, z), band = Math.sin(y * 0.55 + noise(x * 0.01, z * 0.01) * 2.5) * 0.5 + 0.5;
-      c.lerp(cliff(band, tmp), steep);
-    } else c.lerp(rock, steep);
+    c.lerp(rock, steep);
     // a mesa's cap is weathered caprock, redder than the flats round it, so from far off it reads as a table and not
     // just a ring of cliff
     const cap = world.mesaCap(x, z);
@@ -100,34 +90,65 @@ export function groundPaint(world: CountyWorld) {
     // damp, darker ground along the water's edge
     const wet = world.wetness(x, z);
     if (wet > 0) c.lerp(mud, wet * 0.6);
+    // (what the shader takes as strata is only the mesas' walls and ledges, so where a wall meets its talus follows
+    // the mesa's own outline and not the triangles of the ground grid)
+    return strata * world.mesaWall(x, z);
   };
+}
+
+/** the side of a tile: its neighbour there is coarser by this step, or the edge stands alone */
+export type Coarser = { n?: number; e?: number; s?: number; w?: number };
+
+/** a ground tile's height at (x, z) for a tile of `step` metre cells */
+function tileHeight(world: CountyWorld, x: number, z: number, step: number) {
+  let y = world.height(x, z);
+  // a tile's straight edges would cut across a road's graded bed and poke over the deck's edge in teeth: near a
+  // road it stays under the deck, for every road that close (at a junction the land must stay under the narrower
+  // road's deck too, or it pokes through it in a step). A coarse tile drops every corner within 1.5 cells; a fine
+  // one only those under the verge, a few centimetres, since its bed is flat a little past that anyway (dropping
+  // corners further out dug a trough along every road that the ambient occlusion drew as a dark crease)
+  for (const r of world.roadsNear(x, z, step * 1.5 + 12)) {
+    if (r.road.bridge[r.i]) continue;
+    const half = r.road.width / 2;
+    if (step > 4) { if (r.d < half + step * 1.5) y = Math.min(y, r.y - 0.3); }
+    else if (r.d < half + VERGE_W + 0.5) y = Math.min(y, r.y - BED - 0.06);
+    else if (r.d < half + VERGE + 1.5) y = Math.min(y, r.y - BED);
+  }
+  return y;
 }
 
 /**
  * A square ground tile: (x0, z0) its north-west corner, `size` metres a side, `cells` quads a side. Normals come from
  * the height function itself (one cell past the edge), so neighbouring tiles of any detail shade without seams; a
- * skirt hangs from the edges to hide the cracks where tiles of different detail meet.
+ * skirt hangs from the edges to hide any crack left, and an edge whose neighbour is coarser (`coarser`, by side) takes
+ * that neighbour's edge, so tiles of different detail meet without a step.
  */
-export function groundTile(world: CountyWorld, x0: number, z0: number, size: number, cells: number) {
+export function groundTile(world: CountyWorld, x0: number, z0: number, size: number, cells: number, coarser: Coarser = {}) {
   const n = cells + 1, step = size / cells;
   // heights one cell past every edge, for normals
   const H = new Float32Array((n + 2) * (n + 2));
   for (let j = -1; j <= n; j++)
-    for (let i = -1; i <= n; i++) {
-      const x = x0 + i * step, z = z0 + j * step;
-      let y = world.height(x, z);
-      // a tile's straight edges would cut across a road's graded bed and poke over the deck's edge in teeth: near a
-      // road it stays under the verge (any triangle that reaches the road has a corner within 1.5 cells of it); for a
-      // fine tile that is a shallow roadside ditch at most
-      {
-        const r = world.nearestRoad(x, z, step * 1.5 + 12);
-        if (r && r.d < r.road.width / 2 + step * 1.5 && !r.road.bridge[r.i]) y = Math.min(y, r.y - (step > 4 ? 0.3 : BED + 0.06));
-      }
-      H[(j + 1) * (n + 2) + (i + 1)] = y;
+    for (let i = -1; i <= n; i++) H[(j + 1) * (n + 2) + (i + 1)] = tileHeight(world, x0 + i * step, z0 + j * step, step);
+  // where the neighbour is coarser, this tile's edge takes the neighbour's own edge (straight between its corners, at
+  // its heights), so the two meet without a step: a step there, however small, was drawn as a dark crease
+  const stitch = (S: number | undefined, at: (t: number) => [number, number], set: (k: number, y: number) => void) => {
+    if (!S || S <= step) return;
+    for (let k = 0; k < n; k++) {
+      const t = k * step, t0 = Math.floor(t / S + 1e-9) * S, f = (t - t0) / S;
+      const [ax, az] = at(t0), y0 = tileHeight(world, ax, az, S);
+      if (f < 1e-9) { set(k, y0); continue; }
+      const [bx, bz] = at(t0 + S);
+      set(k, y0 + (tileHeight(world, bx, bz, S) - y0) * f);
     }
+  };
+  const put = (i: number, j: number, y: number) => (H[(j + 1) * (n + 2) + (i + 1)] = y);
+  stitch(coarser.n, (t) => [x0 + t, z0], (k, y) => put(k, 0, y));
+  stitch(coarser.s, (t) => [x0 + t, z0 + size], (k, y) => put(k, n - 1, y));
+  stitch(coarser.w, (t) => [x0, z0 + t], (k, y) => put(0, k, y));
+  stitch(coarser.e, (t) => [x0 + size, z0 + t], (k, y) => put(n - 1, k, y));
   const h = (i: number, j: number) => H[(j + 1) * (n + 2) + (i + 1)];
   const skirt = 4 * (n - 1); // the ring of edge vertices, again, hung below
-  const pos = new Float32Array((n * n + skirt) * 3), nor = new Float32Array((n * n + skirt) * 3), col = new Float32Array((n * n + skirt) * 3), uv = new Float32Array((n * n + skirt) * 2);
+  const pos = new Float32Array((n * n + skirt) * 3), nor = new Float32Array((n * n + skirt) * 3), col = new Float32Array((n * n + skirt) * 4), uv = new Float32Array((n * n + skirt) * 2);
   const splat = new Float32Array((n * n + skirt) * 4), paint = groundPaint(world), c = new THREE.Color(), sw = [0, 0, 0, 0], nv = new THREE.Vector3();
   for (let j = 0; j < n; j++)
     for (let i = 0; i < n; i++) {
@@ -136,9 +157,9 @@ export function groundTile(world: CountyWorld, x0: number, z0: number, size: num
       nv.set(h(i - 1, j) - h(i + 1, j), 2 * step, h(i, j - 1) - h(i, j + 1)).normalize();
       nor.set([nv.x, nv.y, nv.z], k * 3);
       uv.set([x, z], k * 2);
-      paint(x, z, nv.y, c, sw);
+      const st = paint(x, z, nv.y, c, sw);
       splat.set(sw, k * 4);
-      col.set([c.r, c.g, c.b], k * 3);
+      col.set([c.r, c.g, c.b, st], k * 4);
     }
   const ring: number[] = [];
   for (let i = 0; i < n; i++) ring.push(i);
@@ -149,7 +170,7 @@ export function groundTile(world: CountyWorld, x0: number, z0: number, size: num
     const k = n * n + r;
     pos.set([pos[src * 3], pos[src * 3 + 1] - Math.max(3, step * 0.75), pos[src * 3 + 2]], k * 3);
     nor.set(nor.subarray(src * 3, src * 3 + 3), k * 3);
-    col.set(col.subarray(src * 3, src * 3 + 3), k * 3);
+    col.set(col.subarray(src * 4, src * 4 + 4), k * 4);
     uv.set(uv.subarray(src * 2, src * 2 + 2), k * 2);
     splat.set(splat.subarray(src * 4, src * 4 + 4), k * 4);
   });
@@ -166,7 +187,7 @@ export function groundTile(world: CountyWorld, x0: number, z0: number, size: num
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
   g.setAttribute('normal', new THREE.BufferAttribute(nor, 3));
-  g.setAttribute('color', new THREE.BufferAttribute(col, 3));
+  g.setAttribute('color', new THREE.BufferAttribute(col, 4)); // alpha: how much the district has rock strata
   g.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
   g.setAttribute('splat', new THREE.BufferAttribute(splat, 4));
   g.setIndex(idx);
@@ -194,8 +215,8 @@ export function horizonGround(world: CountyWorld, inner: { x0: number; z0: numbe
       const edge = x >= inner.x0 && x <= inner.x1 && z >= inner.z0 && z <= inner.z1;
       const y = world.height(x, z), up = 2 * e / Math.hypot(world.height(x - e, z) - world.height(x + e, z), 2 * e, world.height(x, z - e) - world.height(x, z + e));
       pos.push(x, y - (edge ? 4 : 0), z);
-      paint(x, z, up, c, sw);
-      col.push(c.r, c.g, c.b);
+      const st = paint(x, z, up, c, sw);
+      col.push(c.r, c.g, c.b, st);
       splat.push(...sw);
     }
   const inside = (x: number, z: number) => x > inner.x0 - 1e-6 && x < inner.x1 + 1e-6 && z > inner.z0 - 1e-6 && z < inner.z1 + 1e-6;
@@ -207,7 +228,7 @@ export function horizonGround(world: CountyWorld, inner: { x0: number; z0: numbe
     }
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-  g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+  g.setAttribute('color', new THREE.Float32BufferAttribute(col, 4));
   g.setAttribute('uv', new THREE.Float32BufferAttribute(pos.filter((_, i) => i % 3 !== 1), 2));
   g.setAttribute('splat', new THREE.Float32BufferAttribute(splat, 4));
   g.setIndex(idx);
@@ -272,6 +293,8 @@ function strip(r: Roadway, f: ReturnType<typeof frames>, from: number, to: numbe
 }
 
 const VERGE_W = 1.8;
+/** surfaces a road is laid in as a worn track in the land, not a deck of its own material */
+const UNPAVED = new Set(['dirt', 'gravel']);
 const PAINT_WHITE = '#e9e6dc', PAINT_YELLOW = '#d8a62a';
 /** the dashes' period along a road, metres (3 m of paint, 6 m gap) */
 const DASH = 9;
@@ -319,6 +342,42 @@ function markings(m: NonNullable<RoadClass['markings']>, width: number): Surface
   return s;
 }
 
+/** the sleepers' spacing on the freight line, metres */
+const TIE = 0.65;
+/**
+ * The freight line's track over its ballast bed as one texture, like the markings: timber sleepers every 0.65 m and
+ * two steel rails at standard gauge (1.435 m), mipmapped so far off they fade into a darker line rather than flicker.
+ */
+function railTrack(width: number): Surface {
+  const key = `rail-${width}`;
+  let s = markTextures.get(key);
+  if (s) return s;
+  const W = 256, H = 32, px = new Uint8Array(W * H * 4);
+  for (let y = 0; y < H; y++)
+    for (let x = 0; x < W; x++) {
+      const lat = ((x + 0.5) / W - 0.5) * width, along = (y + 0.5) / H, k = (y * W + x) * 4;
+      const rail = Math.abs(Math.abs(lat) - 0.7175) < 0.045, head = Math.abs(Math.abs(lat) - 0.7175) < 0.02;
+      const tie = Math.abs(lat) < 1.3 && along < 0.38;
+      if (rail) px.set(head ? [178, 176, 172, 255] : [78, 72, 66, 255], k);
+      else if (tie) px.set([88, 70, 54, 240], k);
+      else px.set([120, 114, 106, 0], k); // (the ballast's colour, so soft edges and far mipmaps don't darken)
+    }
+  const t = new THREE.DataTexture(px, W, H, THREE.RGBAFormat);
+  t.wrapS = THREE.ClampToEdgeWrapping;
+  t.wrapT = THREE.RepeatWrapping;
+  t.repeat.set(1 / width, 1 / TIE);
+  t.offset.set(0.5, 0);
+  t.generateMipmaps = true;
+  t.minFilter = THREE.LinearMipmapLinearFilter;
+  t.magFilter = THREE.LinearFilter;
+  t.anisotropy = 8;
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.needsUpdate = true;
+  s = { key, color: '#ffffff', map: t, rough: 0.6, flat: true };
+  markTextures.set(key, s);
+  return s;
+}
+
 /** the part of a road between two distances along it, with points at both cuts; null if nothing is left */
 function cut(r: Roadway, s0: number, s1: number): Roadway | null {
   if (s0 <= 0 && s1 >= r.length) return r;
@@ -357,7 +416,9 @@ function disc(x: number, y: number, z: number, r: number) {
 /** the surfaces of the road network: one per road surface in the table, plus the bridges' concrete */
 export function roadSurface(world: CountyWorld, id: string): Surface {
   const s = world.surfaces.surfaces[id];
-  return { key: `road-${id}`, color: s.color, tex: s.tex, tile: s.tile, rough: 0.9 };
+  // (the table's colour is the deck's colour; the scan adds only its grain, so a reddish or brown scan never turns
+  // worn asphalt or ballast into a chocolate strip)
+  return { key: `road-${id}`, color: s.color, tex: s.tex, tile: s.tile, rough: 0.9, grain: true };
 }
 const BRIDGE: Surface = { key: 'bridge-concrete', color: '#a7a299', tex: 'brushed_concrete', tile: 3, grime: 0.6 };
 
@@ -398,21 +459,36 @@ export function roadMeshes(world: CountyWorld, keep?: (r: Roadway) => boolean) {
   const marks = new Map<Surface, THREE.BufferGeometry[]>(), verges: THREE.BufferGeometry[] = [];
   // a verge is ground: painted like the ground round it, in the ground's own material, so the road's edge meets the land
   const groundAt = groundPaint(world), gc = new THREE.Color(), gw = [0, 0, 0, 0];
-  const painted = (g: THREE.BufferGeometry) => {
-    const p = g.getAttribute('position'), col = new Float32Array(p.count * 3), sp = new Float32Array(p.count * 4), nrm = new Float32Array(p.count * 3);
+  const painted = (g: THREE.BufferGeometry, track?: { half: number; surface: string }) => {
+    const p = g.getAttribute('position'), uvs = g.getAttribute('uv'), col = new Float32Array(p.count * 4), sp = new Float32Array(p.count * 4), nrm = new Float32Array(p.count * 3);
     for (let i = 0; i < p.count; i++) {
-      groundAt(p.getX(i), p.getZ(i), 1, gc, gw);
-      col.set([gc.r, gc.g, gc.b], i * 3);
+      const st = groundAt(p.getX(i), p.getZ(i), 1, gc, gw);
+      if (track) dirt(p.getX(i), p.getZ(i), uvs.getX(i) / track.half, uvs.getY(i), track.surface, gc, gw);
+      col.set([gc.r, gc.g, gc.b, st], i * 4);
       sp.set(gw, i * 4);
       // and shaded like it: the ground's own normal there, so where the land's mesh cuts through the verge no seam shows
       const x = p.getX(i), z = p.getZ(i), e = 1.5;
       const nx = world.height(x - e, z) - world.height(x + e, z), nz = world.height(x, z - e) - world.height(x, z + e), L = Math.hypot(nx, 2 * e, nz);
       nrm.set([nx / L, (2 * e) / L, nz / L], i * 3);
     }
-    g.setAttribute('color', new THREE.BufferAttribute(col, 3));
+    g.setAttribute('color', new THREE.BufferAttribute(col, 4));
     g.setAttribute('splat', new THREE.BufferAttribute(sp, 4));
     g.setAttribute('normal', new THREE.BufferAttribute(nrm, 3));
     return g;
+  };
+  // an unpaved track is the land worn bare: the ground's own colour turned toward the surface's (lighter, so a dirt
+  // road never reads as a dark strip), two darker wheel ruts, a crown where the land's own cover survives, and edges
+  // that fray back into the land; `a` is across the track (-1..1), `s` along it
+  const S = world.surfaces.surfaces, tex = groundTextures(world).map((t) => t.tex), bare = new THREE.Color(), lift = new THREE.Color('#d9c4a0');
+  const dirt = (x: number, z: number, a: number, s: number, surface: string, c: THREE.Color, w: number[]) => {
+    const land = c.clone(), t = Math.abs(a);
+    bare.set(S[surface]?.color ?? '#8c7454').lerp(lift, 0.45).lerp(land, 0.3);
+    const rut = Math.exp(-(((t - 0.45) / 0.13) ** 2)), crown = 1 - smooth(0.08, 0.28, t);
+    const fray = smooth(0.62, 1.0, t + 0.22 * fbm(s * 0.09 + (a > 0 ? 7 : 0), x * 0.001 + z * 0.001, 3));
+    c.copy(bare).multiplyScalar(1 - 0.16 * rut + 0.05 * fbm(x * 0.4, z * 0.4, 2)).lerp(land, Math.max(fray, crown * 0.45));
+    const k = tex.indexOf(S[surface]?.tex ?? '');
+    for (let i = 0; i < w.length; i++) w[i] *= Math.max(fray, crown * 0.45);
+    if (k >= 0) w[k] += 1 - Math.max(fray, crown * 0.45);
   };
   // the markings: the deck again, just above it, between the junction plates
   const lines = (r: Roadway, m: RoadClass['markings'], half: number, y: number, s0: number, s1: number) => {
@@ -448,13 +524,25 @@ export function roadMeshes(world: CountyWorld, keep?: (r: Roadway) => boolean) {
     const r = cut(road, tuck(road.from), road.length - tuck(road.to));
     if (!r) continue;
     const f = frames(r, mitre(road, road.from), mitre(road, road.to));
-    add(r.surface, strip(r, f, -half, half, () => lift, () => lift, all));
+    if (UNPAVED.has(r.surface)) {
+      // a track: the deck in strips across, so the ruts, crown and fraying edges have vertices to live on, painted and
+      // drawn as ground
+      const across = [-1, -0.8, -0.6, -0.45, -0.3, -0.12, 0.12, 0.3, 0.45, 0.6, 0.8, 1];
+      for (let k = 0; k < across.length - 1; k++)
+        verges.push(painted(strip(r, f, across[k] * half, across[k + 1] * half, () => lift, () => lift, all), { half, surface: r.surface }));
+    } else add(r.surface, strip(r, f, -half, half, () => lift, () => lift, all));
     // verges: the deck's edges slope down to the graded ground in the class's verge surface (gravel beside asphalt),
     // so the road sits in the land with no slab side showing; on bridges the deck's own sides take over
     const on = (i: number) => r.bridge[i] || r.bridge[Math.max(0, i - 1)] || r.bridge[Math.min(r.bridge.length - 1, i + 1)];
     // (each starts a little under the deck's edge, so the two never meet edge to edge, and stops where it would run
     // onto another road)
-    const low = () => -BED - 0.04, under = () => lift - 0.02;
+    // (its outer edge lies on the graded ground itself, a hair under it, so the two surfaces meet without crossing:
+    // where they crossed, the ambient occlusion drew a dark crease along every road)
+    const low = (side: number) => (i: number) => {
+      const o = (half + VERGE_W) * side, x = f[i].x + f[i].nx * o, z = f[i].z + f[i].nz * o;
+      return Math.min(lift - 0.04, world.height(x, z) - r.y[i] - 0.015);
+    };
+    const under = () => lift - 0.02;
     const others = [...new Set([...meeting.get(road.from)!, ...meeting.get(road.to)!])].filter((o) => o !== road);
     const clear = (side: number) => (i: number) => {
       if (r.bridge[i]) return false;
@@ -467,8 +555,16 @@ export function roadMeshes(world: CountyWorld, keep?: (r: Roadway) => boolean) {
       }
       return true;
     };
-    verges.push(painted(strip(r, f, half - 0.15, half + VERGE_W, under, low, clear(1))), painted(strip(r, f, -half - VERGE_W, -half + 0.15, low, under, clear(-1))));
+    verges.push(painted(strip(r, f, half - 0.15, half + VERGE_W, under, low(1), clear(1))), painted(strip(r, f, -half - VERGE_W, -half + 0.15, low(-1), under, clear(-1))));
     lines(r, road.cls.markings, half, lift + 0.012, trimAt(road.from), r.length - trimAt(road.to));
+    if (r.surface === 'ballast') {
+      const c = cut(r, trimAt(road.from), r.length - trimAt(road.to));
+      if (c) {
+        const sf = railTrack(road.width), l = marks.get(sf) ?? [];
+        l.push(strip(c, frames(c), -half, half, () => lift + 0.012, () => lift + 0.012, all));
+        marks.set(sf, l);
+      }
+    }
     if (r.bridge.some(Boolean)) {
       bridge.push(strip(r, f, half + 0.4, half + 0.4, () => 0.95, () => -DECK, on)); // outer faces
       bridge.push(strip(r, f, -half - 0.4, -half - 0.4, () => -DECK, () => 0.95, on));
@@ -502,7 +598,8 @@ export function roadMeshes(world: CountyWorld, keep?: (r: Roadway) => boolean) {
   // junction plates: a disc as wide as the widest road meeting there, just above every deck, so overlapping ends
   // don't flicker
   for (const [id, r] of widest) {
-    if ((keep && !keep(r)) || meeting.get(id)!.length < 3) continue;
+    // (tracks meet as ground, with no plate of their own)
+    if ((keep && !keep(r)) || meeting.get(id)!.length < 3 || UNPAVED.has(r.surface)) continue;
     const n = nodes.get(id)!, g = disc(n.x, 0, n.z, r.width / 2 + 0.6), p = g.getAttribute('position') as THREE.BufferAttribute;
     // it follows the roads' slopes through the junction rather than lying flat at the node's height
     for (let i = 0; i < p.count; i++) p.setY(i, (world.nearestRoad(p.getX(i), p.getZ(i), 40)?.y ?? (r.from === id ? r.y[0] : r.y[r.y.length - 1])) + 0.075);

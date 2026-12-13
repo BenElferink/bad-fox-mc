@@ -103,6 +103,17 @@ describe('the ground', () => {
     const w2 = buildWorld(county, rules, surfaces);
     for (const [x, z] of [[0, 0], [-1200, 300], [2100, 500], [1500, -1200]]) expect(w2.height(x, z)).toBe(world.height(x, z));
   });
+  it('has no step where road shoulders overlap (a low road beside one on fill once left a 1.2 m ledge at Three Forks)', () => {
+    const n = county.nodes.find((n) => n.id === 'forks')!;
+    let worst = 0;
+    for (let dz = -10; dz <= 60; dz += 2)
+      for (const along of [true, false]) {
+        const ys: number[] = [];
+        for (let t = -10; t <= 60; t += 0.25) ys.push(along ? world.height(n.x + t, n.z + dz) : world.height(n.x + dz, n.z + t));
+        for (let k = 2; k < ys.length; k++) worst = Math.max(worst, Math.abs(ys[k] - 2 * ys[k - 1] + ys[k - 2]));
+      }
+    expect(worst).toBeLessThan(0.3);
+  });
   it('has the sea below sea level and its beach above', () => {
     expect(world.height(-2500, 0)).toBeLessThan(-5);
     expect(world.ground(-2500, 0).water?.id).toBe('sea');

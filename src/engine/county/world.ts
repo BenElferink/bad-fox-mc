@@ -9,7 +9,7 @@
 //      dry wash, each carved to its own water level;
 //   3. roads: every road gets a height profile, smoothed per road class, pinned to its junctions and lifted over
 //      open water (bridges); the ground is graded to it across the road and its shoulders.
-import { fbm, smooth } from '../noise';
+import { fbm, noise, smooth } from '../noise';
 import { WATER } from './load';
 import { cumulative, dist, polylineNearest, polySigned, segDist, SegmentGrid, smoothLine } from './geom';
 import type { County, District, Road, RoadClass, Rules, SurfaceTable, Water, XZ } from './types';
@@ -75,6 +75,8 @@ export interface CountyWorld {
   ground(x: number, z: number): Ground;
   /** nearest road within `max` metres */
   nearestRoad(x: number, z: number, max?: number): { road: Roadway; d: number; s: number; i: number; y: number } | null;
+  /** every road within `max` of (x, z): its nearest point's distance, surface height and segment */
+  roadsNear(x: number, z: number, max: number): { road: Roadway; d: number; i: number; y: number }[];
   /** the district (x, z) is in, or the nearest one outside the county */
   districtAt(x: number, z: number): District;
   /** how much of each district's ground shows at (x, z), blended across borders (weights sum to 1) */
@@ -91,6 +93,8 @@ export interface CountyWorld {
   shoreline(id: string): XZ[] | undefined;
   /** how much of a mesa's flat cap is at (x, z), 0..1 */
   mesaCap(x: number, z: number): number;
+  /** 0..1: how much (x, z) lies on a mesa's walls or ledges, inside the foot of its talus */
+  mesaWall(x: number, z: number): number;
   waterLevel(id: string, x?: number, z?: number): number;
 }
 
@@ -179,7 +183,9 @@ export function buildWorld(county: County, rules: Rules, surfaces: SurfaceTable)
   const reachAt = (m: (typeof mesas)[number], bearing: number, stretch: number, x: number, z: number) => {
     const c = Math.cos(bearing), s = Math.sin(bearing), dx = x - m.x, dz = z - m.z;
     const u = (dx * c + dz * s) / stretch, v = -dx * s + dz * c;
-    return (Math.hypot(u, v) / m.r!) * (1 + 0.16 * fbm(x * 0.012 + seed(m.id), z * 0.012, 3));
+    // the plan wanders (bays and buttresses), and erosion cuts narrow gullies back into the wall along its fractures
+    const gully = (1 - Math.abs(noise(x * 0.055 + seed(m.id), z * 0.055))) ** 4;
+    return (Math.hypot(u, v) / m.r!) * (1 + 0.16 * fbm(x * 0.012 + seed(m.id), z * 0.012, 3) + 0.05 * gully);
   };
   const bearings = new Map(mesas.map((m) => {
     const near = roadPoints.filter(([x, z]) => dist(x, z, m.x, m.z) < m.r! * STRETCH * 2.6);
@@ -197,6 +203,7 @@ export function buildWorld(county: County, rules: Rules, surfaces: SurfaceTable)
   };
   /** how much of a mesa's flat cap is at (x, z), 0..1 */
   const mesaCap = (x: number, z: number) => mesas.reduce((a, m) => Math.max(a, smooth(1.02, 0.9, mesaReach(m, x, z))), 0);
+  const mesaWall = (x: number, z: number) => mesas.reduce((a, m) => Math.max(a, smooth(1.3, 1.17, mesaReach(m, x, z))), 0);
   const pits = county.landmarks.filter((l) => l.kind === 'pit');
 
   // ---- 1. natural ground
@@ -212,8 +219,11 @@ export function buildWorld(county: County, rules: Rules, surfaces: SurfaceTable)
       // (the wall's band is wide enough, about 30 m across for Table Mesa, that a 4 m ground grid follows its curve
       // without folding it into pleats)
       const cap = smooth(1.08, 0.92, d), talus = 0.42 * smooth(1.8, 1.02, d) ** 1.4;
-      // (a smooth maximum: the cliff's foot meets the talus in a curve, not a crease the grid would saw into teeth)
-      h += m.h! * -smin(-cap, -talus, 0.08) + cap * 2 * fbm(x * 0.04, z * 0.04, 2);
+      // a ledge part way down, where a harder layer stands out as a bench before the lower wall drops to the talus; it
+      // comes and goes round the mesa
+      const ledge = (0.48 + 0.1 * fbm(x * 0.02, z * 0.02, 2)) * smooth(1.22, 1.12, d) * smooth(-0.05, 0.25, fbm(x * 0.006 + 3.1, z * 0.006, 2));
+      // (smooth maxima: the cliff's foot meets the talus in a curve, not a crease the grid would saw into teeth)
+      h += m.h! * -smin(smin(-cap, -talus, 0.08), -ledge, 0.05) + cap * 2 * fbm(x * 0.04, z * 0.04, 2);
     }
     for (const p of pits) h -= 16 * (1 - smooth(45, 110, dist(x, z, p.x, p.z)));
     return h;
@@ -439,36 +449,51 @@ export function buildWorld(county: County, rules: Rules, surfaces: SurfaceTable)
     return best && { road: best.road, d: best.d, s: best.s, i: best.i, y: best.y };
   }
   const nearestRoad = (x: number, z: number, max = 160) => nearestOf(roadGrid.near(x, z, max), x, z, max);
+  const roadsNear = (x: number, z: number, max: number) => {
+    const best = new Map<Roadway, { road: Roadway; d: number; i: number; y: number }>();
+    for (const [r, i] of roadGrid.near(x, z, max)) {
+      const a = r.pts[i], b = r.pts[i + 1], n = segDist(x, z, a[0], a[1], b[0], b[1]);
+      if (n.d > max || n.d >= (best.get(r)?.d ?? Infinity)) continue;
+      best.set(r, { road: r, d: n.d, i, y: r.y[i] + (r.y[i + 1] - r.y[i]) * n.u });
+    }
+    return [...best.values()];
+  };
   // Every road's segments are in the grid cells within its half width plus shoulder: the ground and the surface only
   // care about roads that close, so they read the one cell holding (x, z).
   const ROAD_REACH = SHOULDER + Math.max(...roads.map((r) => r.width / 2));
   const roadHere = (x: number, z: number) => nearestOf(roadGrid.at(x, z), x, z, ROAD_REACH);
 
   // The road bed sits just under the road surface and the shoulders grade back to the natural ground. Each road near
-  // (x, z) asks for its own graded height, and the ground takes the lowest: where roads meet it stays under every
-  // deck, so a climbing road's shoulder never comes up through the road it leaves.
+  // (x, z) pulls the ground toward its bed, by a weight that is 1 across the road and its verge and falls to 0 at the
+  // shoulder's edge; where shoulders overlap the pulls blend, so the land is continuous (taking the lowest road's
+  // graded height instead left a step of a metre or more where a low road's shoulder ended beside a road on fill).
+  // Then each road caps the ground: at its bed across the road and verge, so where roads meet the land stays under
+  // every deck and a climbing road's shoulder never comes up through the road it leaves; rising gently past that.
 
-  // each road's nearest point to (x, z): its distance and its graded height there (reused, so height() allocates nothing)
-  const nearD = new Map<Roadway, number>(), nearY = new Map<Roadway, number>();
+  // each road's nearest point to (x, z): its distance and its bed's height there (reused, so height() allocates nothing)
+  const nearD = new Map<Roadway, number>(), nearB = new Map<Roadway, number>();
   function height(x: number, z: number) {
     const h = baseHeight(x, z);
     nearD.clear();
-    nearY.clear();
+    nearB.clear();
     for (const [r, i] of roadGrid.at(x, z)) {
       const a = r.pts[i], b = r.pts[i + 1], n = segDist(x, z, a[0], a[1], b[0], b[1]);
-      const half = r.width / 2;
-      if (n.d > half + SHOULDER || n.d >= (nearD.get(r) ?? Infinity)) continue;
+      if (n.d > r.width / 2 + SHOULDER || n.d >= (nearD.get(r) ?? Infinity)) continue;
       nearD.set(r, n.d);
-      if (r.bridge[i] && r.bridge[i + 1]) {
-        nearY.set(r, Infinity); // open water under a bridge stays open
-        continue;
-      }
-      const bed = r.y[i] + (r.y[i + 1] - r.y[i]) * n.u - BED;
-      nearY.set(r, bed + (h - bed) * smooth(half + VERGE, half + SHOULDER, n.d));
+      // open water under a bridge stays open
+      nearB.set(r, r.bridge[i] && r.bridge[i + 1] ? NaN : r.y[i] + (r.y[i + 1] - r.y[i]) * n.u - BED);
     }
-    let y = Infinity;
-    for (const v of nearY.values()) y = Math.min(y, v);
-    return y === Infinity ? h : y;
+    let W = 0, pull = 0, cap = Infinity;
+    for (const [r, d] of nearD) {
+      const bed = nearB.get(r)!;
+      if (Number.isNaN(bed)) continue;
+      const half = r.width / 2, s = smooth(half + VERGE, half + SHOULDER, d), w = 1 - s;
+      W += w;
+      pull += w * bed;
+      cap = Math.min(cap, bed + (h - bed) * s + 0.5 * Math.max(0, d - half - VERGE));
+    }
+    if (W === 0) return h;
+    return Math.min(W <= 1 ? h + pull - W * h : pull / W, cap);
   }
 
   function ground(x: number, z: number): Ground {
@@ -524,7 +549,7 @@ export function buildWorld(county: County, rules: Rules, surfaces: SurfaceTable)
     throw new Error(`no water ${id}`);
   }
 
-  return { county, rules, surfaces, roads, baseHeight, height, ground, nearestRoad, districtAt, districtWeights, groundDistrict, shore, wetness, seaPolygons: sea.map((w) => w.polygon!), shoreline: (id) => shores.get(id), mesaCap, waterLevel };
+  return { county, rules, surfaces, roads, baseHeight, height, ground, nearestRoad, roadsNear, districtAt, districtWeights, groundDistrict, shore, wetness, seaPolygons: sea.map((w) => w.polygon!), shoreline: (id) => shores.get(id), mesaCap, mesaWall, waterLevel };
 }
 
 /** the level along a river or wash at each of its smoothed points (for drawing its water) */

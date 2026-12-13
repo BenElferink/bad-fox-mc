@@ -33,13 +33,18 @@ export function countyScene(world: CountyWorld, focus: [number, number], detail 
   const mesas = world.county.landmarks.filter((l) => l.kind === 'mesa' && l.r);
   const x0 = Math.floor((B.minX - MARGIN) / TILE) * TILE, z0 = Math.floor((B.minZ - MARGIN) / TILE) * TILE;
   const x1 = Math.ceil((B.maxX + MARGIN) / TILE) * TILE, z1 = Math.ceil((B.maxZ + MARGIN) / TILE) * TILE;
+  const cellsAt = (x: number, z: number) => {
+    const d = Math.hypot(x + TILE / 2 - focus[0], z + TILE / 2 - focus[1]);
+    // tiles a mesa stands on are always fine, so its walls stay sheer from across the county
+    const mesa = mesas.some((m) => Math.max(Math.abs(x + TILE / 2 - m.x), Math.abs(z + TILE / 2 - m.z)) < TILE / 2 + m.r! * 2.4);
+    return Math.max(detail.find((r) => d < r.within)!.cells, mesa ? detail[0].cells : 0);
+  };
   for (let z = z0; z < z1; z += TILE)
     for (let x = x0; x < x1; x += TILE) {
-      const d = Math.hypot(x + TILE / 2 - focus[0], z + TILE / 2 - focus[1]);
-      // tiles a mesa stands on are always fine, so its walls stay sheer from across the county
-      const mesa = mesas.some((m) => Math.max(Math.abs(x + TILE / 2 - m.x), Math.abs(z + TILE / 2 - m.z)) < TILE / 2 + m.r! * 2.4);
-      const cells = Math.max(detail.find((r) => d < r.within)!.cells, mesa ? detail[0].cells : 0);
-      const m = new THREE.Mesh(groundTile(world, x, z, TILE, cells));
+      const cells = cellsAt(x, z), step = (c: number) => (c < cells ? TILE / c : undefined);
+      // the step of each coarser neighbour, so this tile's edge meets it without a step
+      const coarser = { n: step(cellsAt(x, z - TILE)), s: step(cellsAt(x, z + TILE)), w: step(cellsAt(x - TILE, z)), e: step(cellsAt(x + TILE, z)) };
+      const m = new THREE.Mesh(groundTile(world, x, z, TILE, cells, coarser));
       m.userData.surface = ground;
       m.receiveShadow = true;
       m.castShadow = cells >= 32; // far hills cast no shadow: the sun's shadow area never reaches them

@@ -12,6 +12,8 @@ export interface Surface {
   tex?: string;
   tile?: number;
   tint?: string;
+  /** keep `color` as the colour and take only the texture's grain (its light and dark over its own average) */
+  grain?: boolean;
   rough?: number;
   metal?: number;
   /** emissive colour and intensity (signs, lit windows, lamps) */

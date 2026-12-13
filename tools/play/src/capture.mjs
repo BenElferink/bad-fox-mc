@@ -22,14 +22,18 @@ const CACHE = process.env.CACHE || path.join(OUT, '..', 'blob-cache');
 await mkdir(CACHE, { recursive: true });
 const sha = (b) => createHash('sha256').update(b).digest('hex');
 const TYPES = { webp: 'image/webp', jpg: 'image/jpeg', png: 'image/png', glb: 'model/gltf-binary', hdr: 'application/octet-stream', json: 'application/json' };
+// every Blob file the page asked for, how it was served (the disk cache, or Blob itself) and its status
+const served = [];
 async function blob(route) {
   const url = new URL(route.request().url());
   const file = path.join(CACHE, sha(url.href));
   const hit = await readFile(file).catch(() => null);
+  served.push(`${url.pathname.split('/').slice(-1)[0]} ${hit ? 'cache' : 'blob'}`);
   if (hit) return route.fulfill({ body: hit, headers: { 'access-control-allow-origin': '*', 'content-type': TYPES[url.pathname.split('.').pop()] ?? 'application/octet-stream' } });
   const r = await route.fetch({ timeout: 0 }).catch(() => null);
   if (!r) return route.abort();
   if (r.ok()) await writeFile(file, await r.body());
+  served[served.length - 1] += ` ${r.status()}`;
   return route.fulfill({ response: r });
 }
 
@@ -74,5 +78,6 @@ try {
 } finally {
   clearTimeout(guard);
   await browser.close();
+  if (process.env.NET) console.log('blob files:\n' + [...new Set(served)].join('\n'));
   if (errors.length) console.log('console errors/warnings:\n' + [...new Set(errors)].slice(0, 40).join('\n'));
 }

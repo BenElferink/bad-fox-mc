@@ -48,6 +48,16 @@ const VIEWS: Record<string, { name: string; at: () => { pos: THREE.Vector3; look
       return { pos: new THREE.Vector3(n.x + 38, ground(n.x + 38, n.z + 46) + 7, n.z + 46), look: new THREE.Vector3(n.x - 20, ground(n.x, n.z) + 2, n.z - 10), fov: 55 };
     },
   },
+  rider: {
+    name: 'Rider',
+    at: () => {
+      // a rider's eye (1.6 m) on the grass beside the Old Fort trail (a dirt track), looking along it
+      const r = world.roads.find((r) => r.id === 'fort_trail')!, i = Math.floor(r.pts.length * 0.4);
+      const [ax, az] = r.pts[i], [bx, bz] = r.pts[Math.min(r.pts.length - 1, i + 6)], L = Math.hypot(bx - ax, bz - az) || 1;
+      const dx = (bx - ax) / L, dz = (bz - az) / L, x = ax - dz * 5.5 - dx * 6, z = az + dx * 5.5 - dz * 6;
+      return { pos: new THREE.Vector3(x, ground(x, z) + 1.6, z), look: new THREE.Vector3(ax + dx * 40, ground(ax + dx * 40, az + dz * 40) + 0.3, az + dz * 40), fov: 60 };
+    },
+  },
   harbor: {
     name: 'Harbour',
     at: () => {
