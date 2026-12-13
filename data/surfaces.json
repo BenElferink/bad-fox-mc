@@ -1,0 +1,22 @@
+{
+  "version": 1,
+  "about": "What the ground is made of, for every county: how it rides (grip, rolling resistance, bumps) and how it looks. grip is the tyre friction coefficient (dry asphalt 1.0); rolling is the rolling-resistance coefficient; bumps is the height of its roughness in metres (suspension); speed scales a road class's top speed on it. color paints the terrain; tex and tile (metres per repeat) are its Poly Haven texture where it has one. docs/game/engine.md explains how the engine uses them.",
+  "surfaces": {
+    "asphalt": { "label": "Asphalt", "grip": 1.0, "rolling": 0.015, "bumps": 0.004, "speed": 1.0, "color": "#55534f", "tex": "asphalt_02", "tile": 10 },
+    "asphalt_worn": { "label": "Worn asphalt", "grip": 0.92, "rolling": 0.018, "bumps": 0.008, "speed": 1.0, "color": "#615c55", "tex": "worn_asphalt", "tile": 4 },
+    "concrete": { "label": "Concrete", "grip": 0.95, "rolling": 0.014, "bumps": 0.004, "speed": 1.0, "color": "#8a8780", "tex": "concrete_pavement", "tile": 3 },
+    "cobbles": { "label": "Cobbles", "grip": 0.78, "rolling": 0.025, "bumps": 0.02, "speed": 0.9, "color": "#6d6660", "tex": "cobblestone_pavement", "tile": 2.5 },
+    "planks": { "label": "Timber deck", "grip": 0.72, "rolling": 0.02, "bumps": 0.012, "speed": 0.95, "color": "#7a6248", "tex": "weathered_planks", "tile": 2 },
+    "steel_deck": { "label": "Steel deck", "grip": 0.68, "rolling": 0.014, "bumps": 0.006, "speed": 1.0, "color": "#5b5e60", "tex": "rusty_metal_02", "tile": 2 },
+    "gravel": { "label": "Gravel", "grip": 0.62, "rolling": 0.035, "bumps": 0.03, "speed": 0.85, "color": "#9b8a70", "tex": "dry_riverbed_rock", "tile": 3, "dust": "#c8b48f" },
+    "dirt": { "label": "Dirt track", "grip": 0.66, "rolling": 0.03, "bumps": 0.035, "speed": 0.9, "color": "#8c7454", "tex": "cracked_red_ground", "tile": 4, "dust": "#b99572" },
+    "ballast": { "label": "Rail ballast", "grip": 0.55, "rolling": 0.04, "bumps": 0.05, "speed": 0.85, "color": "#5b4a3d", "tex": "river_small_rocks", "tile": 2, "dust": "#8a7e70" },
+    "grass": { "label": "Grass", "grip": 0.55, "rolling": 0.05, "bumps": 0.03, "speed": 1.0, "color": "#5c6a45", "tex": "leafy_grass", "tile": 3 },
+    "dry_grass": { "label": "Dry grass", "grip": 0.6, "rolling": 0.045, "bumps": 0.03, "speed": 1.0, "color": "#98925f", "tex": "leafy_grass", "tile": 3, "dust": "#cbb98a" },
+    "sand": { "label": "Sand", "grip": 0.45, "rolling": 0.09, "bumps": 0.02, "speed": 0.8, "color": "#cdb48c", "tex": "red_sand", "tile": 3, "dust": "#d9c09a" },
+    "desert": { "label": "Desert hardpan", "grip": 0.6, "rolling": 0.04, "bumps": 0.025, "speed": 1.0, "color": "#b98d64", "tex": "cracked_red_ground", "tile": 5, "dust": "#d0a074" },
+    "marsh_mud": { "label": "Marsh mud", "grip": 0.32, "rolling": 0.12, "bumps": 0.02, "speed": 0.6, "color": "#5e5a3e" },
+    "rock": { "label": "Rock", "grip": 0.8, "rolling": 0.03, "bumps": 0.05, "speed": 0.9, "color": "#8a6a52" },
+    "water": { "label": "Open water", "grip": 0.05, "rolling": 0.6, "bumps": 0, "speed": 0.1, "color": "#3e6a78" }
+  }
+}

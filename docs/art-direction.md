@@ -91,7 +91,7 @@ graffiti are canvas textures, so names and neon are free to change.
 bins, crates, barrels, propane tank, lifebuoy, bench, jerrycan, tyre, quiver tree, succulents, rooibos bush,
 boulders, coast rocks, mossy rocks, grass, covered car, potted plant, bucket and more).
 `npm run fetch && npm run build && npm run upload` in `tools/art` downloads, compresses (WebP textures,
-simplified meshopt GLBs) and uploads them to Vercel Blob under `art/`; only `src/lab/art/assets.json` (the URLs)
+simplified meshopt GLBs) and uploads them to Vercel Blob under `art/`; only `src/engine/assets.json` (the URLs)
 is committed. Total: 34.0 MB (skies 4.1, textures 22.0, models 7.9).
 
 Blob URLs carry each file's content hash, so `node src/publish.mjs --plan` writes the manifest without any

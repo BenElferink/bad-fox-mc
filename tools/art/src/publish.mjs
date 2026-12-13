@@ -1,4 +1,4 @@
-// Step 3: upload $ASSETS/out to Vercel Blob as content-hashed files under art/ and write src/lab/art/assets.json.
+// Step 3: upload $ASSETS/out to Vercel Blob as content-hashed files under art/ and write src/engine/assets.json.
 // Auth as tools/traits: copy the repo's .vercel/project.json here (or `vercel link`), then right before uploading
 // `vercel env pull .env.local --yes` (VERCEL_OIDC_TOKEN, about 12 h, + BLOB_STORE_ID; gitignored).
 // Uploads only files the store lacks; they are immutable and cached for a year.
@@ -10,7 +10,7 @@ import crypto from 'node:crypto';
 import { put, list } from '@vercel/blob';
 import { HDRI, MODELS, OUT, TEXTURES } from './list.mjs';
 
-const MANIFEST = path.resolve(import.meta.dirname, '../../../src/lab/art/assets.json');
+const MANIFEST = path.resolve(import.meta.dirname, '../../../src/engine/assets.json');
 const hash = (buf) => crypto.createHash('sha256').update(buf).digest('hex').slice(0, 12);
 const LICENCE = 'CC0 1.0, Poly Haven (https://polyhaven.com/license); see docs/art-direction.md';
 const TYPES = { webp: 'image/webp', jpg: 'image/jpeg', hdr: 'application/octet-stream', glb: 'model/gltf-binary' };

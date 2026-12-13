@@ -1,0 +1,256 @@
+import { describe, expect, it } from 'vitest';
+import countyJson from '../../../data/county/county.json';
+import rulesJson from '../../../data/county/rules.json';
+import surfacesJson from '../../../data/surfaces.json';
+import assetsJson from '../assets.json';
+import { checkCounty, CountyDataError } from './load';
+import { polySigned } from './geom';
+import type { County, Rules, SurfaceTable } from './types';
+import { groundTile, horizonGround, roadMeshes } from './mesh';
+import { BED, buildWorld, lineLevels } from './world';
+
+const county = countyJson as unknown as County, rules = rulesJson as unknown as Rules, surfaces = surfacesJson as unknown as SurfaceTable;
+const textures = new Set(Object.keys((assetsJson as { files: Record<string, unknown> }).files).filter((k) => k.startsWith('tex/')).map((k) => k.split('/')[1]));
+const world = buildWorld(checkCounty(county, rules, surfaces, textures), rules, surfaces);
+const road = (id: string) => world.roads.find((r) => r.id === id)!;
+const mid = (id: string) => {
+  const r = road(id), i = Math.floor(r.pts.length / 2);
+  return { r, i, x: r.pts[i][0], z: r.pts[i][1] };
+};
+
+describe('county data', () => {
+  it('Redtail County passes the checks, with every texture in the art manifest', () => {
+    expect(() => checkCounty(county, rules, surfaces, textures)).not.toThrow();
+  });
+  it('names the problem and where it is', () => {
+    const broken = structuredClone(county);
+    broken.districts[0].offroad = 'lava';
+    broken.roads[0].to = 'nowhere';
+    const r2 = structuredClone(rules);
+    r2.roadClasses.highway.surface = undefined;
+    try {
+      checkCounty(broken, r2, surfaces);
+      expect.unreachable();
+    } catch (e) {
+      expect(e).toBeInstanceOf(CountyDataError);
+      const p = (e as CountyDataError).problems.join('\n');
+      expect(p).toContain('county.districts.saltmarsh.offroad: unknown surface "lava"');
+      expect(p).toContain('county.roads.r9_forks_w.to: unknown node nowhere');
+      expect(p).toContain('rules.roadClasses.highway.surface: unknown surface undefined');
+    }
+  });
+  it('rejects data that would quietly break the ground: bad landmarks, wrong water shapes, duplicate ids, missing light', () => {
+    const broken = structuredClone(county);
+    const mesa = broken.landmarks.find((l) => l.kind === 'mesa')!;
+    delete (mesa as { x?: number }).x;
+    const river = broken.water.find((w) => w.kind === 'river')!;
+    river.width = 0;
+    broken.water.push({ id: 'pond', name: 'Pond', kind: 'pond' as never, polygon: [[0, 0], [10, 0], [0, 10]] });
+    broken.nodes.push({ ...broken.nodes[0] });
+    delete (broken.light as { fog?: unknown }).fog;
+    const p = (() => {
+      try {
+        checkCounty(broken, rules, surfaces);
+      } catch (e) {
+        return (e as CountyDataError).problems.join('\n');
+      }
+      return '';
+    })();
+    expect(p).toContain(`county.landmarks.${mesa.id}: needs x and z`);
+    expect(p).toContain('county.water.river: a river needs a line of 2 or more [x, z] points and a width > 0');
+    expect(p).toContain('county.water.pond.kind: unknown water kind "pond"');
+    expect(p).toContain(`county.nodes.${broken.nodes[0].id}: duplicate id`);
+    expect(p).toContain('county.light: needs');
+  });
+});
+
+describe('surface grip comes from data', () => {
+  it('every road class and district resolves to a surface with a grip', () => {
+    for (const [id, c] of Object.entries(rules.roadClasses)) if (id !== 'offroad') expect(surfaces.surfaces[c.surface!].grip, id).toBeGreaterThan(0);
+    for (const d of county.districts) expect(surfaces.surfaces[d.offroad].grip, d.id).toBeGreaterThan(0);
+  });
+  it('open water is a surface in the table too', () => {
+    const g = world.ground(-2450, 0); // out in the Sound
+    expect(g.water?.id).toBe('sea');
+    expect(surfaces.surfaces[g.surface].grip).toBeGreaterThan(0);
+  });
+  it('a road is its class surface; off it, the district, beach, marsh or wash decides', () => {
+    const h = mid('r9_forks_w');
+    expect(world.ground(h.x, h.z).surface).toBe('asphalt');
+    const dirt = world.roads.find((r) => r.class === 'dirt')!;
+    const p = dirt.pts[Math.floor(dirt.pts.length / 2)];
+    expect(world.ground(p[0], p[1]).surface).toBe('dirt');
+    expect(world.ground(2400, 1200).surface).toBe('desert'); // open desert in Dry Wash
+    expect(world.ground(-1850, -470).surface).toMatch(/marsh_mud|water/); // the salt marsh
+    expect(world.ground(-2235, 60).surface).toBe('sand'); // the beach, 25 m from the sea
+    expect(world.ground(-2100, 60).surface).toBe('dry_grass'); // inland of it
+  });
+  it('changing the data changes the grip, with no code change', () => {
+    const s2 = structuredClone(surfaces);
+    s2.surfaces.asphalt.grip = 0.3;
+    const r2 = structuredClone(rules);
+    r2.roadClasses.highway.surface = 'gravel';
+    const w2 = buildWorld(county, r2, s2);
+    const h = mid('r9_forks_w');
+    expect(w2.ground(h.x, h.z).surface).toBe('gravel');
+    const m = mid(world.roads.find((r) => r.class === 'main')!.id);
+    expect(s2.surfaces[w2.ground(m.x, m.z).surface].grip).toBe(0.3);
+  });
+});
+
+describe('the ground', () => {
+  it('is deterministic', () => {
+    const w2 = buildWorld(county, rules, surfaces);
+    for (const [x, z] of [[0, 0], [-1200, 300], [2100, 500], [1500, -1200]]) expect(w2.height(x, z)).toBe(world.height(x, z));
+  });
+  it('has the sea below sea level and its beach above', () => {
+    expect(world.height(-2500, 0)).toBeLessThan(-5);
+    expect(world.ground(-2500, 0).water?.id).toBe('sea');
+    expect(world.height(-1900, 200)).toBeGreaterThan(0);
+  });
+  it('carves the river below its banks, falling toward the sea', () => {
+    const up = world.waterLevel('river', 1900, -1500), down = world.waterLevel('river', -1600, -480);
+    expect(up).toBeGreaterThan(down);
+    expect(down).toBeGreaterThanOrEqual(0);
+    expect(world.height(800, -950)).toBeLessThan(world.waterLevel('river', 800, -950));
+    expect(world.height(800, -950 + 120)).toBeGreaterThan(world.waterLevel('river', 800, -950));
+  });
+  it('raises the mesas from their landmarks', () => {
+    const m = county.landmarks.find((l) => l.id === 'mesa_1')!;
+    expect(world.height(m.x, m.z) - world.height(m.x + m.r! * 2.4, m.z)).toBeGreaterThan(m.h! * 0.7);
+  });
+  it('grades the ground to every road, and roads meet at their junctions at one height', () => {
+    for (const r of world.roads) {
+      const i = Math.floor(r.pts.length / 2);
+      if (r.bridge[i]) continue;
+      expect(Math.abs(world.height(r.pts[i][0], r.pts[i][1]) - (r.y[i] - BED)), r.id).toBeLessThan(0.05);
+    }
+    const ends = new Map<string, number[]>();
+    for (const r of world.roads) {
+      ends.set(r.from, [...(ends.get(r.from) ?? []), r.y[0]]);
+      ends.set(r.to, [...(ends.get(r.to) ?? []), r.y[r.y.length - 1]]);
+    }
+    for (const [node, ys] of ends) expect(Math.max(...ys) - Math.min(...ys), node).toBeLessThan(1e-9);
+  });
+  it('keeps the ground under every road deck, junctions included', () => {
+    let worst = -Infinity;
+    for (const r of world.roads)
+      for (let i = 1; i < r.pts.length - 1; i++) {
+        if (r.bridge[i]) continue;
+        const [ax, az] = r.pts[i - 1], [bx, bz] = r.pts[i + 1], L = Math.hypot(bx - ax, bz - az) || 1;
+        const nx = -(bz - az) / L, nz = (bx - ax) / L;
+        for (const o of [-0.95, -0.5, 0, 0.5, 0.95]) {
+          const x = r.pts[i][0] + nx * o * (r.width / 2), z = r.pts[i][1] + nz * o * (r.width / 2);
+          worst = Math.max(worst, world.height(x, z) - r.y[i]);
+        }
+      }
+    expect(worst).toBeLessThanOrEqual(-BED + 0.01);
+  });
+  it('gives the river natural banks: the water meets the ground at its level, and the sides rise gently', () => {
+    const river = county.water.find((w) => w.id === 'river')!, half = river.width! / 2;
+    let steepest = 0, edgeOff = 0;
+    const { pts, levels } = lineLevels(world, river);
+    for (let k = 2; k < pts.length - 12; k += 3) {
+      const [ax, az] = pts[k - 1], [bx, bz] = pts[k + 1], L = Math.hypot(bx - ax, bz - az);
+      const [x, z] = pts[k], nx = -(bz - az) / L, nz = (bx - ax) / L, lv = levels[k];
+      for (const side of [-1, 1]) {
+        edgeOff = Math.max(edgeOff, Math.abs(world.baseHeight(x + side * nx * (half + 1), z + side * nz * (half + 1)) - lv));
+        let prev = world.baseHeight(x + side * nx * half, z + side * nz * half);
+        for (let d = half + 2; d <= half + 40; d += 2) {
+          const y = world.baseHeight(x + side * nx * d, z + side * nz * d);
+          steepest = Math.max(steepest, (y - prev) / 2);
+          prev = y;
+        }
+      }
+    }
+    expect(edgeOff).toBeLessThan(1); // a metre from the water the bank is within a metre of its level
+    expect(steepest).toBeLessThan(0.36); // no bank steeper than about 1 in 3 within 40 m of the water
+  });
+  it('lifts bridges over the river, leaving the water open beneath', () => {
+    const r = road('iron_bridge_n');
+    const i = r.bridge.findIndex(Boolean);
+    expect(i).toBeGreaterThanOrEqual(0);
+    const [x, z] = r.pts[i], lv = world.waterLevel('river', x, z);
+    expect(r.y[i]).toBeGreaterThanOrEqual(lv + 3.9);
+    expect(world.ground(x, z).surface).toBe('asphalt');
+    expect(world.height(x, z)).toBeLessThan(lv);
+  });
+  it('keeps every road within its class grade (rules.json)', () => {
+    for (const r of world.roads)
+      for (let i = 1; i < r.pts.length; i++) {
+        const run = r.cum[i] - r.cum[i - 1];
+        expect(Math.abs(r.y[i] - r.y[i - 1]), `${r.id} at ${Math.round(r.cum[i])} m`).toBeLessThanOrEqual(r.cls.grade! * run + 1e-6);
+      }
+  });
+});
+
+describe('lakes and mesas', () => {
+  it('gives the reservoir and the marsh natural shores: no straight runs, wandering off the data outline', () => {
+    for (const id of ['reservoir', 'marsh']) {
+      const sh = world.shoreline(id)!, poly = county.water.find((w) => w.id === id)!.polygon!;
+      expect(sh.length).toBeGreaterThan(poly.length * 8);
+      let straightest = Infinity, wander = 0;
+      for (let i = 0; i < sh.length; i++) {
+        const a = sh[i], b = sh[(i + 4) % sh.length], L = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
+        let dev = 0;
+        for (let k = 1; k < 4; k++) {
+          const p = sh[(i + k) % sh.length];
+          dev = Math.max(dev, Math.abs((b[0] - a[0]) * (p[1] - a[1]) - (b[1] - a[1]) * (p[0] - a[0])) / L);
+        }
+        straightest = Math.min(straightest, dev);
+        wander = Math.max(wander, Math.abs(polySigned(a[0], a[1], poly)));
+      }
+      expect(straightest).toBeGreaterThan(0.05); // every 80 m of shore bends
+      expect(wander).toBeGreaterThan(20); // coves and headlands, not the polygon
+    }
+  });
+  it("meets the reservoir's water at its shore", () => {
+    const lv = world.waterLevel('reservoir');
+    for (const [x, z] of world.shoreline('reservoir')!.filter((_, i) => i % 5 === 0)) expect(Math.abs(world.baseHeight(x, z) - lv)).toBeLessThan(1);
+  });
+  it('raises the mesas as flat-topped tables on sheer walls, with no road over them', () => {
+    for (const m of county.landmarks.filter((l) => l.kind === 'mesa')) {
+      const top = world.baseHeight(m.x, m.z), foot = Math.min(...[0, 1, 2, 3].map((k) => world.baseHeight(m.x + Math.cos(k * 1.57) * m.r! * 2.6, m.z + Math.sin(k * 1.57) * m.r! * 2.6)));
+      expect(top - foot).toBeGreaterThan(m.h! * 0.85);
+      expect(world.mesaCap(m.x, m.z)).toBe(1);
+      for (const r of world.roads) for (const [x, z] of r.pts) expect(world.mesaCap(x, z)).toBe(0);
+    }
+  });
+});
+
+describe('ground tiles', () => {
+  it('a tile only holds its own ground and skirt, so it culls as one tile', () => {
+    for (const cells of [16, 32, 64]) {
+      const g = groundTile(world, 2048, 1280, 256, cells);
+      const p = g.getAttribute('position'), idx = g.getIndex()!;
+      let top = 0;
+      for (let i = 0; i < idx.count; i++) top = Math.max(top, idx.getX(i));
+      expect(top, `${cells} cells`).toBe(p.count - 1); // no unused vertices
+      expect(g.boundingSphere!.radius, `${cells} cells`).toBeLessThan(256);
+    }
+  });
+});
+
+describe('road and horizon meshes', () => {
+  const finite = (o: { traverse: (f: (m: unknown) => void) => void }) => {
+    let bad = 0, verts = 0;
+    o.traverse((m) => {
+      const p = (m as { geometry?: { getAttribute: (k: string) => { array: ArrayLike<number> } } }).geometry?.getAttribute('position');
+      if (!p) return;
+      verts += p.array.length / 3;
+      for (let i = 0; i < p.array.length; i++) if (!Number.isFinite(p.array[i])) bad++;
+    });
+    return { bad, verts };
+  };
+  it('builds every road, junction and bridge with finite positions', () => {
+    const r = finite(roadMeshes(world));
+    expect(r.verts).toBeGreaterThan(1000);
+    expect(r.bad).toBe(0);
+  });
+  it('builds the horizon with finite positions, out to 32 km', () => {
+    const m = horizonGround(world, { x0: -3584, z0: -2560, x1: 3584, z1: 2560 }, 256);
+    expect(finite({ traverse: (f) => f(m) }).bad).toBe(0);
+    m.geometry.computeBoundingBox();
+    expect(m.geometry.boundingBox!.max.x).toBeGreaterThanOrEqual(3584 + 32000);
+  });
+});
