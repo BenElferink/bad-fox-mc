@@ -83,5 +83,7 @@ export interface RoadClass {
   surface?: string;
   /** steepest grade the road is built to (rise over run): its height profile never exceeds it */
   grade?: number;
+  /** painted lines: along both edges, and down the middle (dashed, or a solid double line) */
+  markings?: { edge?: boolean; centre?: 'dashed' | 'double' };
 }
 export interface Rules { version: number; roadClasses: Record<string, RoadClass> }

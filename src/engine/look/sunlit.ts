@@ -4,7 +4,7 @@
 // One code path for WebGPU and the WebGL2 fallback (three.js TSL). The lab's /lab/art renders the same Sunlit.
 import * as THREE from 'three/webgpu';
 import {
-  color as tslColor, dot, float, fog, fract, hash, luminance, materialColor, max, mix, mrt, mx_noise_float, normalView, output, pass,
+  attribute, color as tslColor, dot, float, fog, fract, hash, luminance, materialColor, max, mix, mrt, mx_noise_float, normalView, output, pass,
   positionView, positionWorld, positionWorldDirection, renderOutput, screenCoordinate, screenUV, smoothstep, texture, time, vec2, vec3, vec4,
 } from 'three/tsl';
 import { ao } from 'three/addons/tsl/display/GTAONode.js';
@@ -36,7 +36,13 @@ export interface LookCtx {
   quality: LookQuality;
   /** the sun's shadow area (default: a lab corner's) */
   shadow?: ShadowArea;
+  /** for an open world: from `from` to `to` metres the land fades fully into the pale sky at the horizon, so its far
+   *  edge never shows (a lab corner has no far land and leaves it out) */
+  horizon?: { from: number; to: number };
 }
+
+/** the sky's pale colour at the horizon (and below it) */
+const HORIZON = '#d6e6f2';
 
 /** Toy's greens on scanned textures: greens grow richer and a little more yellow; other colours are left as they are */
 function lush(c: THREE.Node<'vec3'>, sat = 1.6) {
@@ -97,7 +103,15 @@ export const prepareSunlit = loadSurfaceTextures;
 
 /** the Sunlit material of a surface */
 export function sunlitMaterial(s: Surface): THREE.Material {
-  if (s.water) return new THREE.MeshPhysicalMaterial({ color: richer('#2f9fb0', 1.1, 1), roughness: 0.05, metalness: 0, clearcoat: 1, clearcoatRoughness: 0.05, envMapIntensity: 0.8, normalMap: rippleMap(), normalScale: new THREE.Vector2(0.55, 0.55) });
+  if (s.water) {
+    const opts = { color: richer('#2f9fb0', 1.1, 1), roughness: 0.05, metalness: 0, clearcoat: 1, clearcoatRoughness: 0.05, envMapIntensity: 0.8, normalMap: rippleMap(), normalScale: new THREE.Vector2(0.55, 0.55) };
+    if (!s.vcol) return new THREE.MeshPhysicalMaterial(opts);
+    // water with its own colours (a river's shallows and channel): rgb is the colour, alpha how much of the look's
+    // turquoise it replaces
+    const m = new THREE.MeshPhysicalNodeMaterial(opts), v = attribute<'vec4'>('color', 'vec4');
+    m.colorNode = mix(materialColor, v.rgb, v.a);
+    return m;
+  }
   if (s.cut && s.map) {
     // leaves: the cut-out keeps its alpha, its colour goes lush
     const m = new THREE.MeshStandardNodeMaterial({ map: s.map, roughness: s.rough ?? 0.75, alphaTest: 0.5, side: THREE.DoubleSide });
@@ -132,13 +146,18 @@ export async function sunlitStage(ctx: LookCtx): Promise<{ pipeline: THREE.Rende
   const v = positionWorldDirection;
   const up = v.y.max(0);
   const blue = mix(tslColor(new THREE.Color('#9fc6ea')), tslColor(new THREE.Color('#1f5cc0')), up.pow(0.55));
-  const horizon = mix(tslColor(new THREE.Color('#d6e6f2')), blue, smoothstep(0, 0.1, up));
+  const horizon = mix(tslColor(new THREE.Color(HORIZON)), blue, smoothstep(0, 0.1, up));
   const toSun = dot(v, vec3(dir.x, dir.y, dir.z)).max(0);
   const clear = horizon.add(tslColor(new THREE.Color('#fff0d4')).mul(toSun.pow(10).mul(0.35).add(toSun.pow(900).mul(6))));
   scene.backgroundNode = clouds(clear, v, dir);
   // clear air at street level; only the distance turns a little blue
-  const far = positionView.z.negate().sub(70).max(0).mul(d.fog[1] * 0.45);
-  scene.fogNode = fog(tslColor(new THREE.Color('#a4c3e4')), far.mul(far).negate().exp().oneMinus().mul(0.65));
+  const dist = positionView.z.negate(), far = dist.sub(70).max(0).mul(d.fog[1] * 0.45);
+  const haze = far.mul(far).negate().exp().oneMinus().mul(0.65);
+  if (ctx.horizon) {
+    // past `from` the haze turns into the sky's own horizon colour and closes in completely by `to`
+    const t = smoothstep(ctx.horizon.from, ctx.horizon.to, dist);
+    scene.fogNode = fog(mix(tslColor(new THREE.Color('#a4c3e4')), tslColor(new THREE.Color(HORIZON)), t), max(haze, t));
+  } else scene.fogNode = fog(tslColor(new THREE.Color('#a4c3e4')), haze);
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = d.exposure * 0.9;
   const sun = addSun(ctx.lights, sd, { color: sd.sun.color, i: d.sun.i * 1.05, radius: 3, size: quality.shadowSize, area: ctx.shadow ?? CORNER_SHADOW });
