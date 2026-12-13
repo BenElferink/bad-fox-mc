@@ -58,9 +58,13 @@ the wash, `water` in open water, the district's `shore` surface along the sea, a
 
 - **Ground tiles** of 256 m, finer near the view (4 m cells close by, 8 m, then 16 m; always 4 m under a mesa, so its walls
   stay sheer from across the county), with skirts so tiles of different detail
-  meet without cracks. Colour comes from the surface table, blended by district weight; steep faces turn to rock, banded in the district's strata, and a mesa's cap is redder caprock. Up to four
-  ground textures are blended by a per-vertex weight, each normalised by its own average colour so the texture adds detail and
-  the data keeps the colour.
+  meet without cracks. Colour comes from the surface table, blended by district weight; steep faces turn to rock; in a district with strata (Dry Wash) they take the lab's cliff colours, bands of rust,
+  terracotta, cream and red wandering up the face, and a mesa's cap is redder caprock. Up to four
+  ground texture sets (the lab's Poly Haven grass, dirt and sand) are blended by a per-vertex weight from the surface data:
+  colour grain (each set over its own average colour, so the data keeps the hue), normal, roughness and AO, with a finer
+  normal within about 40 m of the camera. Steep faces, and more of the slopes the higher the ground, take scanned rock
+  (`dry_riverbed_rock`) projected from the side (triplanar), so it never stretches down a cliff. Wide, slow patches of
+  tint (drier and warmer, or deeper and cooler) keep a field from reading as one flat colour.
 - **The horizon**: one coarse mesh from the tiles' edge out to 32 km. Past 15 km the haze turns into the sky's own pale horizon colour and closes in by 31 km, so the land fades into the distance and its edge never shows.
 - **Roads**: strips along each smoothed road sitting just above a bed graded flat 2.5 m past each edge, with a verge, painted and
   shaded like the ground round it, sloping down into the land, and the class's `markings` (edge lines, a double yellow or a dashed

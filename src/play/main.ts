@@ -66,8 +66,12 @@ const VIEWS: Record<string, { name: string; at: () => { pos: THREE.Vector3; look
   drywash: {
     name: 'Dry Wash',
     at: () => {
-      const m = C.landmarks.find((l) => l.id === 'mesa_1')!;
-      return { pos: new THREE.Vector3(m.x - 700, ground(m.x - 700, m.z - 420) + 30, m.z - 420), look: new THREE.Vector3(m.x, ground(m.x, m.z) - 30, m.z), fov: 50 };
+      // Table Mesa from the airstrip road below it, on the sunlit side (the camera looks away from the sun, like the
+      // lab's corners), at the height of a rider's eye a little above the road
+      const m = C.landmarks.find((l) => l.id === 'mesa_1')!, r = world.roads.find((r) => r.id === 'airstrip_rd_s')!;
+      const [x, z] = r.pts.reduce((a, p) => (Math.hypot(p[0] - m.x, p[1] - m.z) < Math.hypot(a[0] - m.x, a[1] - m.z) ? p : a));
+      const L = Math.hypot(x - m.x, z - m.z), px = x + ((x - m.x) / L) * 60, pz = z + ((z - m.z) / L) * 60;
+      return { pos: new THREE.Vector3(px, ground(px, pz) + 4, pz), look: new THREE.Vector3(m.x - 120, ground(m.x, m.z) * 0.55, m.z), fov: 62 };
     },
   },
   overview: {
