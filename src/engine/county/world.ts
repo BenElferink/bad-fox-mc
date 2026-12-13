@@ -124,17 +124,8 @@ export function buildWorld(county: County, rules: Rules, surfaces: SurfaceTable)
   // district borders on the ground wander (a domain warp), so no blend runs along a ruler-straight polygon edge
   const warp = (x: number, z: number): XZ => [x + BORDER_WANDER * fbm(x / 700 + 3.1, z / 700, 3), z + BORDER_WANDER * fbm(x / 700, z / 700 - 5.7, 3)];
   function natural(x: number, z: number) {
-    let sum = 0, h = 0, best: District = districts[0], bestS = -Infinity;
-    const [wx, wz] = warp(x, z);
-    for (const d of districts) {
-      const s = polySigned(wx, wz, d.polygon);
-      if (s > bestS) { bestS = s; best = d; }
-      const w = smooth(-DISTRICT_BLEND / 2, DISTRICT_BLEND / 2, s);
-      if (w <= 0) continue;
-      sum += w;
-      h += w * hills(d, x, z);
-    }
-    h = sum > 0 ? h / sum : hills(best, x, z);
+    let h = 0;
+    for (const [d, w] of districtWeights(x, z)) h += w * hills(d, x, z);
     for (const m of mesas) {
       const r = m.r! * (1 + 0.14 * fbm(x * 0.012 + m.x, z * 0.012, 3)), d = dist(x, z, m.x, m.z);
       if (d > r * 2.2) continue;
@@ -152,13 +143,16 @@ export function buildWorld(county: County, rules: Rules, surfaces: SurfaceTable)
   /** how much of each district's ground shows at (x, z): weights summing to 1, blended across the borders */
   function districtWeights(x: number, z: number): [District, number][] {
     const out: [District, number][] = [];
-    let sum = 0;
     const [wx, wz] = warp(x, z);
-    for (const d of districts) {
-      const w = smooth(-DISTRICT_BLEND / 2, DISTRICT_BLEND / 2, polySigned(wx, wz, d.polygon));
+    const sd = districts.map((d) => polySigned(wx, wz, d.polygon));
+    // past the county's edge (outside every district) the borders carry on outward: distances count from the nearest
+    // district, so the blend never snaps from one district to the next
+    const lift = Math.min(0, Math.max(...sd));
+    let sum = 0;
+    districts.forEach((d, i) => {
+      const w = smooth(-DISTRICT_BLEND / 2, DISTRICT_BLEND / 2, sd[i] - lift);
       if (w > 0) { out.push([d, w]); sum += w; }
-    }
-    if (!sum) return [[districtAt(wx, wz), 1]];
+    });
     return out.map(([d, w]) => [d, w / sum]);
   }
   /** the district whose ground shows most at (x, z) (its surface is the one under your wheels) */
@@ -328,15 +322,31 @@ export function buildWorld(county: County, rules: Rules, surfaces: SurfaceTable)
   const ROAD_REACH = SHOULDER + Math.max(...roads.map((r) => r.width / 2));
   const roadHere = (x: number, z: number) => nearestOf(roadGrid.at(x, z), x, z, ROAD_REACH);
 
+  // The road bed sits just under the road surface and the shoulders grade back to the natural ground. Each road near
+  // (x, z) asks for its own graded height, and the ground takes the lowest: where roads meet it stays under every
+  // deck, so a climbing road's shoulder never comes up through the road it leaves.
+  const BED = 0.12;
+  // each road's nearest point to (x, z): its distance and its graded height there (reused, so height() allocates nothing)
+  const nearD = new Map<Roadway, number>(), nearY = new Map<Roadway, number>();
   function height(x: number, z: number) {
     const h = baseHeight(x, z);
-    const n = roadHere(x, z);
-    if (!n) return h;
-    const half = n.road.width / 2;
-    if (n.d > half + SHOULDER) return h;
-    if (n.road.bridge[n.i] && n.road.bridge[n.i + 1]) return h; // open water under a bridge stays open
-    // the road bed sits just under the road surface; the shoulders grade back to the ground
-    return n.y - 0.12 + (h - (n.y - 0.12)) * smooth(half + 0.5, half + SHOULDER, n.d);
+    nearD.clear();
+    nearY.clear();
+    for (const [r, i] of roadGrid.at(x, z)) {
+      const a = r.pts[i], b = r.pts[i + 1], n = segDist(x, z, a[0], a[1], b[0], b[1]);
+      const half = r.width / 2;
+      if (n.d > half + SHOULDER || n.d >= (nearD.get(r) ?? Infinity)) continue;
+      nearD.set(r, n.d);
+      if (r.bridge[i] && r.bridge[i + 1]) {
+        nearY.set(r, Infinity); // open water under a bridge stays open
+        continue;
+      }
+      const bed = r.y[i] + (r.y[i + 1] - r.y[i]) * n.u - BED;
+      nearY.set(r, bed + (h - bed) * smooth(half + 0.5, half + SHOULDER, n.d));
+    }
+    let y = Infinity;
+    for (const v of nearY.values()) y = Math.min(y, v);
+    return y === Infinity ? h : y;
   }
 
   function ground(x: number, z: number): Ground {
