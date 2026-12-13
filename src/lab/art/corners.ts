@@ -999,7 +999,7 @@ export const DISTRICTS: Record<DistrictId, District> = {
         { id: 3930, x: -9.4, z: -6.7, ry: 0.68, phone: [-9.7, -6.9, 0.64] },
         { id: 5150, x: -11.0, z: -5.6, ry: 0.85, pose: 'point', phone: [-10.5, -6.3, 0.64] },
       ],
-      parked: [{ bike: 'hog', x: -13.6, z: -8.4, ry: 0.45 }, { bike: 'lowrider', x: -12.6, z: -11.6, ry: 0.3, rider: 77 }],
+      parked: [{ bike: 'hog', x: -13.6, z: -8.4, ry: 0.45 }, { bike: 'lowrider', x: -12.6, z: -11.6, ry: 0.3, rider: 77, phone: [-17.4, -8.0, 0.3] }],
       rider: { bike: 'tron', fox: 4804, from: [70, 2.4], to: [-70, 2.4], speed: 10 },
     },
     shots: {

@@ -19,9 +19,9 @@ const POSE: Record<string, Aim[]> = {
 export type PoseName = keyof typeof POSE;
 
 export interface CastSpec {
-  /** `phone`: where the fox stands on a phone instead ([x, z, ry]): a portrait frame needs the cast closer together */
+  /** `phone`: where a fox (or a parked bike) stands on a phone instead ([x, z, ry]): a portrait frame needs the cast closer together */
   foxes: { id: number; x: number; z: number; ry: number; pose?: PoseName; phone?: [number, number, number] }[];
-  parked: { bike: string; x: number; z: number; ry: number; rider?: number }[];
+  parked: { bike: string; x: number; z: number; ry: number; rider?: number; phone?: [number, number, number] }[];
   /** a rider looping from `from` to `to` (x, z), at `speed` m/s */
   rider?: { bike: string; fox: number; from: [number, number]; to: [number, number]; speed: number };
 }
@@ -91,8 +91,9 @@ export async function buildCast(spec: CastSpec, { lod = false, portrait = false 
         foxes.push(f);
       } else holder.rotation.z = -0.13; // on its kickstand, leaning to its left
       const place = new THREE.Group();
-      place.position.set(p.x, 0, p.z);
-      place.rotation.y = p.ry;
+      const [x, z, ry] = portrait && p.phone ? p.phone : [p.x, p.z, p.ry];
+      place.position.set(x, 0, z);
+      place.rotation.y = ry;
       place.add(holder);
       group.add(place);
     }));
