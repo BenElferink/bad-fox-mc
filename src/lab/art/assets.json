@@ -1,0 +1,430 @@
+{
+ "version": 1,
+ "licence": "CC0 1.0, Poly Haven (https://polyhaven.com/license); see docs/art-direction.md",
+ "files": {
+  "sky/kloofendal_48d_partly_cloudy_puresky/light": {
+   "url": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/art/sky/kloofendal_48d_partly_cloudy_puresky_1k.fd94c84997b8.hdr",
+   "bytes": 1435119
+  },
+  "sky/kloofendal_48d_partly_cloudy_puresky/back": {
+   "url": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/art/sky/kloofendal_48d_partly_cloudy_puresky_4k.af423d034d82.jpg",
+   "bytes": 267273
+  },
+  "sky/qwantani_morning_puresky/light": {
+   "url": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/art/sky/qwantani_morning_puresky_1k.13bb5d5bfbcc.hdr",
+   "bytes": 1118343
+  },
+  "sky/qwantani_morning_puresky/back": {
+   "url": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/art/sky/qwantani_morning_puresky_4k.b0463c87718d.jpg",
+   "bytes": 90158
+  },
+  "sky/qwantani_late_afternoon_puresky/light": {
+   "url": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/art/sky/qwantani_late_afternoon_puresky_1k.9ac3609a3b13.hdr",
+   "bytes": 1115880
+  },
+  "sky/qwantani_late_afternoon_puresky/back": {
+   "url": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/art/sky/qwantani_late_afternoon_puresky_4k.f520b535d84f.jpg",
+   "bytes": 92709
+  },
+  "tex/asphalt_02/diff": {
+   "url": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/art/tex/asphalt_02_diff.a97d9e50038a.webp",
+   "bytes": 1566890
+  },
+  "tex/asphalt_02/nor": {
+   "url": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/art/tex/asphalt_02_nor.9cde4f7eecb2.webp",
+   "bytes": 2014582
+  },
+  "tex/asphalt_02/arm": {
+   "url": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/art/tex/asphalt_02_arm.11e76a285df6.webp",
+   "bytes": 1218818
+  },
+  "tex/worn_asphalt/diff": {
+   "url": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/art/tex/worn_asphalt_diff.b550cb549de5.webp",
+   "bytes": 761370
+  },
+  "tex/worn_asphalt/nor": {
+   "url": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/art/tex/worn_asphalt_nor.cbe07fa54176.webp",
+   "bytes": 2408998
+  },
+  "tex/worn_asphalt/arm": {
+   "url": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/art/tex/worn_asphalt_arm.6f572791b030.webp",
+   "bytes": 1248080
+  },
+  "tex/concrete_pavement/diff": {
+   "url": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/art/tex/concrete_pavement_diff.5fe8a8d52195.webp",
+   "bytes": 241812
+  },
+  "tex/concrete_pavement/nor": {
+   "url": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/art/tex/concrete_pavement_nor.fea7f532115c.webp",
+   "bytes": 495176
+  },
+  "tex/concrete_pavement/arm": {
+   "url": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/art/tex/concrete_pavement_arm.c33e59cdee7f.webp",
+   "bytes": 131166
+  },
+  "tex/brushed_concrete/diff": {
+   "url": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/art/tex/brushed_concrete_diff.8dd4f678a8b5.webp",
+   "bytes": 215822
+  },
+  "tex/brushed_concrete/nor": {
+   "url": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/art/tex/brushed_concrete_nor.d74d7ccee53c.webp",
+   "bytes": 254884
+  },
+  "tex/brushed_concrete/arm": {
+   "url": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/art/tex/brushed_concrete_arm.a058210bea51.webp",
+   "bytes": 113738
+  },
+  "tex/cobblestone_pavement/diff": {
+   "url": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/art/tex/cobblestone_pavement_diff.0da37651cee6.webp",
+   "bytes": 190398
+  },
+  "tex/cobblestone_pavement/nor": {
+   "url": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/art/tex/cobblestone_pavement_nor.c3b08ef50193.webp",
+   "bytes": 95238
+  },
+  "tex/cobblestone_pavement/arm": {
+   "url": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/art/tex/cobblestone_pavement_arm.5435688096da.webp",
+   "bytes": 44046
+  },
+  "tex/brick_pavement_02/diff": {
+   "url": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/art/tex/brick_pavement_02_diff.f924de4b10c3.webp",
+   "bytes": 310478
+  },
+  "tex/brick_pavement_02/nor": {
+   "url": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/art/tex/brick_pavement_02_nor.03a56f996f62.webp",
+   "bytes": 384072
+  },
+  "tex/brick_pavement_02/arm": {
+   "url": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/art/tex/brick_pavement_02_arm.89a81b337732.webp",
+   "bytes": 79920
+  },
+  "tex/red_brick_03/diff": {
+   "url": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/art/tex/red_brick_03_diff.97818e11eea9.webp",
+   "bytes": 294308
+  },
+  "tex/red_brick_03/nor": {
+   "url": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/art/tex/red_brick_03_nor.329ad4ad0995.webp",
+   "bytes": 374892
+  },
+  "tex/red_brick_03/arm": {
+   "url": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/art/tex/red_brick_03_arm.5984f47c4130.webp",
+   "bytes": 99580
+  },
+  "tex/white_stucco/diff": {
+   "url": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/art/tex/white_stucco_diff.c882505a66cc.webp",
+   "bytes": 51428
+  },
+  "tex/white_stucco/nor": {
+   "url": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/art/tex/white_stucco_nor.0a586c20d0cc.webp",
+   "bytes": 336574
+  },
+  "tex/white_stucco/arm": {
+   "url": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/art/tex/white_stucco_arm.80eeabe18805.webp",
+   "bytes": 13026
+  },
+  "tex/weathered_plank_siding/diff": {
+   "url": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/art/tex/weathered_plank_siding_diff.0f55ef21e9b4.webp",
+   "bytes": 64482
+  },
+  "tex/weathered_plank_siding/nor": {
+   "url": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/art/tex/weathered_plank_siding_nor.8607d9347cfd.webp",
+   "bytes": 110394
+  },
+  "tex/weathered_plank_siding/arm": {
+   "url": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/art/tex/weathered_plank_siding_arm.ae9a5b7669de.webp",
+   "bytes": 40486
+  },
+  "tex/blue_painted_planks/diff": {
+   "url": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/art/tex/blue_painted_planks_diff.5917bba202c1.webp",
+   "bytes": 194182
+  },
+  "tex/blue_painted_planks/nor": {
+   "url": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/art/tex/blue_painted_planks_nor.9d87b34c32b6.webp",
+   "bytes": 252544
+  },
+  "tex/blue_painted_planks/arm": {
+   "url": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/art/tex/blue_painted_planks_arm.cb20249476b6.webp",
+   "bytes": 83524
+  },
+  "tex/concrete_block_wall/diff": {
+   "url": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/art/tex/concrete_block_wall_diff.eb776bfd845a.webp",
+   "bytes": 230806
+  },
+  "tex/concrete_block_wall/nor": {
+   "url": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/art/tex/concrete_block_wall_nor.4dc6f58f741a.webp",
+   "bytes": 408924
+  },
+  "tex/concrete_block_wall/arm": {
+   "url": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/art/tex/concrete_block_wall_arm.7263ec5117d2.webp",
+   "bytes": 67948
+  },
+  "tex/clay_plaster/diff": {
+   "url": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/art/tex/clay_plaster_diff.61bc75963500.webp",
+   "bytes": 8368
+  },
+  "tex/clay_plaster/nor": {
+   "url": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/art/tex/clay_plaster_nor.72fbb87bf03c.webp",
+   "bytes": 192720
+  },
+  "tex/clay_plaster/arm": {
+   "url": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/art/tex/clay_plaster_arm.a74b6a4c8dab.webp",
+   "bytes": 19610
+  },
+  "tex/rusty_corrugated_iron/diff": {
+   "url": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/art/tex/rusty_corrugated_iron_diff.5e1f364778c8.webp",
+   "bytes": 64078
+  },
+  "tex/rusty_corrugated_iron/nor": {
+   "url": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/art/tex/rusty_corrugated_iron_nor.0394bd238d3e.webp",
+   "bytes": 60268
+  },
+  "tex/rusty_corrugated_iron/arm": {
+   "url": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/art/tex/rusty_corrugated_iron_arm.b19c81be5e8e.webp",
+   "bytes": 24150
+  },
+  "tex/clay_roof_tiles/diff": {
+   "url": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/art/tex/clay_roof_tiles_diff.93d8898bdbcc.webp",
+   "bytes": 174030
+  },
+  "tex/clay_roof_tiles/nor": {
+   "url": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/art/tex/clay_roof_tiles_nor.29dde462bcd3.webp",
+   "bytes": 378974
+  },
+  "tex/clay_roof_tiles/arm": {
+   "url": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/art/tex/clay_roof_tiles_arm.8e713ac334f5.webp",
+   "bytes": 97622
+  },
+  "tex/roof_slates_02/diff": {
+   "url": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/art/tex/roof_slates_02_diff.1a1aca34e25a.webp",
+   "bytes": 181722
+  },
+  "tex/roof_slates_02/nor": {
+   "url": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/art/tex/roof_slates_02_nor.056ac2765020.webp",
+   "bytes": 291140
+  },
+  "tex/roof_slates_02/arm": {
+   "url": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/art/tex/roof_slates_02_arm.28332667f520.webp",
+   "bytes": 156246
+  },
+  "tex/weathered_planks/diff": {
+   "url": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/art/tex/weathered_planks_diff.5c4116b27b54.webp",
+   "bytes": 67326
+  },
+  "tex/weathered_planks/nor": {
+   "url": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/art/tex/weathered_planks_nor.cacb4bbc8051.webp",
+   "bytes": 135316
+  },
+  "tex/weathered_planks/arm": {
+   "url": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/art/tex/weathered_planks_arm.6d0c17965395.webp",
+   "bytes": 40334
+  },
+  "tex/cracked_red_ground/diff": {
+   "url": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/art/tex/cracked_red_ground_diff.9e7f930371a1.webp",
+   "bytes": 83076
+  },
+  "tex/cracked_red_ground/nor": {
+   "url": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/art/tex/cracked_red_ground_nor.99596f0ae665.webp",
+   "bytes": 393294
+  },
+  "tex/cracked_red_ground/arm": {
+   "url": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/art/tex/cracked_red_ground_arm.df3438c73a3a.webp",
+   "bytes": 117498
+  },
+  "tex/painted_metal_shutter/diff": {
+   "url": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/art/tex/painted_metal_shutter_diff.5966a95dcecc.webp",
+   "bytes": 77458
+  },
+  "tex/painted_metal_shutter/nor": {
+   "url": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/art/tex/painted_metal_shutter_nor.253d3fb16f9d.webp",
+   "bytes": 131628
+  },
+  "tex/painted_metal_shutter/arm": {
+   "url": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/art/tex/painted_metal_shutter_arm.d3b218f8989b.webp",
+   "bytes": 56360
+  },
+  "tex/rusty_metal_02/diff": {
+   "url": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/art/tex/rusty_metal_02_diff.1f4e3b1748ce.webp",
+   "bytes": 152516
+  },
+  "tex/rusty_metal_02/nor": {
+   "url": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/art/tex/rusty_metal_02_nor.a412e520a16d.webp",
+   "bytes": 136832
+  },
+  "tex/rusty_metal_02/arm": {
+   "url": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/art/tex/rusty_metal_02_arm.5d8eba363aef.webp",
+   "bytes": 92738
+  },
+  "tex/leafy_grass/diff": {
+   "url": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/art/tex/leafy_grass_diff.bd4aea2ed763.webp",
+   "bytes": 347224
+  },
+  "tex/leafy_grass/nor": {
+   "url": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/art/tex/leafy_grass_nor.cdf5de824bff.webp",
+   "bytes": 605346
+  },
+  "tex/leafy_grass/arm": {
+   "url": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/art/tex/leafy_grass_arm.075b60db83b4.webp",
+   "bytes": 269736
+  },
+  "tex/red_sand/diff": {
+   "url": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/art/tex/red_sand_diff.1a3212a39c5e.webp",
+   "bytes": 17096
+  },
+  "tex/red_sand/nor": {
+   "url": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/art/tex/red_sand_nor.02087f5eb9d6.webp",
+   "bytes": 430238
+  },
+  "tex/red_sand/arm": {
+   "url": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/art/tex/red_sand_arm.72d1c5ed30c2.webp",
+   "bytes": 81074
+  },
+  "tex/dry_riverbed_rock/diff": {
+   "url": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/art/tex/dry_riverbed_rock_diff.aeee2a976fda.webp",
+   "bytes": 325706
+  },
+  "tex/dry_riverbed_rock/nor": {
+   "url": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/art/tex/dry_riverbed_rock_nor.0db6403c8e26.webp",
+   "bytes": 339070
+  },
+  "tex/dry_riverbed_rock/arm": {
+   "url": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/art/tex/dry_riverbed_rock_arm.9290eea0aef2.webp",
+   "bytes": 162482
+  },
+  "tex/mossy_stone_wall/diff": {
+   "url": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/art/tex/mossy_stone_wall_diff.32b9adbc9446.webp",
+   "bytes": 254994
+  },
+  "tex/mossy_stone_wall/nor": {
+   "url": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/art/tex/mossy_stone_wall_nor.ba9153155583.webp",
+   "bytes": 503242
+  },
+  "tex/mossy_stone_wall/arm": {
+   "url": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/art/tex/mossy_stone_wall_arm.bb2622fb1ccd.webp",
+   "bytes": 102754
+  },
+  "tex/river_small_rocks/diff": {
+   "url": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/art/tex/river_small_rocks_diff.f246e34aa0d5.webp",
+   "bytes": 286448
+  },
+  "tex/river_small_rocks/nor": {
+   "url": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/art/tex/river_small_rocks_nor.7b8cf73ab411.webp",
+   "bytes": 533538
+  },
+  "tex/river_small_rocks/arm": {
+   "url": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/art/tex/river_small_rocks_arm.6707c5575554.webp",
+   "bytes": 205334
+  },
+  "models/fire_hydrant": {
+   "url": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/art/models/fire_hydrant.a5824f548181.glb",
+   "bytes": 309244
+  },
+  "models/street_lamp_01": {
+   "url": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/art/models/street_lamp_01.0b4bd50f0b2e.glb",
+   "bytes": 254936
+  },
+  "models/water_manhole_cover": {
+   "url": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/art/models/water_manhole_cover.a66a51b61dce.glb",
+   "bytes": 166792
+  },
+  "models/metal_trash_can": {
+   "url": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/art/models/metal_trash_can.e2163c3a51be.glb",
+   "bytes": 386672
+  },
+  "models/trashbag": {
+   "url": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/art/models/trashbag.e1080efeb303.glb",
+   "bytes": 133312
+  },
+  "models/utility_box_01": {
+   "url": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/art/models/utility_box_01.5d86e4053c22.glb",
+   "bytes": 112884
+  },
+  "models/exterior_aircon_unit": {
+   "url": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/art/models/exterior_aircon_unit.d4a2feab635f.glb",
+   "bytes": 481828
+  },
+  "models/wooden_crate_01": {
+   "url": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/art/models/wooden_crate_01.b699c052a8de.glb",
+   "bytes": 159588
+  },
+  "models/Barrel_01": {
+   "url": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/art/models/Barrel_01.15dc10695f5b.glb",
+   "bytes": 132940
+  },
+  "models/barrel_03": {
+   "url": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/art/models/barrel_03.f2049c19c661.glb",
+   "bytes": 96556
+  },
+  "models/propane_tank": {
+   "url": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/art/models/propane_tank.e46dc092a86b.glb",
+   "bytes": 132176
+  },
+  "models/lifebuoy": {
+   "url": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/art/models/lifebuoy.f1df02e16949.glb",
+   "bytes": 208580
+  },
+  "models/painted_wooden_bench": {
+   "url": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/art/models/painted_wooden_bench.a08a14032f29.glb",
+   "bytes": 67268
+  },
+  "models/plastic_crate_01": {
+   "url": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/art/models/plastic_crate_01.09ad0defdf5b.glb",
+   "bytes": 357512
+  },
+  "models/metal_jerrycan": {
+   "url": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/art/models/metal_jerrycan.1895dbeb3318.glb",
+   "bytes": 277196
+  },
+  "models/old_tyre": {
+   "url": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/art/models/old_tyre.255c46b8fd36.glb",
+   "bytes": 127860
+  },
+  "models/quiver_tree_01": {
+   "url": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/art/models/quiver_tree_01.76f04f50bcbc.glb",
+   "bytes": 475792
+  },
+  "models/namaqualand_boulder_02": {
+   "url": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/art/models/namaqualand_boulder_02.876f4c2fc865.glb",
+   "bytes": 400172
+  },
+  "models/cheiridopsis_succulent": {
+   "url": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/art/models/cheiridopsis_succulent.6fdbee84f7c3.glb",
+   "bytes": 472176
+  },
+  "models/wild_rooibos_bush": {
+   "url": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/art/models/wild_rooibos_bush.ffb6f1ca0fdb.glb",
+   "bytes": 490016
+  },
+  "models/namaqualand_boulder_03": {
+   "url": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/art/models/namaqualand_boulder_03.2ee233f4cad7.glb",
+   "bytes": 319780
+  },
+  "models/namaqualand_rocks_01": {
+   "url": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/art/models/namaqualand_rocks_01.9f402c2a3e5c.glb",
+   "bytes": 399452
+  },
+  "models/coast_rocks_01": {
+   "url": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/art/models/coast_rocks_01.f9925ff00b44.glb",
+   "bytes": 305616
+  },
+  "models/rock_moss_set_01": {
+   "url": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/art/models/rock_moss_set_01.6a69ae36d6a6.glb",
+   "bytes": 309304
+  },
+  "models/grass_medium_01": {
+   "url": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/art/models/grass_medium_01.fab712436926.glb",
+   "bytes": 552344
+  },
+  "models/covered_car": {
+   "url": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/art/models/covered_car.a91eb28de055.glb",
+   "bytes": 216724
+  },
+  "models/potted_plant_02": {
+   "url": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/art/models/potted_plant_02.a2b48305c6eb.glb",
+   "bytes": 403072
+  },
+  "models/wooden_bucket_01": {
+   "url": "https://lnqgic3oflmfyvpa.public.blob.vercel-storage.com/art/models/wooden_bucket_01.4658b582ca03.glb",
+   "bytes": 152584
+  }
+ }
+}

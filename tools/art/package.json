@@ -1,0 +1,28 @@
+{
+  "name": "@bad-fox-mc/art",
+  "private": true,
+  "type": "module",
+  "description": "Fetches the CC0 assets of the /lab/art art-direction scenes (Poly Haven), prepares them and publishes them to Vercel Blob.",
+  "scripts": {
+    "fetch": "node src/fetch.mjs",
+    "build": "node src/build.mjs",
+    "upload": "node --env-file-if-exists=.env.local src/publish.mjs"
+  },
+  "dependencies": {
+    "@gltf-transform/core": "^4.5.1",
+    "@gltf-transform/extensions": "^4.5.1",
+    "@gltf-transform/functions": "^4.5.1",
+    "@vercel/blob": "^2.0.0",
+    "meshoptimizer": "^0.25.0",
+    "sharp": "^0.34.5"
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "overrides": {
+    "sharp": "$sharp"
+  },
+  "devDependencies": {
+    "playwright-core": "^1.66.0"
+  }
+}

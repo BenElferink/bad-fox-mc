@@ -171,7 +171,7 @@ export default function Lab() {
       <header className="lab-bar">
         <div className="lab-title">
           <span className="lab-badge">Lab</span>
-          <span className="muted">Preview only · not on badfoxmc.com</span>
+          <span className="muted">Preview only · not on badfoxmc.com · <a className="lab-link" href="/lab/art">Art direction</a></span>
         </div>
         {player ? (
           <div className="lab-player">
