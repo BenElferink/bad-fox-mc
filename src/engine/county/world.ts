@@ -209,8 +209,11 @@ export function buildWorld(county: County, rules: Rules, surfaces: SurfaceTable)
       const d = mesaReach(m, x, z);
       if (d > 1.8) continue;
       // a flat cap (a little uneven) on sheer walls, standing on a talus apron of fallen rock: the lab's Dry Wash mesas
-      const cap = smooth(1.04, 0.96, d), talus = 0.42 * smooth(1.75, 1.0, d) ** 1.4;
-      h += m.h! * Math.max(cap, talus) + cap * 2 * fbm(x * 0.04, z * 0.04, 2);
+      // (the wall's band is wide enough, about 30 m across for Table Mesa, that a 4 m ground grid follows its curve
+      // without folding it into pleats)
+      const cap = smooth(1.08, 0.92, d), talus = 0.42 * smooth(1.8, 1.02, d) ** 1.4;
+      // (a smooth maximum: the cliff's foot meets the talus in a curve, not a crease the grid would saw into teeth)
+      h += m.h! * -smin(-cap, -talus, 0.08) + cap * 2 * fbm(x * 0.04, z * 0.04, 2);
     }
     for (const p of pits) h -= 16 * (1 - smooth(45, 110, dist(x, z, p.x, p.z)));
     return h;

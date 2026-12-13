@@ -2,7 +2,7 @@
 // weathering, rippling water, painted terrain with rock strata, and banks of mist. Sunlit builds on these; the lab's
 // Grit style uses them as they are.
 import * as THREE from 'three/webgpu';
-import { attribute, color as tslColor, float, fract, materialColor, mix, mx_noise_float, normalWorld, positionWorld, smoothstep, texture, vec2, vec3, vertexColor } from 'three/tsl';
+import { attribute, cameraPosition, color as tslColor, float, fract, materialColor, mix, mx_noise_float, normalWorld, positionWorld, smoothstep, texture, transformNormalToView, vec2, vec3, vertexColor } from 'three/tsl';
 import { textureSet, type TexSet } from '../assets';
 import { fbm } from '../noise';
 import type { Surface } from './surface';
@@ -56,25 +56,82 @@ export function rippleMap() {
 const texCache = new Map<string, TexSet>();
 
 /**
- * The grain of up to four scanned textures, blended by the vertex attribute `splat`: each texture's colour over its
- * own average (its smallest mip), so it adds pattern and keeps the vertex colour's hue. Where the weights sum to less
- * than one the rest is plain (1).
+ * Open ground at the lab's quality: each scanned set's colour grain, normal, roughness and AO blended by the vertex
+ * weights `splat`; bare rock on steep faces, projected from the side (triplanar) so it never stretches down a cliff;
+ * wide, slow patches of tint so a field is never one flat colour; and a finer normal up close. The vertex colour
+ * keeps the hue (the surface table's colour); the textures add what a colour can't.
  */
-function splatDetail(splat: { tex: string; tile: number }[]) {
-  const w = attribute<'vec4'>('splat', 'vec4');
-  const ws = [w.x, w.y, w.z, w.w];
-  let out: THREE.Node<'vec3'> = vec3(float(1).sub(ws.slice(0, splat.length).reduce((a, b) => a.add(b), float(0)) as THREE.Node<'float'>));
-  splat.forEach((t, i) => {
-    const set = texCache.get(t.tex);
-    if (!set) return;
+function groundNodes(m: THREE.MeshStandardNodeMaterial, s: Surface) {
+  const splat = s.splat!, w = attribute<'vec4'>('splat', 'vec4'), ws = [w.x, w.y, w.z, w.w].slice(0, splat.length);
+  const p = positionWorld, N = normalWorld.normalize();
+  const sets = splat.map((t) => ({ ...t, set: texCache.get(t.tex) })).filter((t) => t.set);
+  const rock = texCache.get(ROCK);
+  // how much is bare rock: steep faces, and more of it the higher the ground (thin soil on hilltops and ridges)
+  const high = smoothstep(45, 150, p.y).mul(smoothstep(0.08, 0.3, float(1).sub(N.y))).mul(0.6);
+  const steep = smoothstep(0.3, 0.6, float(1).sub(N.y.abs())).max(high);
+  const flat = float(1).sub(steep);
+  // the up-close fade for the fine normal
+  const near = float(1).sub(smoothstep(12, 40, p.sub(cameraPosition).length()));
+  let grain: THREE.Node<'vec3'> = vec3(float(1).sub(ws.reduce((a, b) => a.add(b), float(0)) as THREE.Node<'float'>));
+  let bump: THREE.Node<'vec3'> = vec3(0, 0, 0), rough: THREE.Node<'float'> = float(0), ao: THREE.Node<'float'> = float(0), wsum: THREE.Node<'float'> = float(0);
+  sets.forEach((t, i) => {
+    const { diff, nor, arm } = t.set!;
     // two samples, the second 3.7× larger and turned, so the repeat never lines up into a grid across a field
-    const p = positionWorld.xz, uv = p.div(t.tile), uv2 = vec2(p.x.mul(0.8).sub(p.y.mul(0.6)), p.x.mul(0.6).add(p.y.mul(0.8))).div(t.tile * 3.7);
-    const mean = texture(set.diff, vec2(0.5, 0.5)).level(float(16)).rgb.max(vec3(0.03));
-    const detail = texture(set.diff, uv).rgb.add(texture(set.diff, uv2).rgb).mul(0.5); // the set repeats already (assets.ts)
-    out = out.add(detail.div(mean).mul(ws[i]));
+    const uv = p.xz.div(t.tile), uv2 = vec2(p.x.mul(0.8).sub(p.z.mul(0.6)), p.x.mul(0.6).add(p.z.mul(0.8))).div(t.tile * 3.7);
+    const mean = texture(diff, vec2(0.5, 0.5)).level(float(16)).rgb.max(vec3(0.03));
+    // the scan's fine light and dark (each sample over its own blurred self, so a tile's broad shading, which would
+    // repeat into stripes across a field, drops out), a little stronger than life so it reads under a high sun; then
+    // the broad shading of the larger, turned sample only, which never lines up
+    const hp = (q: THREE.Node<'vec2'>) => texture(diff, q).rgb.div(texture(diff, q).level(float(5)).rgb.max(vec3(0.03)));
+    const speck = mix(hp(uv), hp(uv2), 0.4).sub(1).mul(1.7).add(1).max(vec3(0.3));
+    const broad = mix(vec3(1, 1, 1), texture(diff, uv2).level(float(5)).rgb.div(mean), 0.5);
+    grain = grain.add(speck.mul(broad).mul(ws[i]));
+    // tangent-space normals (x along +x, y along +z), the fine one a fifth the size, near the camera only
+    const n = texture(nor, uv).xyz.mul(2).sub(1), fine = texture(nor, p.xz.div(t.tile / 5)).xyz.mul(2).sub(1);
+    bump = bump.add(vec3(n.x.add(fine.x.mul(near).mul(0.6)), 0, n.y.add(fine.y.mul(near).mul(0.6))).mul(ws[i]));
+    const a = texture(arm, uv);
+    rough = rough.add(a.g.mul(ws[i]));
+    ao = ao.add(a.r.mul(ws[i]));
+    wsum = wsum.add(ws[i]);
   });
-  return out;
+  const left = float(1).sub(wsum).max(0);
+  rough = rough.add(left.mul(0.95));
+  ao = ao.add(left);
+  // rock, triplanar from the two side axes, weighted by how much each faces that way
+  let rockGrain: THREE.Node<'vec3'> = vec3(1, 1, 1), rockBump: THREE.Node<'vec3'> = vec3(0, 0, 0), rockRough: THREE.Node<'float'> = float(0.85);
+  if (rock) {
+    // triplanar on all three axes (a slope takes the top projection, so nothing stretches into stripes), each plane's
+    // coordinates turned 35° so the scan's stony layers never line up with the strata or the horizon
+    const bx = N.x.abs().pow(4), by = N.y.abs().pow(4), bz = N.z.abs().pow(4), bs = bx.add(by).add(bz), tile = 24;
+    const wx = bx.div(bs), wy = by.div(bs), wz = bz.div(bs);
+    const turn = (u: THREE.Node<'float'>, v: THREE.Node<'float'>) => vec2(u.mul(0.819).sub(v.mul(0.574)), u.mul(0.574).add(v.mul(0.819))).div(tile);
+    const ux = turn(p.z, p.y), uy = turn(p.x, p.z), uz = turn(p.x, p.y);
+    const mean = texture(rock.diff, vec2(0.5, 0.5)).level(float(16)).rgb.max(vec3(0.03));
+    const tri = (t: THREE.Texture) => [texture(t, ux), texture(t, uy), texture(t, uz)] as const;
+    const [dx, dy, dz] = tri(rock.diff), [nx, ny, nz] = tri(rock.nor).map((n) => n.xyz.mul(2).sub(1)), [ax, ay, az] = tri(rock.arm);
+    // (a fifth of its strength: the rock adds grit, the strata and the data keep their colour and bands)
+    rockGrain = mix(vec3(1, 1, 1), dx.rgb.mul(wx).add(dy.rgb.mul(wy)).add(dz.rgb.mul(wz)).div(mean), 0.2);
+    // (each projection's tangent normal swizzled onto its own plane in world space)
+    rockBump = vec3(0, nx.y, nx.x).mul(wx).add(vec3(ny.x, 0, ny.y).mul(wy)).add(vec3(nz.x, nz.y, 0).mul(wz)).mul(0.4);
+    rockRough = ax.g.mul(wx).add(ay.g.mul(wy)).add(az.g.mul(wz));
+  }
+  // wide, slow patches: some ground a little drier and warmer, some a little deeper and cooler, and the value wanders
+  const big = mx_noise_float(vec3(p.x.mul(0.0017), 0.3, p.z.mul(0.0017))), mid = mx_noise_float(vec3(p.x.mul(0.007), 1.7, p.z.mul(0.007)));
+  const tint = mix(vec3(0.8, 0.9, 0.82), vec3(1.08, 1.0, 0.84), smoothstep(-0.4, 0.4, big)).mul(float(1).add(mid.mul(0.16)));
+  const base = vec3(terrainColor(s)).mul(mix(grain, rockGrain, steep)).mul(tint);
+  // a touch deeper and richer than the flat data colour, so open ground under a high sun never washes out
+  const l = base.dot(vec3(0.2126, 0.7152, 0.0722));
+  m.colorNode = mix(vec3(l), base, 1.18).mul(0.9).max(vec3(0));
+  // the bumped normal: tangent frame on the ground's own slope (x along +x, z along +z), in view space
+  const T = vec3(1, 0, 0).sub(N.mul(N.x)).normalize(), flatBump = T.mul(bump.x).add(T.cross(N).mul(bump.z));
+  const nWorld = N.add(flatBump.mul(flat).mul(0.9)).add(rockBump.mul(steep)).normalize();
+  m.normalNode = transformNormalToView(nWorld);
+  m.roughnessNode = mix(rough, rockRough, steep).clamp(0.45, 1);
+  m.aoNode = mix(float(1), ao, 0.7);
 }
+/** the scanned rock on steep ground (triplanar), loaded with the ground's own sets */
+export const ROCK = 'dry_riverbed_rock';
+
 const tiled = (t: THREE.Texture, tile: number) => {
   const c = t.clone();
   c.repeat.set(1 / tile, 1 / tile);
@@ -84,7 +141,7 @@ const tiled = (t: THREE.Texture, tile: number) => {
 
 /** loads the texture sets `surfaces` name, so `pbrMaterial` can build their materials */
 export async function loadSurfaceTextures(surfaces: Surface[]) {
-  const ids = [...new Set(surfaces.flatMap((s) => [s.tex, ...(s.splat ?? []).map((t) => t.tex)]).filter(Boolean) as string[])];
+  const ids = [...new Set(surfaces.flatMap((s) => [s.tex, ...(s.splat ?? []).map((t) => t.tex), ...(s.splat?.length ? [ROCK] : [])]).filter(Boolean) as string[])];
   await Promise.all(ids.map(async (id) => texCache.set(id, await textureSet(id))));
 }
 
@@ -102,7 +159,8 @@ export function pbrMaterial(s: Surface): THREE.Material {
   if (s.water) return new THREE.MeshPhysicalMaterial({ color: s.color, roughness: 0.05, metalness: 0, clearcoat: 1, clearcoatRoughness: 0.05, envMapIntensity: 1.3, normalMap: rippleMap(), normalScale: new THREE.Vector2(0.55, 0.55) });
   const t = s.tex ? texCache.get(s.tex) : undefined;
   const m = new THREE.MeshStandardNodeMaterial({ color: t ? (s.tint ?? '#ffffff') : s.color, roughness: s.rough ?? (t ? 1 : 0.8), metalness: s.metal ?? 0 });
-  if (s.vcol) m.colorNode = s.splat?.length ? terrainColor(s).mul(splatDetail(s.splat)) : terrainColor(s);
+  if (s.vcol && s.splat?.length) groundNodes(m, s);
+  else if (s.vcol) m.colorNode = terrainColor(s);
   if (s.detail && !t) m.map = s.detail;
   if (s.grime) {
     // weathering: rising damp at the foot of the wall, rain streaks, a patchy tone

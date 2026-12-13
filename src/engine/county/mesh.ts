@@ -3,7 +3,7 @@
 // decides its material. Geometry is in metres; UVs are in metres so a texture's tile holds everywhere.
 import * as THREE from 'three/webgpu';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { fbm, smooth } from '../noise';
+import { fbm, noise, smooth } from '../noise';
 import type { Surface } from '../look/surface';
 import { BED, lineLevels, SEA, type CountyWorld, type Roadway } from './world';
 import { polylineNearest } from './geom';
@@ -42,6 +42,15 @@ export function groundSurface(world: CountyWorld): Surface {
  * ground, blended across borders, and the beach, varied in patches, turning to rock on steep faces (`up`: the normal's
  * y). Writes into `c` and `sw` (one weight per texture of `groundTextures`).
  */
+/** the lab's Dry Wash cliff colours, 0..1 up a band */
+const CLIFF: [number, THREE.Color][] = ([[0, '#9c4a30'], [0.35, '#c06a3e'], [0.6, '#d99a68'], [0.8, '#e8c49a'], [1, '#b2593a']] as const).map(([t, c]) => [t, new THREE.Color(c)]);
+function cliff(t: number, out: THREE.Color) {
+  let i = 0;
+  while (i < CLIFF.length - 2 && CLIFF[i + 1][0] < t) i++;
+  const [a, ca] = CLIFF[i], [b, cb] = CLIFF[i + 1];
+  return out.copy(ca).lerp(cb, Math.min(1, Math.max(0, (t - a) / (b - a))));
+}
+
 export function groundPaint(world: CountyWorld) {
   const S = world.surfaces.surfaces, tex = groundTextures(world).map((t) => t.tex), colour = new Map<string, THREE.Color>();
   const shade = (s: string) => {
@@ -75,10 +84,15 @@ export function groundPaint(world: CountyWorld) {
         weights(sh.surface, b, sw);
       }
     }
-    const steep = smooth(0.35, 0.7, 1 - up);
-    for (let i = 0; i < sw.length; i++) sw[i] *= 1 - steep;
     c.multiplyScalar(0.92 + 0.16 * fbm(x * 0.013, z * 0.013, 3) + 0.06 * fbm(x * 0.11, z * 0.11, 2));
-    c.lerp(rock, steep);
+    // steep faces are bare rock: in a district with strata, the lab's Dry Wash cliffs (bands of rust, terracotta, cream
+    // and red, wandering up the face), elsewhere plain rock
+    const strata = world.groundDistrict(x, z).terrain.strata, steep = smooth(strata ? 0.25 : 0.35, strata ? 0.55 : 0.7, 1 - up);
+    for (let i = 0; i < sw.length; i++) sw[i] *= 1 - steep;
+    if (strata && steep > 0) {
+      const y = world.baseHeight(x, z), band = Math.sin(y * 0.55 + noise(x * 0.01, z * 0.01) * 2.5) * 0.5 + 0.5;
+      c.lerp(cliff(band, tmp), steep);
+    } else c.lerp(rock, steep);
     // a mesa's cap is weathered caprock, redder than the flats round it, so from far off it reads as a table and not
     // just a ring of cliff
     const cap = world.mesaCap(x, z);
