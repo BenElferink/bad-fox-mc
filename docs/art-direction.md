@@ -1,7 +1,8 @@
 # Art direction (#17)
 
-One street corner per district, each in four art styles, rendered live in the preview-only lab at `/lab/art`
-(`?district=saltmarsh|millrace|drywash&style=grit|sunlit|toy|ink`). Ben picks the style from these corners; the
+One street corner per district, plus a seven-stop county tour, each in four art styles, rendered live in the
+preview-only lab at `/lab/art`
+(`?district=saltmarsh|millrace|drywash|forks|docks|causeway|ironbridge|pineridge|route9|oldmine&style=grit|sunlit|toy|ink`). Ben picks the style from these corners; the
 frame-rate numbers and the renderer decision follow in a separate step (see the end).
 
 ## The corners
@@ -11,6 +12,24 @@ frame-rate numbers and the renderer decision follow in a separate step (see the 
 | Saltmarsh Point (coast) | Gull St & Pier Rd on the bay: promenade and seawall with palms, the bait shop on its pile deck, clam shack, the pier with its gate, bunting and harbour master's hut, a dozen boats, beach, rocky headlands with cottages, the lighthouse | sunny day, partly cloudy | foxes #4804, #1165, #77; Vespa and scrambler parked; #911 riding the chopper |
 | Millrace (river mill town) | Kiln St & Race Ln: four-storey brick mill and engine house standing in a stone mill race, the turning waterwheel, footbridges, ghost sign, water tower, smokestack, diner with neon, rails; the river winding down a valley of wooded hills | misty morning: blue sky, mist lying in the valley | foxes #3930, #5150, #2650; steampunk parked, #2177 on the hog; #1 riding the dirt bike |
 | Dry Wash (desert) | Route 9 & Wash Rd: adobe motel office and rooms, neon pole sign, pool, covered car, gas station canopy and pumps, power lines, the dry wash and culvert, sand drifts, saguaros, agaves, scrub, boulders, mesas with strata and talus | late afternoon, clear | foxes #2177, #3930, #5150; hog parked, #77 on the lowrider; #4804 riding the tron bike |
+
+## The county tour
+
+Seven more places from Redtail County (`data/county/county.json`), in `src/lab/art/scenes.ts`. Each is built like a
+corner, so all four styles render it, and borrows its district's light. The proof shoots them in Sunlit, the style
+Ben is weighing up; the lab's "County tour" menu shows them in any style.
+
+| Place | Scene | Shot | Cast |
+|---|---|---|---|
+| Three Forks | The Bad Fox MC clubhouse at Route 9 & Forks Rd: timber roadhouse with its fascia and pole sign, block workshop, gravel lot, oaks on golden hills, power line | street level, the crew out front | #4804, #1165, #77, #3930; chopper, steampunk, scrambler parked, #2177 on the hog; #911 riding the tron bike |
+| Saltmarsh | Container Docks, berth 2: two ship-to-shore cranes over a box ship, the stacked box yard, bollards, floodlights | street level down the lane | #2650, #5150; scrambler parked, #1 on the lowrider; #3930 riding the dirt bike |
+| Saltmarsh | Marsh Causeway: the road on its embankment across the salt marsh and its pools, guide posts, a guard rail, the power line, the river-mouth bridge, hills round the bay | open road | #77 with the scrambler; #911 riding the chopper |
+| Millrace | Iron Bridge: a two-span Pratt truss over the Tallow River on stone abutments, lamps, the mill town and its stack beyond, forested hills | street level onto the bridge | #3930, #2177; steampunk and hog parked; #1 riding the dirt bike |
+| Millrace | Pine Ridge: the scenic pull-off on Pine Ridge Rd, firs, the valley falling away to Redtail Dam's curved wall and the reservoir | wide vista | #5150, #2650 at the rail; dirt bike parked, #4804 on the scrambler; #911 riding the chopper |
+| Dry Wash | Route 9: the open highway between the Twin Mesas, guide posts, power line, saguaros and agaves | open road, close fox and bike | #2177 with the hog; #4804 riding the tron bike |
+| Dry Wash | Old Mine: Redtail Mine No. 3's headframe and sheave wheels, hoist house, ore bin and track with a cart, tailings heaps | street level under the headframe | #1165, #5150, #77; dirt bike and lowrider parked |
+
+Sunlit adds fair-weather cumulus and thin high cloud to its sky (a shader, no new art).
 
 Foxes and bikes are the real trait library (the Blob manifest, composed by `src/fox/compose.ts`), posed and
 mounted with the same rider rig as the trait preview.

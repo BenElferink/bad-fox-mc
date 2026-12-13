@@ -41,6 +41,8 @@ body {
   border: 0; border-radius: 999px; padding: 6px 13px; cursor: pointer; white-space: nowrap;
 }
 .art-seg button:hover { color: var(--amber); }
+.art-tour { font: inherit; font-weight: 600; color: var(--cream); padding: 6px 13px; cursor: pointer; appearance: none; }
+.art-tour option { color: #111; }
 .art-seg button[aria-pressed='true'] { color: var(--ink); background: var(--amber); }
 
 .art-card {
@@ -67,7 +69,7 @@ body {
 @media (max-width: 640px) {
   .art-bar { gap: 8px; padding-bottom: 14px; }
   .art-title { width: 100%; }
-  .art-seg button { padding: 5px 10px; font-size: 13px; }
+  .art-seg button, .art-tour { padding: 5px 10px; font-size: 13px; }
   .art-card { right: max(12px, env(safe-area-inset-right)); left: max(12px, env(safe-area-inset-left)); max-width: none; bottom: max(64px, env(safe-area-inset-bottom)); padding: 10px 12px; }
   .art-card .blurb, .art-card .meta { display: none; } /* keep the cast in view */
   .art-card h2 { font-size: 17px; }

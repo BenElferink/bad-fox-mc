@@ -13,7 +13,7 @@ const args = process.argv.slice(2);
 const sizes = args.filter((a) => a === 'desktop' || a === 'phone');
 // district:style, or district:style:shot to take that combo's other shot (e.g. millrace:grit:wide)
 const combos = args.filter((a) => a.includes(':')).map((a) => a.split(':'));
-const ALL = ['saltmarsh', 'millrace', 'drywash'].flatMap((d) => ['grit', 'sunlit', 'toy', 'ink'].map((s) => [d, s]));
+const ALL = ['saltmarsh', 'millrace', 'drywash', 'forks', 'docks', 'causeway', 'ironbridge', 'pineridge', 'route9', 'oldmine'].flatMap((d) => ['grit', 'sunlit', 'toy', 'ink'].map((s) => [d, s]));
 const VIEW = {
   desktop: { viewport: { width: 1600, height: 900 }, deviceScaleFactor: 1, tier: 'desktop' },
   phone: { viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, tier: 'phone', isMobile: true, hasTouch: true },

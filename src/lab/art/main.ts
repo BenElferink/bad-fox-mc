@@ -1,18 +1,19 @@
-// /lab/art (preview deployments only): one street corner per district in four art styles, for #17.
-// URL: ?district=saltmarsh|millrace|drywash &style=grit|sunlit|toy|ink &shot=hero|wide &backend=webgl &tier=phone &ui=0
+// /lab/art (preview deployments only): one street corner per district and a county tour, in four art styles, for #17.
+// URL: ?district=saltmarsh|millrace|drywash|forks|docks|causeway|ironbridge|pineridge|route9|oldmine &style=grit|sunlit|toy|ink &shot=hero|wide &backend=webgl &tier=phone &ui=0
 //      &stills=1 (the rider holds still where each shot wants it)
 import './art.css';
-import { DISTRICTS, type DistrictId } from './corners';
+import { CORNER_IDS, PLACES, SCENE_IDS, type PlaceId } from './places';
 import { Stage, type ShotName } from './stage';
 import { STYLES, type StyleId, type Tier } from './styles';
 import { loadedBytes } from './assets';
 
 const q = new URLSearchParams(location.search);
 const pick = <T extends string>(v: string | null, all: readonly T[], d: T): T => (all.includes(v as T) ? (v as T) : d);
-const DIST = ['saltmarsh', 'millrace', 'drywash'] as const;
+const DIST = CORNER_IDS;
+const ALLP: PlaceId[] = [...CORNER_IDS, ...SCENE_IDS];
 const STY = ['grit', 'sunlit', 'toy', 'ink'] as const;
 const state = {
-  district: pick(q.get('district'), DIST, 'saltmarsh') as DistrictId,
+  district: pick<PlaceId>(q.get('district'), ALLP, 'saltmarsh'),
   style: pick(q.get('style'), STY, 'grit') as StyleId,
   shot: pick(q.get('shot'), ['hero', 'wide'] as const, 'hero') as ShotName,
 };
@@ -28,12 +29,17 @@ const el = <K extends keyof HTMLElementTagNameMap>(tag: K, props: Partial<HTMLEl
 const canvas = el('canvas', { className: 'art-canvas' });
 const loading = el('div', { className: 'art-loading' }, 'Loading…');
 const segD = el('div', { className: 'art-seg', role: 'group', ariaLabel: 'District' });
+const tour = document.createElement('select');
+tour.className = 'art-seg art-tour';
+tour.ariaLabel = 'County tour';
+for (const [value, label] of [['', 'County tour…'], ...SCENE_IDS.map((id) => [id, PLACES[id].name])]) tour.add(new Option(label, value));
+tour.addEventListener('change', () => { if (tour.value) go({ district: tour.value as PlaceId }); });
 const segS = el('div', { className: 'art-seg', role: 'group', ariaLabel: 'Style' });
 const segShot = el('div', { className: 'art-seg art-shots', role: 'group', ariaLabel: 'Camera' });
 const title = el('div', { className: 'art-title' },
   el('span', { className: 'art-badge' }, 'Art direction'),
   el('span', {}, el('a', { href: '/lab' }, 'Lab'), ' · Turf Wars, #17'));
-const bar = el('header', { className: 'art-bar' }, title, segD, segS);
+const bar = el('header', { className: 'art-bar' }, title, segD, tour, segS);
 const card = el('section', { className: 'art-card', ariaLive: 'polite' });
 document.body.append(canvas, bar, card, segShot, loading);
 
@@ -43,7 +49,7 @@ const button = (seg: HTMLElement, label: string, on: () => void) => {
   seg.append(b);
   return b;
 };
-const dButtons = DIST.map((id) => button(segD, DISTRICTS[id].name, () => go({ district: id })));
+const dButtons = DIST.map((id) => button(segD, PLACES[id].name, () => go({ district: id })));
 const sButtons = STY.map((id) => button(segS, STYLES[id].name, () => go({ style: id })));
 const shotButtons = (['hero', 'wide'] as const).map((id) => button(segShot, id === 'hero' ? 'Street level' : 'Overview', () => {
   state.shot = id;
@@ -56,6 +62,7 @@ stage.stills = q.get('stills') === '1';
 
 function sync() {
   dButtons.forEach((b, i) => b.setAttribute('aria-pressed', String(DIST[i] === state.district)));
+  tour.value = (SCENE_IDS as string[]).includes(state.district) ? state.district : '';
   sButtons.forEach((b, i) => b.setAttribute('aria-pressed', String(STY[i] === state.style)));
   shotButtons.forEach((b, i) => b.setAttribute('aria-pressed', String((['hero', 'wide'] as const)[i] === state.shot)));
   const u = new URL(location.href);
@@ -66,7 +73,7 @@ function sync() {
 
 let fps = 0;
 function describe(err?: string) {
-  const d = DISTRICTS[state.district], s = STYLES[state.style], i = stage.info;
+  const d = PLACES[state.district], s = STYLES[state.style], i = stage.info;
   card.replaceChildren(
     el('h2', {}, `${d.name} · ${s.name}`),
     el('div', { className: 'muted' }, `${d.where}, ${s.light ?? d.light}`),
@@ -85,7 +92,7 @@ async function go(next: Partial<typeof state>) {
   sync();
   const mine = ++token;
   loading.hidden = false;
-  loading.textContent = `Building ${DISTRICTS[state.district].name} · ${STYLES[state.style].name}…`;
+  loading.textContent = `Building ${PLACES[state.district].name} · ${STYLES[state.style].name}…`;
   try {
     await stage.show(state.district, state.style);
     if (mine !== token) return;
@@ -113,7 +120,7 @@ stage.onFrame = (dt) => {
 
 // capture hook for the proof screenshots (tools/art/src/capture.mjs)
 declare global {
-  interface Window { __art?: { ready: Promise<void>; show: (d: DistrictId, s: StyleId, shot?: ShotName, ride?: number) => Promise<void>; info: () => unknown } }
+  interface Window { __art?: { ready: Promise<void>; show: (d: PlaceId, s: StyleId, shot?: ShotName, ride?: number) => Promise<void>; info: () => unknown } }
 }
 const ready = (async () => {
   await stage.init();

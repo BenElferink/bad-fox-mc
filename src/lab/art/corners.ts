@@ -12,12 +12,12 @@ import {
 import { agave, bush, fbm, firTex, frondTex, leafTex, mist, mistSurface, noise, palm, pines, ramp, ringTex, saguaro, smooth, terrain, trees, type PalmLook } from './nature';
 
 export type DistrictId = 'saltmarsh' | 'millrace' | 'drywash';
-type V3 = [number, number, number];
+export type V3 = [number, number, number];
 /** a camera; `ride` is where the looping rider stands (0..1 of its loop) in stills */
 export interface Shot { pos: V3; look: V3; fov: number; ride?: number }
 
 export interface District {
-  id: DistrictId;
+  id: string;
   name: string;
   where: string;
   /** the light, after the place in the info panel (a style may name its own) */
@@ -50,7 +50,7 @@ export interface Corner {
 
 // ---------------------------------------------------------------- shared pieces
 
-const interior = (key: string, warm: string, dark: string): Surface => ({
+export const interior = (key: string, warm: string, dark: string): Surface => ({
   key, color: warm, glass: true, flat: true, glow: '#ffffff', glowI: 0.9,
   map: canvasTex(128, 128, (c, w, h) => {
     const g = c.createLinearGradient(0, 0, 0, h);
@@ -67,7 +67,7 @@ const interior = (key: string, warm: string, dark: string): Surface => ({
   }),
 });
 
-async function place(g: THREE.Group, id: string, x: number, y: number, z: number, ry = 0, s = 1, pick?: (n: string) => boolean) {
+export async function place(g: THREE.Group, id: string, x: number, y: number, z: number, ry = 0, s = 1, pick?: (n: string) => boolean) {
   const p = await prop(id, pick);
   p.position.set(x, y, z);
   p.rotation.y = ry;
@@ -76,12 +76,12 @@ async function place(g: THREE.Group, id: string, x: number, y: number, z: number
   g.add(p);
   return p;
 }
-const clean = (n: string) => !n.includes('aged') && !n.includes('rust');
-const aged = (n: string) => n.includes('aged') || n.includes('rust');
-const only = (...names: string[]) => (n: string) => names.some((k) => n.includes(k));
+export const clean = (n: string) => !n.includes('aged') && !n.includes('rust');
+export const aged = (n: string) => n.includes('aged') || n.includes('rust');
+export const only = (...names: string[]) => (n: string) => names.some((k) => n.includes(k));
 
 /** A glowing lamp head (the props have no emissive bulbs of their own). */
-const bulb = (s: Surface, x: number, y: number, z: number, r = 0.12) => {
+export const bulb = (s: Surface, x: number, y: number, z: number, r = 0.12) => {
   const m = new THREE.Mesh(new THREE.SphereGeometry(r, 12, 8));
   m.userData.surface = s;
   m.position.set(x, y, z);
@@ -89,7 +89,7 @@ const bulb = (s: Surface, x: number, y: number, z: number, r = 0.12) => {
 };
 
 /** a power line: wires sagging between pole tops */
-function wires(s: Surface, a: THREE.Vector3, b: THREE.Vector3, sag: number) {
+export function wires(s: Surface, a: THREE.Vector3, b: THREE.Vector3, sag: number) {
   const mid = a.clone().lerp(b, 0.5);
   mid.y -= sag;
   const curve = new THREE.QuadraticBezierCurve3(a, mid, b);
@@ -99,7 +99,7 @@ function wires(s: Surface, a: THREE.Vector3, b: THREE.Vector3, sag: number) {
   return m;
 }
 
-function pole(g: THREE.Group, wood: Surface, metal: Surface, x: number, z: number, ry: number, y = 0) {
+export function pole(g: THREE.Group, wood: Surface, metal: Surface, x: number, z: number, ry: number, y = 0) {
   const p = new THREE.Group();
   p.position.set(x, y, z);
   p.rotation.y = ry;
@@ -111,7 +111,7 @@ function pole(g: THREE.Group, wood: Surface, metal: Surface, x: number, z: numbe
   return [-1.05, 0, 1.05].map((ox) => new THREE.Vector3(ox, 8.56, 0).applyAxisAngle(new THREE.Vector3(0, 1, 0), ry).add(new THREE.Vector3(x, y, z)));
 }
 
-function stopSign(g: THREE.Group, metal: Surface, face: Surface, x: number, z: number, ry: number) {
+export function stopSign(g: THREE.Group, metal: Surface, face: Surface, x: number, z: number, ry: number) {
   const p = new THREE.Group();
   p.position.set(x, 0.15, z);
   p.rotation.y = ry;
@@ -124,14 +124,14 @@ function stopSign(g: THREE.Group, metal: Surface, face: Surface, x: number, z: n
   g.add(p);
 }
 
-function streetSign(g: THREE.Group, metal: Surface, a: Surface, b: Surface, x: number, z: number) {
+export function streetSign(g: THREE.Group, metal: Surface, a: Surface, b: Surface, x: number, z: number) {
   g.add(cyl(metal, 0.04, 3.1, x, 0.15, z, 8));
   g.add(panel(a, 1.1, 0.24, x, 3.05, z, 0), panel(b, 1.1, 0.24, x, 2.8, z, Math.PI / 2));
   g.add(panel(a, 1.1, 0.24, x, 3.05, z - 0.002, Math.PI), panel(b, 1.1, 0.24, x - 0.002, 2.8, z, -Math.PI / 2));
 }
 
 /** a railing from (x0, z0) to (x1, z1): posts every `step`, a top rail and a mid rail */
-function railing(g: THREE.Group, s: Surface, x0: number, z0: number, x1: number, z1: number, y = 0.15, h = 1.05, step = 1.6) {
+export function railing(g: THREE.Group, s: Surface, x0: number, z0: number, x1: number, z1: number, y = 0.15, h = 1.05, step = 1.6) {
   const len = Math.hypot(x1 - x0, z1 - z0), ry = Math.atan2(x1 - x0, z1 - z0);
   const n = Math.max(1, Math.round(len / step));
   for (let i = 0; i <= n; i++) g.add(box(s, 0.07, h, 0.07, x0 + ((x1 - x0) * i) / n, y, z0 + ((z1 - z0) * i) / n, ry, 0));
@@ -139,7 +139,7 @@ function railing(g: THREE.Group, s: Surface, x0: number, z0: number, x1: number,
 }
 
 /** a cast-iron street lamp: fluted post, arm, lantern with a lit globe */
-function lamp(g: THREE.Group, iron: Surface, light: Surface, x: number, z: number, ry = 0, h = 4.2, y = 0.15) {
+export function lamp(g: THREE.Group, iron: Surface, light: Surface, x: number, z: number, ry = 0, h = 4.2, y = 0.15) {
   const p = new THREE.Group();
   p.position.set(x, y, z);
   p.rotation.y = ry;
@@ -169,7 +169,7 @@ function signal(g: THREE.Group, iron: Surface, head: Surface, lens: [Surface, Su
 }
 
 /** a decal lying on the ground (oil, a puddle) or on a wall */
-const blob = (key: string, rgba: string, glossy = false): Surface => ({
+export const blob = (key: string, rgba: string, glossy = false): Surface => ({
   key, color: '#ffffff', flat: true, rough: glossy ? 0.05 : 0.9,
   map: canvasTex(128, 128, (c, w, h) => {
     c.clearRect(0, 0, w, h);

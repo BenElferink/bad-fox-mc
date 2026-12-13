@@ -3,7 +3,8 @@
 import * as THREE from 'three/webgpu';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { buildCast, type Cast } from './cast';
-import { DISTRICTS, resetLook, type DistrictId, type Shot } from './corners';
+import { resetLook, type Shot } from './corners';
+import { PLACES, type PlaceId } from './places';
 import type { Surface } from './kit';
 import { CORNER_LIGHTS, STYLES, type StyleId, type Tier } from './styles';
 
@@ -11,7 +12,7 @@ export type ShotName = 'hero' | 'wide' | 'phone';
 
 export interface StageInfo {
   backend: 'WebGPU' | 'WebGL2';
-  district: DistrictId;
+  district: PlaceId;
   style: StyleId;
   foxes: number[];
   bikes: string[];
@@ -38,7 +39,7 @@ export class Stage {
   stills = false;
   private rideLen = 1;
   private busy: Promise<void> = Promise.resolve();
-  current: { district: DistrictId; style: StyleId } | null = null;
+  current: { district: PlaceId; style: StyleId } | null = null;
   info: StageInfo | null = null;
   onFrame: ((dt: number) => void) | null = null;
 
@@ -92,7 +93,7 @@ export class Stage {
   }
 
   /** Builds `district` in `style`. Calls queue: the last one wins. */
-  show(district: DistrictId, style: StyleId): Promise<void> {
+  show(district: PlaceId, style: StyleId): Promise<void> {
     this.busy = this.busy.then(() => this.build(district, style)).catch((e) => {
       console.error(e);
       throw e;
@@ -118,9 +119,9 @@ export class Stage {
     this.pipeline = null;
   }
 
-  private async build(districtId: DistrictId, styleId: StyleId) {
+  private async build(districtId: PlaceId, styleId: StyleId) {
     const t = performance.now();
-    const d = DISTRICTS[districtId], style = STYLES[styleId];
+    const d = PLACES[districtId], style = STYLES[styleId];
     this.teardown();
     resetLook(style.round);
     const corner = await d.build(styleId);
@@ -160,7 +161,7 @@ export class Stage {
   }
 
   shot(name: ShotName) {
-    const d = this.current ? DISTRICTS[this.current.district] : DISTRICTS.saltmarsh;
+    const d = this.current ? PLACES[this.current.district] : PLACES.saltmarsh;
     const portrait = this.camera.aspect < 0.9;
     const s: Shot = name === 'hero' && portrait ? d.shots.phone : d.shots[name];
     if (this.stills) this.ride = s.ride ?? 0.53;

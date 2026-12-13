@@ -462,6 +462,45 @@ function lushGround(c: THREE.Node<'vec3'>) {
   return lush(c, 1.35).mul(mottle.mul(deeper));
 }
 
+/**
+ * Fair-weather sky over `clear`: cumulus on a layer about 1.5 km up, seen through the view direction `v`, with thin
+ * cirrus higher still. Each cloud is lit from the sun's side and greys toward its thick core and flat underside; its
+ * edges are soft. They drift slowly. Clouds sink into the haze at the horizon.
+ */
+function sunlitClouds(clear: THREE.Node<'vec3'>, v: THREE.Node<'vec3'>, sunDirection: THREE.Vector3) {
+  const up = v.y.max(0.035);
+  const drift = vec2(time.mul(0.004), time.mul(0.0015));
+  const p = v.xz.div(up).mul(1.5).add(drift); // km across the cloud layer
+  const sunXZ = vec2(sunDirection.x, sunDirection.z).normalize();
+  const field = (q: THREE.Node<'vec2'>) => {
+    // billowed octaves (1 - |noise|) give the heaped, rounded tops of fair-weather cumulus
+    const billow = (f: number, seed: number) => float(1).sub(mx_noise_float(vec3(q.mul(f), seed)).abs()).sub(0.5);
+    const n = mx_noise_float(vec3(q.mul(0.42), 1.3)).mul(0.55)
+      .add(billow(1.1, 4.1).mul(0.3))
+      .add(billow(2.7, 7.9).mul(0.14))
+      .add(mx_noise_float(vec3(q.mul(6.8), 2.2)).mul(0.06));
+    // patchy cover: clusters of cumulus with clear sky between, and cloud sizes that vary across the sky
+    const cover = mx_noise_float(vec3(q.mul(0.13), 9.4)).mul(0.3);
+    return smoothstep(0.1, 0.42, n.add(cover));
+  };
+  const dens = field(p);
+  const towardSun = field(p.add(sunXZ.mul(0.12)));
+  // lit where the cloud thins toward the sun, grey in the thick core and underneath, bright silver at thin edges
+  const lit = float(1).sub(towardSun.sub(dens).max(0).mul(2.2)).clamp(0.3, 1);
+  const core = smoothstep(0.35, 1, dens);
+  const white = tslColor(new THREE.Color('#fffaf2')).mul(1.18);
+  const under = tslColor(new THREE.Color('#9aa5b6'));
+  const cloud = mix(white, under, core.mul(0.7)).mul(lit.mul(0.4).add(0.6));
+  const fade = smoothstep(0.035, 0.16, v.y); // far clouds sink into the haze
+  const withCu = mix(clear, cloud, dens.mul(fade).mul(0.96));
+  // cirrus: faint streaks on a higher, slower layer
+  const q = v.xz.div(up).mul(0.5).add(drift.mul(0.5));
+  const streak = mx_noise_float(vec3(q.x.mul(0.9).add(q.y.mul(0.5)), q.y.mul(4.5).sub(q.x.mul(1.2)), 3.7)).mul(0.7)
+    .add(mx_noise_float(vec3(q.mul(2.4), 5.5)).mul(0.3));
+  const cirrus = smoothstep(0.22, 0.7, streak).mul(smoothstep(0.06, 0.3, v.y)).mul(0.3);
+  return mix(withCu, tslColor(new THREE.Color('#f4f7fb')).mul(1.05), cirrus.mul(float(1).sub(dens)));
+}
+
 const sunlit: Style = {
   id: 'sunlit', name: 'Sunlit', round: 0, light: 'clear sky, high sun',
   blurb: "Grit's world on a clear, warm day: the same scanned materials and detail under a high sun and a blue sky, with lush greens and turquoise water.",
@@ -500,7 +539,8 @@ const sunlit: Style = {
     const blue = mix(tslColor(new THREE.Color('#9fc6ea')), tslColor(new THREE.Color('#1f5cc0')), up.pow(0.55));
     const horizon = mix(tslColor(new THREE.Color('#d6e6f2')), blue, smoothstep(0, 0.1, up));
     const toSun = dot(v, vec3(dir.x, dir.y, dir.z)).max(0);
-    scene.backgroundNode = horizon.add(tslColor(new THREE.Color('#fff0d4')).mul(toSun.pow(10).mul(0.35).add(toSun.pow(900).mul(6))));
+    const clear = horizon.add(tslColor(new THREE.Color('#fff0d4')).mul(toSun.pow(10).mul(0.35).add(toSun.pow(900).mul(6))));
+    scene.backgroundNode = sunlitClouds(clear, v, dir);
     // clear air at street level; only the distance turns a little blue
     const far = positionView.z.negate().sub(70).max(0).mul(d.fog[1] * 0.45);
     scene.fogNode = fog(tslColor(new THREE.Color('#a4c3e4')), far.mul(far).negate().exp().oneMinus().mul(0.65));
