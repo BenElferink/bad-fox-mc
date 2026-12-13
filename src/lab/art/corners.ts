@@ -310,7 +310,7 @@ async function saltmarsh(): Promise<Corner> {
     grate: { key: 'sm-grate', color: '#2b2d2f', metal: 0.6, rough: 0.6 },
     shutter: { key: 'sm-shutter', color: '#3f7f8c', rough: 0.6 },
     flowers: { key: 'sm-flowers', color: '#e2584f', rough: 0.8 },
-    hedge: { key: 'sm-hedge', color: '#5c8a3c', rough: 0.9 },
+    hedge: { key: 'sm-hedge', color: '#5c8a3c', rough: 0.9, veg: true },
     globe: { key: 'sm-globe', color: '#fff4dc', glow: '#ffe7b8', glowI: 2.5, flat: true },
     stop: { key: 'sm-stop', color: '#ffffff', flat: true, map: sign('sm-stop-map', 'STOP', 1, { bg: '#c8102e', fg: '#ffffff' }).map },
   } satisfies Record<string, Surface>;
@@ -473,7 +473,7 @@ function valleyHeight(x: number, z: number) {
 
 async function millrace(style: StyleId): Promise<Corner> {
   reseed(23);
-  const grit = style === 'grit';
+  const grit = style === 'grit' || style === 'sunlit'; // Sunlit is Grit's world in other light
   const g = new THREE.Group();
   const S = {
     road: { key: 'mr-road', color: '#3e4043', tex: 'asphalt_02', tile: 5, rough: 0.5 },
@@ -498,10 +498,10 @@ async function millrace(style: StyleId): Promise<Corner> {
     lit: interior('mr-lit', '#ffd59a', '#5a3d26'),
     water: { key: 'mr-water', color: '#2e4a44', water: true, flat: true, rough: 0.05 },
     land: { key: 'mr-land', color: '#ffffff', vcol: true, rough: 1 },
-    verge: { key: 'mr-verge', color: '#5f7a3e', tex: 'leafy_grass', tile: 3 },
+    verge: { key: 'mr-verge', color: '#5f7a3e', tex: 'leafy_grass', tile: 3, veg: true },
     pine: { key: 'mr-pine', color: '#2f5236', rough: 0.9 },
     trunk: { key: 'mr-trunk', color: '#4a3a30', rough: 0.95 },
-    hedge: { key: 'mr-hedge', color: '#46703a', rough: 0.9 },
+    hedge: { key: 'mr-hedge', color: '#46703a', rough: 0.9, veg: true },
     flowers: { key: 'mr-flowers', color: '#d9a43a', rough: 0.8 },
     lamp: { key: 'mr-lamp', color: '#ffe2b0', glow: '#ffd59a', glowI: 4, flat: true },
     sigHead: { key: 'mr-sig', color: '#2b2f1e', rough: 0.5 },
@@ -562,7 +562,9 @@ async function millrace(style: StyleId): Promise<Corner> {
       const meadow = ramp([[0, '#5b7a35'], [0.5, '#7a9748'], [1, '#9aaa5a']])(n);
       const forest = new THREE.Color('#2f4a2c').lerp(new THREE.Color('#3f5d34'), n);
       const c = meadow.lerp(forest, (grit ? smooth(2, 9, y) : smooth(6, 22, y)) * (0.85 + m * 0.15)).lerp(new THREE.Color('#434b3b'), smooth(140, 200, y) * 0.75);
-      return c.lerp(new THREE.Color('#5b5d55'), smooth(0.45, 0.7, slope)).lerp(new THREE.Color('#585a54'), smooth(190, 240, y) * smooth(0.3, 0.55, slope));
+      const r = c.lerp(new THREE.Color('#5b5d55'), smooth(0.45, 0.7, slope)).lerp(new THREE.Color('#585a54'), smooth(190, 240, y) * smooth(0.3, 0.55, slope));
+      // Sunlit's clear air shows the peaks as bare grey rock above the treeline
+      return style === 'sunlit' ? r.lerp(new THREE.Color('#6f7275'), smooth(70, 150, y) * 0.85) : r;
     },
   }));
   // the river, winding down the valley past the town
@@ -691,7 +693,7 @@ async function millrace(style: StyleId): Promise<Corner> {
   // grass verges and bushes along the race beyond the mill
   g.add(flat(S.verge, 60, 6, -75, 0.01, -5.6));
   // forest across the hills up to a treeline, a few big trees close by, and mist lying in the valley.
-  // Grit gets realistic firs with broadleaf on the low slopes; Ink and Toy keep their stylised cone pines.
+  // Grit (and Sunlit) get realistic firs with broadleaf on the low slopes; Ink and Toy keep their stylised cone pines.
   const conifers: [number, number, number, number][] = [], broad: [number, number, number, number][] = [];
   // Grit's forest is dense and thickest on the near slopes, where it reads as stands of trees rather than single ones
   for (let i = 0; i < (grit ? 7000 : 3600); i++) {
@@ -703,14 +705,15 @@ async function millrace(style: StyleId): Promise<Corner> {
     else conifers.push([x, y - 0.5, z, h]);
   }
   for (const [x, z, b] of [[-70, -30, 0], [-78, -24, 1], [-86, -34, 0], [-64, 26, 1], [-90, 30, 0], [60, -40, 1], [72, -30, 0]] as const) {
-    if (style === 'grit' && b) broad.push([x, 0, z, 12 + rnd() * 4]);
+    if (grit && b) broad.push([x, 0, z, 12 + rnd() * 4]);
     else conifers.push([x, 0, z, 14 + rnd() * 6]);
   }
-  if (style === 'grit') {
+  if (grit) {
     g.add(trees('fir', firTex('mr-fir', '#5b7a4c', '#24361f'), S.trunk, conifers));
     g.add(trees('broad', leafTex('mr-leaf', '#7d9450', '#3d5426'), S.trunk, broad));
   } else g.add(pines(S.pine, S.trunk, conifers));
-  const haze = mistSurface('mr-mist', '#f2f3ee', 0.38);
+  // Sunlit's clear morning keeps only a trace of it
+  const haze = mistSurface('mr-mist', '#f2f3ee', style === 'sunlit' ? 0.12 : 0.38);
   const banks: [number, number, number, number][] = [];
   for (let i = 0; i < 26; i++) {
     const a = rnd() * Math.PI * 2, r = 70 + rnd() * 240; // in the valley, short of the peaks
@@ -799,7 +802,7 @@ async function drywash(): Promise<Corner> {
     metal: { key: 'dw-metal', color: '#3c3f43', metal: 0.7, rough: 0.45 },
     wood: { key: 'dw-wood', color: '#5e4a3c', rough: 0.95 },
     wire: { key: 'dw-wire', color: '#1c1c1e', rough: 0.6 },
-    cactus: { key: 'dw-cactus', color: '#5b7a43', rough: 0.75 },
+    cactus: { key: 'dw-cactus', color: '#5b7a43', rough: 0.75, veg: true },
     agave: { key: 'dw-agave', color: '#7f9a7a', rough: 0.7 },
     scrub: { key: 'dw-scrub', color: '#8a8a52', rough: 0.95 },
     canopyLight: { key: 'dw-canopy-light', color: '#ffffff', glow: '#fff6e8', glowI: 3, flat: true },

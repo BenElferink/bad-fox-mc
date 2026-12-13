@@ -27,6 +27,8 @@ export interface Surface {
   flat?: boolean;
   /** the map's alpha cuts the shape out (leaves): alpha-tested, two-sided, not blended */
   cut?: boolean;
+  /** a plant (hedge, verge, cactus): Sunlit gives it Toy's greens, as it does leaves and terrain */
+  veg?: boolean;
   /** the geometry carries vertex colours (terrain) */
   vcol?: boolean;
   /** a soft, blended bank of mist (map alpha × opacity), unlit, no depth writes */

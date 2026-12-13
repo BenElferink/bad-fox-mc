@@ -1,14 +1,16 @@
-// The three art styles. Each turns the corners' surfaces into its own materials, re-skins the foxes, bikes and props,
+// The four art styles. Each turns the corners' surfaces into its own materials, re-skins the foxes, bikes and props,
 // lights the scene and sets up its own post-processing (three.js TSL RenderPipeline: runs on WebGPU and on the
 // WebGL2 fallback alike).
 //   Grit: grounded PBR. Scanned CC0 materials, an HDR sky, ambient occlusion, bloom, AgX, a filmic grade.
 //   Ink:  graphic novel. Three-tone cel shading, ink outlines from depth and normals, halftone shadows, flat skies.
 //   Toy:  soft stylised. Bevelled shapes, saturated painted colours, soft light and deep AO, tilt-shift focus.
+//   Sunlit: Grit's world on a clear, warm day. The same materials and detail under a high sun and a blue sky, with
+//         Toy's greens and turquoise water and a brighter, saturated grade.
 import * as THREE from 'three/webgpu';
 type V2 = THREE.Node<'vec2'>;
 import {
-  abs, color as tslColor, materialColor, normalWorld, vertexColor, float, fract, hash, luminance, max, mix, mrt, mx_noise_float, normalView, output, pass, perspectiveDepthToViewZ,
-  positionWorld, renderOutput, screenCoordinate, screenSize, screenUV, smoothstep, time, uniform, vec2, vec3, vec4,
+  abs, color as tslColor, dot, fog, materialColor, normalWorld, vertexColor, float, fract, hash, luminance, max, mix, mrt, mx_noise_float, normalView, output, pass, perspectiveDepthToViewZ,
+  positionView, positionWorld, positionWorldDirection, renderOutput, texture, screenCoordinate, screenSize, screenUV, smoothstep, time, uniform, vec2, vec3, vec4,
 } from 'three/tsl';
 import { ao } from 'three/addons/tsl/display/GTAONode.js';
 import { bloom } from 'three/addons/tsl/display/BloomNode.js';
@@ -19,7 +21,7 @@ import { fbm } from './nature';
 import type { District } from './corners';
 import type { Surface } from './kit';
 
-export type StyleId = 'grit' | 'ink' | 'toy';
+export type StyleId = 'grit' | 'sunlit' | 'toy' | 'ink';
 export type Tier = 'desktop' | 'phone';
 
 export interface Style {
@@ -441,4 +443,98 @@ const toy: Style = {
   },
 };
 
-export const STYLES: Record<StyleId, Style> = { grit, ink, toy };
+// ---------------------------------------------------------------- Sunlit
+
+/** Toy's greens on Grit's textures: greens grow richer and a little more yellow; other colours are left as they are */
+function lush(c: THREE.Node<'vec3'>, sat = 1.6) {
+  const green = smoothstep(0.005, 0.05, c.g.sub(max(c.r, c.b)));
+  const rich = mix(vec3(luminance(c)), c, sat).mul(vec3(1.0, 1.08, 0.8)).max(0);
+  return mix(c, rich, green);
+}
+
+/** terrain in Sunlit: Toy's greens, a little deeper, mottled at two scales so no slope reads as a flat fill */
+function lushGround(c: THREE.Node<'vec3'>) {
+  const p = positionWorld;
+  const mottle = float(1).add(mx_noise_float(p.mul(0.07)).mul(0.22)).mul(float(1).add(mx_noise_float(p.mul(0.9)).mul(0.1)));
+  const deeper = mix(float(1), float(0.8), smoothstep(0.005, 0.05, c.g.sub(max(c.r, c.b)))); // greens only; rock keeps its tone
+  return lush(c, 1.35).mul(mottle.mul(deeper));
+}
+
+const sunlit: Style = {
+  id: 'sunlit', name: 'Sunlit', round: 0,
+  blurb: "Grit's world on a clear, warm day: the same scanned materials and detail under a high sun and a blue sky, with lush greens and turquoise water.",
+  prepare: grit.prepare,
+  material(s, d) {
+    if (s.water) return new THREE.MeshPhysicalMaterial({ color: toyColour('#2f9fb0', 1.1, 1), roughness: 0.05, metalness: 0, clearcoat: 1, clearcoatRoughness: 0.05, envMapIntensity: 0.8, normalMap: rippleMap(), normalScale: new THREE.Vector2(0.55, 0.55) });
+    if (s.cut && s.map) {
+      // leaves: the cut-out keeps its alpha, its colour goes lush
+      const m = new THREE.MeshStandardNodeMaterial({ map: s.map, roughness: s.rough ?? 0.75, alphaTest: 0.5, side: THREE.DoubleSide });
+      const t = texture(s.map);
+      m.colorNode = vec4(lush(t.rgb), t.a);
+      return m;
+    }
+    const m = grit.material(s, d);
+    if ((s.vcol || s.veg) && m instanceof THREE.MeshStandardNodeMaterial) {
+      const c = vec3((m.colorNode ?? materialColor) as unknown as THREE.Node<'vec3'>);
+      m.colorNode = s.vcol ? lushGround(c) : lush(c);
+    }
+    return m;
+  },
+  skin: grit.skin,
+  async stage(ctx) {
+    const { renderer, scene, camera, d, tier } = ctx;
+    // a higher, warmer and brighter sun than the district's own
+    const sd: District = { ...d, sun: { ...d.sun, el: Math.max(d.sun.el + 14, 50), color: '#' + new THREE.Color(d.sun.color).lerp(new THREE.Color('#ffd9a6'), 0.35).getHexString() } };
+    const dir = sunDir(sd);
+    const { light } = await sky(d.sky);
+    const pmrem = new THREE.PMREMGenerator(renderer);
+    scene.environment = pmrem.fromEquirectangular(light).texture;
+    pmrem.dispose();
+    scene.environmentIntensity = d.env * 0.65;
+    turnSky(scene, d);
+    // a clear blue sky: deep at the zenith, pale at the horizon, warm around the sun
+    const v = positionWorldDirection;
+    const up = v.y.max(0);
+    const blue = mix(tslColor(new THREE.Color('#9fc6ea')), tslColor(new THREE.Color('#1f5cc0')), up.pow(0.55));
+    const horizon = mix(tslColor(new THREE.Color('#d6e6f2')), blue, smoothstep(0, 0.1, up));
+    const toSun = dot(v, vec3(dir.x, dir.y, dir.z)).max(0);
+    scene.backgroundNode = horizon.add(tslColor(new THREE.Color('#fff0d4')).mul(toSun.pow(10).mul(0.35).add(toSun.pow(900).mul(6))));
+    // clear air at street level; only the distance turns a little blue
+    const far = positionView.z.negate().sub(70).max(0).mul(d.fog[1] * 0.45);
+    scene.fogNode = fog(tslColor(new THREE.Color('#a4c3e4')), far.mul(far).negate().exp().oneMinus().mul(0.65));
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = d.exposure * 0.9;
+    sun({ ...ctx, d: sd }, { color: sd.sun.color, i: d.sun.i * 1.05, radius: 3, size: tier === 'phone' ? 1024 : 2048 });
+    // the blue sky fills the shade, so shadows read cool and open rather than murky
+    ctx.lights.add(new THREE.HemisphereLight('#9cc2ff', new THREE.Color(d.hemi[1]).lerp(new THREE.Color('#c9a77c'), 0.3), 0.7));
+    pointLights(ctx, 0.6, CORNER_LIGHTS.current);
+
+    const scenePass = pass(scene, camera);
+    scenePass.setMRT(mrt({ output, normal: normalView }));
+    const color = scenePass.getTextureNode('output');
+    const aoPass = ao(scenePass.getTextureNode('depth'), scenePass.getTextureNode('normal'), camera);
+    aoPass.resolutionScale = tier === 'phone' ? 0.5 : 0.75;
+    aoPass.radius.value = 0.6;
+    aoPass.distanceExponent.value = 1.4;
+    aoPass.thickness.value = 1.2;
+    const occ = aoPass.getTextureNode().sample(screenUV).r;
+    const lit = color.rgb.mul(mix(float(1), occ, 0.6));
+    const glow = bloom(color, 0.06, 0.3, 1.2);
+    const toned = renderOutput(vec4(lit.add(glow.rgb), 1));
+    // a bright grade: richer colour, warm in the light, a cool lift in the shade, a faint vignette and grain
+    const punch = toned.rgb.sub(0.5).mul(1.05).add(0.5).max(0);
+    const l = luminance(punch);
+    const sat = mix(vec3(l), punch, 1.16);
+    const shade = float(1).sub(smoothstep(0.05, 0.45, l));
+    const graded = sat.mul(vec3(1.04, 1.01, 0.95)).add(vec3(0.004, 0.012, 0.03).mul(shade));
+    const vig = float(1).sub(smoothstep(0.45, 1.05, screenUV.sub(0.5).length().mul(1.35)).mul(0.14));
+    const px0 = screenCoordinate.xy.floor();
+    const grain = hash(px0.x.add(px0.y.mul(1973)).add(fract(time).mul(7919))).sub(0.5).mul(0.02);
+    const pipe = new THREE.RenderPipeline(renderer);
+    pipe.outputColorTransform = false;
+    pipe.outputNode = fxaa(vec4(graded.mul(vig).add(grain), 1));
+    return pipe;
+  },
+};
+
+export const STYLES: Record<StyleId, Style> = { grit, sunlit, toy, ink };

@@ -1,7 +1,7 @@
 # Art direction (#17)
 
-One street corner per district, each in three art styles, rendered live in the preview-only lab at `/lab/art`
-(`?district=saltmarsh|millrace|drywash&style=grit|ink|toy`). Ben picks the style from these corners; the
+One street corner per district, each in four art styles, rendered live in the preview-only lab at `/lab/art`
+(`?district=saltmarsh|millrace|drywash&style=grit|sunlit|toy|ink`). Ben picks the style from these corners; the
 frame-rate numbers and the renderer decision follow in a separate step (see the end).
 
 ## The corners
@@ -15,19 +15,25 @@ frame-rate numbers and the renderer decision follow in a separate step (see the 
 Foxes and bikes are the real trait library (the Blob manifest, composed by `src/fox/compose.ts`), posed and
 mounted with the same rider rig as the trait preview.
 
-## The three styles
+## The four styles
 
 - **Grit**: grounded and cinematic. Scanned CC0 PBR materials (1–2K), real HDR skies for light and background,
   soft sun shadows, ground-truth AO (GTAO), restrained bloom, AgX tone mapping, a filmic split-tone grade, vignette
   and grain. Walls weather in the shader (rising damp, rain streaks, patches); water has rippling normals.
   Closest to a modern open-world game.
+- **Sunlit**: Grit's world on a clear, warm day, between Grit and Toy. The same geometry, scanned materials,
+  weathering, AO and shadows as Grit, under a higher, warmer and brighter sun and a clear blue sky. The shade is
+  lit by the blue sky, so it reads cool and open; there is no haze at street level, only a little blue in the
+  distance. Grass, leaves and plants take Toy's richer greens and water takes Toy's turquoise, on Grit's textures.
+  ACES tone mapping with a brighter, more saturated and warmer grade. It leaves out Toy's bloom, soft focus, flat
+  shading, painted colours and cartoon clouds.
 - **Ink**: graphic novel. Three-tone cel shading, ink outlines drawn from depth and normal edges (fading out in the
   distance), halftone dots in the shade, paper grain, a poster sky with flat clouds in each district's palette. No
   textures, so the lightest to download.
 - **Toy**: soft stylised. Bevelled toy-box shapes, saturated painted colour with a gentle height gradient, a
   painted sky with soft cloud, warm soft light, deep AO and a tilt-shift focus band on desktop.
 
-All three share the same geometry. `src/lab/art/kit.ts` builds the town: buildings with recessed windows,
+All four share the same geometry (Sunlit uses Grit's realistic trees in Millrace). `src/lab/art/kit.ts` builds the town: buildings with recessed windows,
 piers, lintels, shop fronts, awnings, shutters, window boxes, doors with steps, downpipes, gutters, chimneys and
 rooftop clutter; streets with curbs, crosswalks and stop lines. `src/lab/art/nature.ts` builds the land: noise
 terrain painted per vertex (rock strata on steep faces), palms with curved ringed trunks and cut-out fronds,
@@ -42,7 +48,7 @@ Chrome and Edge 113+, Safari 26 and Firefox 141+.
 
 Scene size per corner: 1.1–2.6 M triangles (the composed foxes, the terrain and the forests are most of it;
 Toy's bevels add more), 250–410 draw calls. Scanned props are simplified to about 24k triangles each when they are
-built. Art per corner on first visit: about 15–30 MB in Grit, less in Ink and Toy (no textures), plus the fox and
+built. Art per corner on first visit: about 15–30 MB in Grit and Sunlit, less in Ink and Toy (no textures), plus the fox and
 bike parts.
 
 **Not measured yet**: frame rates on desktop, a throttled phone profile and the iOS Simulator, per style. That is a

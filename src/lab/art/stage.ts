@@ -148,6 +148,7 @@ export class Stage {
     this.scene.background = null;
     this.scene.backgroundNode = null;
     this.scene.fog = null;
+    this.scene.fogNode = null;
     this.pipeline = await style.stage({ renderer: this.renderer, scene: this.scene, camera: this.camera, d, tier: this.opts.tier, lights: this.lights });
     await this.renderer.compileAsync(this.scene, this.camera);
     this.current = { district: districtId, style: styleId };

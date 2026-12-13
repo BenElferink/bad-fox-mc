@@ -1,5 +1,5 @@
-// /lab/art (preview deployments only): one street corner per district in three art styles, for #17.
-// URL: ?district=saltmarsh|millrace|drywash &style=grit|ink|toy &shot=hero|wide &backend=webgl &tier=phone &ui=0
+// /lab/art (preview deployments only): one street corner per district in four art styles, for #17.
+// URL: ?district=saltmarsh|millrace|drywash &style=grit|sunlit|toy|ink &shot=hero|wide &backend=webgl &tier=phone &ui=0
 //      &stills=1 (the rider holds still where each shot wants it)
 import './art.css';
 import { DISTRICTS, type DistrictId } from './corners';
@@ -10,7 +10,7 @@ import { loadedBytes } from './assets';
 const q = new URLSearchParams(location.search);
 const pick = <T extends string>(v: string | null, all: readonly T[], d: T): T => (all.includes(v as T) ? (v as T) : d);
 const DIST = ['saltmarsh', 'millrace', 'drywash'] as const;
-const STY = ['grit', 'ink', 'toy'] as const;
+const STY = ['grit', 'sunlit', 'toy', 'ink'] as const;
 const state = {
   district: pick(q.get('district'), DIST, 'saltmarsh') as DistrictId,
   style: pick(q.get('style'), STY, 'grit') as StyleId,
