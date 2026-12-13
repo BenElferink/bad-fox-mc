@@ -302,6 +302,15 @@ export function firTex(key: string, light: string, dark: string): Surface {
       }
     };
     const mid = h / 2;
+    // a dark backing under the needles, so the shoot stays solid when it is small and mipmapped in the distance
+    c.globalAlpha = 0.92;
+    c.fillStyle = dark;
+    c.beginPath();
+    c.moveTo(0, mid - h * 0.3);
+    c.quadraticCurveTo(w * 0.5, mid - h * 0.26, w * 0.96, mid + 2);
+    c.quadraticCurveTo(w * 0.5, mid + h * 0.26, 0, mid + h * 0.3);
+    c.fill();
+    c.globalAlpha = 1;
     for (let k = 0; k < 7; k++) { // side shoots, alternating, sweeping towards the tip
       const x = w * (0.1 + k * 0.12), sgn = k % 2 ? 1 : -1, len = w * (0.3 - k * 0.03);
       needles(x, mid, x + len * 0.85, mid + sgn * h * (0.36 - k * 0.03), 20 - k);
@@ -356,7 +365,7 @@ function firGeo() {
   const parts: THREE.BufferGeometry[] = [];
   const whorls = 12;
   for (let i = 0; i < whorls; i++) {
-    const t = i / (whorls - 1), y = 0.14 + t * 0.8, len = 0.06 + 0.3 * (1 - t) ** 1.05, k = i < whorls - 2 ? 7 : 4;
+    const t = i / (whorls - 1), y = 0.14 + t * 0.78, len = 0.09 + 0.28 * (1 - t) ** 1.05, k = i < whorls - 2 ? 7 : 5;
     for (let j = 0; j < k; j++) {
       const yaw = (j / k) * Math.PI * 2 + i * 0.9 + hash2(i, j) * 0.4, droop = 0.18 + 0.32 * (1 - t) + hash2(j, i) * 0.12;
       for (const roll of [0, Math.PI / 2]) {
@@ -366,7 +375,8 @@ function firGeo() {
       }
     }
   }
-  for (const r of [0, Math.PI / 2]) parts.push(new THREE.PlaneGeometry(0.06, 0.14).rotateY(r).translate(0, 0.98, 0).toNonIndexed());
+  // the leader: crossed shoot cards standing up from the top whorl to the tip, over the end of the trunk
+  for (const r of [0, Math.PI / 2]) parts.push(card(0.16, 0.06, 0).rotateZ(Math.PI / 2).rotateY(r).translate(0, 0.84, 0));
   return bulge(mergeGeometries(parts)!, () => 0.55);
 }
 
@@ -387,7 +397,7 @@ export function trees(kind: 'fir' | 'broad', leaf: Surface, trunk: Surface, at: 
   const g = new THREE.Group();
   const fol = new THREE.InstancedMesh(kind === 'fir' ? firGeo() : broadGeo(), undefined, at.length);
   const stemGeo = kind === 'fir'
-    ? new THREE.CylinderGeometry(0.006, 0.022, 0.96, 6).translate(0, 0.48, 0)
+    ? new THREE.CylinderGeometry(0.008, 0.022, 0.8, 6).translate(0, 0.4, 0) // ends inside the crown
     : new THREE.CylinderGeometry(0.02, 0.045, 0.62, 7).translate(0, 0.31, 0);
   const stem = new THREE.InstancedMesh(stemGeo, undefined, at.length);
   const m = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), c = new THREE.Color();

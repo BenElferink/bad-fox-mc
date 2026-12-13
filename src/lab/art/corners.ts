@@ -20,6 +20,8 @@ export interface District {
   id: DistrictId;
   name: string;
   where: string;
+  /** the light, after the place in the info panel (a style may name its own) */
+  light: string;
   /** Poly Haven sky (assets.json), and the turn (degrees about y) that puts its sun where `sun` says */
   sky: string;
   skyTurn: number;
@@ -461,14 +463,19 @@ async function saltmarsh(): Promise<Corner> {
 
 const riverZ = (x: number) => -0.25 * x - 100 + 18 * Math.sin(x * 0.012);
 /** the valley: river meadows, wooded hills rising on every side */
-function valleyHeight(x: number, z: number) {
+/** `crags`: Grit and Sunlit break the high ground into ridges and rock faces */
+function valleyHeight(x: number, z: number, crags = false) {
   const r = Math.hypot(x, z);
   if (r < 70) return -0.8;
   const river = Math.abs(z - riverZ(x)); // the river runs down the valley, west of town
   const floor = smooth(70, 160, r);
   const hills = (40 + 70 * (fbm(x * 0.004, z * 0.004, 4) * 0.5 + 0.5)) * smooth(110, 420, r) + 22 * fbm(x * 0.012, z * 0.012, 4) * smooth(90, 260, r)
     + (30 + 80 * (1 - Math.abs(fbm(x * 0.004 + 3, z * 0.004, 5))) ** 2) * smooth(460, 680, r); // ridged peaks ringing the valley
-  return -0.8 + floor * (Math.max(0, hills) * smooth(14, 70, river) + 1.2 * fbm(x * 0.03, z * 0.03, 2)) - floor * 2.4 * (1 - smooth(8, 16, river));
+  const h = -0.8 + floor * (Math.max(0, hills) * smooth(14, 70, river) + 1.2 * fbm(x * 0.03, z * 0.03, 2)) - floor * 2.4 * (1 - smooth(8, 16, river));
+  if (!crags) return h;
+  // ridged noise at two scales, growing with height: spurs, gullies and crags above the treeline
+  const ridge = (1 - Math.abs(fbm(x * 0.014 + 7, z * 0.014 - 3, 4))) ** 2, crag = (1 - Math.abs(fbm(x * 0.045 - 2, z * 0.045 + 5, 3))) ** 3;
+  return h + (34 * ridge + 12 * crag) * smooth(60, 150, h);
 }
 
 async function millrace(style: StyleId): Promise<Corner> {
@@ -497,7 +504,8 @@ async function millrace(style: StyleId): Promise<Corner> {
     glass: { key: 'mr-glass', color: '#283035', glass: true, flat: true, rough: 0.08 },
     lit: interior('mr-lit', '#ffd59a', '#5a3d26'),
     water: { key: 'mr-water', color: '#2e4a44', water: true, flat: true, rough: 0.05 },
-    land: { key: 'mr-land', color: '#ffffff', vcol: true, rough: 1 },
+    // Grit and Sunlit band the rock faces with grey strata
+    land: { key: 'mr-land', color: '#ffffff', vcol: true, rough: 1, strata: grit ? ['#5c5e5b', '#74746e', '#4a4c4b'] as [string, string, string] : undefined },
     verge: { key: 'mr-verge', color: '#5f7a3e', tex: 'leafy_grass', tile: 3, veg: true },
     pine: { key: 'mr-pine', color: '#2f5236', rough: 0.9 },
     trunk: { key: 'mr-trunk', color: '#4a3a30', rough: 0.95 },
@@ -556,7 +564,7 @@ async function millrace(style: StyleId): Promise<Corner> {
   // the cobbled ground, open over the mill race (x -90..-9, z -12.8..-8.6) so its water shows
   g.add(flat(S.cobble, 150, 83.6, 0, -0.03, 33.2), flat(S.cobble, 150, 62.2, 0, -0.03, -43.9), flat(S.cobble, 84, 4.2, 33, -0.03, -10.7));
   g.add(terrain(S.land, {
-    x: 0, z: 0, size: 1400, cells: 280, height: valleyHeight,
+    x: 0, z: 0, size: 1400, cells: 280, height: (x, z) => valleyHeight(x, z, grit),
     paint: (x, z, y, slope) => {
       const n = noise(x * 0.05, z * 0.05) * 0.5 + 0.5, m = noise(x * 0.012 + 5, z * 0.012) * 0.5 + 0.5;
       const meadow = ramp([[0, '#5b7a35'], [0.5, '#7a9748'], [1, '#9aaa5a']])(n);
@@ -698,8 +706,9 @@ async function millrace(style: StyleId): Promise<Corner> {
   // Grit's forest is dense and thickest on the near slopes, where it reads as stands of trees rather than single ones
   for (let i = 0; i < (grit ? 7000 : 3600); i++) {
     const a = rnd() * Math.PI * 2, r = grit ? 105 + rnd() * 535 : 120 + Math.sqrt(rnd()) * 520;
-    const x = Math.cos(a) * r, z = Math.sin(a) * r, y = valleyHeight(x, z);
+    const x = Math.cos(a) * r, z = Math.sin(a) * r, y = valleyHeight(x, z, grit);
     if (y < 4 || y > 150 + 30 * noise(x * 0.02, z * 0.02) || noise(x * 0.01, z * 0.01) < -0.35) continue;
+    if (grit && rnd() < smooth(70, 150, y) ** 0.7) continue; // the forest thins out up to the treeline, leaving bare rock
     const h = 12 + rnd() * 12;
     if (grit && y < 45 && noise(x * 0.006 + 9, z * 0.006) > 0.1) broad.push([x, y - 0.5, z, h * 0.8]);
     else conifers.push([x, y - 0.5, z, h]);
@@ -981,7 +990,7 @@ async function drywash(): Promise<Corner> {
 
 export const DISTRICTS: Record<DistrictId, District> = {
   saltmarsh: {
-    id: 'saltmarsh', name: 'Saltmarsh Point', where: 'Gull St & Pier Rd, on the harbor, sunny afternoon',
+    id: 'saltmarsh', name: 'Saltmarsh Point', where: 'Gull St & Pier Rd, on the harbor', light: 'sunny afternoon',
     sky: 'kloofendal_48d_partly_cloudy_puresky', skyTurn: -18,
     sun: { az: 38, el: 48, color: '#fff1dc', i: 3.4 },
     hemi: ['#bcd6ff', '#8a7a5c', 0.45], env: 0.9, fog: ['#c9dcea', 0.0016], exposure: 0.95,
@@ -1003,7 +1012,7 @@ export const DISTRICTS: Record<DistrictId, District> = {
     build: saltmarsh,
   },
   millrace: {
-    id: 'millrace', name: 'Millrace', where: 'Kiln St & Race Ln, on the mill race, misty morning',
+    id: 'millrace', name: 'Millrace', where: 'Kiln St & Race Ln, on the mill race', light: 'misty morning',
     sky: 'qwantani_morning_puresky', skyTurn: -34,
     sun: { az: 20, el: 20, color: '#ffe0b4', i: 3.2 },
     hemi: ['#c9daea', '#5c5a44', 0.6], env: 1.0, fog: ['#c3ccd0', 0.0028], exposure: 1.05,
@@ -1025,7 +1034,7 @@ export const DISTRICTS: Record<DistrictId, District> = {
     build: millrace,
   },
   drywash: {
-    id: 'drywash', name: 'Dry Wash', where: 'Route 9 & Wash Rd, late afternoon',
+    id: 'drywash', name: 'Dry Wash', where: 'Route 9 & Wash Rd', light: 'late afternoon',
     sky: 'qwantani_late_afternoon_puresky', skyTurn: 16,
     sun: { az: 70, el: 19, color: '#ffd2a0', i: 3.4 },
     hemi: ['#a9c4ec', '#a5714e', 0.55], env: 0.9, fog: ['#e8d2bc', 0.0018], exposure: 1.0,

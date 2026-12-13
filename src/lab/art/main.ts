@@ -69,7 +69,7 @@ function describe(err?: string) {
   const d = DISTRICTS[state.district], s = STYLES[state.style], i = stage.info;
   card.replaceChildren(
     el('h2', {}, `${d.name} · ${s.name}`),
-    el('div', { className: 'muted' }, d.where),
+    el('div', { className: 'muted' }, `${d.where}, ${s.light ?? d.light}`),
     el('p', { className: 'blurb' }, s.blurb),
     ...(err ? [el('p', { className: 'art-error' }, err)] : []),
     el('div', { className: 'meta' },

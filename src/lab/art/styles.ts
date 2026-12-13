@@ -28,6 +28,8 @@ export interface Style {
   id: StyleId;
   name: string;
   blurb: string;
+  /** the light the style puts on every district, in place of the district's own (info panel) */
+  light?: string;
   /** bevel radius for the kit's boxes */
   round: number;
   /** load what materials need (textures) before the corner is built */
@@ -461,7 +463,7 @@ function lushGround(c: THREE.Node<'vec3'>) {
 }
 
 const sunlit: Style = {
-  id: 'sunlit', name: 'Sunlit', round: 0,
+  id: 'sunlit', name: 'Sunlit', round: 0, light: 'clear sky, high sun',
   blurb: "Grit's world on a clear, warm day: the same scanned materials and detail under a high sun and a blue sky, with lush greens and turquoise water.",
   prepare: grit.prepare,
   material(s, d) {
