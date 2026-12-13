@@ -7,7 +7,7 @@ import {
   DISTRICTS, aged, blob, clean, interior, lamp, place, pole, railing, streetSign, wires, type Corner, type District, type V3,
 } from './corners';
 import { box, building, bake, canvasTex, cyl, flat, panel, reseed, rnd, sign, type Surface } from './kit';
-import { fbm, firTex, leafTex, noise, pines, ramp, saguaro, agave, bush, smooth, terrain, trees } from './nature';
+import { fbm, firTex, leafTex, noise, pines, ramp, saguaro, agave, bush, smooth, terrain, trees, closeFirs, closeOaks } from './nature';
 import type { StyleId } from './styles';
 
 export type SceneId = 'forks' | 'docks' | 'causeway' | 'ironbridge' | 'pineridge' | 'route9' | 'oldmine';
@@ -70,6 +70,33 @@ function oaks(g: THREE.Group, st: StyleId, key: string, at: [number, number, num
   if (real(st)) g.add(trees('broad', leafTex(`${key}-leaf`, '#7d9450', '#3d5426'), trunk, at, true));
   else for (const [x, y, z, h] of at) g.add(bushTree(key, x, y, z, h));
 }
+/** oaks to stand close to the camera: dense crowns over a dark core in Grit and Sunlit, the kit's round tree otherwise */
+function nearOaks(g: THREE.Group, st: StyleId, key: string, at: [number, number, number, number][], trunk: Surface) {
+  if (real(st)) g.add(closeOaks(leafTex(`${key}-near-leaf`, '#7d9450', '#3d5426'), trunk, { key: `${key}-oak-core`, color: '#2a3a1e', rough: 0.95 }, at));
+  else for (const [x, y, z, h] of at) g.add(bushTree(key, x, y, z, h));
+}
+/** a fingerpost arm: a white board pointing left or right, black lettering, its shape cut out of the canvas */
+function finger(key: string, text: string, left: boolean): Surface {
+  const map = canvasTex(640, 128, (c, w, h) => {
+    c.clearRect(0, 0, w, h);
+    const tip = 64;
+    c.beginPath();
+    if (left) { c.moveTo(0, h / 2); c.lineTo(tip, 4); c.lineTo(w - 4, 4); c.lineTo(w - 4, h - 4); c.lineTo(tip, h - 4); }
+    else { c.moveTo(w, h / 2); c.lineTo(w - tip, 4); c.lineTo(4, 4); c.lineTo(4, h - 4); c.lineTo(w - tip, h - 4); }
+    c.closePath();
+    c.fillStyle = '#efe9dc';
+    c.fill();
+    c.lineWidth = 6;
+    c.strokeStyle = '#2a2622';
+    c.stroke();
+    c.fillStyle = '#1f1c19';
+    c.font = 'bold 66px Anton, Impact, sans-serif';
+    c.textAlign = 'center';
+    c.textBaseline = 'middle';
+    c.fillText(text, left ? w / 2 + tip / 2 : w / 2 - tip / 2, h / 2 + 3);
+  });
+  return { key, color: '#ffffff', map, rough: 0.8 };
+}
 /** a round-crowned tree out of the kit, for the flat styles */
 function bushTree(key: string, x: number, y: number, z: number, h: number) {
   const t = new THREE.Group();
@@ -108,7 +135,8 @@ async function forks(st: StyleId): Promise<Corner> {
     yellow: { key: 'tf-yellow', color: '#dfa92a', rough: 0.7, flat: true },
     land: { key: 'tf-land', color: '#ffffff', vcol: true, rough: 1 },
     board: { key: 'tf-board', color: '#6f5a48', tex: 'weathered_plank_siding', tile: 2.4, tint: '#b89a80', grime: 0.4 },
-    block: { key: 'tf-block', color: '#c4bcb0', tex: 'concrete_block_wall', tile: 2.4, tint: '#f0e8dc', grime: 0.4 },
+    block: { key: 'tf-block', color: '#cfc8bc', tex: 'white_stucco', tile: 3, tint: '#e2dccf', grime: 0.45 },
+    shutter: { key: 'tf-shutter', color: '#8a8f94', tex: 'painted_metal_shutter', tile: 2.4, tint: '#b8bcc0' },
     tin: { key: 'tf-tin', color: '#7d6555', tex: 'rusty_corrugated_iron', tile: 2 },
     trim: { key: 'tf-trim', color: '#2b2622', rough: 0.6 },
     glass: { key: 'tf-glass', color: '#22272c', glass: true, flat: true, rough: 0.06 },
@@ -128,15 +156,15 @@ async function forks(st: StyleId): Promise<Corner> {
 
   // Route 9 along x in front, Forks Rd running off north at the T
   road(g, S, 900, 0, 6, Math.PI / 2);
-  road(g, S, 400, -40, -196, 0);
+  road(g, S, 400, -24, -196, 0);
   g.add(flat(S.gravel, 140, 70, -8, -0.02, -18));
-  g.add(flat(S.lot, 34, 13, -4, 0.006, -4.5));
+  g.add(flat(S.lot, 32, 13, -3, 0.006, -4.5));
   const hills = (x: number, z: number) => {
     const r = Math.hypot(x + 8, z + 18);
     return smooth(70, 160, r) * (14 + 26 * (fbm(x * 0.006, z * 0.006, 4) * 0.5 + 0.5)) + smooth(55, 120, r) * fbm(x * 0.03, z * 0.03, 3) * 2.5 - 0.06;
   };
   g.add(terrain(S.land, {
-    x: 0, z: 0, size: 1400, cells: 280, height: (x, z) => (Math.abs(z - 6) < 9 || (Math.abs(x + 40) < 9 && z < 6) ? Math.min(-0.06, hills(x, z)) : hills(x, z)),
+    x: 0, z: 0, size: 1400, cells: 280, height: (x, z) => (Math.abs(z - 6) < 9 || (Math.abs(x + 24) < 9 && z < 6) ? Math.min(-0.06, hills(x, z)) : hills(x, z)),
     paint: (x, z, _y, slope) => {
       const n = noise(x * 0.05, z * 0.05) * 0.5 + 0.5;
       const grass = ramp([[0, '#8d8a4a'], [0.5, '#a59c5a'], [1, '#6f7a3c']])(n); // summer grass, gold and green
@@ -151,7 +179,7 @@ async function forks(st: StyleId): Promise<Corner> {
   }));
   g.add(building({
     x: 14.5, z: -17, w: 10, d: 12, floors: 1, groundH: 4.8, base: 0.2, wall: S.block, trim: S.trim, glass: S.glass,
-    roof: 'flat', facades: [{ side: 'pz', cols: 2, door: 'mid', doorS: S.metal, lit: 0.3 }, { side: 'px', cols: 2 }, { side: 'nx', cols: 2 }],
+    roof: 'flat', facades: [{ side: 'pz', cols: 2, door: 'mid', doorS: S.shutter, lit: 0.3 }, { side: 'px', cols: 2 }, { side: 'nx', cols: 2 }],
   }));
   // a roadhouse false front rising past the eave, the club's sign on it
   g.add(box(S.board, 20.8, 3.0, 0.3, -4, 3.2, -10.75, 0, 0), box(S.trim, 21, 0.16, 0.42, -4, 6.2, -10.75, 0, 0));
@@ -161,20 +189,35 @@ async function forks(st: StyleId): Promise<Corner> {
   g.add(cyl(S.metal, 0.14, 7.2, 13.5, 0, 0.6, 10), cyl(S.metal, 0.14, 7.2, 17.3, 0, 0.6, 10));
   g.add(box(S.trim, 4.4, 1.3, 0.24, 15.4, 5.8, 0.6, 0, 0));
   g.add(panel(club, 4.2, 1.16, 15.4, 6.45, 0.73, 0), panel(club, 4.2, 1.16, 15.4, 6.45, 0.47, Math.PI));
-  streetSign(g, S.metal, pole9, forksRd, -32.5, 1.2);
+  streetSign(g, S.metal, pole9, forksRd, -29.2, 1.4);
+  // the fingerpost at the corner of the lot: the three forks
+  const fp = new THREE.Group();
+  fp.position.set(-8, 0, -5);
+  fp.add(box(S.wood, 0.16, 3.1, 0.16, 0, 0, 0, 0, 0), box(S.trim, 0.26, 0.12, 0.26, 0, 3.1, 0, 0, 0));
+  for (const [text, left, y, ry] of [['SALTMARSH 14', true, 2.7, 0.75], ['MILLRACE 9', false, 2.25, 1.15], ['DRY WASH 22', false, 1.8, 0.6]] as const) {
+    const arm = panel(finger(`tf-fp-${text}`, text, left), 1.9, 0.38, (left ? -1 : 1) * 0.95, 0, 0.1, 0);
+    const holder = new THREE.Group();
+    holder.position.y = y;
+    holder.rotation.y = ry;
+    holder.add(arm, box(S.wood, 1.5, 0.36, 0.05, (left ? -1 : 1) * 0.8, -0.18, 0.06, 0, 0));
+    fp.add(holder);
+  }
+  g.add(fp);
   // power line along Route 9's far side
   const tops: THREE.Vector3[][] = [];
   for (let x = -150; x <= 150; x += 34) tops.push(pole(g, S.wood, S.metal, x, 12.4, Math.PI / 2));
   for (let i = 1; i < tops.length; i++) for (let k = 0; k < 3; k++) g.add(wires(S.wire, tops[i - 1][k], tops[i][k], 0.7));
   const lampsAt = [lamp(g, S.metal, S.bulb, -15, -2.4, 0, 4.6, 0), lamp(g, S.metal, S.bulb, 7, -2.4, 0, 4.6, 0)];
   // oaks round the lot, and scattered over the hills
-  const oak: [number, number, number, number][] = [[-26, 0, -20, 9], [-31, 0, -9, 7.5], [26, 0, -26, 10], [34, 0, -12, 8]];
+  const near: [number, number, number, number][] = [[-33, 0, -20, 9], [-36, 0, -8, 7.5], [26, 0, -26, 10], [34, 0, -12, 8]];
+  const oak: [number, number, number, number][] = [];
   for (let i = 0; i < 90; i++) {
     const a = rnd() * Math.PI * 2, r = 70 + rnd() * 380, x = -8 + Math.cos(a) * r, z = -18 + Math.sin(a) * r;
     if (z > -10 && z < 20) continue;
     oak.push([x, hills(x, z) - 0.3, z, 7 + rnd() * 5]);
   }
   oaks(g, st, 'tf', oak, S.trunk);
+  nearOaks(g, st, 'tf', near, S.trunk);
   g.add(flat(S.oil, 2, 1.4, -3, 0.012, -6.5), flat(S.oil, 1.6, 1.2, 4.5, 0.012, -7.2));
   await Promise.all([
     place(g, 'barrel_03', -12.4, 0.2, -10.6, 0.4),
@@ -188,8 +231,8 @@ async function forks(st: StyleId): Promise<Corner> {
     place(g, 'exterior_aircon_unit', -12.6, 2.4, -10.75, 0, 0.7, (n) => n === 'exterior_aircon_unit_rusted'),
     place(g, 'metal_jerrycan', -8.4, 0.2, -10.3, 0.6),
     place(g, 'utility_box_01', 21.6, 0.2, -10.8, 0),
-    place(g, 'wild_rooibos_bush', -20, 0, -9, 0.4, 1.4),
-    place(g, 'grass_medium_01', -22, 0, -3, 0.3, 1.6),
+    place(g, 'wild_rooibos_bush', -16.5, 0, -12, 0.4, 1.4),
+    place(g, 'grass_medium_01', -17, 0, -1.5, 0.3, 1.6),
     place(g, 'grass_medium_01', 24, 0, -4, 1.3, 1.6),
   ]);
   bake(g);
@@ -198,79 +241,354 @@ async function forks(st: StyleId): Promise<Corner> {
 
 // ---------------------------------------------------------------- Saltmarsh: the Container Docks
 
-async function docks(): Promise<Corner> {
+/** painted steel as a greyscale detail map, 4 × 4 m: plate seams with bolt rows, mottled paint, chips, rust run down */
+function steelTex(seed: number) {
+  reseed(seed);
+  const t = canvasTex(512, 512, (c, w, h) => {
+    c.fillStyle = '#f4f4f4';
+    c.fillRect(0, 0, w, h);
+    for (let i = 0; i < 260; i++) { // uneven paint
+      c.fillStyle = `rgba(${rnd() < 0.5 ? '0,0,0' : '255,255,255'},${0.02 + rnd() * 0.04})`;
+      c.beginPath();
+      c.arc(rnd() * w, rnd() * h, 8 + rnd() * 40, 0, Math.PI * 2);
+      c.fill();
+    }
+    for (const p of [0, 256]) { // plate seams every 2 m, a shadow line and a lit edge, bolts along them
+      c.fillStyle = 'rgba(30,30,30,0.5)';
+      c.fillRect(p, 0, 3, h);
+      c.fillRect(0, p, w, 3);
+      c.fillStyle = 'rgba(255,255,255,0.6)';
+      c.fillRect(p + 3, 0, 1, h);
+      c.fillRect(0, p + 3, w, 1);
+      for (let k = 8; k < w; k += 18) {
+        c.fillStyle = 'rgba(40,40,40,0.55)';
+        c.beginPath();
+        c.arc(p + 9, k, 2.2, 0, 7);
+        c.arc(k, p + 9, 2.2, 0, 7);
+        c.fill();
+      }
+    }
+    for (let i = 0; i < 26; i++) { // rust weeping down from the seams and bolts
+      const x = rnd() * w, y = (rnd() < 0.5 ? 0 : 256) + 6, len = 40 + rnd() * 170, wd = 2 + rnd() * 6;
+      const gr = c.createLinearGradient(0, y, 0, y + len);
+      gr.addColorStop(0, `rgba(120,62,30,${0.3 + rnd() * 0.25})`);
+      gr.addColorStop(1, 'rgba(120,62,30,0)');
+      c.fillStyle = gr;
+      c.fillRect(x, y, wd, len);
+    }
+    for (let i = 0; i < 90; i++) { // chipped paint
+      c.fillStyle = `rgba(${rnd() < 0.6 ? '95,62,40' : '60,60,60'},${0.35 + rnd() * 0.35})`;
+      c.beginPath();
+      c.ellipse(rnd() * w, rnd() * h, 1 + rnd() * 4, 1 + rnd() * 2.5, rnd() * 3, 0, 7);
+      c.fill();
+    }
+  });
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.repeat.set(0.25, 0.25);
+  return t;
+}
+
+/** hull plating as a greyscale detail map, 16 m × 8 m: strakes and butts, frames showing through, rust and scrapes */
+function hullTex() {
+  reseed(91);
+  const t = canvasTex(1024, 512, (c, w, h) => {
+    c.fillStyle = '#f2f2f2';
+    c.fillRect(0, 0, w, h);
+    for (let x = 0; x < w; x += 51) { c.fillStyle = 'rgba(0,0,0,0.05)'; c.fillRect(x, 0, 10, h); } // frames behind the plate
+    for (let y = 0; y < h; y += 102) { c.fillStyle = 'rgba(25,25,25,0.45)'; c.fillRect(0, y, w, 2); c.fillStyle = 'rgba(255,255,255,0.4)'; c.fillRect(0, y + 2, w, 1); }
+    for (const x of [0, 512]) { c.fillStyle = 'rgba(25,25,25,0.45)'; c.fillRect(x, 0, 2, h); }
+    for (let i = 0; i < 40; i++) {
+      const x = rnd() * w, y = rnd() * h * 0.7, len = 60 + rnd() * 220, wd = 2 + rnd() * 7;
+      const gr = c.createLinearGradient(0, y, 0, y + len);
+      gr.addColorStop(0, `rgba(110,55,28,${0.25 + rnd() * 0.3})`);
+      gr.addColorStop(1, 'rgba(110,55,28,0)');
+      c.fillStyle = gr;
+      c.fillRect(x, y, wd, len);
+    }
+    for (let i = 0; i < 30; i++) { // fender scrapes
+      c.fillStyle = `rgba(${rnd() < 0.5 ? '255,255,255' : '90,60,40'},${0.12 + rnd() * 0.2})`;
+      c.fillRect(rnd() * w, rnd() * h, 30 + rnd() * 160, 2 + rnd() * 4);
+    }
+  });
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.repeat.set(1 / 16, 1 / 8);
+  return t;
+}
+
+/** diagonal yellow and black hazard stripes, one pair per metre (the boxes' UVs are in metres) */
+function hazard(key: string): Surface {
+  const map = canvasTex(128, 128, (c, w, h) => {
+    c.fillStyle = '#e8b21e';
+    c.fillRect(0, 0, w, h);
+    c.fillStyle = '#1b1b1b';
+    for (let k = -2; k < 3; k++) {
+      c.beginPath();
+      c.moveTo(k * w, h);
+      c.lineTo(k * w + w / 2, h);
+      c.lineTo(k * w + w, 0);
+      c.lineTo(k * w + w / 2, 0);
+      c.fill();
+    }
+  });
+  map.wrapS = map.wrapT = THREE.RepeatWrapping;
+  return { key, color: '#ffffff', map, rough: 0.6 };
+}
+
+/** a wheel of radius r, w wide, its axle along z, centred on (x, y, z) */
+function wheel(s: Surface, r: number, w: number, x: number, y: number, z: number) {
+  const m = new THREE.Mesh(new THREE.CylinderGeometry(r, r, w, 16).rotateX(Math.PI / 2));
+  m.position.set(x, y, z);
+  m.userData.surface = s;
+  m.castShadow = m.receiveShadow = true;
+  return m;
+}
+
+/** a rope or cable from a to b, sagging `sag` metres at its middle */
+function rope(g: THREE.Group, s: Surface, a: V3, b: V3, sag = 0.4, t = 0.12) {
+  const n = 6, pts: V3[] = [];
+  for (let i = 0; i <= n; i++) {
+    const k = i / n;
+    pts.push([a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k - sag * 4 * k * (1 - k), a[2] + (b[2] - a[2]) * k]);
+  }
+  for (let i = 0; i < n; i++) g.add(beam(s, pts[i], pts[i + 1], t));
+}
+
+/**
+ * The ship's hull as a loft: half-breadth `hb(u, y)` along its length (u = 0 at the transom, 1 at the stem), the bow
+ * fining and flaring, the stem raked back below the deck. Bands of the side between yA(u) and yB(u), UVs in metres.
+ */
+interface Hull { xs: number; L: number; zc: number; B: number; keel: number; deck: number; rake: number }
+function hb(h: Hull, u: number, y: number) {
+  const yn = THREE.MathUtils.clamp((y - h.keel) / (h.deck - h.keel), 0, 1);
+  let b = h.B / 2;
+  if (u > 0.78) { const s = (u - 0.78) / 0.22; b *= Math.sqrt(Math.max(0, 1 - s ** (1.3 + 1.6 * yn))); }
+  if (u < 0.05) b *= 0.9 + 0.1 * (u / 0.05);
+  return b * (0.8 + 0.2 * smooth(0, 0.1, yn)); // a round bilge
+}
+const hullX = (h: Hull, u: number, y: number) => h.xs - u * h.L + (u > 0.78 ? ((u - 0.78) / 0.22) * h.rake * (1 - THREE.MathUtils.clamp((y - h.keel) / (h.deck - h.keel), 0, 1)) : 0);
+function hullBand(h: Hull, s: Surface, yA: (u: number) => number, yB: (u: number) => number) {
+  const nu = 72, nv = 6, pos: number[] = [], uv: number[] = [], idx: number[] = [];
+  for (const sgn of [1, -1]) {
+    const base = pos.length / 3;
+    for (let i = 0; i <= nu; i++) {
+      const u = i / nu;
+      for (let j = 0; j <= nv; j++) {
+        const y = yA(u) + (yB(u) - yA(u)) * (j / nv);
+        pos.push(hullX(h, u, y), y, h.zc + sgn * hb(h, u, y));
+        uv.push(u * h.L, y);
+      }
+    }
+    for (let i = 0; i < nu; i++) for (let j = 0; j < nv; j++) {
+      const a = base + i * (nv + 1) + j, b = a + nv + 1;
+      if (sgn > 0) idx.push(a, a + 1, b, b, a + 1, b + 1); else idx.push(a, b, a + 1, b, b + 1, a + 1);
+    }
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+  geo.setIndex(idx);
+  geo.computeVertexNormals();
+  const m = new THREE.Mesh(geo);
+  m.userData.surface = s;
+  m.castShadow = m.receiveShadow = true;
+  return m;
+}
+
+async function docks(st: StyleId): Promise<Corner> {
   reseed(53);
   const g = new THREE.Group();
+  const steelA = real(st) ? steelTex(5) : undefined, steelB = real(st) ? steelTex(9) : undefined;
   const S = {
     quay: { key: 'cd-quay', color: '#8f8b84', tex: 'concrete_pavement', tile: 3, tint: '#d4cec4' },
     wall: { key: 'cd-wall', color: '#7d7a72', tex: 'brushed_concrete', tile: 2, grime: 0.6 },
     paint: { key: 'cd-paint', color: '#ece8de', rough: 0.7, flat: true },
     yellow: { key: 'cd-yellow', color: '#e2b12c', rough: 0.7, flat: true },
     water: { key: 'cd-water', color: '#1d6273', water: true, flat: true, rough: 0.06 },
-    crane: { key: 'cd-crane', color: '#c2402e', metal: 0.4, rough: 0.5 },
-    crane2: { key: 'cd-crane2', color: '#2f6fa3', metal: 0.4, rough: 0.5 },
-    white: { key: 'cd-white', color: '#e8e6e0', rough: 0.5 },
+    red: { key: 'cd-crane', color: '#b4382a', metal: 0.3, rough: 0.55, detail: steelA, grime: 0.35 },
+    blue: { key: 'cd-crane2', color: '#2c679c', metal: 0.3, rough: 0.55, detail: steelB, grime: 0.35 },
+    grey: { key: 'cd-grey', color: '#8c9094', metal: 0.4, rough: 0.5, detail: steelA, grime: 0.3 },
+    house: { key: 'cd-house', color: '#e6e4de', tex: 'painted_metal_shutter', tile: 2.4, tint: '#eeece6', grime: 0.4 },
+    white: { key: 'cd-white', color: '#e8e6e0', rough: 0.5, detail: steelB, grime: 0.25 },
+    spreader: { key: 'cd-spreader', color: '#d9a426', metal: 0.3, rough: 0.5, detail: steelA, grime: 0.3 },
+    stripes: hazard('cd-stripes'),
     dark: { key: 'cd-dark', color: '#26292c', metal: 0.6, rough: 0.5 },
+    cable: { key: 'cd-cable', color: '#1a1b1c', metal: 0.7, rough: 0.4 },
+    line: { key: 'cd-line', color: '#c9a543', rough: 0.8 },
+    rubber: { key: 'cd-rubber', color: '#1c1c1c', rough: 0.9 },
     rail: { key: 'cd-rail', color: '#5a5650', metal: 0.8, rough: 0.35 },
-    hull: { key: 'cd-hull', color: '#1f2d3d', rough: 0.55, grime: 0.5 },
-    bottom: { key: 'cd-bottom', color: '#8e2a22', rough: 0.6 },
+    hull: { key: 'cd-hull', color: '#1f3247', rough: 0.55, detail: real(st) ? hullTex() : undefined, grime: 0.3 },
+    bottom: { key: 'cd-bottom', color: '#9a2c22', rough: 0.6, detail: real(st) ? hullTex() : undefined },
+    deck: { key: 'cd-deck', color: '#5b6560', rough: 0.8 },
     glass: { key: 'cd-glass', color: '#24313a', glass: true, flat: true, rough: 0.06 },
     land: { key: 'cd-land', color: '#ffffff', vcol: true, rough: 1, strata: ['#8f877b', '#a99f8e', '#77706a'] as [string, string, string] },
     bulb: { key: 'cd-bulb', color: '#fff3e0', glow: '#fff3e0', glowI: 3, flat: true },
     oil: blob('cd-oil', 'rgba(10,8,6,0.3)'),
   } satisfies Record<string, Surface>;
+  reseed(53);
   const boxes = ['#b5432f', '#2f5f8a', '#d08a2a', '#3d7a55', '#8a8f94', '#6a3d6e', '#c9c2b4', '#a83232'].map((c, i) => ribs(`cd-box${i}`, c));
   const portSign = sign('cd-port', 'SALTMARSH CONTAINER TERMINAL', 7, { bg: '#1e3a5a', fg: '#ffffff', sub: 'BERTH 2 · HARD HATS ON' });
+  const name = sign('cd-name', 'REDTAIL EXPRESS', 9, { bg: 'rgba(0,0,0,0)', fg: '#f1efe9' });
+  const pick = () => boxes[Math.floor(rnd() * boxes.length)];
 
-  // the quay: concrete apron to the edge at z = -30, the harbour beyond
+  // the quay: concrete apron to a yellow coping at z = -30, the harbour beyond
   g.add(flat(S.quay, 260, 140, 0, 0, 40));
-  g.add(box(S.wall, 260, 3.2, 1.2, 0, -3.2, -30.6, 0, 0));
+  g.add(box(S.wall, 260, 3.2, 1.2, 0, -3.2, -30.6, 0, 0), box(S.stripes, 260, 0.22, 0.4, 0, 0, -30.2, 0, 0));
   g.add(flat(S.water, 3000, 2000, 0, -2.4, -1030));
-  for (const x of [-60, -40, -20, 0, 20, 40, 60]) g.add(cyl(S.dark, 0.32, 0.7, x, 0, -29.4, 12, 0.26)); // bollards
+  for (let x = -120; x <= 120; x += 15) g.add(cyl(S.rubber, 0.9, 2.4, x, -2.9, -32.1, 14)); // cone fenders on the quay face
+  const bollards = [-58, -44, -30, -16, 0, 16, 30, 44, 58, 72];
+  for (const x of bollards) g.add(cyl(S.dark, 0.32, 0.55, x, 0, -29.4, 12, 0.26), cyl(S.dark, 0.42, 0.1, x, 0.55, -29.4, 12));
   // crane rails and lane paint
   for (const z of [-27.5, -9.5]) g.add(box(S.rail, 260, 0.08, 0.16, 0, 0, z, 0, 0));
   for (const x of [-3.6, 3.6]) g.add(flat(S.yellow, 0.15, 120, x, 0.012, 40));
   for (let z = -20; z < 90; z += 8) g.add(flat(S.paint, 0.15, 3.5, 0, 0.012, z));
-  // two ship-to-shore cranes straddling the rails: legs, portal beams, the boom over the water, the A-frame and house
-  const crane = (cx: number, s: Surface) => {
+  for (let x = -110; x < 110; x += 9) g.add(flat(S.paint, 3.5, 0.15, x, 0.012, -18.5)); // the apron lane under the cranes
+
+  // ship-to-shore cranes: four box legs on wheeled bogies straddling the rails, sill beams, the portal, two box girders
+  // running back over the quay and out over the ship, the apex with its stays, the machinery house on the back reach,
+  // the trolley with the operator's cab, the hoist ropes, the spreader and a box on the hook
+  const H = 36, TOP = H + 2.6, ZT = -41;
+  const crane = (cx: number, P: Surface, load: Surface) => {
     for (const x of [cx - 9, cx + 9]) {
-      for (const z of [-27.5, -9.5]) g.add(box(s, 1.3, 1.0, 2.6, x, 0, z, 0, 0), beam(s, [x, 0.9, z], [x, 34, z], 1.2));
-      g.add(beam(s, [x, 2, -27.5], [x, 2, -9.5], 0.9), beam(s, [x, 33.5, -27.5], [x, 33.5, -9.5], 1.4));
-      g.add(beam(s, [x, 6, -27.5], [x, 30, -9.5], 0.6));
+      for (const z of [-27.5, -9.5]) {
+        // the bogie: an equaliser beam on four wheels, a hazard stripe round the foot of the leg
+        g.add(box(S.grey, 5.2, 0.9, 1.1, x, 0.45, z, 0, 0));
+        for (const o of [-1.9, -0.65, 0.65, 1.9]) g.add(wheel(S.dark, 0.42, 0.5, x + o, 0.42, z));
+        g.add(box(P, 1.6, H - 1.35, 1.6, x, 1.35, z, 0, 0), box(S.stripes, 1.66, 3.4, 1.66, x, 1.35, z, 0, 0));
+        for (let y = 6; y < H; y += 3.2) g.add(box(P, 1.74, 0.14, 1.74, x, y, z, 0, 0)); // stiffening bands
+      }
+      // a ladder up the landside leg, its rails and rungs, toward the street
+      for (const o of [-0.3, 0.3]) g.add(box(S.grey, 0.05, H - 3, 0.05, x + o, 3, -9.5 + 0.98, 0, 0));
+      for (let y = 3.2; y < H; y += 0.32) g.add(box(S.grey, 0.6, 0.035, 0.035, x, y, -9.5 + 0.98, 0, 0));
+      // the portal beam along z on top of each pair of legs, and its diagonal brace
+      g.add(box(P, 1.8, 2.2, 20, x, H - 2.2, -18.5, 0, 0), beam(P, [x, 8, -27.5], [x, H - 2.4, -9.5], 0.7));
     }
-    for (const z of [-27.5, -9.5]) g.add(beam(s, [cx - 9, 34, z], [cx + 9, 34, z], 1.6));
-    for (const x of [cx - 3.5, cx + 3.5]) g.add(beam(s, [x, 37, 22], [x, 37, -78], 1.6, 2.4));
-    for (let z = 18; z > -76; z -= 6) g.add(beam(s, [cx - 3.5, 37.9, z], [cx + 3.5, 37.9, z], 0.3));
-    for (const x of [cx - 3.5, cx + 3.5]) g.add(beam(s, [x, 34, -10], [x, 54, -16], 1.2), beam(s, [x, 34, -27], [x, 54, -16], 1.2));
-    g.add(beam(s, [cx - 3.5, 54, -16], [cx + 3.5, 54, -16], 1));
-    for (const x of [cx - 3.5, cx + 3.5]) g.add(beam(S.dark, [x, 54, -16], [x, 38.2, -70], 0.12), beam(S.dark, [x, 54, -16], [x, 38.2, 16], 0.12));
-    g.add(box(S.white, 9, 4.2, 9, cx, 38.4, 14), box(S.white, 3, 2.6, 3.2, cx, 33.4, -36));
-    g.add(panel(S.glass, 2.4, 1.6, cx, 34.6, -37.62, Math.PI));
-    g.add(beam(S.dark, [cx, 36.8, -46], [cx, 20, -46], 0.08), box(S.dark, 6.5, 0.6, 2.6, cx, 19.4, -46, 0, 0)); // spreader on its ropes
+    for (const z of [-27.5, -9.5]) {
+      g.add(box(P, 18.2, 2.0, 1.6, cx, 14, z, 0, 0)); // sill beams, high enough for a straddle carrier
+      g.add(beam(P, [cx - 8.6, 6, z], [cx - 4, 14, z], 0.6), beam(P, [cx + 8.6, 6, z], [cx + 4, 14, z], 0.6));
+      g.add(box(P, 18.2, 2.2, 1.8, cx, H, z, 0, 0)); // the cross girders the boom rests on
+    }
+    // the boom: two box girders, stiffeners down their sides, a walkway rail along each, ties across the top
+    for (const x of [cx - 3.5, cx + 3.5]) {
+      g.add(box(P, 1.5, 2.6, 106, x, H, -27, 0, 0), box(S.grey, 0.12, 0.12, 106, x, TOP, -27, 0, 0)); // the trolley rail
+      for (let z = 24; z > -80; z -= 2.6) g.add(box(P, 1.62, 2.4, 0.1, x, H + 0.1, z, 0, 0));
+      const out = x < cx ? -1.1 : 1.1;
+      railing(g, S.grey, x + out, 25, x + out, -79, H + 1.2, 1.05, 2.6);
+      g.add(box(S.grey, 0.7, 0.06, 106, x + out * 0.75, H + 1.15, -27, 0, 0));
+    }
+    for (let z = 22; z > -80; z -= 8) g.add(box(P, 7, 0.4, 0.5, cx, H - 0.4, z, 0, 0));
+    g.add(wheel(S.grey, 0.7, 9, cx, H + 1.3, -27.6).rotateY(Math.PI / 2)); // the boom hinge pin
+    g.add(box(P, 8.6, 3.2, 1.2, cx, H - 0.3, -80, 0, 0)); // the boom tip
+    // the apex: an A-frame on each side, a cross beam, fore and back stays, the boom hoist ropes
+    for (const x of [cx - 3.5, cx + 3.5]) {
+      g.add(beam(P, [x, TOP, -9.5], [x, 58, -19], 1.3), beam(P, [x, TOP, -27.5], [x, 58, -19], 1.3));
+      for (const z of [-50, -66, -79]) g.add(beam(P, [x, 57.5, -19], [x, TOP, z], 0.28));
+      g.add(beam(P, [x, 57.5, -19], [x, TOP, 22], 0.36));
+      g.add(beam(S.cable, [x - 0.3, 58, -19.5], [x - 0.3, TOP + 0.2, -79], 0.07), beam(S.cable, [x + 0.3, 58, -19.5], [x + 0.3, TOP + 0.2, -79], 0.07));
+    }
+    g.add(box(P, 8.4, 1.6, 1.8, cx, 57.4, -19, 0, 0), box(S.grey, 2.2, 1.4, 2.2, cx, 59, -19, 0, 0));
+    // the machinery house on the back reach, louvres down its flank, a door and a stair
+    g.add(box(S.house, 11, 5.4, 15, cx, TOP, 13, 0, 0), box(S.grey, 11.4, 0.3, 15.4, cx, TOP + 5.4, 13, 0, 0));
+    for (const sx of [-1, 1]) for (let k = 0; k < 4; k++) g.add(panel(S.dark, 2, 1.1, cx + sx * 5.51, TOP + 3.2, 7.8 + k * 3.4, sx * Math.PI / 2));
+    g.add(panel(S.dark, 1.1, 2.1, cx, TOP + 1.05, 20.51, 0));
+    // the trolley: a frame on four wheels on the rails, sheaves, the cab hung under it, the hoist ropes, the spreader
+    g.add(box(S.grey, 8.6, 1.4, 6.4, cx, TOP + 0.15, ZT, 0, 0));
+    for (const x of [cx - 3.5, cx + 3.5]) for (const z of [ZT - 2.4, ZT + 2.4]) g.add(wheel(S.dark, 0.4, 0.3, x, TOP + 0.4, z).rotateY(Math.PI / 2));
+    for (const x of [cx - 1.4, cx + 1.4]) g.add(cyl(S.dark, 0.6, 0.3, x, TOP + 1.55, ZT, 16));
+    const cab = new THREE.Group();
+    cab.position.set(cx - 1.6, H - 3.6, ZT - 3.6);
+    cab.add(box(S.white, 2.8, 2.6, 3.2, 0, 0, 0, 0, 0), box(S.grey, 3.0, 0.25, 3.4, 0, 2.6, 0, 0, 0));
+    cab.add(panel(S.glass, 2.6, 1.5, 0, 1.4, 1.61, 0), panel(S.glass, 3.0, 1.5, -1.41, 1.4, 0, -Math.PI / 2), panel(S.glass, 3.0, 1.5, 1.41, 1.4, 0, Math.PI / 2));
+    cab.add(panel(S.glass, 2.6, 1.8, 0, 1.2, -1.61, Math.PI));
+    for (const x of [-1, 1]) cab.add(box(S.grey, 0.16, 3.4, 0.16, x, 2.8, 1.2, 0, 0));
+    g.add(cab);
+    const hook = 24;
+    for (const x of [cx - 1.2, cx + 1.2]) for (const z of [ZT - 0.8, ZT + 0.8]) g.add(beam(S.cable, [x, TOP + 0.1, z], [x, hook + 0.9, z], 0.06));
+    g.add(box(S.spreader, 2.8, 0.9, 1.6, cx, hook, ZT, 0, 0)); // the head block
+    g.add(box(S.spreader, 12.2, 0.55, 2.0, cx, hook - 0.55, ZT, 0, 0), box(S.dark, 0.5, 0.3, 2.5, cx - 5.9, hook - 0.85, ZT, 0, 0), box(S.dark, 0.5, 0.3, 2.5, cx + 5.9, hook - 0.85, ZT, 0, 0));
+    g.add(box(load, 12.1, 2.55, 2.44, cx, hook - 3.4, ZT, 0, 0));
+    for (let z = -76; z <= 18; z += 16) for (const x of [cx - 3.5, cx + 3.5]) g.add(box(S.bulb, 0.8, 0.25, 0.5, x, H - 0.25, z, 0, 0)); // floodlights under the boom
   };
-  crane(-26, S.crane);
-  crane(30, S.crane2);
-  // the ship at the berth, stacked with boxes, her bridge at the stern
-  g.add(box(S.bottom, 190, 4, 30, 8, -6.4, -47, 0, 0), box(S.hull, 190, 9.5, 30, 8, -2.4, -47, 0, 0));
-  g.add(box(S.white, 190, 0.5, 30.2, 8, 7.1, -47, 0, 0));
-  g.add(building({ x: 92, z: -47, w: 14, d: 26, floors: 5, floorH: 3, base: 7.6, wall: S.white, trim: S.white, glass: S.glass, roof: 'flat', clutter: false, facades: [{ side: 'nx', cols: 6 }, { side: 'pz', cols: 3 }] }));
-  for (let i = 0; i < 220; i++) {
-    const bx = -70 + (i % 11) * 13, bz = -58 + Math.floor((i / 11) % 8) * 2.6, by = 7.6 + Math.floor(i / 88) * 2.6;
-    if (by > 7.6 + 2.6 * (1 + Math.floor((noise(bx * 0.05, 3) * 0.5 + 0.5) * 3))) continue;
-    g.add(box(boxes[Math.floor(rnd() * boxes.length)], 12.1, 2.55, 2.44, bx, by, bz, 0, 0));
+  crane(-22, S.red, boxes[1]);
+  crane(40, S.blue, boxes[2]);
+
+  // the ship at the berth, bow to the left: a lofted hull, the red bottom up to a boot-top at the waterline, the
+  // forecastle rising at the bow, her name, hawse pipe and anchor, hatch covers, boxes on deck, the deckhouse and funnel
+  const hull: Hull = { xs: 128, L: 190, zc: -47, B: 30, keel: -12, deck: 7.6, rake: 7 };
+  const top = (u: number) => hull.deck + 2.4 * smooth(0.8, 1, u);
+  g.add(hullBand(hull, S.bottom, () => hull.keel, () => 1.3)); // she rides light: the red bottom shows above the water
+  g.add(hullBand(hull, S.hull, () => 1.3, (u) => top(u) - 0.35));
+  g.add(hullBand(hull, S.white, (u) => top(u) - 0.35, top));
+  const outline: THREE.Vector2[] = [];
+  for (let i = 0; i <= 60; i++) { const u = i / 60; outline.push(new THREE.Vector2(hullX(hull, u, hull.deck), -(hull.zc + hb(hull, u, hull.deck)))); }
+  for (let i = 60; i >= 0; i--) { const u = i / 60; outline.push(new THREE.Vector2(hullX(hull, u, hull.deck), -(hull.zc - hb(hull, u, hull.deck)))); }
+  const deck = new THREE.Mesh(new THREE.ShapeGeometry(new THREE.Shape(outline)).rotateX(-Math.PI / 2).translate(0, hull.deck - 0.05, 0));
+  deck.userData.surface = S.deck;
+  deck.receiveShadow = true;
+  g.add(deck);
+  // the transom
+  g.add(box(S.hull, 0.3, hull.deck - 1.3, hull.B * 0.9, hull.xs + 0.1, 1.3, hull.zc, 0, 0), box(S.bottom, 0.3, 13.3, hull.B * 0.72, hull.xs + 0.1, -12, hull.zc, 0, 0));
+  // her name on the bow, the hawse pipe and the anchor
+  const side = (u: number, y: number) => {
+    const z = hull.zc + hb(hull, u, y), x = hullX(hull, u, y);
+    const ang = Math.atan2(hb(hull, u + 0.01, y) - hb(hull, u - 0.01, y), hullX(hull, u - 0.01, y) - hullX(hull, u + 0.01, y));
+    return { x, z, ang };
+  };
+  const nm = side(0.7, 5.4);
+  g.add(panel(name, 13, 1.45, nm.x, 5.4, nm.z + 0.12, nm.ang));
+  const hw = side(0.93, 6.2);
+  g.add(panel(S.dark, 1.4, 1.0, hw.x, 6.2, hw.z + 0.1, hw.ang), box(S.dark, 1.0, 2.2, 0.5, hw.x + 0.3, 3.6, hw.z + 0.15, hw.ang, 0));
+  // hatch covers and the boxes on deck, clear of the deckhouse, inside the hull's lines
+  const DH = 12;
+  for (let bx = -54.2; bx < 120; bx += 13.4) {
+    if (Math.abs(bx - DH) < 15) continue;
+    const u0 = (hull.xs - (bx + 6.2)) / hull.L, u1 = (hull.xs - (bx - 6.2)) / hull.L;
+    const half = Math.min(hb(hull, u0, hull.deck), hb(hull, u1, hull.deck)) - 1.4;
+    if (half < 5) continue;
+    g.add(box(S.grey, 12.6, 0.7, half * 2, bx, hull.deck, hull.zc, 0, 0));
+    const tiers = 1 + Math.floor((noise(bx * 0.04, 7) * 0.5 + 0.5) * 4);
+    for (let r = -5; r <= 5; r++) {
+      const z = hull.zc + r * 2.55;
+      if (Math.abs(z - hull.zc) + 1.22 > half) continue;
+      const n = Math.max(1, tiers - (Math.abs(r) > 3 ? 1 : 0) - (rnd() < 0.2 ? 1 : 0));
+      for (let k = 0; k < n; k++) g.add(box(pick(), 12.1, 2.55, 2.44, bx, hull.deck + 0.7 + k * 2.6, z, 0, 0));
+    }
   }
-  // the box yard either side of the lane, stacks one to four high
-  for (const side of [-1, 1]) for (let r = 0; r < 6; r++) for (let c = 0; c < 4; c++) {
-    const x = side * (10.5 + c * 3.1), z = 4 + r * 13.4, n = 1 + Math.floor(rnd() * (r === 0 ? 2 : 4));
-    for (let k = 0; k < n; k++) g.add(box(boxes[Math.floor(rnd() * boxes.length)], 2.44, 2.55, 12.1, x, k * 2.6, z, 0, 0));
+  // the deckhouse: six decks of cabins, the wheelhouse across the full beam with its wings, a mast with radar, the funnel
+  g.add(building({ x: DH, z: hull.zc, w: 12, d: 22, floors: 6, floorH: 2.9, base: hull.deck, wall: S.white, trim: S.white, glass: S.glass, roof: 'flat', clutter: false, facades: [{ side: 'nx', cols: 4 }, { side: 'pz', cols: 4 }, { side: 'px', cols: 4 }] }));
+  const wh = hull.deck + 6 * 2.9;
+  // deck rails round each level of the house, an outside stair, a lifeboat on its davits
+  for (let k = 1; k <= 6; k++) {
+    const y = hull.deck + k * 2.9;
+    g.add(box(S.white, 12.4, 0.08, 0.08, DH, y + 1.0, hull.zc + 11.4, 0, 0), box(S.white, 12.4, 0.06, 0.06, DH, y + 0.5, hull.zc + 11.4, 0, 0));
+    g.add(box(S.white, 12.4, 0.12, 0.8, DH, y - 0.06, hull.zc + 11.4, 0, 0));
   }
+  for (let k = 0; k < 6; k++) g.add(beam(S.grey, [DH + 5.4, hull.deck + k * 2.9, hull.zc + 11.5], [DH + 2.6, hull.deck + (k + 1) * 2.9, hull.zc + 11.5], 0.7, 0.12));
+  const boat = new THREE.Mesh(new THREE.CapsuleGeometry(1.3, 5.4, 6, 12).rotateZ(Math.PI / 2).scale(1, 0.85, 1));
+  boat.position.set(DH - 1, hull.deck + 2 * 2.9 + 1.4, hull.zc + 13.4);
+  boat.userData.surface = { key: 'cd-boat', color: '#ee6a1f', rough: 0.45 } satisfies Surface;
+  boat.castShadow = boat.receiveShadow = true;
+  g.add(boat);
+  for (const o of [-3, 3]) g.add(beam(S.grey, [DH - 1 + o, hull.deck + 2 * 2.9, hull.zc + 11.2], [DH - 1 + o, hull.deck + 3 * 2.9 + 0.6, hull.zc + 13.6], 0.25));
+  g.add(box(S.white, 9, 3.2, 33, DH - 1, wh, hull.zc, 0, 0), box(S.grey, 9.4, 0.3, 33.4, DH - 1, wh + 3.2, hull.zc, 0, 0));
+  g.add(panel(S.glass, 31, 1.6, DH - 5.51, wh + 1.9, hull.zc, -Math.PI / 2), panel(S.glass, 7.6, 1.6, DH - 1, wh + 1.9, hull.zc + 16.51, 0));
+  g.add(cyl(S.white, 0.25, 7, DH - 1, wh + 3.5, hull.zc, 10), box(S.dark, 4.2, 0.3, 0.6, DH - 1, wh + 7.6, hull.zc, 0, 0), box(S.white, 2.2, 0.2, 0.2, DH - 1, wh + 9.2, hull.zc, 0, 0));
+  g.add(box(S.white, 6, 9, 7, DH + 9, hull.deck + 15, hull.zc, 0, 0), box(S.red, 6.1, 1.6, 7.1, DH + 9, hull.deck + 21.4, hull.zc, 0, 0), box(S.dark, 6.2, 0.6, 7.2, DH + 9, hull.deck + 24, hull.zc, 0, 0));
+  // mooring lines from the fairleads to the bollards: head line, breast lines and springs
+  const lineAt = (u: number, bx: number) => { const s = side(u, top(u) - 0.6); rope(g, S.line, [s.x, top(u) - 0.6, s.z + 0.1], [bx, 0.5, -29.4], 0.9, 0.11); };
+  lineAt(0.97, -58); lineAt(0.95, -44); lineAt(0.86, -16); lineAt(0.78, 0); lineAt(0.45, 44); lineAt(0.2, 72);
   // the far shore across the harbour
   g.add(terrain(S.land, {
     x: 0, z: -900, size: 2400, cells: 160,
     height: (x, z) => (z < -700 ? (30 + 70 * (fbm(x * 0.003, z * 0.003, 4) * 0.5 + 0.5)) * smooth(-700, -900, z) : -6),
     paint: (_x, _z, y, slope) => new THREE.Color('#7d8a5a').lerp(new THREE.Color('#8f877b'), smooth(0.35, 0.6, slope) + smooth(60, 110, y) * 0.4),
   }));
+  // the box yard behind the camera, a terminal sign, a life ring on its post at the quay edge
+  for (const sd of [-1, 1]) for (let r = 0; r < 5; r++) for (let c = 0; c < 4; c++) {
+    const x = sd * (10.5 + c * 3.1), z = 18 + r * 13.4, n = 1 + Math.floor(rnd() * 4);
+    for (let k = 0; k < n; k++) g.add(box(pick(), 2.44, 2.55, 12.1, x, k * 2.6, z, 0, 0));
+  }
   postSign(g, S.dark, portSign, 4.4, 0.63, 6.4, -7, 0, 2.2);
+  g.add(box(S.dark, 0.1, 1.7, 0.1, -9, 0, -28.95, 0, 0), box(S.red, 0.95, 0.95, 0.05, -9, 0.75, -28.88, 0, 0));
   const lights: V3[] = [];
   for (const [x, z] of [[-30, 30], [30, 30]] as const) {
     g.add(cyl(S.dark, 0.35, 26, x, 0, z, 10, 0.25), box(S.dark, 4, 0.4, 1, x, 26, z, 0, 0));
@@ -278,16 +596,17 @@ async function docks(): Promise<Corner> {
     lights.push([x, 25, z - 1]);
   }
   g.add(flat(S.oil, 2.4, 1.6, 1.5, 0.012, -2), flat(S.oil, 1.8, 1.2, -2.4, 0.012, 9));
-  await Promise.all([
-    place(g, 'lifebuoy', -11.5, 0.9, -29.8, 0),
-    place(g, 'wooden_crate_01', 6.4, 0, -4.2, 0.4),
-    place(g, 'wooden_crate_01', 6.6, 0.55, -4.1, 1.0),
-    place(g, 'plastic_crate_01', 7.4, 0, -2.6, 0.3),
+  const [ring] = await Promise.all([
+    place(g, 'lifebuoy', -9, 1.22, -28.84, 0),
+    place(g, 'wooden_crate_01', 7.6, 0, -3.4, 0.4),
+    place(g, 'wooden_crate_01', 7.8, 0.55, -3.3, 1.0),
+    place(g, 'plastic_crate_01', 8.6, 0, -1.8, 0.3),
     place(g, 'barrel_03', -6.8, 0, -5.4, 0.2, 1, clean),
     place(g, 'barrel_03', -7.5, 0, -4.6, 1.0, 1, clean),
     place(g, 'trashbag', -6.4, 0, -3.4, 0.4),
     place(g, 'utility_box_01', -8.4, 0, 3.4, Math.PI / 2),
   ]);
+  ring.rotation.x = Math.PI / 2;
   bake(g);
   return { group: g, lights: lights.map((pos) => ({ pos, color: '#fff3e0', i: 30, dist: 30 })) };
 }
@@ -487,67 +806,125 @@ async function pineridge(st: StyleId): Promise<Corner> {
     yellow: { key: 'pr-yellow', color: '#dfa92a', rough: 0.7, flat: true },
     land: { key: 'pr-land', color: '#ffffff', vcol: true, rough: 1 },
     water: { key: 'pr-water', color: '#2e4a44', water: true, flat: true, rough: 0.05 },
-    dam: { key: 'pr-dam', color: '#b9b4a8', tex: 'brushed_concrete', tile: 3, tint: '#e2ddd2', grime: 0.6 },
+    dam: { key: 'pr-dam', color: '#c9c4b8', tex: 'brushed_concrete', tile: 6, tint: '#eeeae0', grime: 0.5 },
+    crest: { key: 'pr-crest', color: '#4a4c4e', tex: 'asphalt_02', tile: 5, rough: 0.6 },
+    foam: { key: 'pr-foam', color: '#eef3f2', rough: 0.85 },
     rail: { key: 'pr-rail', color: '#9aa0a4', metal: 0.8, rough: 0.35 },
     wood: { key: 'pr-wood', color: '#5e4a3c', rough: 0.95 },
-    trunk: { key: 'pr-trunk', color: '#4a3a2c', rough: 0.95 },
+    trunk: { key: 'pr-trunk', color: '#3f3630', rough: 0.95 },
+    core: { key: 'pr-core', color: '#22331d', rough: 0.95 },
+    bulb: { key: 'pr-bulb', color: '#fff1d6', glow: '#fff1d6', glowI: 2, flat: true },
   } satisfies Record<string, Surface>;
   const scenic = sign('pr-scenic', 'SCENIC VIEW', 3.2, { bg: '#5a3a22', fg: '#f2e6cf', border: '#f2e6cf', sub: 'REDTAIL DAM · RESERVOIR' });
   const ridge = sign('pr-ridge', 'PINE RIDGE RD', 4.6, { bg: '#1d5a3e', fg: '#ffffff', border: '#ffffff' });
 
-  // the road along x on a shelf cut into the ridge; a gravel pull-off on the valley side; the valley drops to -z
+  // the road along x on a shelf cut into the ridge; a gravel pull-off on the valley side. The valley falls away to -z,
+  // narrows to a rock gorge at the dam and opens round the reservoir behind it, mountains closing it far off.
   road(g, S, 700, 0, 7, Math.PI / 2);
   g.add(flat(S.gravel, 30, 8, 0, -0.01, -0.8));
-  const DAM_Z = -1150, LAKE_Y = -150;
+  const DAM_Z = -640, LAKE_Y = -85, FLOOR = -160, CREST = LAKE_Y + 4;
+  const bend = (z: number) => 16 * Math.sin(z * 0.007);
   const h = (x: number, z: number) => {
     if (z > 2.5) return smooth(14, 44, z) * (30 + 60 * (fbm(x * 0.008, z * 0.008, 4) * 0.5 + 0.5)) - 0.05; // up the ridge
     const fall = Math.max(0, -z - 9);
-    let y = -Math.min(fall * 0.55, 230) - 0.05 + fbm(x * 0.01, z * 0.01, 4) * 8 * smooth(6, 40, fall);
-    // hills ringing the reservoir beyond the dam, and its gorge
-    const far = -z - 900;
-    if (far > 0) y = -230 + smooth(0, 300, far) * 70 + Math.abs(x) * 0.25 + 40 * (fbm(x * 0.004, z * 0.004, 4) * 0.5 + 0.5);
-    const gorge = Math.abs(x - 30 * Math.sin(z * 0.004));
-    if (z < -700) y -= (1 - smooth(60, 260, gorge)) * 60 * smooth(-700, -1000, z);
-    if (z < DAM_Z) y = Math.max(-260, Math.min(y, y - (1 - smooth(120, 420, gorge)) * 120)); // the flooded valley
-    const crag = real(st) ? 26 * (1 - Math.abs(fbm(x * 0.012 + 3, z * 0.012, 4))) ** 2 * smooth(-200, -60, y) * smooth(200, 400, Math.hypot(x, z)) : 0;
+    const ax = Math.abs(x - bend(z) * smooth(40, 300, fall));
+    const w = z > DAM_Z ? 40 + (z - DAM_Z) * 0.32 : 40 + Math.min(420, (DAM_Z - z) * 1.1);
+    const k = 0.42 + 0.72 * Math.exp(-(((z - DAM_Z) / 90) ** 2));
+    let y = Math.max(-fall * 0.62, FLOOR) - 0.05 + Math.min(Math.max(0, ax - w) * k, 210) * smooth(10, 90, fall);
+    y += fbm(x * 0.01, z * 0.01, 4) * 8 * smooth(6, 40, fall) * smooth(10, 30, ax);
+    y += smooth(DAM_Z - 250, DAM_Z - 620, z) * (230 + 110 * (fbm(x * 0.004, z * 0.004, 3) * 0.5 + 0.5)); // mountains closing the view inside the camera's 1.4 km
+    if (fall > 262 && z > DAM_Z && ax < 12) y = Math.min(y, FLOOR - 1.2); // the river's bed below the dam
+    if (z <= DAM_Z) y = Math.min(y, y - (1 - smooth(w * 0.5, w, ax)) * 40); // the flooded valley
+    const crag = real(st) ? 18 * (1 - Math.abs(fbm(x * 0.012 + 3, z * 0.012, 4))) ** 2 * smooth(30, 120, ax - w) * smooth(150, 300, fall) : 0;
     return y + crag;
   };
   g.add(terrain(S.land, {
-    x: 0, z: -900, size: 2600, cells: 360, height: h,
+    x: 0, z: -900, size: 2600, cells: 380, height: h,
     paint: (x, z, y, slope) => {
-      const n = noise(x * 0.05, z * 0.05) * 0.5 + 0.5;
-      const floor = ramp([[0, '#2f4a2c'], [0.5, '#3f5d34'], [1, '#4f6a3a']])(n);
-      const c = floor.lerp(new THREE.Color('#6f7a48'), smooth(-235, -215, -y) * 0.5);
-      return c.lerp(new THREE.Color('#5b5d55'), smooth(0.75, 1.0, slope)).lerp(new THREE.Color('#6f7275'), st === 'sunlit' ? smooth(-120, -40, y) * smooth(300, 500, Math.hypot(x, z)) * 0.8 : 0);
+      // forest floor under a canopy: dark, blotched by crowns at two scales, browner and thinner toward the tops
+      const n = noise(x * 0.05, z * 0.05) * 0.5 + 0.5, crowns = noise(x * 0.22, z * 0.22) * 0.5 + 0.5;
+      const floor = ramp([[0, '#1d2f1b'], [0.5, '#253a21'], [1, '#2f4527']])(n).multiplyScalar(0.8 + crowns * 0.35);
+      const c = floor.lerp(new THREE.Color('#5b6a3c'), smooth(30, 110, y) * 0.6);
+      return c.lerp(new THREE.Color('#6d6a60'), smooth(0.8, 1.05, slope));
     },
   }));
-  // Redtail Dam: a curved concrete wall across the gorge, its crest road, the reservoir behind it
-  const arc = new THREE.Group();
-  for (let i = -8; i <= 8; i++) {
-    const a = i * 0.045, x = Math.sin(a) * 420, z = DAM_Z - 420 + Math.cos(a) * 420;
-    arc.add(box(S.dam, 54, 120, 10, x, LAKE_Y - 115, z, a, 0));
-    arc.add(box(S.rail, 54, 1.1, 0.2, x, LAKE_Y + 6.2, z + 4.6, a, 0));
+  // Redtail Dam: a concrete arch, convex to the reservoir, its downstream face battered; a road along the crest between
+  // parapets with lamps, a gated spillway in the middle pouring white water down the face into a plunge pool
+  const R = 300, segs = 13, da = 0.075, base = FLOOR - 12, tall = CREST - base;
+  const profile = new THREE.Shape([
+    new THREE.Vector2(4, base), new THREE.Vector2(4, CREST), new THREE.Vector2(-4, CREST), new THREE.Vector2(-4 - 0.36 * tall, base),
+  ]); // shape x = -(downstream distance), so the face battered toward the camera
+  const chord = 2 * R * Math.sin(da / 2) + 0.4;
+  const segGeo = new THREE.ExtrudeGeometry(profile, { depth: chord, bevelEnabled: false }).translate(0, 0, -chord / 2).rotateY(Math.PI / 2);
+  const crestAt = (a: number) => ({ x: R * Math.sin(a), z: DAM_Z + R * (1 - Math.cos(a)) });
+  for (let i = -(segs - 1) / 2; i <= (segs - 1) / 2; i++) {
+    const a = i * da, p = crestAt(a), spill = i === 0;
+    const m = new THREE.Mesh(segGeo);
+    m.position.set(p.x, spill ? -4.5 : 0, p.z);
+    m.rotation.y = -a;
+    m.userData.surface = S.dam;
+    m.castShadow = m.receiveShadow = true;
+    g.add(m);
+    const seg = new THREE.Group();
+    seg.position.set(p.x, CREST, p.z);
+    seg.rotation.y = -a;
+    if (spill) {
+      // the spillway: four piers carrying a walkway over the gates, the water sheeting down the face
+      for (const o of [-10.5, -3.5, 3.5, 10.5]) seg.add(box(S.dam, 1.4, 6, 8, o, -4.5, 0, 0, 0));
+      seg.add(box(S.dam, chord, 0.6, 3.2, 0, 1.5, 0.6, 0, 0));
+      const drop = new THREE.Mesh(new THREE.PlaneGeometry(chord - 2, Math.hypot(tall, 0.36 * tall)));
+      drop.rotation.set(-Math.PI / 2 + Math.atan2(tall, 0.36 * tall), 0, 0);
+      drop.position.set(0, -4.5 - tall / 2, 4 + 0.18 * tall + 0.25);
+      drop.userData.surface = S.foam;
+      seg.add(drop);
+    } else {
+      seg.add(box(S.crest, chord, 0.1, 6.4, 0, 0, 0, 0, 0));
+      for (const o of [-3.7, 3.7]) seg.add(box(S.dam, chord, 1.1, 0.5, 0, 0, o, 0, 0));
+      if (i % 2 === 0) seg.add(cyl(S.rail, 0.1, 5, 0, 1.1, 3.4, 8), box(S.bulb, 0.6, 0.2, 0.3, 0, 6.1, 3.0, 0, 0));
+    }
+    g.add(seg);
   }
-  g.add(arc);
-  g.add(flat(S.water, 1600, 1400, 0, LAKE_Y, DAM_Z - 700));
+  // the reservoir, held to the dam's upstream face; the plunge pool and the river leaving it down the gorge
+  const shore: THREE.Vector2[] = [];
+  for (let k = 0; k <= 40; k++) {
+    const a = -0.6 + (1.2 * k) / 40, p = crestAt(a);
+    shore.push(new THREE.Vector2(p.x - 4 * Math.sin(a), -(p.z - 4 * Math.cos(a) + 0.5)));
+  }
+  shore.push(new THREE.Vector2(1400, -(DAM_Z - 1600)), new THREE.Vector2(-1400, -(DAM_Z - 1600)));
+  const lake = new THREE.Mesh(new THREE.ShapeGeometry(new THREE.Shape(shore)).rotateX(-Math.PI / 2).translate(0, LAKE_Y, 0));
+  lake.userData.surface = S.water;
+  lake.receiveShadow = true;
+  g.add(lake);
+  const toe = DAM_Z + 4 + 0.36 * tall;
+  g.add(flat(S.foam, 26, 16, bend(toe + 6) * 0.5, FLOOR - 0.4, toe + 6));
+  for (let z = toe; z < -270; z += 20) g.add(flat(S.water, 24, 21, bend(z + 10), FLOOR - 0.5, z + 10, Math.atan(16 * 0.007 * Math.cos((z + 10) * 0.007))));
+  g.add(box(S.dam, 26, 9, 12, 36, FLOOR - 1, toe + 14, 0, 0), box(S.crest, 27, 0.5, 13, 36, FLOOR + 8, toe + 14, 0, 0)); // the powerhouse
   // guard rail along the pull-off edge, signs
   for (let x = -14; x <= 14; x += 2) g.add(box(S.wood, 0.2, 1.15, 0.2, x, -0.4, -5.4, 0, 0));
   g.add(box(S.rail, 28.4, 0.32, 0.08, 0, 0.42, -5.55, 0, 0));
   postSign(g, S.wood, scenic, 2.2, 0.69, 12.5, 2.6, -0.2, 0.9);
   postSign(g, S.rail, ridge, 2.4, 0.52, -18, 12.2, 0.1, 1.6, -0.1);
-  // the forest: thick up the ridge behind, down the slopes either side of the view, thinning to rock on the far hills
+  // the forest: thick up the ridge behind and down every slope, thinning only toward the highest tops; nothing on the
+  // water, the dam or the river, and nothing tall enough in the view to hide the dam from the road
+  const eye = { x: 1.4, y: 3.1, z: 4.6 }, sight = (CREST - eye.y) / Math.hypot(DAM_Z - eye.z, 0);
   const fir: [number, number, number, number][] = [];
-  for (let i = 0; i < (real(st) ? 9000 : 4200); i++) {
-    const x = (rnd() - 0.5) * 2400, z = 200 - rnd() * 1500, y = h(x, z);
-    const view = Math.abs(x) < 20 + (-z) * 0.25 && z < -8 && z > -760; // keep the view down the valley open near the road
-    if (view && rnd() > 0.06) continue;
+  const near: [number, number, number, number][] = [];
+  const far: [number, number, number, number][] = [];
+  for (let i = 0; i < (real(st) ? 30000 : 6000); i++) {
+    const z = 200 - rnd() * 1900, x = (rnd() - 0.5) * 2 * (160 + Math.max(0, -z) * 0.95), y = h(x, z);
     if (Math.abs(z - 4) < 12 && Math.abs(x) < 360) continue;
-    if (z < DAM_Z && y < LAKE_Y + 2) continue;
-    if (real(st) && rnd() < smooth(-90, 20, y) ** 0.8 * smooth(400, 700, Math.hypot(x, z))) continue;
-    fir.push([x, y - 0.4, z, 14 + rnd() * 12]);
+    if (z < DAM_Z + 40 && y < LAKE_Y + 2) continue;
+    if (Math.abs(z - DAM_Z - 20) < 60 && Math.abs(x) < 150) continue;
+    const ht = 14 + rnd() * 12, d = Math.hypot(x - eye.x, z - eye.z);
+    if (z < -6 && z > DAM_Z && Math.abs(x) < 30 + d * 0.32 && y + ht > eye.y + sight * d - 6) continue;
+    if (rnd() < smooth(-20, 60, y) * 0.85) continue;
+    (d < 70 ? near : d < 320 || !real(st) ? fir : far).push([x, y - 0.4, z, ht]);
   }
-  for (const [x, z] of [[-17, -9], [-21, -14], [18, -10], [23, -16], [-11, -12], [-26, 22], [-8, 20], [10, 24], [24, 18]] as const) fir.push([x, h(x, z) - 0.3, z, 15 + rnd() * 6]);
+  for (const [x, z] of [[-14, -20], [-17, -9], [-21, -14], [16, -22], [18, -10], [23, -16], [-26, 22], [-8, 20], [10, 24], [24, 18]] as const) near.push([x, h(x, z) - 0.3, z, 15 + rnd() * 6]);
   forest(g, st, 'pr', fir, S.trunk);
+  if (far.length) g.add(pines({ key: 'pr-far', color: '#24391f', rough: 0.95, veg: true }, S.trunk, far)); // distant firs as simple cones
+  if (real(st)) g.add(closeFirs(firTex('pr-near-fir', '#5b7a4c', '#24361f'), S.trunk, S.core, near));
+  else forest(g, st, 'pr-near', near, S.trunk, true);
   await Promise.all([
     place(g, 'metal_trash_can', -11.8, 0, 2.2, 0, 1, aged),
     place(g, 'namaqualand_boulder_02', 15.8, 0, -2.4, 1.1, 1.2),
@@ -759,7 +1136,7 @@ export const SCENES: Record<SceneId, District> = {
       rider: { bike: 'tron', fox: 911, from: [90, 4.2], to: [-90, 4.2], speed: 9 },
     },
     shots: {
-      hero: { pos: [2.6, 1.6, 1.6], look: [-2.6, 2.4, -13], fov: 52, ride: 0.95 },
+      hero: { pos: [2.6, 1.6, 1.6], look: [-3.7, 2.6, -12.6], fov: 58, ride: 0.95 },
       phone: { pos: [-3.4, 1.6, 2.4], look: [-4, 3.6, -14], fov: 64, ride: 0.95 },
       wide: { pos: [34, 20, 40], look: [-6, 0, -10], fov: 50, ride: 0.55 },
     },
@@ -769,15 +1146,15 @@ export const SCENES: Record<SceneId, District> = {
     id: 'docks', name: 'Container Docks', where: 'Berth 2, Saltmarsh Container Terminal', light: 'sunny afternoon', ...light('saltmarsh'),
     cast: {
       foxes: [
-        { id: 2650, x: -1.6, z: 0.6, ry: 0.4, pose: 'point' },
-        { id: 5150, x: 1.4, z: 1.8, ry: -0.3, pose: 'hips' },
+        { id: 2650, x: -2.0, z: 2.6, ry: 0.9, pose: 'point' },
+        { id: 5150, x: 0.5, z: 3.8, ry: -0.15, pose: 'hips' },
       ],
-      parked: [{ bike: 'scrambler', x: 3.6, z: -0.6, ry: -0.9 }, { bike: 'lowrider', x: -3.8, z: 3.4, ry: 0.6, rider: 1 }],
-      rider: { bike: 'dirt_bike', fox: 3930, from: [-1.8, 60], to: [-1.8, -24], speed: 7 },
+      parked: [{ bike: 'scrambler', x: 2.7, z: 2.0, ry: -2.3 }, { bike: 'lowrider', x: -4.3, z: 0.6, ry: 0.9, rider: 1 }],
+      rider: { bike: 'dirt_bike', fox: 3930, from: [60, -15], to: [-60, -15], speed: 7 },
     },
     shots: {
-      hero: { pos: [1.2, 1.9, 13.5], look: [-1.5, 9, -30], fov: 58, ride: 0.76 },
-      phone: { pos: [0.4, 1.7, 9.4], look: [-0.6, 14, -30], fov: 66, ride: 0.76 },
+      hero: { pos: [2.2, 1.65, 9.5], look: [-14, 12.3, -38], fov: 62, ride: 0.62 },
+      phone: { pos: [0.6, 1.6, 9.6], look: [-8, 14, -38], fov: 72, ride: 0.62 },
       wide: { pos: [50, 32, 50], look: [0, 12, -15], fov: 50, ride: 0.5 },
     },
     build: docks,
@@ -820,7 +1197,7 @@ export const SCENES: Record<SceneId, District> = {
         { id: 5150, x: -2.6, z: -3.8, ry: 2.6 },
         { id: 2650, x: 0.2, z: -3.4, ry: 3.6, pose: 'point' },
       ],
-      parked: [{ bike: 'dirt_bike', x: 4.2, z: -1.4, ry: -0.5 }, { bike: 'scrambler', x: -6.4, z: -0.8, ry: 0.4, rider: 4804 }],
+      parked: [{ bike: 'dirt_bike', x: 4.4, z: -1.2, ry: 2.2, lean: 0.24 }, { bike: 'scrambler', x: -6.4, z: -0.8, ry: 0.4, rider: 4804 }],
       rider: { bike: 'chopper', fox: 911, from: [-160, 5.2], to: [160, 5.2], speed: 9 },
     },
     shots: {

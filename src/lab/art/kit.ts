@@ -21,6 +21,9 @@ export interface Surface {
   glowI?: number;
   /** a canvas texture every style shows (signs, stripes) */
   map?: THREE.Texture;
+  /** Grit and Sunlit: a canvas detail map (plate seams, weld lines, rust streaks) multiplied into the colour; the flat
+   * styles leave it out. Its UVs are in metres, like the boxes'. */
+  detail?: THREE.Texture;
   glass?: boolean;
   water?: boolean;
   /** no shadow casting (decals, glass, water) */
@@ -47,7 +50,7 @@ export const reseed = (s: number) => { seed = s; };
 /** deterministic random in [0, 1) */
 export const rnd = () => ((seed = (seed * 16807) % 2147483647) - 1) / 2147483646;
 
-function metricUV(g: THREE.BoxGeometry, w: number, h: number, d: number) {
+export function metricUV(g: THREE.BoxGeometry, w: number, h: number, d: number) {
   const uv = g.getAttribute('uv') as THREE.BufferAttribute;
   // BoxGeometry faces in order px, nx, py, ny, pz, nz, 4 vertices each
   const dims = [[d, h], [d, h], [w, d], [w, d], [w, h], [w, h]];

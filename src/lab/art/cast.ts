@@ -21,7 +21,7 @@ export type PoseName = keyof typeof POSE;
 export interface CastSpec {
   /** `phone`: where a fox (or a parked bike) stands on a phone instead ([x, z, ry]): a portrait frame needs the cast closer together */
   foxes: { id: number; x: number; z: number; ry: number; pose?: PoseName; phone?: [number, number, number] }[];
-  parked: { bike: string; x: number; z: number; ry: number; rider?: number; phone?: [number, number, number] }[];
+  parked: { bike: string; x: number; z: number; ry: number; rider?: number; lean?: number; phone?: [number, number, number] }[];
   /** a rider looping from `from` to `to` (x, z), at `speed` m/s */
   rider?: { bike: string; fox: number; from: [number, number]; to: [number, number]; speed: number };
 }
@@ -89,7 +89,7 @@ export async function buildCast(spec: CastSpec, { lod = false, portrait = false 
         mountFox(f, rig);
         holder.add(f);
         foxes.push(f);
-      } else holder.rotation.z = -0.13; // on its kickstand, leaning to its left
+      } else holder.rotation.z = -(p.lean ?? 0.13); // on its kickstand, leaning to its left
       const place = new THREE.Group();
       const [x, z, ry] = portrait && p.phone ? p.phone : [p.x, p.z, p.ry];
       place.position.set(x, 0, z);

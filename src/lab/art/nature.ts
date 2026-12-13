@@ -392,6 +392,117 @@ function broadGeo() {
   return bulge(mergeGeometries(parts)!, () => 0.68);
 }
 
+/**
+ * A fir of height 1 for close range: twenty whorls of branches round a dark core that hides the trunk. Each branch is
+ * a spray of three cards in a shallow V (never one standing on edge), drooping to its tip, with short fillers by the
+ * trunk; the crown narrows to a leader of small upturned sprays.
+ */
+function firCloseGeo() {
+  const parts: THREE.BufferGeometry[] = [];
+  const whorls = 24;
+  for (let i = 0; i < whorls; i++) {
+    const t = i / (whorls - 1), y = 0.1 + t * 0.82, len = 0.05 + 0.29 * (1 - t) ** 1.1, k = t > 0.85 ? 7 : 13;
+    for (let j = 0; j < k; j++) {
+      const yaw = (j / k) * Math.PI * 2 + i * 1.3 + hash2(i, j) * 0.5, droop = 0.12 + 0.3 * (1 - t) + hash2(j, i) * 0.1;
+      for (const [roll, f] of [[0, 1], [0.5, 0.82], [-0.5, 0.82]] as const) {
+        const c = card(len * f, len * 0.6 * f, roll);
+        c.rotateZ(-droop).rotateY(yaw).translate(0, y, 0);
+        parts.push(c);
+      }
+      const fill = card(len * 0.55, len * 0.55, 0); // short shoots by the trunk
+      fill.rotateZ(-droop * 0.6).rotateY(yaw + 0.35).translate(0, y + 0.012, 0);
+      parts.push(fill);
+    }
+  }
+  for (let j = 0; j < 4; j++) parts.push(card(0.07, 0.04, 0).rotateZ(1.1).rotateY(j * 1.57).translate(0, 0.93, 0)); // the leader
+  return bulge(mergeGeometries(parts)!, () => 0.55);
+}
+
+/** Close-range firs (each [x, y, z, height]): `firCloseGeo` crowns over a dark core cone, the trunk only below them. */
+export function closeFirs(leaf: Surface, trunk: Surface, core: Surface, at: [number, number, number, number][], shadows = true) {
+  const g = new THREE.Group();
+  const fol = new THREE.InstancedMesh(firCloseGeo(), undefined, at.length);
+  const coreM = new THREE.InstancedMesh(new THREE.ConeGeometry(0.06, 0.84, 7).translate(0, 0.52, 0), undefined, at.length);
+  const stem = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.012, 0.026, 0.4, 8).translate(0, 0.2, 0), undefined, at.length);
+  const m = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), c = new THREE.Color();
+  at.forEach(([x, y, z, h], i) => {
+    e.set((hash2(i, 3) - 0.5) * 0.04, hash2(i, 5) * 6.28, (hash2(i, 9) - 0.5) * 0.04);
+    q.setFromEuler(e);
+    const w = h * (0.85 + hash2(i, 11) * 0.25);
+    m.compose(new THREE.Vector3(x, y, z), q, new THREE.Vector3(w, h, w));
+    for (const im of [fol, coreM, stem]) im.setMatrixAt(i, m);
+    c.setHSL(0.2 + hash2(i, 13) * 0.1, 0.16, 0.74 + hash2(i, 19) * 0.22);
+    fol.setColorAt(i, c);
+  });
+  for (const [im, s] of [[fol, leaf], [coreM, core], [stem, trunk]] as const) {
+    im.userData.surface = s;
+    im.userData.nobake = true;
+    im.castShadow = shadows;
+    im.receiveShadow = true;
+    im.computeBoundingSphere();
+    g.add(im);
+  }
+  return g;
+}
+
+/**
+ * A broadleaf of height 1 for close range: a dense, lumpy crown of leaf clusters (three cards each) over a shell and
+ * a few sub-crowns, a dark core inside so no sky shows through its middle, a trunk forking into limbs below it.
+ */
+function oakCloseGeo() {
+  const parts: THREE.BufferGeometry[] = [];
+  const lobes: [number, number, number, number][] = [[0, 0.66, 0, 0.34], [0.2, 0.6, 0.08, 0.2], [-0.18, 0.63, -0.1, 0.21], [0.05, 0.8, -0.16, 0.19], [-0.08, 0.56, 0.2, 0.19]];
+  let n = 0;
+  for (const [lx, ly, lz, lr] of lobes) {
+    const count = Math.round(lr * 260);
+    for (let i = 0; i < count; i++, n++) {
+      const t = (i + 0.5) / count, phi = Math.acos(1 - 2 * t), th = i * 2.39996;
+      const r = lr * (0.78 + hash2(n, 2) * 0.28);
+      const x = lx + Math.sin(phi) * Math.cos(th) * r, y = ly + Math.cos(phi) * r * 0.82, z = lz + Math.sin(phi) * Math.sin(th) * r;
+      const sz = 0.13 + hash2(n, 4) * 0.07;
+      for (const [rx, ry] of [[0, 0], [1.2, 0.5], [-1.0, 1.6]] as const) {
+        parts.push(new THREE.PlaneGeometry(sz, sz).rotateX(rx + hash2(n, 6)).rotateY(ry + th).translate(x, y, z).toNonIndexed());
+      }
+    }
+  }
+  return bulge(mergeGeometries(parts)!, () => 0.66);
+}
+function oakWood() {
+  const limbs: THREE.BufferGeometry[] = [new THREE.CylinderGeometry(0.028, 0.05, 0.5, 8).translate(0, 0.25, 0)];
+  for (const [ax, az, len] of [[0.5, 0.2, 0.3], [-0.45, -0.3, 0.28], [0.1, -0.55, 0.26], [-0.2, 0.55, 0.25]] as const) {
+    const l = new THREE.CylinderGeometry(0.012, 0.024, len, 6).translate(0, len / 2, 0);
+    l.rotateX(az).rotateZ(-ax).translate(0, 0.44, 0);
+    limbs.push(l);
+  }
+  return mergeGeometries(limbs.map((l) => l.toNonIndexed()))!;
+}
+
+/** Close-range broadleaves (each [x, y, z, height]): `oakCloseGeo` crowns over a dark core, trunk and limbs. */
+export function closeOaks(leaf: Surface, trunk: Surface, core: Surface, at: [number, number, number, number][]) {
+  const g = new THREE.Group();
+  const fol = new THREE.InstancedMesh(oakCloseGeo(), undefined, at.length);
+  const coreM = new THREE.InstancedMesh(new THREE.SphereGeometry(1, 14, 10).scale(0.3, 0.24, 0.3).translate(0, 0.66, 0), undefined, at.length);
+  const wood = new THREE.InstancedMesh(oakWood(), undefined, at.length);
+  const m = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), c = new THREE.Color();
+  at.forEach(([x, y, z, h], i) => {
+    e.set(0, hash2(i, 5) * 6.28, 0);
+    q.setFromEuler(e);
+    m.compose(new THREE.Vector3(x, y, z), q, new THREE.Vector3(h * (0.95 + hash2(i, 11) * 0.2), h, h * (0.95 + hash2(i, 7) * 0.2)));
+    for (const im of [fol, coreM, wood]) im.setMatrixAt(i, m);
+    c.setHSL(0.2 + hash2(i, 13) * 0.1, 0.16, 0.78 + hash2(i, 19) * 0.2);
+    fol.setColorAt(i, c);
+  });
+  for (const [im, s] of [[fol, leaf], [coreM, core], [wood, trunk]] as const) {
+    im.userData.surface = s;
+    im.userData.nobake = true;
+    im.castShadow = true;
+    im.receiveShadow = true;
+    im.computeBoundingSphere();
+    g.add(im);
+  }
+  return g;
+}
+
 /** Many realistic trees as instanced meshes: each [x, y, z, height]; `kind` picks fir or broadleaf. */
 export function trees(kind: 'fir' | 'broad', leaf: Surface, trunk: Surface, at: [number, number, number, number][], shadows = false) {
   const g = new THREE.Group();

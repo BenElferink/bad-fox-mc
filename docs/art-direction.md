@@ -21,15 +21,17 @@ Ben is weighing up; the lab's "County tour" menu shows them in any style.
 
 | Place | Scene | Shot | Cast |
 |---|---|---|---|
-| Three Forks | The Bad Fox MC clubhouse at Route 9 & Forks Rd: timber roadhouse with a false front carrying the club sign, a pole sign, block workshop, gravel lot, oaks on golden hills, power line | street level, the crew out front | #4804, #1165, #77, #3930; chopper, steampunk, scrambler parked, #2177 on the hog; #911 riding the tron bike |
-| Saltmarsh | Container Docks, berth 2: two ship-to-shore cranes over a box ship, the stacked box yard, bollards, floodlights | street level down the lane | #2650, #5150; scrambler parked, #1 on the lowrider; #3930 riding the dirt bike |
+| Three Forks | The Bad Fox MC clubhouse at Route 9 & Forks Rd: timber roadhouse with a false front carrying the club sign, a pole sign, rendered workshop with a roll-up door, gravel lot, a fingerpost to Saltmarsh, Millrace and Dry Wash where Forks Rd leaves the highway, close oaks with dense crowns, oaks on golden hills, power line | street level, the crew out front | #4804, #1165, #77, #3930; chopper, steampunk, scrambler parked, #2177 on the hog; #911 riding the tron bike |
+| Saltmarsh | Container Docks, berth 2: two ship-to-shore cranes in weathered paint (box legs on wheeled bogies with hazard stripes, ladders, sill and portal beams, stiffened box-girder boom with walkways, apex and stays, machinery house, trolley with the operator's cab, hoist ropes, spreader and a box on the hook); the *Redtail Express* at the berth (a lofted hull with raked bow, red bottom and boot-top, plating, her name, deckhouse with rails, stair and lifeboat, wheelhouse, funnel, boxes on hatch covers) moored with lines to the bollards, fenders, a life ring on its post, the box yard | street level on the apron, the crew close | #2650, #5150; scrambler parked, #1 on the lowrider; #3930 riding the dirt bike under the crane |
 | Saltmarsh | Marsh Causeway: the road on its embankment across the salt marsh and its pools, guide posts, a guard rail, the power line, the river-mouth bridge, hills round the bay | open road | #77 with the scrambler; #911 riding the chopper |
 | Millrace | Iron Bridge: a two-span Pratt truss over the Tallow River on stone abutments, lamps, the mill town and its stack beyond, forested hills | street level onto the bridge | #3930, #2177; steampunk and hog parked; #1 riding the dirt bike |
-| Millrace | Pine Ridge: the scenic pull-off on Pine Ridge Rd, firs, the valley falling away to Redtail Dam's curved wall and the reservoir | wide vista | #5150, #2650 at the rail; dirt bike parked, #4804 on the scrambler; #911 riding the chopper |
+| Millrace | Pine Ridge: the scenic pull-off on Pine Ridge Rd, close firs in dense whorls, the forested valley falling away to a gorge and Redtail Dam (a concrete arch with a crest road, parapets and lamps, a gated spillway pouring into a plunge pool, the powerhouse, the river below), the reservoir behind it and forested mountains beyond | wide vista | #5150, #2650 at the rail; dirt bike on its kickstand, #4804 on the scrambler; #911 riding the chopper |
 | Dry Wash | Route 9: the open highway between the Twin Mesas, guide posts, power line, saguaros and agaves | open road, close fox and bike | #2177 with the hog; #4804 riding the tron bike |
 | Dry Wash | Old Mine: Redtail Mine No. 3's headframe and sheave wheels, hoist house, ore bin and track with a cart, tailings heaps | street level under the headframe | #1165, #5150, #77; dirt bike and lowrider parked |
 
-Sunlit adds fair-weather cumulus and thin high cloud to its sky (a shader, no new art).
+Sunlit adds fair-weather cumulus and thin high cloud to its sky (a shader, no new art). Painted steel and hull plating are
+canvas detail maps (plate seams, bolts, chips, rust runs) multiplied into the colour in Grit and Sunlit, so the tour
+needs no new files.
 
 Foxes and bikes are the real trait library (the Blob manifest, composed by `src/fox/compose.ts`), posed and
 mounted with the same rider rig as the trait preview.

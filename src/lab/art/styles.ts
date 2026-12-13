@@ -176,6 +176,7 @@ const grit: Style = {
     const t = s.tex ? texCache.get(s.tex) : undefined;
     const m = new THREE.MeshStandardNodeMaterial({ color: t ? (s.tint ?? '#ffffff') : s.color, roughness: s.rough ?? (t ? 1 : 0.8), metalness: s.metal ?? 0 });
     if (s.vcol) m.colorNode = terrainColor(s);
+    if (s.detail && !t) m.map = s.detail;
     if (s.grime) {
       // weathering: rising damp at the foot of the wall, rain streaks, a patchy tone
       const p = positionWorld;
