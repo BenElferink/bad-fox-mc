@@ -568,7 +568,15 @@ async function docks(st: StyleId): Promise<Corner> {
   boat.userData.surface = { key: 'cd-boat', color: '#ee6a1f', rough: 0.45 } satisfies Surface;
   boat.castShadow = boat.receiveShadow = true;
   g.add(boat);
-  for (const o of [-3, 3]) g.add(beam(S.grey, [DH - 1 + o, hull.deck + 2 * 2.9, hull.zc + 11.2], [DH - 1 + o, hull.deck + 3 * 2.9 + 0.6, hull.zc + 13.6], 0.25));
+  // the davits: a post on the boat deck, an arm reaching out over the boat, the falls down to its lifting hooks
+  const arm = hull.deck + 3 * 2.9 + 1.4, boatTop = boat.position.y + 1.1;
+  for (const o of [-2.8, 2.8]) {
+    const x = DH - 1 + o;
+    g.add(box(S.grey, 0.4, arm - (hull.deck + 2 * 2.9) + 0.2, 0.4, x, hull.deck + 2 * 2.9, hull.zc + 11.4, 0, 0));
+    g.add(beam(S.grey, [x, arm, hull.zc + 11.4], [x, arm + 0.3, hull.zc + 13.9], 0.34), box(S.dark, 0.3, 0.3, 0.3, x, arm + 0.05, hull.zc + 13.85, 0, 0));
+    for (const dz of [-0.12, 0.12]) g.add(beam(S.cable, [x, arm + 0.1, hull.zc + 13.85 + dz], [x, boatTop - 0.05, hull.zc + 13.4 + dz], 0.05));
+    g.add(box(S.dark, 0.5, 0.25, 0.3, x, boatTop - 0.15, hull.zc + 13.4, 0, 0)); // the hook on its lifting eye
+  }
   g.add(box(S.white, 9, 3.2, 33, DH - 1, wh, hull.zc, 0, 0), box(S.grey, 9.4, 0.3, 33.4, DH - 1, wh + 3.2, hull.zc, 0, 0));
   g.add(panel(S.glass, 31, 1.6, DH - 5.51, wh + 1.9, hull.zc, -Math.PI / 2), panel(S.glass, 7.6, 1.6, DH - 1, wh + 1.9, hull.zc + 16.51, 0));
   g.add(cyl(S.white, 0.25, 7, DH - 1, wh + 3.5, hull.zc, 10), box(S.dark, 4.2, 0.3, 0.6, DH - 1, wh + 7.6, hull.zc, 0, 0), box(S.white, 2.2, 0.2, 0.2, DH - 1, wh + 9.2, hull.zc, 0, 0));

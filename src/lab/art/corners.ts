@@ -131,6 +131,33 @@ export function streetSign(g: THREE.Group, metal: Surface, a: Surface, b: Surfac
 }
 
 /** a railing from (x0, z0) to (x1, z1): posts every `step`, a top rail and a mid rail */
+/** painted cinderblock as a greyscale detail map, 1.6 × 1.6 m: running-bond courses of 40 × 20 cm blocks, recessed
+ * mortar joints, a little variation from block to block, pits and chips */
+function blockTex() {
+  const t = canvasTex(512, 512, (c, w, h) => {
+    const bw = w / 4, bh = h / 8;
+    c.fillStyle = '#7a7a7a';
+    c.fillRect(0, 0, w, h);
+    for (let r = 0; r < 8; r++) for (let k = -1; k < 5; k++) {
+      const x = k * bw + (r % 2 ? bw / 2 : 0), y = r * bh, v = 228 + Math.round((hash(r * 7 + k * 13) - 0.5) * 22);
+      c.fillStyle = `rgb(${v},${v},${v})`;
+      c.fillRect(x + 3, y + 3, bw - 6, bh - 6);
+      c.fillStyle = 'rgba(255,255,255,0.35)'; // the lit top edge of each block
+      c.fillRect(x + 3, y + 3, bw - 6, 2);
+    }
+    for (let i = 0; i < 500; i++) {
+      c.fillStyle = `rgba(60,55,50,${0.12 + hash(i * 3.1) * 0.2})`;
+      c.beginPath();
+      c.arc(hash(i * 1.7) * w, hash(i * 2.3) * h, 0.6 + hash(i * 5.9) * 1.6, 0, 7);
+      c.fill();
+    }
+  });
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.repeat.set(1 / 1.6, 1 / 1.6);
+  return t;
+}
+const hash = (n: number) => { const x = Math.sin(n * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); };
+
 export function railing(g: THREE.Group, s: Surface, x0: number, z0: number, x1: number, z1: number, y = 0.15, h = 1.05, step = 1.6) {
   const len = Math.hypot(x1 - x0, z1 - z0), ry = Math.atan2(x1 - x0, z1 - z0);
   const n = Math.max(1, Math.round(len / step));
@@ -798,7 +825,8 @@ async function drywash(): Promise<Corner> {
     sand: { key: 'dw-sand', color: '#d6a87a', tex: 'red_sand', tile: 3, tint: '#f4dcc0' },
     washBed: { key: 'dw-wash', color: '#b9a089', tex: 'dry_riverbed_rock', tile: 3 },
     land: { key: 'dw-land', color: '#ffffff', vcol: true, rough: 1, strata: ['#b0603e', '#cf8d62', '#e2bb92'] },
-    block: { key: 'dw-block', color: '#cbb9a3', tex: 'concrete_block_wall', tile: 2.4, tint: '#f2e2cd', grime: 0.4 },
+    // painted cinderblock: coursing drawn as a detail map (the scanned block texture went near-black in shade)
+    block: { key: 'dw-block', color: '#d6c5ad', rough: 0.85, detail: blockTex(), grime: 0.4 },
     adobe: { key: 'dw-adobe', color: '#d49a73', tex: 'clay_plaster', tile: 3, tint: '#f0bf98', grime: 0.35 },
     tin: { key: 'dw-tin', color: '#8b6b56', tex: 'rusty_corrugated_iron', tile: 2 },
     trim: { key: 'dw-trim', color: '#eee3d2', rough: 0.6 },
