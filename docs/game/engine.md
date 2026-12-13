@@ -40,9 +40,12 @@ proven by identical draw and triangle counts and before/after shots of a corner 
 deterministic and has no three.js in it, so the physics worker and tests use it as is. Height is built in three layers:
 
 1. **Natural ground.** Each district's `terrain` (base height, relief, feature scale, optional mesa strata) as fbm hills. Districts
-   blend over 300 m along borders that wander by up to 160 m, so no border is a straight line.
+   blend over 300 m along borders that wander by up to 160 m, so no border is a straight line. The mesa landmarks stand on
+   it as the lab's Dry Wash mesas: a flat, slightly uneven cap on sheer walls over a talus apron, stretched along whichever
+   bearing keeps them clear of every road.
 2. **Water.** The sea sits at 0 m and its polygon carries on past the county's edge. The reservoir, the marsh and the wash are carved
-   into the ground. A river's level falls downstream and stays under both its banks; its channel shelves up to the water's edge,
+   into the ground. A lake's or marsh's polygon is only a guide: its shore is rounded off and wanders in coves and headlands
+   (`shoreline`), and a lake's bed shelves gently from a shore just above the water. A river's level falls downstream and stays under both its banks; its channel shelves up to the water's edge,
    then a low bank, a floodplain whose width wanders, and valley sides that start gentle and steepen into the hills.
 3. **Roads.** Each road gets a height profile: its ends meet at the junction's height, the profile is smoothed per class and then
    held under the class `grade` (a highway never climbs more than 6%). Where a road crosses open water it becomes a deck at least
@@ -53,8 +56,9 @@ the wash, `water` in open water, the district's `shore` surface along the sea, a
 
 ## The meshes
 
-- **Ground tiles** of 256 m, finer near the view (4 m cells close by, 8 m, then 16 m), with skirts so tiles of different detail
-  meet without cracks. Colour comes from the surface table, blended by district weight; steep faces turn to rock. Up to four
+- **Ground tiles** of 256 m, finer near the view (4 m cells close by, 8 m, then 16 m; always 4 m under a mesa, so its walls
+  stay sheer from across the county), with skirts so tiles of different detail
+  meet without cracks. Colour comes from the surface table, blended by district weight; steep faces turn to rock, banded in the district's strata, and a mesa's cap is redder caprock. Up to four
   ground textures are blended by a per-vertex weight, each normalised by its own average colour so the texture adds detail and
   the data keeps the colour.
 - **The horizon**: one coarse mesh from the tiles' edge out to 32 km. Past 15 km the haze turns into the sky's own pale horizon colour and closes in by 31 km, so the land fades into the distance and its edge never shows.

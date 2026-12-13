@@ -87,6 +87,10 @@ export interface CountyWorld {
   wetness(x: number, z: number): number;
   /** the sea, carried on past the county's edge */
   seaPolygons: XZ[][];
+  /** the natural shoreline of a lake or marsh from the data (its polygon rounded off and wandering in coves) */
+  shoreline(id: string): XZ[] | undefined;
+  /** how much of a mesa's flat cap is at (x, z), 0..1 */
+  mesaCap(x: number, z: number): number;
   waterLevel(id: string, x?: number, z?: number): number;
 }
 
@@ -127,11 +131,72 @@ function boxSmooth(v: number[], cum: number[], r: number) {
   return out;
 }
 
+/**
+ * A natural shoreline round a polygon: its corners rounded off (three passes of corner cutting), points every 20 m,
+ * then each pushed out or in by up to `wander` metres of smooth noise, so the shore runs in coves and headlands and
+ * never along a straight polygon edge.
+ */
+export function shoreline(poly: XZ[], seed: number, wander: number): XZ[] {
+  let p = poly;
+  for (let k = 0; k < 3; k++)
+    p = p.flatMap((a, i) => {
+      const b = p[(i + 1) % p.length];
+      return [[a[0] * 0.75 + b[0] * 0.25, a[1] * 0.75 + b[1] * 0.25], [a[0] * 0.25 + b[0] * 0.75, a[1] * 0.25 + b[1] * 0.75]] as XZ[];
+    });
+  const ring = [...p, p[0]], cum = cumulative(ring), L = cum[cum.length - 1], n = Math.max(12, Math.round(L / 20));
+  // which way is out: the sign of the outline's area
+  const area = p.reduce((a, q, i) => a + q[0] * p[(i + 1) % p.length][1] - p[(i + 1) % p.length][0] * q[1], 0);
+  const out: XZ[] = [];
+  let i = 0;
+  for (let k = 0; k < n; k++) {
+    const s = (k / n) * L;
+    while (cum[i + 1] < s) i++;
+    const a = ring[i], b = ring[i + 1], u = (s - cum[i]) / (cum[i + 1] - cum[i] || 1), len = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
+    const x = a[0] + (b[0] - a[0]) * u, z = a[1] + (b[1] - a[1]) * u;
+    const nx = ((b[1] - a[1]) / len) * Math.sign(area), nz = (-(b[0] - a[0]) / len) * Math.sign(area);
+    const d = wander * (1.3 * fbm(x / 240 + seed * 0.37, z / 240 - seed * 0.21, 4) + 0.35 * fbm(x / 60 - seed, z / 60 + seed, 2));
+    out.push([x + nx * d, z + nz * d]);
+  }
+  return out;
+}
+
 export function buildWorld(county: County, rules: Rules, surfaces: SurfaceTable): CountyWorld {
   const districts = county.districts;
   const seed = (id: string) => [...id].reduce((a, c) => (a * 31 + c.charCodeAt(0)) % 997, 7);
   const seeds = new Map(districts.map((d) => [d.id, seed(d.id)]));
   const mesas = county.landmarks.filter((l) => l.kind === 'mesa' && l.r && l.h);
+  // a mesa's outline: its radius, stretched along a bearing and ragged, as a fraction (1 at the rim). The bearing is
+  // the one that keeps it farthest from every road, so no road runs up its talus or along its cliff foot
+  const nodeAt = new Map(county.nodes.map((n) => [n.id, [n.x, n.z] as XZ]));
+  const roadPoints = county.roads.flatMap((r) => {
+    const ctrl = [nodeAt.get(r.from)!, ...(r.via ?? []), nodeAt.get(r.to)!].filter(Boolean);
+    return ctrl.slice(1).flatMap((b, i) => {
+      const a = ctrl[i], n = Math.ceil(dist(a[0], a[1], b[0], b[1]) / 10);
+      return Array.from({ length: n }, (_, k) => [a[0] + ((b[0] - a[0]) * k) / n, a[1] + ((b[1] - a[1]) * k) / n] as XZ);
+    });
+  });
+  const STRETCH = 1.35;
+  const reachAt = (m: (typeof mesas)[number], bearing: number, stretch: number, x: number, z: number) => {
+    const c = Math.cos(bearing), s = Math.sin(bearing), dx = x - m.x, dz = z - m.z;
+    const u = (dx * c + dz * s) / stretch, v = -dx * s + dz * c;
+    return (Math.hypot(u, v) / m.r!) * (1 + 0.16 * fbm(x * 0.012 + seed(m.id), z * 0.012, 3));
+  };
+  const bearings = new Map(mesas.map((m) => {
+    const near = roadPoints.filter(([x, z]) => dist(x, z, m.x, m.z) < m.r! * STRETCH * 2.6);
+    let best = 0, clear = -Infinity;
+    for (let k = 0; k < 16; k++) {
+      const b = (k / 16) * Math.PI, c = Math.min(Infinity, ...near.map(([x, z]) => reachAt(m, b, STRETCH, x, z)));
+      if (c > clear) [best, clear] = [b, c];
+    }
+    // (where no bearing clears its roads, it stays round)
+    return [m.id, clear >= 1.9 ? { bearing: best, stretch: STRETCH } : { bearing: 0, stretch: 1 }];
+  }));
+  const mesaReach = (m: (typeof mesas)[number], x: number, z: number) => {
+    const o = bearings.get(m.id)!;
+    return reachAt(m, o.bearing, o.stretch, x, z);
+  };
+  /** how much of a mesa's flat cap is at (x, z), 0..1 */
+  const mesaCap = (x: number, z: number) => mesas.reduce((a, m) => Math.max(a, smooth(1.02, 0.9, mesaReach(m, x, z))), 0);
   const pits = county.landmarks.filter((l) => l.kind === 'pit');
 
   // ---- 1. natural ground
@@ -141,10 +206,11 @@ export function buildWorld(county: County, rules: Rules, surfaces: SurfaceTable)
     let h = 0;
     for (const [d, w] of districtWeights(x, z)) h += w * hills(d, x, z);
     for (const m of mesas) {
-      const r = m.r! * (1 + 0.14 * fbm(x * 0.012 + m.x, z * 0.012, 3)), d = dist(x, z, m.x, m.z);
-      if (d > r * 2.2) continue;
-      // a flat cap on sheer walls, with a talus apron at the foot
-      h += m.h! * (1 - smooth(r, r + Math.max(18, r * 0.18), d)) + m.h! * 0.18 * (1 - smooth(r, r * 2.1, d));
+      const d = mesaReach(m, x, z);
+      if (d > 1.8) continue;
+      // a flat cap (a little uneven) on sheer walls, standing on a talus apron of fallen rock: the lab's Dry Wash mesas
+      const cap = smooth(1.04, 0.96, d), talus = 0.42 * smooth(1.75, 1.0, d) ** 1.4;
+      h += m.h! * Math.max(cap, talus) + cap * 2 * fbm(x * 0.04, z * 0.04, 2);
     }
     for (const p of pits) h -= 16 * (1 - smooth(45, 110, dist(x, z, p.x, p.z)));
     return h;
@@ -194,8 +260,18 @@ export function buildWorld(county: County, rules: Rules, surfaces: SurfaceTable)
     const s = polySigned(x, z, poly);
     return out > 0 ? s + smooth(0, 900, out) * 320 * fbm(x / 1100 + 2.3, z / 1100 - 4.1, 4) : s;
   };
-  const marsh = county.water.filter((w) => w.kind === 'marsh' && w.polygon);
-  const reservoirs = county.water.filter((w) => w.kind === 'reservoir' && w.polygon).map((w) => {
+  // lakes and marshes keep the data's outline only as a guide: their shores are rounded off and wander in coves and
+  // headlands, and a bounding box keeps the long outlines cheap to test against
+  const shores = new Map(county.water.filter((w) => (w.kind === 'reservoir' || w.kind === 'marsh') && w.polygon).map((w) => [w.id, shoreline(w.polygon!, seed(w.id), w.kind === 'marsh' ? 45 : 70)]));
+  const boxed = (w: Water) => {
+    const polygon = shores.get(w.id)!, xs = polygon.map((p) => p[0]), zs = polygon.map((p) => p[1]);
+    return { ...w, polygon, box: [Math.min(...xs), Math.min(...zs), Math.max(...xs), Math.max(...zs)] as const };
+  };
+  /** signed distance into a lake's or marsh's shore (positive inside); -Infinity farther than `reach` outside its box */
+  const lakeSigned = (w: ReturnType<typeof boxed>, x: number, z: number, reach: number) =>
+    x < w.box[0] - reach || x > w.box[2] + reach || z < w.box[1] - reach || z > w.box[3] + reach ? -Infinity : polySigned(x, z, w.polygon);
+  const marsh = county.water.filter((w) => w.kind === 'marsh' && w.polygon).map(boxed);
+  const reservoirs = county.water.filter((w) => w.kind === 'reservoir' && w.polygon).map(boxed).map((w) => {
     // the water stands a little below the lowest ground round its shore
     const ring = w.polygon!.flatMap((p, i, a) => {
       const q = a[(i + 1) % a.length];
@@ -250,12 +326,13 @@ export function buildWorld(county: County, rules: Rules, surfaces: SurfaceTable)
       else if (s > -320) h = 0.6 + -s * 0.025 + (h - 0.6 - -s * 0.025) * smooth(30, 300, -s); // the beach rises inland
     }
     for (const w of marsh) {
-      const s = polySigned(x, z, w.polygon!);
+      const s = lakeSigned(w, x, z, 45);
       if (s > -40) h += (0.22 + 0.32 * fbm(x * 0.035, z * 0.035, 3) - h) * smooth(-40, 40, s);
     }
     for (const r of reservoirs) {
-      const s = polySigned(x, z, r.w.polygon!);
-      if (s > -70) h = Math.min(h, s >= 0 ? r.level - 1.2 - Math.min(9, s * 0.09) : r.level + 0.8 + -s * 0.45);
+      // the bed shelves gently down from the shore, which stands just above the water and eases up into the land
+      const s = lakeSigned(r.w, x, z, 75);
+      if (s > -75) h = Math.min(h, s >= 0 ? r.level + 0.5 - Math.min(10, s * 0.1) : r.level + 0.5 + -s * 0.4);
     }
     if (!rivers) return h; // (while the rivers' own levels are being worked out)
     for (const L of lines) {
@@ -276,7 +353,7 @@ export function buildWorld(county: County, rules: Rules, surfaces: SurfaceTable)
   // open water at (x, z), with its level
   function waterAt(x: number, z: number): { id: string; level: number } | null {
     for (const w of sea) if (seaSigned(w.polygon!, x, z) >= 0) return { id: w.id, level: SEA };
-    for (const r of reservoirs) if (polySigned(x, z, r.w.polygon!) >= 0) return { id: r.w.id, level: r.level };
+    for (const r of reservoirs) if (lakeSigned(r.w, x, z, 0) >= 0 && baseHeight(x, z) < r.level) return { id: r.w.id, level: r.level };
     for (const L of lines) {
       if (L.w.kind !== 'river') continue;
       const n = nearLine(L, x, z, L.width / 2);
@@ -426,7 +503,7 @@ export function buildWorld(county: County, rules: Rules, surfaces: SurfaceTable)
       const n = nearLine(L, x, z, L.width / 2 + 30);
       if (n) level = Math.max(level, along(L.cum, L.level, n.s));
     }
-    for (const r of reservoirs) if (polySigned(x, z, r.w.polygon!) > -60) level = Math.max(level, r.level);
+    for (const r of reservoirs) if (lakeSigned(r.w, x, z, 60) > -60) level = Math.max(level, r.level);
     for (const w of sea) if (seaSigned(w.polygon!, x, z) > -40) level = Math.max(level, SEA + 0.6);
     return level === -Infinity ? 0 : 1 - smooth(0.15, 1.1, h - level);
   }
@@ -444,7 +521,7 @@ export function buildWorld(county: County, rules: Rules, surfaces: SurfaceTable)
     throw new Error(`no water ${id}`);
   }
 
-  return { county, rules, surfaces, roads, baseHeight, height, ground, nearestRoad, districtAt, districtWeights, groundDistrict, shore, wetness, seaPolygons: sea.map((w) => w.polygon!), waterLevel };
+  return { county, rules, surfaces, roads, baseHeight, height, ground, nearestRoad, districtAt, districtWeights, groundDistrict, shore, wetness, seaPolygons: sea.map((w) => w.polygon!), shoreline: (id) => shores.get(id), mesaCap, waterLevel };
 }
 
 /** the level along a river or wash at each of its smoothed points (for drawing its water) */
