@@ -1,8 +1,12 @@
 # Art direction (#17)
 
+**Chosen style (Ben, 2026-12-13): Sunlit.** The game looks like Grit's detail and scanned materials with Toy's greens and
+turquoise water, under a high, warm sun and a blue sky with fair-weather cumulus and thin high cloud. Grit, Ink and Toy
+stay in the lab for reference.
+
 One street corner per district, plus a seven-stop county tour, each in four art styles, rendered live in the
 preview-only lab at `/lab/art`
-(`?district=saltmarsh|millrace|drywash|forks|docks|causeway|ironbridge|pineridge|route9|oldmine&style=grit|sunlit|toy|ink`). Ben picks the style from these corners; the
+(`?district=saltmarsh|millrace|drywash|forks|docks|causeway|ironbridge|pineridge|route9|oldmine&style=grit|sunlit|toy|ink`). Ben picked the style from these corners; the
 frame-rate numbers and the renderer decision follow in a separate step (see the end).
 
 ## The corners
