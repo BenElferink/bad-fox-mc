@@ -67,9 +67,11 @@ function splatDetail(splat: { tex: string; tile: number }[]) {
   splat.forEach((t, i) => {
     const set = texCache.get(t.tex);
     if (!set) return;
-    const uv = positionWorld.xz.div(t.tile);
+    // two samples, the second 3.7× larger and turned, so the repeat never lines up into a grid across a field
+    const p = positionWorld.xz, uv = p.div(t.tile), uv2 = vec2(p.x.mul(0.8).sub(p.y.mul(0.6)), p.x.mul(0.6).add(p.y.mul(0.8))).div(t.tile * 3.7);
     const mean = texture(set.diff, vec2(0.5, 0.5)).level(float(16)).rgb.max(vec3(0.03));
-    out = out.add(texture(set.diff, uv).rgb.div(mean).mul(ws[i])); // the set repeats already (assets.ts)
+    const detail = texture(set.diff, uv).rgb.add(texture(set.diff, uv2).rgb).mul(0.5); // the set repeats already (assets.ts)
+    out = out.add(detail.div(mean).mul(ws[i]));
   });
   return out;
 }

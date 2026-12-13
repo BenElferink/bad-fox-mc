@@ -78,7 +78,9 @@ const VIEWS: Record<string, { name: string; at: () => { pos: THREE.Vector3; look
 const viewIds = Object.keys(VIEWS);
 let view = viewIds.includes(q.get('view') ?? '') ? q.get('view')! : 'forks';
 
-const renderer = new THREE.WebGPURenderer({ canvas, antialias: false, forceWebGL: q.get('backend') === 'webgl', powerPreference: 'high-performance' });
+// reversed depth: even precision from the bike's wheels to the horizon 14 km out, so a road 7 cm above its bed doesn't
+// flicker into the ground a few hundred metres away
+const renderer = new THREE.WebGPURenderer({ canvas, antialias: false, forceWebGL: q.get('backend') === 'webgl', powerPreference: 'high-performance', reversedDepthBuffer: true });
 renderer.setPixelRatio(Math.min(window.devicePixelRatio, quality.pixelRatio));
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFShadowMap;

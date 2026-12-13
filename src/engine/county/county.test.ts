@@ -5,7 +5,7 @@ import surfacesJson from '../../../data/surfaces.json';
 import assetsJson from '../assets.json';
 import { checkCounty, CountyDataError } from './load';
 import type { County, Rules, SurfaceTable } from './types';
-import { groundTile } from './mesh';
+import { groundTile, horizonGround, roadMeshes } from './mesh';
 import { buildWorld } from './world';
 
 const county = countyJson as unknown as County, rules = rulesJson as unknown as Rules, surfaces = surfacesJson as unknown as SurfaceTable;
@@ -131,6 +131,20 @@ describe('the ground', () => {
     }
     for (const [node, ys] of ends) expect(Math.max(...ys) - Math.min(...ys), node).toBeLessThan(1e-9);
   });
+  it('keeps the ground under every road deck, junctions included', () => {
+    let worst = -Infinity;
+    for (const r of world.roads)
+      for (let i = 1; i < r.pts.length - 1; i++) {
+        if (r.bridge[i]) continue;
+        const [ax, az] = r.pts[i - 1], [bx, bz] = r.pts[i + 1], L = Math.hypot(bx - ax, bz - az) || 1;
+        const nx = -(bz - az) / L, nz = (bx - ax) / L;
+        for (const o of [-0.95, -0.5, 0, 0.5, 0.95]) {
+          const x = r.pts[i][0] + nx * o * (r.width / 2), z = r.pts[i][1] + nz * o * (r.width / 2);
+          worst = Math.max(worst, world.height(x, z) - r.y[i]);
+        }
+      }
+    expect(worst).toBeLessThanOrEqual(-0.1);
+  });
   it('lifts bridges over the river, leaving the water open beneath', () => {
     const r = road('iron_bridge_n');
     const i = r.bridge.findIndex(Boolean);
@@ -159,5 +173,29 @@ describe('ground tiles', () => {
       expect(top, `${cells} cells`).toBe(p.count - 1); // no unused vertices
       expect(g.boundingSphere!.radius, `${cells} cells`).toBeLessThan(256);
     }
+  });
+});
+
+describe('road and horizon meshes', () => {
+  const finite = (o: { traverse: (f: (m: unknown) => void) => void }) => {
+    let bad = 0, verts = 0;
+    o.traverse((m) => {
+      const p = (m as { geometry?: { getAttribute: (k: string) => { array: ArrayLike<number> } } }).geometry?.getAttribute('position');
+      if (!p) return;
+      verts += p.array.length / 3;
+      for (let i = 0; i < p.array.length; i++) if (!Number.isFinite(p.array[i])) bad++;
+    });
+    return { bad, verts };
+  };
+  it('builds every road, junction and bridge with finite positions', () => {
+    const r = finite(roadMeshes(world));
+    expect(r.verts).toBeGreaterThan(1000);
+    expect(r.bad).toBe(0);
+  });
+  it('builds the horizon with finite positions, out to 12 km', () => {
+    const m = horizonGround(world, { x0: -3584, z0: -2560, x1: 3584, z1: 2560 }, 256);
+    expect(finite({ traverse: (f) => f(m) }).bad).toBe(0);
+    m.geometry.computeBoundingBox();
+    expect(m.geometry.boundingBox!.max.x).toBeGreaterThanOrEqual(3584 + 12000);
   });
 });

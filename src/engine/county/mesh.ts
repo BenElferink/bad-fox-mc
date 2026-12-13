@@ -37,6 +37,50 @@ export function groundSurface(world: CountyWorld): Surface {
 }
 
 /**
+ * The ground's colour and texture weights at a point, for tiles and horizon alike: off the roads each district's
+ * ground, blended across borders, and the beach, varied in patches, turning to rock on steep faces (`up`: the normal's
+ * y). Writes into `c` and `sw` (one weight per texture of `groundTextures`).
+ */
+export function groundPaint(world: CountyWorld) {
+  const S = world.surfaces.surfaces, tex = groundTextures(world).map((t) => t.tex), colour = new Map<string, THREE.Color>();
+  const shade = (s: string) => {
+    let c = colour.get(s);
+    if (!c) colour.set(s, (c = new THREE.Color(S[s]?.color ?? '#808080')));
+    return c;
+  };
+  const weights = (id: string, w: number, into: number[]) => {
+    const k = tex.indexOf(S[id]?.tex ?? '');
+    if (k >= 0) into[k] += w;
+  };
+  const rock = new THREE.Color('#8a7464'), tmp = new THREE.Color();
+  const offroad = new Set(world.county.districts.flatMap((d) => [d.offroad, ...(d.shore ? [d.shore.surface] : [])]));
+  return (x: number, z: number, up: number, c: THREE.Color, sw: number[]) => {
+    sw.fill(0);
+    const g = world.ground(x, z);
+    if (g.road || g.water || !offroad.has(g.surface)) {
+      const id = g.water ? 'gravel' : g.surface;
+      c.copy(shade(id));
+      weights(id, 1, sw);
+    } else {
+      c.setRGB(0, 0, 0);
+      const b = world.shore(x, z), sh = world.groundDistrict(x, z).shore, land = sh ? 1 - b : 1;
+      for (const [d, w] of world.districtWeights(x, z)) {
+        c.add(tmp.copy(shade(d.offroad)).multiplyScalar(w));
+        weights(d.offroad, w * land, sw);
+      }
+      if (b > 0 && sh) {
+        c.lerp(shade(sh.surface), b);
+        weights(sh.surface, b, sw);
+      }
+    }
+    const steep = smooth(0.35, 0.7, 1 - up);
+    for (let i = 0; i < sw.length; i++) sw[i] *= 1 - steep;
+    c.multiplyScalar(0.92 + 0.16 * fbm(x * 0.013, z * 0.013, 3) + 0.06 * fbm(x * 0.11, z * 0.11, 2));
+    c.lerp(rock, steep);
+  };
+}
+
+/**
  * A square ground tile: (x0, z0) its north-west corner, `size` metres a side, `cells` quads a side. Normals come from
  * the height function itself (one cell past the edge), so neighbouring tiles of any detail shade without seams; a
  * skirt hangs from the edges to hide the cracks where tiles of different detail meet.
@@ -52,28 +96,16 @@ export function groundTile(world: CountyWorld, x0: number, z0: number, size: num
       // a coarse tile's straight edges would cut across a road's graded bed and poke through it: near a road it
       // stays under the deck
       if (step > 4) {
-        const r = world.nearestRoad(x, z, step + 8);
-        if (r && r.d < r.road.width / 2 + step && !r.road.bridge[r.i]) y = Math.min(y, r.y - 0.4 - step * 0.05);
+        // (any triangle that reaches the road has a corner within 1.5 cells of it)
+        const r = world.nearestRoad(x, z, step * 1.5 + 12);
+        if (r && r.d < r.road.width / 2 + step * 1.5 && !r.road.bridge[r.i]) y = Math.min(y, r.y - 0.3);
       }
       H[(j + 1) * (n + 2) + (i + 1)] = y;
     }
   const h = (i: number, j: number) => H[(j + 1) * (n + 2) + (i + 1)];
   const skirt = 4 * (n - 1); // the ring of edge vertices, again, hung below
   const pos = new Float32Array((n * n + skirt) * 3), nor = new Float32Array((n * n + skirt) * 3), col = new Float32Array((n * n + skirt) * 3), uv = new Float32Array((n * n + skirt) * 2);
-  // how much of each blended texture shows: the vertex's surface's own texture, or none (the colour alone)
-  const splat = new Float32Array((n * n + skirt) * 4), tex = groundTextures(world).map((t) => t.tex);
-  const weights = (id: string, w: number, into: number[]) => {
-    const k = tex.indexOf(S[id]?.tex ?? '');
-    if (k >= 0) into[k] += w;
-  };
-  const S = world.surfaces.surfaces, colour = new Map<string, THREE.Color>();
-  const paint = (s: string) => {
-    let c = colour.get(s);
-    if (!c) colour.set(s, (c = new THREE.Color(S[s]?.color ?? '#808080')));
-    return c;
-  };
-  const rock = new THREE.Color('#8a7464'), c = new THREE.Color(), tmp = new THREE.Color(), nv = new THREE.Vector3();
-  const offroad = new Set(world.county.districts.flatMap((d) => [d.offroad, ...(d.shore ? [d.shore.surface] : [])]));
+  const splat = new Float32Array((n * n + skirt) * 4), paint = groundPaint(world), c = new THREE.Color(), sw = [0, 0, 0, 0], nv = new THREE.Vector3();
   for (let j = 0; j < n; j++)
     for (let i = 0; i < n; i++) {
       const k = j * n + i, x = x0 + i * step, z = z0 + j * step, y = h(i, j);
@@ -81,29 +113,8 @@ export function groundTile(world: CountyWorld, x0: number, z0: number, size: num
       nv.set(h(i - 1, j) - h(i + 1, j), 2 * step, h(i, j - 1) - h(i, j + 1)).normalize();
       nor.set([nv.x, nv.y, nv.z], k * 3);
       uv.set([x, z], k * 2);
-      // the surface's colour (off the roads: each district's ground, blended across borders, and the beach), varied in
-      // patches, turning to rock on the steep faces
-      const g = world.ground(x, z), sw = [0, 0, 0, 0];
-      if (g.road || g.water || !offroad.has(g.surface)) {
-        const id = g.water ? 'gravel' : g.surface;
-        c.copy(paint(id));
-        weights(id, 1, sw);
-      } else {
-        c.setRGB(0, 0, 0);
-        const b = world.shore(x, z), sh = world.groundDistrict(x, z).shore, land = sh ? 1 - b : 1;
-        for (const [d, w] of world.districtWeights(x, z)) {
-          c.add(tmp.copy(paint(d.offroad)).multiplyScalar(w));
-          weights(d.offroad, w * land, sw);
-        }
-        if (b > 0 && sh) {
-          c.lerp(paint(sh.surface), b);
-          weights(sh.surface, b, sw);
-        }
-      }
-      const steep = smooth(0.35, 0.7, 1 - nv.y);
-      splat.set(sw.map((w) => w * (1 - steep)), k * 4);
-      c.multiplyScalar(0.92 + 0.16 * fbm(x * 0.013, z * 0.013, 3) + 0.06 * fbm(x * 0.11, z * 0.11, 2));
-      c.lerp(rock, steep);
+      paint(x, z, nv.y, c, sw);
+      splat.set(sw, k * 4);
       col.set([c.r, c.g, c.b], k * 3);
     }
   const ring: number[] = [];
@@ -153,15 +164,16 @@ export function horizonGround(world: CountyWorld, inner: { x0: number; z0: numbe
     return [...v, ...out.slice(1).map((o) => b + o)];
   };
   const xs = axis(inner.x0, inner.x1), zs = axis(inner.z0, inner.z1), nx = xs.length;
-  const pos: number[] = [], col: number[] = [], idx: number[] = [];
-  const S = world.surfaces.surfaces, c = new THREE.Color(), tmp = new THREE.Color();
+  const pos: number[] = [], col: number[] = [], splat: number[] = [], idx: number[] = [];
+  const paint = groundPaint(world), c = new THREE.Color(), sw = [0, 0, 0, 0], e = 8;
   for (const z of zs)
     for (const x of xs) {
       const edge = x >= inner.x0 && x <= inner.x1 && z >= inner.z0 && z <= inner.z1;
-      pos.push(x, world.height(x, z) - (edge ? 4 : 0), z);
-      c.setRGB(0, 0, 0);
-      for (const [d, w] of world.districtWeights(x, z)) c.add(tmp.set(S[d.offroad]?.color ?? '#808080').multiplyScalar(w));
+      const y = world.height(x, z), up = 2 * e / Math.hypot(world.height(x - e, z) - world.height(x + e, z), 2 * e, world.height(x, z - e) - world.height(x, z + e));
+      pos.push(x, y - (edge ? 4 : 0), z);
+      paint(x, z, up, c, sw);
       col.push(c.r, c.g, c.b);
+      splat.push(...sw);
     }
   const inside = (x: number, z: number) => x > inner.x0 - 1e-6 && x < inner.x1 + 1e-6 && z > inner.z0 - 1e-6 && z < inner.z1 + 1e-6;
   for (let j = 0; j < zs.length - 1; j++)
@@ -174,11 +186,12 @@ export function horizonGround(world: CountyWorld, inner: { x0: number; z0: numbe
   g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
   g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
   g.setAttribute('uv', new THREE.Float32BufferAttribute(pos.filter((_, i) => i % 3 !== 1), 2));
+  g.setAttribute('splat', new THREE.Float32BufferAttribute(splat, 4));
   g.setIndex(idx);
   g.computeVertexNormals();
   g.computeBoundingSphere();
   const m = new THREE.Mesh(g);
-  m.userData.surface = { key: 'county-horizon', color: '#ffffff', vcol: true, rough: 1 } satisfies Surface;
+  m.userData.surface = groundSurface(world); // the tiles' own material, so the two meet without a seam
   m.receiveShadow = false;
   m.castShadow = false;
   m.name = 'horizon';
@@ -191,12 +204,24 @@ export function horizonGround(world: CountyWorld, inner: { x0: number; z0: numbe
 const LIFT: Record<string, number> = { highway: 0.07, main: 0.062, street: 0.055, back: 0.05, dirt: 0.045, rail: 0.04 };
 const DECK = 1.1; // bridge deck depth
 
-function frames(r: Roadway) {
+/** each point's position and left normal; `start`/`end` replace the end tangents (unit [x, z]) where a road joins another */
+function frames(r: Roadway, start?: [number, number], end?: [number, number]) {
+  const last = r.pts.length - 1;
   return r.pts.map((p, i) => {
-    const a = r.pts[Math.max(0, i - 1)], b = r.pts[Math.min(r.pts.length - 1, i + 1)];
-    const tx = b[0] - a[0], tz = b[1] - a[1], L = Math.hypot(tx, tz) || 1;
+    const a = r.pts[Math.max(0, i - 1)], b = r.pts[Math.min(last, i + 1)];
+    let tx = b[0] - a[0], tz = b[1] - a[1];
+    if (i === 0 && start) [tx, tz] = start;
+    if (i === last && end) [tx, tz] = end;
+    const L = Math.hypot(tx, tz) || 1;
     return { x: p[0], z: p[1], nx: -tz / L, nz: tx / L };
   });
+}
+
+/** the unit direction a road leaves a node by */
+function away(r: Roadway, node: string): [number, number] {
+  const [a, b] = r.from === node ? [r.pts[0], r.pts[1]] : [r.pts[r.pts.length - 1], r.pts[r.pts.length - 2]];
+  const L = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
+  return [(b[0] - a[0]) / L, (b[1] - a[1]) / L];
 }
 
 /**
@@ -221,6 +246,32 @@ function strip(r: Roadway, f: ReturnType<typeof frames>, from: number, to: numbe
   g.setIndex(idx);
   g.computeVertexNormals();
   return g;
+}
+
+/** the part of a road between two distances along it, with points at both cuts; null if nothing is left */
+function cut(r: Roadway, s0: number, s1: number): Roadway | null {
+  if (s0 <= 0 && s1 >= r.length) return r;
+  if (s1 - s0 < 0.5) return null;
+  const pts: [number, number][] = [], y: number[] = [], cum: number[] = [], bridge: boolean[] = [];
+  const at = (s: number) => {
+    let i = 0;
+    while (i < r.cum.length - 2 && r.cum[i + 1] < s) i++;
+    const u = Math.min(1, Math.max(0, (s - r.cum[i]) / (r.cum[i + 1] - r.cum[i] || 1)));
+    pts.push([r.pts[i][0] + (r.pts[i + 1][0] - r.pts[i][0]) * u, r.pts[i][1] + (r.pts[i + 1][1] - r.pts[i][1]) * u]);
+    y.push(r.y[i] + (r.y[i + 1] - r.y[i]) * u);
+    cum.push(s);
+    bridge.push(r.bridge[u < 0.5 ? i : i + 1]);
+  };
+  at(Math.max(0, s0));
+  for (let i = 0; i < r.pts.length; i++)
+    if (r.cum[i] > s0 + 0.25 && r.cum[i] < s1 - 0.25) {
+      pts.push(r.pts[i]);
+      y.push(r.y[i]);
+      cum.push(r.cum[i]);
+      bridge.push(r.bridge[i]);
+    }
+  at(Math.min(r.length, s1));
+  return { ...r, pts, y, cum, bridge };
 }
 
 function disc(x: number, y: number, z: number, r: number) {
@@ -258,17 +309,36 @@ export function roadMeshes(world: CountyWorld, keep?: (r: Roadway) => boolean) {
       if (!w || r.width > w.width) widest.set(n, r);
     }
   const nodes = new Map(world.county.nodes.map((n) => [n.id, n]));
-  for (const r of world.roads) {
-    if (keep && !keep(r)) continue;
-    const f = frames(r), half = r.width / 2, lift = LIFT[r.class] ?? 0.05;
-    const a = nodes.get(r.from)!, b = nodes.get(r.to)!, ra = widest.get(r.from)!, rb = widest.get(r.to)!;
-    const inPlate = (i: number) =>
-      (ra !== r && Math.hypot(f[i].x - a.x, f[i].z - a.z) < ra.width / 2 + 0.3) || (rb !== r && Math.hypot(f[i].x - b.x, f[i].z - b.z) < rb.width / 2 + 0.3);
-    const deck = (i: number) => !inPlate(i) || !inPlate(Math.max(0, i - 1)) || !inPlate(Math.min(f.length - 1, i + 1));
-    add(r.surface, strip(r, f, -half, half, () => lift, () => lift, deck));
+  const meeting = new Map<string, Roadway[]>();
+  for (const r of world.roads) for (const n of [r.from, r.to]) meeting.set(n, [...(meeting.get(n) ?? []), r]);
+  // where just two roads join (a bend, or a bridge's two halves), both ends share the mean direction: no wedge, no plate
+  const mitre = (r: Roadway, node: string): [number, number] | undefined => {
+    const m = meeting.get(node)!;
+    if (m.length !== 2) return undefined;
+    const o = m[0] === r ? m[1] : m[0], [ax, az] = away(r, node), [bx, bz] = away(o, node);
+    // the tangent in this road's own direction of travel
+    const [tx, tz] = r.from === node ? [ax - bx, az - bz] : [bx - ax, bz - az];
+    const L = Math.hypot(tx, tz);
+    return L > 1e-6 ? [tx / L, tz / L] : undefined;
+  };
+  const all = () => true;
+  for (const road of world.roads) {
+    if (keep && !keep(road)) continue;
+    const half = road.width / 2, lift = LIFT[road.class] ?? 0.05;
+    // a road narrower than the junction's widest starts inside that road's plate, square across, its corners tucked
+    // under the plate (radius: the wider road's half width plus 0.6 m)
+    const tuck = (node: string) => {
+      const w = widest.get(node)!;
+      if (w === road || w.width <= road.width || meeting.get(node)!.length < 3) return 0;
+      return Math.max(0, Math.sqrt(Math.max(0, (w.width / 2 + 0.6) ** 2 - half * half)) - 0.4);
+    };
+    const r = cut(road, tuck(road.from), road.length - tuck(road.to));
+    if (!r) continue;
+    const f = frames(r, mitre(road, road.from), mitre(road, road.to));
+    add(r.surface, strip(r, f, -half, half, () => lift, () => lift, all));
     // the deck's edges turn down into the graded ground, so no lip shows; on bridges they are the deck's sides
     const on = (i: number) => r.bridge[i] || r.bridge[Math.max(0, i - 1)] || r.bridge[Math.min(r.bridge.length - 1, i + 1)];
-    const off = (i: number) => !r.bridge[i] && deck(i);
+    const off = (i: number) => !r.bridge[i];
     add(r.surface, strip(r, f, half, half + 0.25, () => lift, () => -0.35, off));
     add(r.surface, strip(r, f, -half - 0.25, -half, () => -0.35, () => lift, off));
     if (r.bridge.some(Boolean)) {
@@ -296,9 +366,12 @@ export function roadMeshes(world: CountyWorld, keep?: (r: Roadway) => boolean) {
   // junction plates: a disc as wide as the widest road meeting there, just above every deck, so overlapping ends
   // don't flicker
   for (const [id, r] of widest) {
-    if (keep && !keep(r)) continue;
-    const n = nodes.get(id)!, y = r.from === id ? r.y[0] : r.y[r.y.length - 1];
-    add(r.surface, disc(n.x, y + 0.075, n.z, r.width / 2 + 0.6));
+    if ((keep && !keep(r)) || meeting.get(id)!.length < 3) continue;
+    const n = nodes.get(id)!, g = disc(n.x, 0, n.z, r.width / 2 + 0.6), p = g.getAttribute('position') as THREE.BufferAttribute;
+    // it follows the roads' slopes through the junction rather than lying flat at the node's height
+    for (let i = 0; i < p.count; i++) p.setY(i, (world.nearestRoad(p.getX(i), p.getZ(i), 40)?.y ?? (r.from === id ? r.y[0] : r.y[r.y.length - 1])) + 0.075);
+    g.computeVertexNormals();
+    add(r.surface, g);
   }
   const out = new THREE.Group();
   out.name = 'roads';
