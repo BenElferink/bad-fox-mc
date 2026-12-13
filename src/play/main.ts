@@ -87,7 +87,7 @@ renderer.shadowMap.type = THREE.PCFShadowMap;
 const scene = new THREE.Scene();
 const lights = new THREE.Group();
 scene.add(lights);
-const camera = new THREE.PerspectiveCamera(55, 1, 0.3, 14000);
+const camera = new THREE.PerspectiveCamera(55, 1, 0.3, 40000);
 const controls = new OrbitControls(camera, canvas);
 controls.enableDamping = true;
 controls.maxPolarAngle = Math.PI * 0.495;
@@ -150,6 +150,7 @@ const ready = (async () => {
   const look = await sunlitStage({
     renderer, scene, camera, light: C.light, lights, points: [], quality,
     shadow: { extent: quality.shadowExtent, center: [controls.target.x, controls.target.z] },
+    horizon: { from: 15000, to: 31000 },
   });
   pipeline = look.pipeline;
   sun = look.sun;

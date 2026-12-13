@@ -5,8 +5,9 @@ import * as THREE from 'three/webgpu';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { fbm, smooth } from '../noise';
 import type { Surface } from '../look/surface';
-import { lineLevels, SEA, type CountyWorld, type Roadway } from './world';
-import type { XZ } from './types';
+import { BED, lineLevels, SEA, type CountyWorld, type Roadway } from './world';
+import { polylineNearest } from './geom';
+import type { RoadClass, Water, XZ } from './types';
 
 const tag = (m: THREE.Mesh, s: Surface, cast = !s.flat) => {
   m.userData.surface = s;
@@ -52,12 +53,13 @@ export function groundPaint(world: CountyWorld) {
     const k = tex.indexOf(S[id]?.tex ?? '');
     if (k >= 0) into[k] += w;
   };
-  const rock = new THREE.Color('#8a7464'), tmp = new THREE.Color();
+  const rock = new THREE.Color('#8a7464'), mud = new THREE.Color('#4f4a38'), tmp = new THREE.Color();
   const offroad = new Set(world.county.districts.flatMap((d) => [d.offroad, ...(d.shore ? [d.shore.surface] : [])]));
   return (x: number, z: number, up: number, c: THREE.Color, sw: number[]) => {
     sw.fill(0);
     const g = world.ground(x, z);
-    if (g.road || g.water || !offroad.has(g.surface)) {
+    // (under a road the ground takes its surroundings' colour, so none of the road's colour bleeds out past its edges)
+    if (!g.road && (g.water || !offroad.has(g.surface))) {
       const id = g.water ? 'gravel' : g.surface;
       c.copy(shade(id));
       weights(id, 1, sw);
@@ -77,6 +79,9 @@ export function groundPaint(world: CountyWorld) {
     for (let i = 0; i < sw.length; i++) sw[i] *= 1 - steep;
     c.multiplyScalar(0.92 + 0.16 * fbm(x * 0.013, z * 0.013, 3) + 0.06 * fbm(x * 0.11, z * 0.11, 2));
     c.lerp(rock, steep);
+    // damp, darker ground along the water's edge
+    const wet = world.wetness(x, z);
+    if (wet > 0) c.lerp(mud, wet * 0.6);
   };
 }
 
@@ -93,12 +98,12 @@ export function groundTile(world: CountyWorld, x0: number, z0: number, size: num
     for (let i = -1; i <= n; i++) {
       const x = x0 + i * step, z = z0 + j * step;
       let y = world.height(x, z);
-      // a coarse tile's straight edges would cut across a road's graded bed and poke through it: near a road it
-      // stays under the deck
-      if (step > 4) {
-        // (any triangle that reaches the road has a corner within 1.5 cells of it)
+      // a tile's straight edges would cut across a road's graded bed and poke over the deck's edge in teeth: near a
+      // road it stays under the verge (any triangle that reaches the road has a corner within 1.5 cells of it); for a
+      // fine tile that is a shallow roadside ditch at most
+      {
         const r = world.nearestRoad(x, z, step * 1.5 + 12);
-        if (r && r.d < r.road.width / 2 + step * 1.5 && !r.road.bridge[r.i]) y = Math.min(y, r.y - 0.3);
+        if (r && r.d < r.road.width / 2 + step * 1.5 && !r.road.bridge[r.i]) y = Math.min(y, r.y - (step > 4 ? 0.3 : BED + 0.06));
       }
       H[(j + 1) * (n + 2) + (i + 1)] = y;
     }
@@ -152,12 +157,12 @@ export function groundTile(world: CountyWorld, x0: number, z0: number, size: num
 }
 
 /**
- * The land beyond the tiles, out to the horizon: one coarse mesh round the rectangle the tiles cover (`inner`, whose
+ * The land beyond the tiles, out past where the haze closes in (32 km): one coarse mesh round the rectangle the tiles cover (`inner`, whose
  * edges it meets at tile spacing), its cells growing with distance. It stays a little under the tiles where they meet;
  * the tiles' skirts close the gap.
  */
 export function horizonGround(world: CountyWorld, inner: { x0: number; z0: number; x1: number; z1: number }, step: number) {
-  const out = [0, 256, 640, 1200, 2000, 3200, 5000, 8000, 12000];
+  const out = [0, 256, 640, 1200, 2000, 3200, 5000, 8000, 12000, 18000, 26000, 32000];
   const axis = (a: number, b: number) => {
     const v = [...out.slice(1).reverse().map((o) => a - o)];
     for (let x = a; x <= b + 1e-6; x += step) v.push(x);
@@ -248,6 +253,54 @@ function strip(r: Roadway, f: ReturnType<typeof frames>, from: number, to: numbe
   return g;
 }
 
+const VERGE_W = 1.8;
+const PAINT_WHITE = '#e9e6dc', PAINT_YELLOW = '#d8a62a';
+/** the dashes' period along a road, metres (3 m of paint, 6 m gap) */
+const DASH = 9;
+
+/**
+ * A road class's markings as one texture laid over the whole deck: across it the road's width, along it one dash
+ * period. Painted lines are thinner than a pixel a few hundred metres off; as a mipmapped, anisotropic texture they
+ * fade out smoothly with distance instead of breaking into teeth along the road's edge.
+ */
+const markTextures = new Map<string, Surface>();
+function markings(m: NonNullable<RoadClass['markings']>, width: number): Surface {
+  const key = `marks-${m.edge ? 'e' : ''}${m.centre ?? ''}-${width}`;
+  let s = markTextures.get(key);
+  if (s) return s;
+  const W = 512, H = 64, px = new Uint8Array(W * H * 4);
+  const col = (h: string) => [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16)];
+  // a line `w` metres wide whose middle is `o` metres left of the centre, over rows v0..v1 of the period
+  const line = (o: number, w: number, c: string, v0 = 0, v1 = 1) => {
+    const [r, g, b] = col(c);
+    for (let y = Math.floor(v0 * H); y < Math.ceil(v1 * H); y++)
+      for (let x = 0; x < W; x++) {
+        const lat = ((x + 0.5) / W - 0.5) * width, a = Math.min(1, Math.max(0, 0.5 + (w / 2 - Math.abs(lat - o)) / (width / W)));
+        const k = (y * W + x) * 4;
+        if (a > px[k + 3] / 255) px.set([r, g, b, Math.round(a * 230)], k);
+      }
+  };
+  if (m.edge) for (const o of [-width / 2 + 0.35, width / 2 - 0.35]) line(o, 0.15, PAINT_WHITE);
+  if (m.centre === 'double') for (const o of [-0.18, 0.18]) line(o, 0.12, PAINT_YELLOW);
+  if (m.centre === 'dashed') line(0, 0.14, PAINT_WHITE, 0, 3 / DASH);
+  // (transparent texels take the asphalt's colour, so a line's soft edge and its far mipmaps don't darken)
+  for (let k = 0; k < px.length; k += 4) if (!px[k + 3]) px.set([70, 70, 70], k);
+  const t = new THREE.DataTexture(px, W, H, THREE.RGBAFormat);
+  t.wrapS = THREE.ClampToEdgeWrapping;
+  t.wrapT = THREE.RepeatWrapping;
+  t.repeat.set(1 / width, 1 / DASH);
+  t.offset.set(0.5, 0);
+  t.generateMipmaps = true;
+  t.minFilter = THREE.LinearMipmapLinearFilter;
+  t.magFilter = THREE.LinearFilter;
+  t.anisotropy = 8;
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.needsUpdate = true;
+  s = { key, color: '#ffffff', map: t, rough: 0.55, flat: true };
+  markTextures.set(key, s);
+  return s;
+}
+
 /** the part of a road between two distances along it, with points at both cuts; null if nothing is left */
 function cut(r: Roadway, s0: number, s1: number): Roadway | null {
   if (s0 <= 0 && s1 >= r.length) return r;
@@ -322,25 +375,82 @@ export function roadMeshes(world: CountyWorld, keep?: (r: Roadway) => boolean) {
     return L > 1e-6 ? [tx / L, tz / L] : undefined;
   };
   const all = () => true;
+  // painted lines stop at a junction's plate
+  const trimAt = (node: string) => (meeting.get(node)!.length >= 3 ? widest.get(node)!.width / 2 + 0.8 : 0.5);
+  const marks = new Map<Surface, THREE.BufferGeometry[]>(), verges: THREE.BufferGeometry[] = [];
+  // a verge is ground: painted like the ground round it, in the ground's own material, so the road's edge meets the land
+  const groundAt = groundPaint(world), gc = new THREE.Color(), gw = [0, 0, 0, 0];
+  const painted = (g: THREE.BufferGeometry) => {
+    const p = g.getAttribute('position'), col = new Float32Array(p.count * 3), sp = new Float32Array(p.count * 4), nrm = new Float32Array(p.count * 3);
+    for (let i = 0; i < p.count; i++) {
+      groundAt(p.getX(i), p.getZ(i), 1, gc, gw);
+      col.set([gc.r, gc.g, gc.b], i * 3);
+      sp.set(gw, i * 4);
+      // and shaded like it: the ground's own normal there, so where the land's mesh cuts through the verge no seam shows
+      const x = p.getX(i), z = p.getZ(i), e = 1.5;
+      const nx = world.height(x - e, z) - world.height(x + e, z), nz = world.height(x, z - e) - world.height(x, z + e), L = Math.hypot(nx, 2 * e, nz);
+      nrm.set([nx / L, (2 * e) / L, nz / L], i * 3);
+    }
+    g.setAttribute('color', new THREE.BufferAttribute(col, 3));
+    g.setAttribute('splat', new THREE.BufferAttribute(sp, 4));
+    g.setAttribute('normal', new THREE.BufferAttribute(nrm, 3));
+    return g;
+  };
+  // the markings: the deck again, just above it, between the junction plates
+  const lines = (r: Roadway, m: RoadClass['markings'], half: number, y: number, s0: number, s1: number) => {
+    if (!m || s1 - s0 < 4) return;
+    const c = cut(r, s0, s1);
+    if (!c) return;
+    const sf = markings(m, half * 2), l = marks.get(sf) ?? [];
+    l.push(strip(c, frames(c), -half, half, () => y, () => y, all));
+    marks.set(sf, l);
+  };
   for (const road of world.roads) {
     if (keep && !keep(road)) continue;
     const half = road.width / 2, lift = LIFT[road.class] ?? 0.05;
     // a road narrower than the junction's widest starts inside that road's plate, square across, its corners tucked
     // under the plate (radius: the wider road's half width plus 0.6 m)
+    // (far enough in that both its corners are under a wider road, so meeting at a slant it shows no square end)
     const tuck = (node: string) => {
       const w = widest.get(node)!;
       if (w === road || w.width <= road.width || meeting.get(node)!.length < 3) return 0;
-      return Math.max(0, Math.sqrt(Math.max(0, (w.width / 2 + 0.6) ** 2 - half * half)) - 0.4);
+      const wider = meeting.get(node)!.filter((q) => q.width > road.width);
+      const under = (x: number, z: number) => wider.some((q) => polylineNearest(x, z, q.pts, q.cum).d < q.width / 2 - 0.25);
+      const s0 = Math.max(0, Math.sqrt(Math.max(0, (w.width / 2 + 0.6) ** 2 - half * half)) - 0.4);
+      for (let s = s0; s < 30; s += 0.25) {
+        const at = road.from === node ? s : road.length - s;
+        let i = 0;
+        while (i < road.cum.length - 2 && road.cum[i + 1] < at) i++;
+        const a = road.pts[i], b = road.pts[i + 1], L = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, u = (at - road.cum[i]) / (road.cum[i + 1] - road.cum[i] || 1);
+        const x = a[0] + (b[0] - a[0]) * u, z = a[1] + (b[1] - a[1]) * u, nx = -(b[1] - a[1]) / L, nz = (b[0] - a[0]) / L;
+        if (under(x + nx * half, z + nz * half) && under(x - nx * half, z - nz * half)) return s;
+      }
+      return s0;
     };
     const r = cut(road, tuck(road.from), road.length - tuck(road.to));
     if (!r) continue;
     const f = frames(r, mitre(road, road.from), mitre(road, road.to));
     add(r.surface, strip(r, f, -half, half, () => lift, () => lift, all));
-    // the deck's edges turn down into the graded ground, so no lip shows; on bridges they are the deck's sides
+    // verges: the deck's edges slope down to the graded ground in the class's verge surface (gravel beside asphalt),
+    // so the road sits in the land with no slab side showing; on bridges the deck's own sides take over
     const on = (i: number) => r.bridge[i] || r.bridge[Math.max(0, i - 1)] || r.bridge[Math.min(r.bridge.length - 1, i + 1)];
-    const off = (i: number) => !r.bridge[i];
-    add(r.surface, strip(r, f, half, half + 0.25, () => lift, () => -0.35, off));
-    add(r.surface, strip(r, f, -half - 0.25, -half, () => -0.35, () => lift, off));
+    // (each starts a little under the deck's edge, so the two never meet edge to edge, and stops where it would run
+    // onto another road)
+    const low = () => -BED - 0.04, under = () => lift - 0.02;
+    const others = [...new Set([...meeting.get(road.from)!, ...meeting.get(road.to)!])].filter((o) => o !== road);
+    const clear = (side: number) => (i: number) => {
+      if (r.bridge[i]) return false;
+      for (const o of [half - 0.15, half + VERGE_W]) {
+        const x = f[i].x + f[i].nx * o * side, z = f[i].z + f[i].nz * o * side;
+        if (r.cum[i] < 40 || r.cum[i] > r.length - 40)
+          for (const q of others) if (polylineNearest(x, z, q.pts, q.cum).d < q.width / 2 + 0.7) return false;
+        const g = world.ground(x, z);
+        if (g.road && g.road.id !== road.id) return false;
+      }
+      return true;
+    };
+    verges.push(painted(strip(r, f, half - 0.15, half + VERGE_W, under, low, clear(1))), painted(strip(r, f, -half - VERGE_W, -half + 0.15, low, under, clear(-1))));
+    lines(r, road.cls.markings, half, lift + 0.012, trimAt(road.from), r.length - trimAt(road.to));
     if (r.bridge.some(Boolean)) {
       bridge.push(strip(r, f, half + 0.4, half + 0.4, () => 0.95, () => -DECK, on)); // outer faces
       bridge.push(strip(r, f, -half - 0.4, -half - 0.4, () => -DECK, () => 0.95, on));
@@ -360,6 +470,14 @@ export function roadMeshes(world: CountyWorld, keep?: (r: Roadway) => boolean) {
         p.rotateY(Math.atan2(-f[i].nz, f[i].nx)); // local x (its width) across the road
         p.translate(f[i].x, top - tall / 2, f[i].z);
         bridge.push(p.toNonIndexed().setIndex(null));
+        // in the river it stands on a broader footing that breaks the surface, so it reads as standing in the water
+        const wet = world.ground(f[i].x, f[i].z).water;
+        if (wet) {
+          const foot = new THREE.BoxGeometry(r.width * 0.55 + 1.6, wet.level + 0.6 - bed + 1, 3.6);
+          foot.rotateY(Math.atan2(-f[i].nz, f[i].nx));
+          foot.translate(f[i].x, (wet.level + 0.6 + bed - 1) / 2, f[i].z);
+          bridge.push(foot.toNonIndexed().setIndex(null));
+        }
       }
     }
   }
@@ -381,13 +499,25 @@ export function roadMeshes(world: CountyWorld, keep?: (r: Roadway) => boolean) {
     out.add(m);
   }
   if (bridge.length) out.add(tag(new THREE.Mesh(merge(bridge)), BRIDGE));
+  if (verges.length) {
+    const v = tag(new THREE.Mesh(merge(verges, ['color', 'splat'])), groundSurface(world), false);
+    v.name = 'verges';
+    out.add(v);
+  }
+  for (const [sf, gs] of marks) {
+    const m = tag(new THREE.Mesh(merge(gs)), sf, false);
+    m.name = sf.key;
+    m.renderOrder = 1;
+    out.add(m);
+  }
   return out;
 }
 
-const merge = (gs: THREE.BufferGeometry[]) => {
+const merge = (gs: THREE.BufferGeometry[], extra: string[] = []) => {
+  const keep = new Set(['position', 'normal', 'uv', ...extra]);
   const flat = gs.map((g) => {
     const x = g.index ? g.toNonIndexed() : g;
-    for (const k of Object.keys(x.attributes)) if (k !== 'position' && k !== 'normal' && k !== 'uv') x.deleteAttribute(k);
+    for (const k of Object.keys(x.attributes)) if (!keep.has(k)) x.deleteAttribute(k);
     if (!x.getAttribute('normal')) x.computeVertexNormals();
     return x;
   });
@@ -398,7 +528,7 @@ const merge = (gs: THREE.BufferGeometry[]) => {
 
 // ---------------------------------------------------------------- water
 
-const WATER: Surface = { key: 'water', color: '#2f9fb0', water: true, flat: true };
+const WATER: Surface = { key: 'water', color: '#2f9fb0', water: true, flat: true, vcol: true };
 
 function shape(poly: XZ[], y: number) {
   const s = new THREE.Shape(poly.map(([x, z]) => new THREE.Vector2(x, -z)));
@@ -410,27 +540,17 @@ function shape(poly: XZ[], y: number) {
 
 /** the sea (out past the county's western edge to the horizon), the river, the reservoir and the marsh pools */
 export function waterMeshes(world: CountyWorld) {
-  const gs: THREE.BufferGeometry[] = world.seaPolygons.map((p) => shape(p, SEA));
+  // the sea: one sheet over its whole extent and a little beyond, so the coast is wherever the land comes up out of it
+  // (past the county's edge the land's coast wanders; the sheet doesn't have to follow it)
+  const gs: THREE.BufferGeometry[] = world.seaPolygons.map((p) => {
+    const xs = p.map((q) => q[0]), zs = p.map((q) => q[1]), m = 900;
+    return shape([[Math.min(...xs) - m, Math.min(...zs) - m], [Math.max(...xs) + m, Math.min(...zs) - m], [Math.max(...xs) + m, Math.max(...zs) + m], [Math.min(...xs) - m, Math.max(...zs) + m]], SEA);
+  });
   for (const w of world.county.water) {
     if (w.kind === 'sea') continue;
     else if (w.kind === 'reservoir' && w.polygon) gs.push(shape(w.polygon, world.waterLevel(w.id)));
     else if (w.kind === 'marsh' && w.polygon) gs.push(shape(w.polygon, world.waterLevel(w.id)));
-    else if (w.kind === 'river' && w.line) {
-      const { pts, levels } = lineLevels(world, w), half = w.width! / 2 + 4;
-      const pos: number[] = [], uv: number[] = [], idx: number[] = [];
-      pts.forEach(([x, z], i) => {
-        const a = pts[Math.max(0, i - 1)], b = pts[Math.min(pts.length - 1, i + 1)], L = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
-        const nx = -(b[1] - a[1]) / L, nz = (b[0] - a[0]) / L;
-        pos.push(x + nx * half, levels[i], z + nz * half, x - nx * half, levels[i], z - nz * half);
-        uv.push(x + nx * half, z + nz * half, x - nx * half, z - nz * half);
-        if (i) idx.push(2 * i - 2, 2 * i, 2 * i - 1, 2 * i - 1, 2 * i, 2 * i + 1); // facing up
-      });
-      const g = new THREE.BufferGeometry();
-      g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-      g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
-      g.setIndex(idx);
-      gs.push(g);
-    }
+    else if (w.kind === 'river' && w.line) gs.push(river(world, w));
   }
   for (const g of gs) {
     const p = g.getAttribute('position') as THREE.BufferAttribute;
@@ -442,7 +562,42 @@ export function waterMeshes(world: CountyWorld) {
       for (let i = 0; i < uv.count; i++) uv.setXY(i, p.getX(i), p.getZ(i));
     }
   }
-  const m = tag(new THREE.Mesh(merge(gs)), WATER, false);
+  // every sheet carries colours (rgb, and alpha: how much they replace the look's water colour); only rivers set them
+  for (const g of gs) if (!g.getAttribute('color')) g.setAttribute('color', new THREE.Float32BufferAttribute(new Float32Array(g.getAttribute('position').count * 4), 4));
+  const m = tag(new THREE.Mesh(merge(gs, ['color'])), WATER, false);
   m.name = 'water';
   return m;
+}
+
+/** river shallows to deep water: how the colour runs from its edges (sandy, the bed showing) to the channel (dark) */
+const SHALLOW = new THREE.Color('#8f9673'), DEEP = new THREE.Color('#2a5e5a');
+
+/**
+ * A river's surface as a ribbon a little wider than the water (its edges run into the banks), split across its
+ * width so the colour follows the depth beneath it: sandy where the bed shelves up, dark over the channel.
+ */
+function river(world: CountyWorld, w: Water) {
+  const { pts, levels } = lineLevels(world, w), half = w.width! / 2 + 3, across = 10;
+  const pos: number[] = [], col: number[] = [], idx: number[] = [], c = new THREE.Color();
+  pts.forEach(([x, z], i) => {
+    const a = pts[Math.max(0, i - 1)], b = pts[Math.min(pts.length - 1, i + 1)], L = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
+    const nx = -(b[1] - a[1]) / L, nz = (b[0] - a[0]) / L;
+    for (let k = 0; k <= across; k++) {
+      const o = half - (2 * half * k) / across, px = x + nx * o, pz = z + nz * o;
+      const depth = levels[i] - world.baseHeight(px, pz);
+      c.copy(SHALLOW).lerp(DEEP, smooth(0.2, 1.8, depth + 0.5 * fbm(px * 0.03, pz * 0.03, 2)));
+      pos.push(px, levels[i], pz);
+      col.push(c.r, c.g, c.b, 1);
+      if (i && k) {
+        const p = (i - 1) * (across + 1) + k, q = i * (across + 1) + k;
+        idx.push(p - 1, q - 1, p, p, q - 1, q); // facing up
+      }
+    }
+  });
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute('color', new THREE.Float32BufferAttribute(col, 4));
+  g.setAttribute('uv', new THREE.Float32BufferAttribute(pos.filter((_, j) => j % 3 !== 1), 2));
+  g.setIndex(idx);
+  return g;
 }

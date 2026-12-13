@@ -40,6 +40,7 @@ export function checkCounty(county: County, rules: Rules, surfaces: SurfaceTable
     if (!isNum(c.width) || c.width <= 0) bad.push(`rules.roadClasses.${id}.width: must be > 0`);
     if (!isNum(c.grade) || c.grade <= 0 || c.grade > 0.3) bad.push(`rules.roadClasses.${id}.grade: must be in (0, 0.3]`);
     surface(`rules.roadClasses.${id}.surface`, c.surface);
+    if (c.markings?.centre !== undefined && !['dashed', 'double'].includes(c.markings.centre)) bad.push(`rules.roadClasses.${id}.markings.centre: must be "dashed" or "double"`);
   }
 
   const L = county.light;

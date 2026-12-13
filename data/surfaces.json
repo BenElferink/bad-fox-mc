@@ -2,7 +2,7 @@
   "version": 1,
   "about": "What the ground is made of, for every county: how it rides (grip, rolling resistance, bumps) and how it looks. grip is the tyre friction coefficient (dry asphalt 1.0); rolling is the rolling-resistance coefficient; bumps is the height of its roughness in metres (suspension); speed scales a road class's top speed on it. color paints the terrain; tex and tile (metres per repeat) are its Poly Haven texture where it has one. docs/game/engine.md explains how the engine uses them.",
   "surfaces": {
-    "asphalt": { "label": "Asphalt", "grip": 1.0, "rolling": 0.015, "bumps": 0.004, "speed": 1.0, "color": "#55534f", "tex": "asphalt_02", "tile": 4 },
+    "asphalt": { "label": "Asphalt", "grip": 1.0, "rolling": 0.015, "bumps": 0.004, "speed": 1.0, "color": "#55534f", "tex": "asphalt_02", "tile": 10 },
     "asphalt_worn": { "label": "Worn asphalt", "grip": 0.92, "rolling": 0.018, "bumps": 0.008, "speed": 1.0, "color": "#615c55", "tex": "worn_asphalt", "tile": 4 },
     "concrete": { "label": "Concrete", "grip": 0.95, "rolling": 0.014, "bumps": 0.004, "speed": 1.0, "color": "#8a8780", "tex": "concrete_pavement", "tile": 3 },
     "cobbles": { "label": "Cobbles", "grip": 0.78, "rolling": 0.025, "bumps": 0.02, "speed": 0.9, "color": "#6d6660", "tex": "cobblestone_pavement", "tile": 2.5 },

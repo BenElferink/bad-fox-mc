@@ -6,7 +6,7 @@ import assetsJson from '../assets.json';
 import { checkCounty, CountyDataError } from './load';
 import type { County, Rules, SurfaceTable } from './types';
 import { groundTile, horizonGround, roadMeshes } from './mesh';
-import { buildWorld } from './world';
+import { BED, buildWorld, lineLevels } from './world';
 
 const county = countyJson as unknown as County, rules = rulesJson as unknown as Rules, surfaces = surfacesJson as unknown as SurfaceTable;
 const textures = new Set(Object.keys((assetsJson as { files: Record<string, unknown> }).files).filter((k) => k.startsWith('tex/')).map((k) => k.split('/')[1]));
@@ -122,7 +122,7 @@ describe('the ground', () => {
     for (const r of world.roads) {
       const i = Math.floor(r.pts.length / 2);
       if (r.bridge[i]) continue;
-      expect(Math.abs(world.height(r.pts[i][0], r.pts[i][1]) - (r.y[i] - 0.12)), r.id).toBeLessThan(0.05);
+      expect(Math.abs(world.height(r.pts[i][0], r.pts[i][1]) - (r.y[i] - BED)), r.id).toBeLessThan(0.05);
     }
     const ends = new Map<string, number[]>();
     for (const r of world.roads) {
@@ -143,7 +143,27 @@ describe('the ground', () => {
           worst = Math.max(worst, world.height(x, z) - r.y[i]);
         }
       }
-    expect(worst).toBeLessThanOrEqual(-0.1);
+    expect(worst).toBeLessThanOrEqual(-BED + 0.01);
+  });
+  it('gives the river natural banks: the water meets the ground at its level, and the sides rise gently', () => {
+    const river = county.water.find((w) => w.id === 'river')!, half = river.width! / 2;
+    let steepest = 0, edgeOff = 0;
+    const { pts, levels } = lineLevels(world, river);
+    for (let k = 2; k < pts.length - 12; k += 3) {
+      const [ax, az] = pts[k - 1], [bx, bz] = pts[k + 1], L = Math.hypot(bx - ax, bz - az);
+      const [x, z] = pts[k], nx = -(bz - az) / L, nz = (bx - ax) / L, lv = levels[k];
+      for (const side of [-1, 1]) {
+        edgeOff = Math.max(edgeOff, Math.abs(world.baseHeight(x + side * nx * (half + 1), z + side * nz * (half + 1)) - lv));
+        let prev = world.baseHeight(x + side * nx * half, z + side * nz * half);
+        for (let d = half + 2; d <= half + 40; d += 2) {
+          const y = world.baseHeight(x + side * nx * d, z + side * nz * d);
+          steepest = Math.max(steepest, (y - prev) / 2);
+          prev = y;
+        }
+      }
+    }
+    expect(edgeOff).toBeLessThan(1); // a metre from the water the bank is within a metre of its level
+    expect(steepest).toBeLessThan(0.36); // no bank steeper than about 1 in 3 within 40 m of the water
   });
   it('lifts bridges over the river, leaving the water open beneath', () => {
     const r = road('iron_bridge_n');
@@ -192,10 +212,10 @@ describe('road and horizon meshes', () => {
     expect(r.verts).toBeGreaterThan(1000);
     expect(r.bad).toBe(0);
   });
-  it('builds the horizon with finite positions, out to 12 km', () => {
+  it('builds the horizon with finite positions, out to 32 km', () => {
     const m = horizonGround(world, { x0: -3584, z0: -2560, x1: 3584, z1: 2560 }, 256);
     expect(finite({ traverse: (f) => f(m) }).bad).toBe(0);
     m.geometry.computeBoundingBox();
-    expect(m.geometry.boundingBox!.max.x).toBeGreaterThanOrEqual(3584 + 12000);
+    expect(m.geometry.boundingBox!.max.x).toBeGreaterThanOrEqual(3584 + 32000);
   });
 });

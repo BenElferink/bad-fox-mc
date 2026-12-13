@@ -18,6 +18,12 @@ import type { County, District, Road, RoadClass, Rules, SurfaceTable, Water, XZ 
 export const SEA = 0;
 /** how far the ground is graded to a road beyond its edge, metres */
 const SHOULDER = 14;
+/** the road bed sits this far under the road surface (the deck's own lift above it is the mesh's) */
+export const BED = 0.06;
+/** the ground stays flat at the bed this far past a road's edge: its verge */
+export const VERGE = 2.5;
+/** how far a river's valley reaches from its edge into the hills */
+const VALLEY_REACH = 260;
 /** height of a bridge deck above the water under it */
 const BRIDGE_CLEARANCE = 4;
 /** metres over which one district's hills blend into the next */
@@ -77,9 +83,17 @@ export interface CountyWorld {
   groundDistrict(x: number, z: number): District;
   /** how much beach (0..1) is at (x, z) */
   shore(x: number, z: number): number;
+  /** how wet the ground is (0..1) just above open water */
+  wetness(x: number, z: number): number;
   /** the sea, carried on past the county's edge */
   seaPolygons: XZ[][];
   waterLevel(id: string, x?: number, z?: number): number;
+}
+
+/** a smooth minimum: like Math.min, but rounding the crease where a and b cross over about `k` metres */
+function smin(a: number, b: number, k: number) {
+  const h = Math.max(k - Math.abs(a - b), 0) / k;
+  return Math.min(a, b) - h * h * k * 0.25;
 }
 
 /** interpolates a per-point array at `s` metres along a polyline */
@@ -168,12 +182,18 @@ export function buildWorld(county: County, rules: Rules, surfaces: SurfaceTable)
 
   // ---- 2. water
   // a water polygon that touches the county's edge carries on past it (the sea runs out to the horizon)
-  const B = county.bounds, BEYOND = 14000;
+  const B = county.bounds, BEYOND = 36000;
   const pastEdge = (poly: XZ[]): XZ[] => poly.map(([x, z]) => [
     x <= B.minX ? x - BEYOND : x >= B.maxX ? x + BEYOND : x,
     z <= B.minZ ? z - BEYOND : z >= B.maxZ ? z + BEYOND : z,
   ]);
   const sea = county.water.filter((w) => w.kind === 'sea' && w.polygon).map((w) => ({ ...w, polygon: pastEdge(w.polygon!) }));
+  // past the county's edge the data's coast runs on ruler-straight; there it wanders in bays and headlands instead
+  const seaSigned = (poly: XZ[], x: number, z: number) => {
+    const out = Math.max(B.minX - x, x - B.maxX, B.minZ - z, z - B.maxZ, 0);
+    const s = polySigned(x, z, poly);
+    return out > 0 ? s + smooth(0, 900, out) * 320 * fbm(x / 1100 + 2.3, z / 1100 - 4.1, 4) : s;
+  };
   const marsh = county.water.filter((w) => w.kind === 'marsh' && w.polygon);
   const reservoirs = county.water.filter((w) => w.kind === 'reservoir' && w.polygon).map((w) => {
     // the water stands a little below the lowest ground round its shore
@@ -186,28 +206,46 @@ export function buildWorld(county: County, rules: Rules, surfaces: SurfaceTable)
   // rivers and washes: their level falls steadily from the first point (upstream) to the last
   const lines: LineWater[] = county.water.filter((w) => w.line && w.width).map((w) => {
     const pts = smoothLine(w.line!, 20), cum = cumulative(pts);
+    // the lower of the two banks (the sea and the marsh already carved in), which the water must stay under
+    const bank = pts.map(([x, z], i) => {
+      const a = pts[Math.max(0, i - 1)], b = pts[Math.min(pts.length - 1, i + 1)], L = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
+      const nx = -(b[1] - a[1]) / L, nz = (b[0] - a[0]) / L, o = w.width! / 2 + 4;
+      return Math.min(withWater(x + nx * o, z + nz * o, natural(x + nx * o, z + nz * o), false), withWater(x - nx * o, z - nz * o, natural(x - nx * o, z - nz * o), false)) - 0.4;
+    });
     let run = Infinity;
-    const raw = pts.map(([x, z]) => (run = Math.min(run, natural(x, z) - (w.kind === 'wash' ? 2.5 : 1.5))));
+    const raw = pts.map(([x, z], i) => (run = Math.min(run, natural(x, z) - (w.kind === 'wash' ? 2.5 : 1.5), bank[i])));
     let level = boxSmooth(raw, cum, 200);
-    // monotone again after smoothing, and at sea level where it meets the sea
-    for (let i = 1; i < level.length; i++) level[i] = Math.min(level[i], level[i - 1]);
-    if (w.kind === 'river') level = level.map((v) => Math.max(SEA + 0.25, v));
+    // under both banks and monotone again after smoothing, and at sea level where it meets the sea
+    for (let i = 0; i < level.length; i++) level[i] = Math.min(level[i], bank[i], i ? level[i - 1] : Infinity);
+    if (w.kind === 'river') level = level.map((v) => Math.max(SEA + 0.05, v));
     const grid = new SegmentGrid<number>(128);
-    grid.add(0, pts, w.width! / 2 + 120);
+    grid.add(0, pts, w.width! / 2 + VALLEY_REACH);
     return { w, pts, cum, width: w.width!, level, grid };
   });
   const nearLine = (L: LineWater, x: number, z: number, reach: number) => {
     let bd = Infinity, bs = 0;
-    for (const [, i] of reach <= L.width / 2 + 120 ? L.grid.at(x, z) : L.grid.near(x, z, reach)) {
+    for (const [, i] of reach <= L.width / 2 + VALLEY_REACH ? L.grid.at(x, z) : L.grid.near(x, z, reach)) {
       const a = L.pts[i], b = L.pts[i + 1], r = segDist(x, z, a[0], a[1], b[0], b[1]);
       if (r.d < bd) { bd = r.d; bs = L.cum[i] + r.u * (L.cum[i + 1] - L.cum[i]); }
     }
     return bd <= reach ? { d: bd, s: bs } : null;
   };
 
-  function withWater(x: number, z: number, h: number) {
+  // A river's cross-section at `d` metres from its centre line, `s` metres along it: a channel deepest in the middle
+  // that shelves up to the water's edge, a low bank, a floodplain whose width wanders along the river, then valley sides
+  // that start gentle and steepen into the hills.
+  function riverProfile(lv: number, half: number, d: number, s: number) {
+    if (d < half) return lv - 3.2 * Math.pow(1 - (d / half) ** 2, 0.7);
+    const plain = 18 + 30 * (fbm(s / 260, 7.3, 2) + 0.5), e = d - half;
+    const bank = lv + 0.35 + 1.1 * smooth(0, 7, e);
+    if (e < plain) return bank;
+    const out = e - plain;
+    return bank + out * 0.14 + out * out * 0.0016;
+  }
+
+  function withWater(x: number, z: number, h: number, rivers = true) {
     for (const w of sea) {
-      const s = polySigned(x, z, w.polygon!);
+      const s = seaSigned(w.polygon!, x, z);
       if (s >= 0) h = Math.min(h, 0.6 - 12.6 * smooth(0, 160, s));
       else if (s > -320) h = 0.6 + -s * 0.025 + (h - 0.6 - -s * 0.025) * smooth(30, 300, -s); // the beach rises inland
     }
@@ -219,13 +257,17 @@ export function buildWorld(county: County, rules: Rules, surfaces: SurfaceTable)
       const s = polySigned(x, z, r.w.polygon!);
       if (s > -70) h = Math.min(h, s >= 0 ? r.level - 1.2 - Math.min(9, s * 0.09) : r.level + 0.8 + -s * 0.45);
     }
+    if (!rivers) return h; // (while the rivers' own levels are being worked out)
     for (const L of lines) {
-      const n = nearLine(L, x, z, L.width / 2 + 120);
+      const n = nearLine(L, x, z, L.width / 2 + VALLEY_REACH);
       if (!n) continue;
       const lv = along(L.cum, L.level, n.s), half = L.width / 2;
-      // a flat bed, then valley walls no steeper than the slope
-      const bed = L.w.kind === 'wash' ? lv - 0.5 : lv - 2.5, slope = L.w.kind === 'wash' ? 0.32 : 0.45;
-      h = Math.min(h, bed + Math.max(0, n.d - half + (L.w.kind === 'wash' ? 6 : 3)) * slope);
+      if (L.w.kind === 'wash') {
+        // a dry wash: a flat gravel bed and low cut banks
+        h = Math.min(h, lv - 0.5 + Math.max(0, n.d - half + 6) * 0.32);
+        continue;
+      }
+      h = smin(h, riverProfile(lv, half, n.d, n.s), 4);
     }
     return h;
   }
@@ -233,7 +275,7 @@ export function buildWorld(county: County, rules: Rules, surfaces: SurfaceTable)
 
   // open water at (x, z), with its level
   function waterAt(x: number, z: number): { id: string; level: number } | null {
-    for (const w of sea) if (polySigned(x, z, w.polygon!) >= 0) return { id: w.id, level: SEA };
+    for (const w of sea) if (seaSigned(w.polygon!, x, z) >= 0) return { id: w.id, level: SEA };
     for (const r of reservoirs) if (polySigned(x, z, r.w.polygon!) >= 0) return { id: r.w.id, level: r.level };
     for (const L of lines) {
       if (L.w.kind !== 'river') continue;
@@ -325,7 +367,7 @@ export function buildWorld(county: County, rules: Rules, surfaces: SurfaceTable)
   // The road bed sits just under the road surface and the shoulders grade back to the natural ground. Each road near
   // (x, z) asks for its own graded height, and the ground takes the lowest: where roads meet it stays under every
   // deck, so a climbing road's shoulder never comes up through the road it leaves.
-  const BED = 0.12;
+
   // each road's nearest point to (x, z): its distance and its graded height there (reused, so height() allocates nothing)
   const nearD = new Map<Roadway, number>(), nearY = new Map<Roadway, number>();
   function height(x: number, z: number) {
@@ -342,7 +384,7 @@ export function buildWorld(county: County, rules: Rules, surfaces: SurfaceTable)
         continue;
       }
       const bed = r.y[i] + (r.y[i + 1] - r.y[i]) * n.u - BED;
-      nearY.set(r, bed + (h - bed) * smooth(half + 0.5, half + SHOULDER, n.d));
+      nearY.set(r, bed + (h - bed) * smooth(half + VERGE, half + SHOULDER, n.d));
     }
     let y = Infinity;
     for (const v of nearY.values()) y = Math.min(y, v);
@@ -371,8 +413,22 @@ export function buildWorld(county: County, rules: Rules, surfaces: SurfaceTable)
     const d = groundDistrict(x, z);
     if (!d.shore) return 0;
     let s = -Infinity;
-    for (const w of sea) s = Math.max(s, polySigned(x, z, w.polygon!));
+    for (const w of sea) s = Math.max(s, seaSigned(w.polygon!, x, z));
     return s >= 0 ? 1 : 1 - smooth(d.shore.width * 0.6, d.shore.width * 1.4, -s);
+  }
+
+  /** how wet the ground is (0..1): dark, damp ground just above the water's edge of the river, the reservoir and the sea */
+  function wetness(x: number, z: number) {
+    const h = baseHeight(x, z);
+    let level = -Infinity;
+    for (const L of lines) {
+      if (L.w.kind !== 'river') continue;
+      const n = nearLine(L, x, z, L.width / 2 + 30);
+      if (n) level = Math.max(level, along(L.cum, L.level, n.s));
+    }
+    for (const r of reservoirs) if (polySigned(x, z, r.w.polygon!) > -60) level = Math.max(level, r.level);
+    for (const w of sea) if (seaSigned(w.polygon!, x, z) > -40) level = Math.max(level, SEA + 0.6);
+    return level === -Infinity ? 0 : 1 - smooth(0.15, 1.1, h - level);
   }
 
   function waterLevel(id: string, x = 0, z = 0) {
@@ -388,7 +444,7 @@ export function buildWorld(county: County, rules: Rules, surfaces: SurfaceTable)
     throw new Error(`no water ${id}`);
   }
 
-  return { county, rules, surfaces, roads, baseHeight, height, ground, nearestRoad, districtAt, districtWeights, groundDistrict, shore, seaPolygons: sea.map((w) => w.polygon!), waterLevel };
+  return { county, rules, surfaces, roads, baseHeight, height, ground, nearestRoad, districtAt, districtWeights, groundDistrict, shore, wetness, seaPolygons: sea.map((w) => w.polygon!), waterLevel };
 }
 
 /** the level along a river or wash at each of its smoothed points (for drawing its water) */

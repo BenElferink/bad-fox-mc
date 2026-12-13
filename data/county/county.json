@@ -2,7 +2,7 @@
   "version": 1,
   "name": "Redtail County",
   "units": "Metres. x runs east, z runs south (three.js ground plane, y up), so north is -z. Roads are polylines: from-node, via points, to-node.",
-  "light": { "sky": "kloofendal_48d_partly_cloudy_puresky", "skyTurn": -18, "sun": { "az": 38, "el": 48, "color": "#fff1dc", "i": 3.4 }, "hemi": ["#bcd6ff", "#8a7a5c", 0.45], "env": 0.9, "fog": ["#c9dcea", 0.0007], "exposure": 0.95 },
+  "light": { "sky": "kloofendal_48d_partly_cloudy_puresky", "skyTurn": -18, "sun": { "az": 38, "el": 48, "color": "#fff1dc", "i": 3.4 }, "hemi": ["#bcd6ff", "#8a7a5c", 0.45], "env": 0.9, "fog": ["#c9dcea", 0.00017], "exposure": 0.95 },
   "bounds": { "minX": -2600, "maxX": 2600, "minZ": -1800, "maxZ": 1800 },
   "districts": [
     { "id": "saltmarsh", "name": "Saltmarsh Point", "setting": "Coast at golden hour: harbour, fish market, container docks, the salt marsh at the river mouth and the lighthouse on the point.", "club": "kings", "ground": "#b9a27a", "offroad": "dry_grass", "shore": { "surface": "sand", "width": 45 }, "terrain": { "base": 3, "relief": 14, "scale": 380 }, "polygon": [[-2600, -1800], [-1100, -1800], [-1100, -400], [-500, 0], [-650, 1800], [-2600, 1800]] },
