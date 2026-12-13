@@ -3,11 +3,13 @@
 // Point, the Iron Bridge over the Tallow River and Pine Ridge above Redtail Dam at Millrace, Route 9 between the Twin
 // Mesas and the Old Mine in Dry Wash. Each borrows its district's light, so the camera looks away from the sun.
 import * as THREE from 'three/webgpu';
+import type { Surface } from '../../engine/look/surface';
 import {
   DISTRICTS, aged, blob, clean, interior, lamp, place, pole, railing, streetSign, wires, type Corner, type District, type V3,
 } from './corners';
-import { box, building, bake, canvasTex, cyl, flat, panel, reseed, rnd, sign, type Surface } from './kit';
-import { fbm, firTex, leafTex, noise, pines, ramp, saguaro, agave, bush, smooth, terrain, trees, closeFirs, closeOaks } from './nature';
+import { box, building, bake, canvasTex, cyl, flat, panel, reseed, rnd, sign } from './kit';
+import { firTex, leafTex, pines, ramp, saguaro, agave, bush, terrain, trees, closeFirs, closeOaks } from './nature';
+import { fbm, noise, smooth } from '../../engine/noise';
 import type { StyleId } from './styles';
 
 export type SceneId = 'forks' | 'docks' | 'causeway' | 'ironbridge' | 'pineridge' | 'route9' | 'oldmine';

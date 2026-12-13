@@ -5,7 +5,7 @@ import './art.css';
 import { CORNER_IDS, PLACES, SCENE_IDS, type PlaceId } from './places';
 import { Stage, type ShotName } from './stage';
 import { STYLES, type StyleId, type Tier } from './styles';
-import { loadedBytes } from './assets';
+import { loadedBytes } from '../../engine/assets';
 
 const q = new URLSearchParams(location.search);
 const pick = <T extends string>(v: string | null, all: readonly T[], d: T): T => (all.includes(v as T) ? (v as T) : d);

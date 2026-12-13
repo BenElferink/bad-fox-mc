@@ -4,44 +4,7 @@
 import * as THREE from 'three/webgpu';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-
-export interface Surface {
-  /** unique per corner: materials are cached by it */
-  key: string;
-  /** base colour: the whole look in the flat styles, a tint on the texture in Grit (default white) */
-  color: string;
-  /** Poly Haven texture id (Grit only) and metres per repeat */
-  tex?: string;
-  tile?: number;
-  tint?: string;
-  rough?: number;
-  metal?: number;
-  /** emissive colour and intensity (signs, lit windows, lamps) */
-  glow?: string;
-  glowI?: number;
-  /** a canvas texture every style shows (signs, stripes) */
-  map?: THREE.Texture;
-  /** Grit and Sunlit: a canvas detail map (plate seams, weld lines, rust streaks) multiplied into the colour; the flat
-   * styles leave it out. Its UVs are in metres, like the boxes'. */
-  detail?: THREE.Texture;
-  glass?: boolean;
-  water?: boolean;
-  /** no shadow casting (decals, glass, water) */
-  flat?: boolean;
-  /** the map's alpha cuts the shape out (leaves): alpha-tested, two-sided, not blended */
-  cut?: boolean;
-  /** a plant (hedge, verge, cactus): Sunlit gives it Toy's greens, as it does leaves and terrain */
-  veg?: boolean;
-  /** the geometry carries vertex colours (terrain) */
-  vcol?: boolean;
-  /** a soft, blended bank of mist (map alpha × opacity), unlit, no depth writes */
-  mist?: boolean;
-  opacity?: number;
-  /** vertex-coloured terrain: rock strata (three colours) painted up its steep faces */
-  strata?: [string, string, string];
-  /** Grit: how much weathering (rising damp, streaks under sills, soot) to add to the texture, 0..1 */
-  grime?: number;
-}
+import type { Surface } from '../../engine/look/surface';
 
 export const LOOK = { round: 0 };
 

@@ -5,7 +5,7 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { buildCast, type Cast } from './cast';
 import { resetLook, type Shot } from './corners';
 import { PLACES, type PlaceId } from './places';
-import type { Surface } from './kit';
+import type { Surface } from '../../engine/look/surface';
 import { CORNER_LIGHTS, STYLES, type StyleId, type Tier } from './styles';
 
 export type ShotName = 'hero' | 'wide' | 'phone';
