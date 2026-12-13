@@ -2,12 +2,12 @@ import react from '@vitejs/plugin-react'
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import { resolve } from 'node:path'
 import { defineConfig, type Plugin, type ViteDevServer } from 'vite'
+import { PREVIEW_PAGES, withPreviewPages } from './vite.preview.ts'
 
-// /lab is preview-only, and fails closed: it is built for Vercel preview deployments and local builds (no VERCEL,
-// VERCEL_ENV or CI), and left out of every other build, production (the `release` branch, badfoxmc.com) included.
-const vercelEnv = process.env.VERCEL_ENV
-const withLab = vercelEnv === 'preview' || (!process.env.VERCEL && !vercelEnv && !process.env.CI)
-console.log(`[bfmc] /lab ${withLab ? 'included' : 'left out'} (VERCEL_ENV=${vercelEnv ?? 'unset'})`)
+// /lab, /lab/art and /play are preview-only, and fail closed (vite.preview.ts): production (the `release` branch,
+// badfoxmc.com) never builds them.
+const withPreview = withPreviewPages(process.env)
+console.log(`[bfmc] /lab, /lab/art, /play ${withPreview ? 'included' : 'left out'} (VERCEL_ENV=${process.env.VERCEL_ENV ?? 'unset'})`)
 
 /** `npm run dev` serves /lab and /api/holdings through the same function Vercel runs (503 without the Demeter env). */
 function devApi(): Plugin {
@@ -20,9 +20,9 @@ function devApi(): Plugin {
     name: 'bfmc-dev-api',
     apply: 'serve',
     configureServer(server) {
-      // /lab -> lab/index.html and /lab/art -> lab/art/index.html, as on Vercel (vercel.json rewrites them there)
+      // /lab -> lab/index.html, /lab/art -> lab/art/index.html, /play -> play/index.html, as on Vercel (vercel.json)
       server.middlewares.use((req, _res, next) => {
-        for (const p of ['/lab/art', '/lab'])
+        for (const p of Object.keys(PREVIEW_PAGES))
           if (req.url === p || req.url?.startsWith(p + '?')) {
             req.url = p + '/' + req.url.slice(p.length)
             break
@@ -54,8 +54,12 @@ export default defineConfig({
     rolldownOptions: {
       input: {
         main: resolve(import.meta.dirname, 'index.html'),
-        ...(withLab
-          ? { lab: resolve(import.meta.dirname, 'lab/index.html'), labArt: resolve(import.meta.dirname, 'lab/art/index.html') }
+        ...(withPreview
+          ? {
+              lab: resolve(import.meta.dirname, PREVIEW_PAGES['/lab']),
+              labArt: resolve(import.meta.dirname, PREVIEW_PAGES['/lab/art']),
+              play: resolve(import.meta.dirname, PREVIEW_PAGES['/play']),
+            }
           : {}),
       },
     },

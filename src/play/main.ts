@@ -1,0 +1,198 @@
+// /play (preview deployments only, #21): Redtail County built from its data and lit in Sunlit, the game's look.
+// URL: ?view=forks|overview|harbor|ironbridge|drywash  &tier=desktop|phone  &backend=webgl  &ui=0
+import * as THREE from 'three/webgpu';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import './play.css';
+import { loadedBytes } from '../engine/assets';
+import { redtail } from '../engine/county/redtail';
+import { countyScene, skin } from '../engine/county/scene';
+import { followSun } from '../engine/look/light';
+import { prepareSunlit, sunlitMaterial, sunlitStage, type LookQuality } from '../engine/look/sunlit';
+
+const q = new URLSearchParams(location.search);
+type Tier = 'desktop' | 'phone';
+const tier: Tier = q.get('tier') === 'phone' || (q.get('tier') !== 'desktop' && matchMedia('(max-width: 640px), (pointer: coarse)').matches) ? 'phone' : 'desktop';
+const QUALITY: Record<Tier, LookQuality & { pixelRatio: number; shadowExtent: number }> = {
+  desktop: { shadowSize: 2048, aoScale: 0.75, bloom: true, pixelRatio: 2, shadowExtent: 70 },
+  phone: { shadowSize: 1024, aoScale: 0.5, bloom: true, pixelRatio: 1.5, shadowExtent: 45 },
+};
+const quality = QUALITY[tier];
+if (q.get('ui') === '0') document.documentElement.classList.add('noui');
+
+const el = <K extends keyof HTMLElementTagNameMap>(tag: K, props: Partial<HTMLElementTagNameMap[K]> = {}, ...kids: (Node | string)[]) => {
+  const e = Object.assign(document.createElement(tag), props);
+  e.append(...kids);
+  return e;
+};
+
+const canvas = el('canvas', { className: 'play-canvas' });
+const loading = el('div', { className: 'play-loading' }, 'Loading Redtail County…');
+const views = el('div', { className: 'play-seg', role: 'group', ariaLabel: 'View' });
+const bar = el('header', { className: 'play-bar' },
+  el('div', { className: 'play-title' }, el('span', { className: 'play-badge' }, 'Turf Wars'), el('span', {}, el('a', { href: '/lab' }, 'Lab'), ' · Play preview, #21')),
+  views);
+const card = el('section', { className: 'play-card', ariaLive: 'polite' });
+document.body.append(canvas, bar, card, loading);
+
+const world = redtail();
+const C = world.county;
+const node = (id: string) => C.nodes.find((n) => n.id === id)!;
+const ground = (x: number, z: number) => world.ground(x, z).y;
+
+/** camera views: where the camera is and what it looks at, from the county's own data */
+const VIEWS: Record<string, { name: string; at: () => { pos: THREE.Vector3; look: THREE.Vector3; fov: number } }> = {
+  forks: {
+    name: 'Three Forks',
+    at: () => {
+      const n = node('forks');
+      return { pos: new THREE.Vector3(n.x + 38, ground(n.x + 38, n.z + 46) + 7, n.z + 46), look: new THREE.Vector3(n.x - 20, ground(n.x, n.z) + 2, n.z - 10), fov: 55 };
+    },
+  },
+  harbor: {
+    name: 'Harbour',
+    at: () => {
+      const n = node(C.nodes.find((n) => n.id.startsWith('s_gull'))?.id ?? 'forks');
+      return { pos: new THREE.Vector3(n.x + 160, ground(n.x + 160, n.z + 120) + 40, n.z + 120), look: new THREE.Vector3(n.x - 150, 0, n.z), fov: 55 };
+    },
+  },
+  ironbridge: {
+    name: 'Iron Bridge',
+    at: () => {
+      const r = world.roads.find((r) => r.id === 'iron_bridge_n')!, i = Math.floor(r.pts.length / 2);
+      const [x, z] = r.pts[i];
+      return { pos: new THREE.Vector3(x + 110, r.y[i] + 22, z + 70), look: new THREE.Vector3(x, r.y[i] - 4, z), fov: 50 };
+    },
+  },
+  drywash: {
+    name: 'Dry Wash',
+    at: () => {
+      const m = C.landmarks.find((l) => l.id === 'mesa_1')!;
+      return { pos: new THREE.Vector3(m.x - 700, ground(m.x - 700, m.z - 420) + 30, m.z - 420), look: new THREE.Vector3(m.x, ground(m.x, m.z) - 30, m.z), fov: 50 };
+    },
+  },
+  overview: {
+    name: 'County',
+    at: () => ({ pos: new THREE.Vector3(-900, 1900, 2900), look: new THREE.Vector3(200, 0, -150), fov: 50 }),
+  },
+};
+const viewIds = Object.keys(VIEWS);
+let view = viewIds.includes(q.get('view') ?? '') ? q.get('view')! : 'forks';
+
+const renderer = new THREE.WebGPURenderer({ canvas, antialias: false, forceWebGL: q.get('backend') === 'webgl', powerPreference: 'high-performance' });
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, quality.pixelRatio));
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFShadowMap;
+const scene = new THREE.Scene();
+const lights = new THREE.Group();
+scene.add(lights);
+const camera = new THREE.PerspectiveCamera(55, 1, 0.3, 14000);
+const controls = new OrbitControls(camera, canvas);
+controls.enableDamping = true;
+controls.maxPolarAngle = Math.PI * 0.495;
+controls.minDistance = 3;
+controls.maxDistance = 6000;
+
+function resize() {
+  const w = canvas.clientWidth || innerWidth, h = canvas.clientHeight || innerHeight;
+  renderer.setSize(w, h, false);
+  camera.aspect = w / h;
+  camera.updateProjectionMatrix();
+}
+addEventListener('resize', resize);
+
+const viewButtons = viewIds.map((id) => {
+  const b = el('button', { type: 'button' }, VIEWS[id].name);
+  b.addEventListener('click', () => go(id));
+  views.append(b);
+  return b;
+});
+function go(id: string) {
+  view = id;
+  const v = VIEWS[id].at();
+  camera.position.copy(v.pos);
+  camera.fov = v.fov;
+  camera.updateProjectionMatrix();
+  controls.target.copy(v.look);
+  controls.update();
+  viewButtons.forEach((b, i) => b.setAttribute('aria-pressed', String(viewIds[i] === id)));
+  const u = new URL(location.href);
+  u.searchParams.set('view', id);
+  history.replaceState(null, '', u);
+}
+
+let info = { backend: '', tiles: 0, buildMs: 0, drawCalls: 0, triangles: 0, fps: 0 };
+function describe(err?: string) {
+  card.replaceChildren(
+    el('h2', {}, C.name),
+    el('div', { className: 'muted' }, `${C.districts.map((d) => d.name).join(' · ')} · ${world.roads.length} roads, ${(world.roads.reduce((a, r) => a + r.length, 0) / 1000).toFixed(1)} km`),
+    ...(err ? [el('p', { className: 'play-error' }, err)] : []),
+    el('div', { className: 'muted' },
+      `${info.backend} · ${tier} tier · ${info.fps ? info.fps.toFixed(0) + ' fps (live, not a benchmark)' : ''} · ${info.drawCalls} draws · ${(info.triangles / 1e6).toFixed(2)} M tris · built in ${(info.buildMs / 1000).toFixed(1)} s · ${(loadedBytes() / 1e6).toFixed(1)} MB art`),
+  );
+}
+
+let sun: THREE.DirectionalLight | null = null;
+let pipeline: THREE.RenderPipeline | null = null;
+const ready = (async () => {
+  await renderer.init();
+  resize();
+  info.backend = (renderer as unknown as { backend: { isWebGPUBackend?: boolean } }).backend.isWebGPUBackend ? 'WebGPU' : 'WebGL2';
+  go(view);
+  const t = performance.now();
+  // let the loading screen paint before the (blocking) build
+  await new Promise((r) => requestAnimationFrame(() => setTimeout(r, 0)));
+  const built = countyScene(world, [controls.target.x, controls.target.z]);
+  await prepareSunlit(built.surfaces);
+  skin(built.group, sunlitMaterial);
+  scene.add(built.group);
+  const look = await sunlitStage({
+    renderer, scene, camera, light: C.light, lights, points: [], quality,
+    shadow: { extent: quality.shadowExtent, center: [controls.target.x, controls.target.z] },
+  });
+  pipeline = look.pipeline;
+  sun = look.sun;
+  await renderer.compileAsync(scene, camera);
+  info.tiles = built.tiles;
+  info.buildMs = performance.now() - t;
+  loading.hidden = true;
+  describe();
+})().catch((e) => {
+  loading.hidden = true;
+  describe(e instanceof Error ? e.message : String(e));
+  throw e;
+});
+
+let acc = 0, frames = 0, last = performance.now();
+renderer.setAnimationLoop(() => {
+  const now = performance.now();
+  acc += (now - last) / 1000;
+  last = now;
+  frames++;
+  controls.update();
+  // never under the ground
+  const floor = world.height(camera.position.x, camera.position.z) + 1.2;
+  if (camera.position.y < floor) camera.position.y = floor;
+  if (!pipeline) return;
+  if (sun) followSun(sun, controls.target.x, controls.target.y, controls.target.z);
+  renderer.info.reset();
+  pipeline.render();
+  if (acc > 1) {
+    const r = renderer.info.render as unknown as { drawCalls?: number; calls?: number; triangles: number };
+    info = { ...info, fps: frames / acc, drawCalls: r.drawCalls ?? r.calls ?? 0, triangles: r.triangles };
+    acc = frames = 0;
+    describe();
+  }
+});
+
+// capture hook for proof screenshots and checks
+declare global {
+  interface Window { __play?: { ready: Promise<void>; view: (id: string) => Promise<void>; info: () => unknown } }
+}
+window.__play = {
+  ready,
+  async view(id) {
+    go(id);
+    await new Promise((r) => setTimeout(r, 600)); // shadows, AO and bloom settle
+  },
+  info: () => ({ ...info, view, tier, artMB: loadedBytes() / 1e6 }),
+};

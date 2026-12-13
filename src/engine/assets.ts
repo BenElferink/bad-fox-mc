@@ -1,5 +1,5 @@
-// Loads the CC0 assets of the art-direction scenes from Vercel Blob (src/lab/art/assets.json, tools/art), plus the
-// fox trait library and the guest bikes (data/traits/manifest.json). Everything is cached per URL.
+// Loads the game's CC0 art from Vercel Blob (the manifest is src/engine/assets.json, written by tools/art), plus the
+// guest bikes of the trait library (data/traits/manifest.json). Shared by /play and the lab. Everything is cached per URL.
 import * as THREE from 'three/webgpu';
 import { GLTFLoader, type GLTF } from 'three/addons/loaders/GLTFLoader.js';
 import { HDRLoader } from 'three/addons/loaders/HDRLoader.js';

@@ -2,12 +2,12 @@
   "version": 1,
   "about": "Tunables for Turf Wars across the county: road classes, holding turf, counter-attacks, objectives and crew balance. Times in seconds unless a key says Min; hold runs 0-100. docs/game/county.md explains every rule.",
   "roadClasses": {
-    "highway": { "label": "Highway", "width": 14, "topSpeed": 40, "color": "#3a3a3e" },
-    "main": { "label": "Main road", "width": 11, "topSpeed": 32, "color": "#46464a" },
-    "street": { "label": "Town street", "width": 9, "topSpeed": 24, "color": "#55534f" },
-    "back": { "label": "Back road", "width": 8, "topSpeed": 28, "color": "#6a6257" },
-    "dirt": { "label": "Dirt track", "width": 6, "topSpeed": 20, "color": "#8c7454" },
-    "rail": { "label": "Freight line (rideable)", "width": 5, "topSpeed": 26, "color": "#5b4a3d" },
+    "highway": { "label": "Highway", "width": 14, "topSpeed": 40, "color": "#3a3a3e", "surface": "asphalt", "grade": 0.06 },
+    "main": { "label": "Main road", "width": 11, "topSpeed": 32, "color": "#46464a", "surface": "asphalt", "grade": 0.08 },
+    "street": { "label": "Town street", "width": 9, "topSpeed": 24, "color": "#55534f", "surface": "asphalt", "grade": 0.1 },
+    "back": { "label": "Back road", "width": 8, "topSpeed": 28, "color": "#6a6257", "surface": "asphalt_worn", "grade": 0.1 },
+    "dirt": { "label": "Dirt track", "width": 6, "topSpeed": 20, "color": "#8c7454", "surface": "dirt", "grade": 0.14 },
+    "rail": { "label": "Freight line (rideable)", "width": 5, "topSpeed": 26, "color": "#5b4a3d", "surface": "ballast", "grade": 0.04 },
     "offroad": { "label": "Off road", "topSpeed": 13 }
   },
   "hold": {

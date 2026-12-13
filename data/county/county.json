@@ -2,18 +2,19 @@
   "version": 1,
   "name": "Redtail County",
   "units": "Metres. x runs east, z runs south (three.js ground plane, y up), so north is -z. Roads are polylines: from-node, via points, to-node.",
+  "light": { "sky": "kloofendal_48d_partly_cloudy_puresky", "skyTurn": -18, "sun": { "az": 38, "el": 48, "color": "#fff1dc", "i": 3.4 }, "hemi": ["#bcd6ff", "#8a7a5c", 0.45], "env": 0.9, "fog": ["#c9dcea", 0.0007], "exposure": 0.95 },
   "bounds": { "minX": -2600, "maxX": 2600, "minZ": -1800, "maxZ": 1800 },
   "districts": [
-    { "id": "saltmarsh", "name": "Saltmarsh Point", "setting": "Coast at golden hour: harbour, fish market, container docks, the salt marsh at the river mouth and the lighthouse on the point.", "club": "kings", "ground": "#b9a27a", "polygon": [[-2600, -1800], [-1100, -1800], [-1100, -400], [-500, 0], [-650, 1800], [-2600, 1800]] },
-    { "id": "millrace", "name": "Millrace", "setting": "Misty brick mill town on both banks of the Tallow River, pine ridges above, the freight line along the south bank.", "club": "crows", "ground": "#6f7d5e", "polygon": [[-1100, -1800], [2600, -1800], [2600, -1050], [1700, -850], [1300, -250], [200, -200], [-500, 0], [-1100, -400]] },
-    { "id": "drywash", "name": "Dry Wash", "setting": "Desert at dusk: Route 9's motel strip and truck stop, the reservoir dam, the dry wash itself, mesas, a canyon and an old mine.", "club": "vultures", "ground": "#c58a5a", "polygon": [[-500, 0], [200, -200], [1300, -250], [1700, -850], [2600, -1050], [2600, 1800], [-650, 1800]] }
+    { "id": "saltmarsh", "name": "Saltmarsh Point", "setting": "Coast at golden hour: harbour, fish market, container docks, the salt marsh at the river mouth and the lighthouse on the point.", "club": "kings", "ground": "#b9a27a", "offroad": "dry_grass", "shore": { "surface": "sand", "width": 45 }, "terrain": { "base": 3, "relief": 14, "scale": 380 }, "polygon": [[-2600, -1800], [-1100, -1800], [-1100, -400], [-500, 0], [-650, 1800], [-2600, 1800]] },
+    { "id": "millrace", "name": "Millrace", "setting": "Misty brick mill town on both banks of the Tallow River, pine ridges above, the freight line along the south bank.", "club": "crows", "ground": "#6f7d5e", "offroad": "grass", "terrain": { "base": 18, "relief": 46, "scale": 420 }, "polygon": [[-1100, -1800], [2600, -1800], [2600, -1050], [1700, -850], [1300, -250], [200, -200], [-500, 0], [-1100, -400]] },
+    { "id": "drywash", "name": "Dry Wash", "setting": "Desert at dusk: Route 9's motel strip and truck stop, the reservoir dam, the dry wash itself, mesas, a canyon and an old mine.", "club": "vultures", "ground": "#c58a5a", "offroad": "desert", "terrain": { "base": 14, "relief": 12, "scale": 520, "strata": ["#b5683f", "#d9a06b", "#8e4a32"] }, "polygon": [[-500, 0], [200, -200], [1300, -250], [1700, -850], [2600, -1050], [2600, 1800], [-650, 1800]] }
   ],
   "water": [
     { "id": "sea", "name": "The Sound", "kind": "sea", "polygon": [[-2600, -1800], [-2200, -1800], [-2300, -1300], [-2200, -900], [-2100, -500], [-2200, -200], [-2260, 60], [-2210, 300], [-2180, 470], [-2250, 800], [-2340, 1080], [-2500, 1360], [-2560, 1560], [-2420, 1620], [-2200, 1520], [-1950, 1660], [-1750, 1800], [-2600, 1800]] },
     { "id": "river", "name": "Tallow River", "kind": "river", "width": 36, "line": [[2350, -1800], [1900, -1500], [1500, -1250], [1150, -1080], [800, -950], [400, -860], [0, -780], [-400, -700], [-800, -640], [-1200, -560], [-1600, -480], [-1900, -440], [-2150, -470]] },
-    { "id": "marsh", "name": "The Salt Marsh", "kind": "marsh", "polygon": [[-2150, -620], [-1750, -600], [-1500, -470], [-1650, -330], [-2000, -330], [-2180, -430]] },
+    { "id": "marsh", "name": "The Salt Marsh", "kind": "marsh", "surface": "marsh_mud", "polygon": [[-2150, -620], [-1750, -600], [-1500, -470], [-1650, -330], [-2000, -330], [-2180, -430]] },
     { "id": "reservoir", "name": "Redtail Reservoir", "kind": "reservoir", "polygon": [[1700, -700], [2100, -820], [2500, -650], [2520, -250], [2250, -170], [2000, -210], [1800, -360]] },
-    { "id": "wash", "name": "The Dry Wash", "kind": "wash", "width": 60, "line": [[1900, -230], [1750, 150], [1350, 550], [1050, 1000], [900, 1500], [850, 1800]] }
+    { "id": "wash", "name": "The Dry Wash", "kind": "wash", "surface": "gravel", "width": 60, "line": [[1900, -230], [1750, 150], [1350, 550], [1050, 1000], [900, 1500], [850, 1800]] }
   ],
   "clubs": [
     { "id": "badfox", "name": "Bad Fox MC", "color": "#f2672a", "player": true, "home": "forks" },

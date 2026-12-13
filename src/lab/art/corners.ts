@@ -3,35 +3,29 @@
 // mist, Dry Wash on Route 9 among the mesas. Built from the kit (kit.ts), procedural nature (nature.ts) and CC0
 // props, with the cast, lights and camera shots of each corner.
 import * as THREE from 'three/webgpu';
-import { prop } from './assets';
+import type { Light } from '../../engine/look/light';
+import type { Surface } from '../../engine/look/surface';
+import { prop } from '../../engine/assets';
 import type { CastSpec } from './cast';
 import type { StyleId } from './styles';
 import {
-  LOOK, box, building, bake, canvasTex, cyl, flat, panel, reseed, rnd, sign, streets, stripes, type Surface,
+  LOOK, box, building, bake, canvasTex, cyl, flat, panel, reseed, rnd, sign, streets, stripes,
 } from './kit';
-import { agave, bush, fbm, firTex, frondTex, leafTex, mist, mistSurface, noise, palm, pines, ramp, ringTex, saguaro, smooth, terrain, trees, type PalmLook } from './nature';
+import { agave, bush, firTex, frondTex, leafTex, mist, mistSurface, palm, pines, ramp, ringTex, saguaro, terrain, trees, type PalmLook } from './nature';
+import { fbm, noise, smooth } from '../../engine/noise';
 
 export type DistrictId = 'saltmarsh' | 'millrace' | 'drywash';
 export type V3 = [number, number, number];
 /** a camera; `ride` is where the looping rider stands (0..1 of its loop) in stills */
 export interface Shot { pos: V3; look: V3; fov: number; ride?: number }
 
-export interface District {
+/** a place in the lab: its light (shared with the game's looks), the cast, the camera shots and how it is built */
+export interface District extends Light {
   id: string;
   name: string;
   where: string;
   /** the light, after the place in the info panel (a style may name its own) */
   light: string;
-  /** Poly Haven sky (assets.json), and the turn (degrees about y) that puts its sun where `sun` says */
-  sky: string;
-  skyTurn: number;
-  /** sun azimuth (degrees from +z toward +x), elevation, colour, intensity */
-  sun: { az: number; el: number; color: string; i: number };
-  /** hemisphere sky colour, ground colour, intensity */
-  hemi: [string, string, number];
-  env: number;
-  fog: [string, number];
-  exposure: number;
   /** painted sky for the flat styles: zenith, horizon, the glow low on the horizon, and the Ink style's ink */
   paint: { top: string; horizon: string; glow: string; ink: string };
   cast: CastSpec;

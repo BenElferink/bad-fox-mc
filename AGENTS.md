@@ -37,6 +37,10 @@ Before opening or updating a PR: `npm run lint`, `npm run build` and `npm test` 
 - `api/holdings.ts`: Vercel function reading a stake key's foxes from Demeter's UTxO RPC port (`docs/wallet.md`).
 - `lab/index.html`, `src/lab/`: the preview-only `/lab` (left out of production builds by `vite.config.ts`).
   `lab/art/index.html`, `src/lab/art/`: `/lab/art`, the #17 street corners and county tour in four art styles (`docs/art-direction.md`).
+- `play/index.html`, `src/play/`: the preview-only `/play`, Redtail County in the game engine (left out of production builds
+  like `/lab`; the gate is `vite.preview.ts`). `src/engine/`: the engine (`docs/game/engine.md`): `look/` is the Sunlit look
+  shared with `/lab/art`, `county/` builds the county from `data/county/` and `data/surfaces.json`, `assets.json` is the Blob
+  art manifest. `tools/play/`: headless proof screenshots of `/play`.
 - `tools/art/`: fetches, compresses and uploads the CC0 art (Poly Haven) to Vercel Blob; takes the proof screenshots.
 - `src/assets/fonts/`: the Anton subset (content-hashed by Vite, so it can be cached forever); its licence is
   `public/fonts/OFL.txt` (SIL OFL).
