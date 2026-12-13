@@ -121,7 +121,6 @@ async function forks(st: StyleId): Promise<Corner> {
     bulb: { key: 'tf-bulb', color: '#ffe2b0', glow: '#ffcf96', glowI: 3, flat: true },
     oil: blob('tf-oil', 'rgba(10,8,6,0.35)'),
   } satisfies Record<string, Surface>;
-  const fascia = sign('tf-fascia', 'BAD FOX MC', 20.4, { bg: '#16120f', fg: '#f26a1b', border: '#f26a1b', sub: 'THREE FORKS · EST. 2021' });
   const club = sign('tf-club', 'BAD FOX MC', 3.6, { bg: '#16120f', fg: '#f26a1b', border: '#f26a1b', sub: 'THREE FORKS · EST. 2021' });
   const pole9 = sign('tf-r9', 'ROUTE 9', 4.6, { bg: '#1d5a3e', fg: '#ffffff', border: '#ffffff' });
   const forksRd = sign('tf-forks', 'FORKS RD', 4.6, { bg: '#1d5a3e', fg: '#ffffff', border: '#ffffff' });
@@ -148,12 +147,15 @@ async function forks(st: StyleId): Promise<Corner> {
   g.add(building({
     x: -4, z: -16, w: 20, d: 10, floors: 1, groundH: 4.2, base: 0.2, wall: S.board, trim: S.trim, glass: S.glass, glassLit: S.lit,
     roof: 'gable-x', roofS: S.tin, pipe: S.metal,
-    facades: [{ side: 'pz', cols: 4, ground: 'shop', signS: fascia, door: 'mid', doorS: S.red, lit: 0.6 }, { side: 'px', cols: 2, lit: 0.4 }, { side: 'nx', cols: 1 }],
+    facades: [{ side: 'pz', cols: 4, ground: 'shop', door: 'mid', doorS: S.red, lit: 0.6 }, { side: 'px', cols: 2, lit: 0.4 }, { side: 'nx', cols: 1 }],
   }));
   g.add(building({
     x: 14.5, z: -17, w: 10, d: 12, floors: 1, groundH: 4.8, base: 0.2, wall: S.block, trim: S.trim, glass: S.glass,
     roof: 'flat', facades: [{ side: 'pz', cols: 2, door: 'mid', doorS: S.metal, lit: 0.3 }, { side: 'px', cols: 2 }, { side: 'nx', cols: 2 }],
   }));
+  // a roadhouse false front rising past the eave, the club's sign on it
+  g.add(box(S.board, 20.8, 3.0, 0.3, -4, 3.2, -10.75, 0, 0), box(S.trim, 21, 0.16, 0.42, -4, 6.2, -10.75, 0, 0));
+  g.add(box(S.trim, 7.9, 2.3, 0.08, -4, 3.6, -10.57, 0, 0), panel(club, 7.6, 2.11, -4, 4.75, -10.52, 0));
   postSign(g, S.metal, members, 1.6, 0.5, 9.6, -10.6, 0, 1.0);
   // the pole sign at the lot entrance
   g.add(cyl(S.metal, 0.14, 7.2, 13.5, 0, 0.6, 10), cyl(S.metal, 0.14, 7.2, 17.3, 0, 0.6, 10));
@@ -516,7 +518,7 @@ async function pineridge(st: StyleId): Promise<Corner> {
       const n = noise(x * 0.05, z * 0.05) * 0.5 + 0.5;
       const floor = ramp([[0, '#2f4a2c'], [0.5, '#3f5d34'], [1, '#4f6a3a']])(n);
       const c = floor.lerp(new THREE.Color('#6f7a48'), smooth(-235, -215, -y) * 0.5);
-      return c.lerp(new THREE.Color('#5b5d55'), smooth(0.45, 0.7, slope)).lerp(new THREE.Color('#6f7275'), st === 'sunlit' ? smooth(-120, -40, y) * smooth(300, 500, Math.hypot(x, z)) * 0.8 : 0);
+      return c.lerp(new THREE.Color('#5b5d55'), smooth(0.75, 1.0, slope)).lerp(new THREE.Color('#6f7275'), st === 'sunlit' ? smooth(-120, -40, y) * smooth(300, 500, Math.hypot(x, z)) * 0.8 : 0);
     },
   }));
   // Redtail Dam: a curved concrete wall across the gorge, its crest road, the reservoir behind it
@@ -649,7 +651,7 @@ async function oldmine(): Promise<Corner> {
     tin: { key: 'om-tin', color: '#8b6b56', tex: 'rusty_corrugated_iron', tile: 2 },
     planks: { key: 'om-planks', color: '#7b6956', tex: 'weathered_planks', tile: 2 },
     timber: { key: 'om-timber', color: '#6a5442', rough: 0.95 },
-    tailings: { key: 'om-tailings', color: '#9a8a78', tex: 'red_sand', tile: 3, tint: '#c8beb0' },
+    tailings: { key: 'om-tailings', color: '#7d7064', tex: 'red_sand', tile: 3, tint: '#b0a698' },
     rail: { key: 'om-rail', color: '#4a3a30', metal: 0.7, rough: 0.5 },
     trim: { key: 'om-trim', color: '#3a302a', rough: 0.7 },
     glass: { key: 'om-glass', color: '#2a3036', glass: true, flat: true, rough: 0.2 },
@@ -667,7 +669,7 @@ async function oldmine(): Promise<Corner> {
     paint: (x, z, y, slope) => {
       const c = desertPaint(x, z, y, slope);
       const heap = Math.min(...([[-48, -50, 26], [-8, -92, 22], [20, -58, 16]] as const).map(([tx, tz, tr]) => Math.hypot(x - tx, z - tz) / tr));
-      return c.lerp(new THREE.Color('#a39482'), smooth(1.05, 0.7, heap));
+      return c.lerp(new THREE.Color('#7d7064'), smooth(1.05, 0.7, heap));
     },
   }));
   g.add(flat(S.ground, 110, 90, -14, -0.02, -18));
@@ -700,14 +702,14 @@ async function oldmine(): Promise<Corner> {
     x: hx, z: hz - 30, w: 16, d: 10, floors: 1, groundH: 6, base: 0.1, wall: S.tin, trim: S.trim, glass: S.glass, roof: 'gable-x', roofS: S.tin,
     facades: [{ side: 'pz', cols: 3, ground: 'blank', door: 'start', doorS: S.planks }, { side: 'px', cols: 2 }],
   }));
-  for (const [x, z] of [[16, -21], [20, -21], [16, -27], [20, -27]] as const) g.add(box(S.timber, 0.45, 6, 0.45, x, 0, z, 0, 0));
-  g.add(box(S.planks, 6, 4, 8, 18, 6, -24, 0, 0), beam(S.steel, [18, 6.4, -19.8], [18, 2.6, -16.4], 1.4, 0.2));
+  for (const [x, z] of [[20, -21], [24, -21], [20, -27], [24, -27]] as const) g.add(box(S.timber, 0.45, 6, 0.45, x, 0, z, 0, 0));
+  g.add(box(S.planks, 6, 4, 8, 22, 6, -24, 0, 0), beam(S.steel, [22, 6.4, -19.8], [22, 2.6, -16.4], 1.4, 0.2));
   postSign(g, S.timber, name, 2.6, 0.59, 4.6, -6, -0.35, 1.0);
   // narrow-gauge track from the bin out past the camera, an ore cart on it
-  for (let z = -22; z < 30; z += 0.9) g.add(box(S.timber, 1.6, 0.12, 0.22, 18, 0, z, 0, 0));
-  for (const x of [17.5, 18.5]) g.add(box(S.rail, 0.08, 0.1, 52, x, 0.12, 4, 0, 0));
-  g.add(box(S.steel, 1.4, 0.9, 2.0, 18, 0.5, -10, 0, 0));
-  for (const z of [-10.7, -9.3]) for (const x of [17.45, 18.55]) { const w = cyl(S.rail, 0.28, 0.1, x, 0.28, z, 12); w.rotation.z = Math.PI / 2; g.add(w); }
+  for (let z = -22; z < 30; z += 0.9) g.add(box(S.timber, 1.6, 0.12, 0.22, 22, 0, z, 0, 0));
+  for (const x of [21.5, 22.5]) g.add(box(S.rail, 0.08, 0.1, 52, x, 0.12, 4, 0, 0));
+  g.add(box(S.steel, 1.4, 0.9, 2.0, 22, 0.5, -10, 0, 0));
+  for (const z of [-10.7, -9.3]) for (const x of [21.45, 22.55]) { const w = cyl(S.rail, 0.28, 0.1, x, 0.28, z, 12); w.rotation.z = Math.PI / 2; g.add(w); }
   // a line of old fence posts down the side of the yard, scrub and cactus round its edge
   for (let i = 0; i < 16; i++) g.add(box(S.timber, 0.14, 1.3, 0.14, -40 + Math.sin(i) * 0.4, -0.2, 10 - i * 4, rnd() * 0.3, 0));
   for (let i = 0; i < 50; i++) {
@@ -728,9 +730,9 @@ async function oldmine(): Promise<Corner> {
     place(g, 'wooden_crate_01', -21.6, 0, -13.4, 0.5),
     place(g, 'old_tyre', 0.6, 0, -24, 0.2),
     place(g, 'metal_jerrycan', -5.6, 0, -8.4, 0.8),
-    place(g, 'namaqualand_boulder_03', 9, 0, -12, 0.4, 1.6),
+    place(g, 'namaqualand_boulder_03', -20, 0, -30, 0.4, 1.6),
     place(g, 'namaqualand_rocks_01', -32, 0, -2, 1.1, 2.4),
-    place(g, 'wild_rooibos_bush', 22, 0, 2, 0.3, 1.6),
+    place(g, 'wild_rooibos_bush', 26, 0, 2, 0.3, 1.6),
   ]);
   bake(g);
   return { group: g, lights: [] };
