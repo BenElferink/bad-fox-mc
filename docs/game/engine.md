@@ -48,7 +48,7 @@ deterministic and has no three.js in it, so the physics worker and tests use it 
    4 m above the water. The ground is graded flat across the road and eased back to the hills over a 14 m shoulder.
 
 `ground(x, z).surface` is a key into `data/surfaces.json`: the road's class surface on a road, the water's surface in the marsh and
-the wash, the district's `shore` surface along the sea, and its `offroad` surface elsewhere. Changing grip is a data edit.
+the wash, `water` in open water, the district's `shore` surface along the sea, and its `offroad` surface elsewhere. Changing grip is a data edit.
 
 ## The meshes
 

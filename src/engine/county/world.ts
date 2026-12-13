@@ -10,6 +10,7 @@
 //   3. roads: every road gets a height profile, smoothed per road class, pinned to its junctions and lifted over
 //      open water (bridges); the ground is graded to it across the road and its shoulders.
 import { fbm, smooth } from '../noise';
+import { WATER } from './load';
 import { cumulative, dist, polylineNearest, polySigned, segDist, SegmentGrid, smoothLine } from './geom';
 import type { County, District, Road, RoadClass, Rules, SurfaceTable, Water, XZ } from './types';
 
@@ -343,7 +344,7 @@ export function buildWorld(county: County, rules: Rules, surfaces: SurfaceTable)
     if (n && n.d <= n.road.width / 2) return { y: n.y, surface: n.road.surface, road: n.road, water: null };
     const y = height(x, z);
     const water = waterAt(x, z);
-    if (water && y < water.level) return { y, surface: 'water', road: null, water };
+    if (water && y < water.level) return { y, surface: WATER, road: null, water };
     for (const w of county.water) {
       if (!w.surface) continue;
       if (w.polygon && polySigned(x, z, w.polygon) >= 0) return { y, surface: w.surface, road: null, water: null };

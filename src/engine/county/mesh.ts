@@ -58,7 +58,7 @@ export function groundTile(world: CountyWorld, x0: number, z0: number, size: num
       H[(j + 1) * (n + 2) + (i + 1)] = y;
     }
   const h = (i: number, j: number) => H[(j + 1) * (n + 2) + (i + 1)];
-  const skirt = 4 * n; // the ring of edge vertices, again, hung below
+  const skirt = 4 * (n - 1); // the ring of edge vertices, again, hung below
   const pos = new Float32Array((n * n + skirt) * 3), nor = new Float32Array((n * n + skirt) * 3), col = new Float32Array((n * n + skirt) * 3), uv = new Float32Array((n * n + skirt) * 2);
   // how much of each blended texture shows: the vertex's surface's own texture, or none (the colour alone)
   const splat = new Float32Array((n * n + skirt) * 4), tex = groundTextures(world).map((t) => t.tex);
@@ -287,7 +287,7 @@ export function roadMeshes(world: CountyWorld, keep?: (r: Roadway) => boolean) {
         const bed = world.height(f[i].x, f[i].z), top = r.y[i] - DECK, tall = top - bed + 2;
         if (tall < 1) continue;
         const p = new THREE.BoxGeometry(r.width * 0.55, tall, 2.2);
-        p.rotateY(Math.atan2(f[i].nx, f[i].nz));
+        p.rotateY(Math.atan2(-f[i].nz, f[i].nx)); // local x (its width) across the road
         p.translate(f[i].x, top - tall / 2, f[i].z);
         bridge.push(p.toNonIndexed().setIndex(null));
       }

@@ -11,6 +11,11 @@ export class CountyDataError extends Error {
   }
 }
 
+/** each water kind's shape: an area, or a line with a width */
+const SHAPE: Record<string, 'polygon' | 'line'> = { sea: 'polygon', reservoir: 'polygon', marsh: 'polygon', river: 'line', wash: 'line' };
+/** the surface `ground()` reports in open water; it must be in the surface table like any other */
+export const WATER = 'water';
+
 const isNum = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);
 const isXZ = (v: unknown) => Array.isArray(v) && v.length === 2 && isNum(v[0]) && isNum(v[1]);
 
@@ -38,7 +43,24 @@ export function checkCounty(county: County, rules: Rules, surfaces: SurfaceTable
   }
 
   const L = county.light;
-  if (!L || typeof L.sky !== 'string' || !L.sun || !isNum(L.sun.az) || !isNum(L.sun.el) || !isNum(L.exposure)) bad.push('county.light: needs sky, sun {az, el, color, i}, hemi, env, fog and exposure');
+  const colour = (v: unknown) => typeof v === 'string' && /^#[0-9a-f]{6}$/i.test(v);
+  if (
+    !L || typeof L.sky !== 'string' || !isNum(L.skyTurn) || !L.sun || !isNum(L.sun.az) || !isNum(L.sun.el) || !colour(L.sun.color) || !isNum(L.sun.i) ||
+    !Array.isArray(L.hemi) || !colour(L.hemi[0]) || !colour(L.hemi[1]) || !isNum(L.hemi[2]) || !isNum(L.env) ||
+    !Array.isArray(L.fog) || !colour(L.fog[0]) || !isNum(L.fog[1]) || L.fog[1] < 0 || !isNum(L.exposure)
+  ) bad.push('county.light: needs sky, skyTurn, sun {az, el, color, i}, hemi [sky, ground, i], env, fog [colour, density ≥ 0] and exposure');
+  const unique = (what: string, ids: string[]) => {
+    const seen = new Set<string>();
+    for (const id of ids) {
+      if (seen.has(id)) bad.push(`county.${what}.${id}: duplicate id`);
+      seen.add(id);
+    }
+  };
+  unique('districts', county.districts.map((d) => d.id));
+  unique('water', county.water.map((w) => w.id));
+  unique('nodes', county.nodes.map((n) => n.id));
+  unique('roads', county.roads.map((r) => r.id));
+  unique('landmarks', county.landmarks.map((l) => l.id));
   const B = county.bounds;
   if (!B || !(B.minX < B.maxX && B.minZ < B.maxZ)) bad.push('county.bounds: min must be below max');
 
@@ -56,7 +78,10 @@ export function checkCounty(county: County, rules: Rules, surfaces: SurfaceTable
 
   for (const w of county.water) {
     const at = `county.water.${w.id}`;
-    if (w.polygon ? !w.polygon.every(isXZ) || w.polygon.length < 3 : !w.line?.every(isXZ) || (w.line?.length ?? 0) < 2 || !isNum(w.width)) bad.push(`${at}: needs a polygon, or a line and a width`);
+    const shape = SHAPE[w.kind];
+    if (!shape) bad.push(`${at}.kind: unknown water kind ${JSON.stringify(w.kind)}`);
+    else if (shape === 'polygon' && (!Array.isArray(w.polygon) || w.polygon.length < 3 || !w.polygon.every(isXZ))) bad.push(`${at}.polygon: a ${w.kind} needs 3 or more [x, z] points`);
+    else if (shape === 'line' && (!Array.isArray(w.line) || w.line.length < 2 || !w.line.every(isXZ) || !isNum(w.width) || w.width <= 0)) bad.push(`${at}: a ${w.kind} needs a line of 2 or more [x, z] points and a width > 0`);
     if (w.surface !== undefined) surface(`${at}.surface`, w.surface);
   }
 
@@ -69,6 +94,12 @@ export function checkCounty(county: County, rules: Rules, surfaces: SurfaceTable
     if (!rules.roadClasses[r.class] || r.class === 'offroad') bad.push(`${at}.class: unknown road class ${r.class}`);
     if (r.via && !r.via.every(isXZ)) bad.push(`${at}.via: needs [x, z] points`);
   }
+  for (const l of county.landmarks) {
+    const at = `county.landmarks.${l.id}`;
+    if (!isNum(l.x) || !isNum(l.z)) bad.push(`${at}: needs x and z`);
+    if (l.kind === 'mesa' && (!isNum(l.r) || l.r <= 0 || !isNum(l.h) || l.h <= 0)) bad.push(`${at}: a mesa needs r and h (> 0)`);
+  }
+  surface('the water surface', WATER);
   if (bad.length) throw new CountyDataError(bad);
   return county;
 }
