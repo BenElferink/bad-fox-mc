@@ -5,10 +5,11 @@
 import * as THREE from 'three/webgpu';
 import { prop } from './assets';
 import type { CastSpec } from './cast';
+import type { StyleId } from './styles';
 import {
   LOOK, box, building, bake, canvasTex, cyl, flat, panel, reseed, rnd, sign, streets, stripes, type Surface,
 } from './kit';
-import { agave, bush, fbm, frondTex, mist, mistSurface, noise, palm, pines, ramp, ringTex, saguaro, smooth, terrain, type PalmLook } from './nature';
+import { agave, bush, fbm, firTex, frondTex, leafTex, mist, mistSurface, noise, palm, pines, ramp, ringTex, saguaro, smooth, terrain, trees, type PalmLook } from './nature';
 
 export type DistrictId = 'saltmarsh' | 'millrace' | 'drywash';
 type V3 = [number, number, number];
@@ -33,7 +34,8 @@ export interface District {
   paint: { top: string; horizon: string; glow: string; ink: string };
   cast: CastSpec;
   shots: { hero: Shot; phone: Shot; wide: Shot };
-  build: () => Promise<Corner>;
+  /** builds the corner; the style may swap in style-specific dressing (Grit's realistic trees) */
+  build: (style: StyleId) => Promise<Corner>;
 }
 
 export interface Corner {
@@ -464,11 +466,12 @@ function valleyHeight(x: number, z: number) {
   if (r < 70) return -0.8;
   const river = Math.abs(z - riverZ(x)); // the river runs down the valley, west of town
   const floor = smooth(70, 160, r);
-  const hills = (40 + 70 * (fbm(x * 0.004, z * 0.004, 4) * 0.5 + 0.5)) * smooth(110, 420, r) + 22 * fbm(x * 0.012, z * 0.012, 4) * smooth(90, 260, r);
+  const hills = (40 + 70 * (fbm(x * 0.004, z * 0.004, 4) * 0.5 + 0.5)) * smooth(110, 420, r) + 22 * fbm(x * 0.012, z * 0.012, 4) * smooth(90, 260, r)
+    + (30 + 80 * (1 - Math.abs(fbm(x * 0.004 + 3, z * 0.004, 5))) ** 2) * smooth(460, 680, r); // ridged peaks ringing the valley
   return -0.8 + floor * (Math.max(0, hills) * smooth(14, 70, river) + 1.2 * fbm(x * 0.03, z * 0.03, 2)) - floor * 2.4 * (1 - smooth(8, 16, river));
 }
 
-async function millrace(): Promise<Corner> {
+async function millrace(style: StyleId): Promise<Corner> {
   reseed(23);
   const g = new THREE.Group();
   const S = {
@@ -505,6 +508,7 @@ async function millrace(): Promise<Corner> {
     sigA: { key: 'mr-sig-a', color: '#3a2a10', rough: 0.3, flat: true },
     sigG: { key: 'mr-sig-g', color: '#10301e', rough: 0.3, flat: true },
     puddle: blob('mr-puddle', 'rgba(20,24,26,0.55)', true),
+    foam: blob('mr-foam', 'rgba(238,242,238,0.78)'),
     oil: blob('mr-oil', 'rgba(10,10,10,0.35)'),
     stop: { key: 'mr-stop', color: '#ffffff', flat: true, map: sign('mr-stop-map', 'STOP', 1, { bg: '#c8102e', fg: '#ffffff' }).map },
   } satisfies Record<string, Surface>;
@@ -530,15 +534,16 @@ async function millrace(): Promise<Corner> {
   const tags = graffiti('mr-tags', ['FOX', 'RACE', 'MR'], ['#ff7a2f', '#ffd23f', '#6ad1ff']);
 
   g.add(streets({ road: S.road, roadZ: S.cobble, walk: S.walk, curb: S.curb, paint: S.paint, yellow: S.yellow, len: 52, centre: 'dashed' }));
-  g.add(flat(S.cobble, 150, 150, 0, -0.03, 0));
+  // the cobbled ground, open over the mill race (x -90..-9, z -12.8..-8.6) so its water shows
+  g.add(flat(S.cobble, 150, 83.6, 0, -0.03, 33.2), flat(S.cobble, 150, 62.2, 0, -0.03, -43.9), flat(S.cobble, 84, 4.2, 33, -0.03, -10.7));
   g.add(terrain(S.land, {
     x: 0, z: 0, size: 1400, cells: 280, height: valleyHeight,
     paint: (x, z, y, slope) => {
       const n = noise(x * 0.05, z * 0.05) * 0.5 + 0.5, m = noise(x * 0.012 + 5, z * 0.012) * 0.5 + 0.5;
       const meadow = ramp([[0, '#5b7a35'], [0.5, '#7a9748'], [1, '#9aaa5a']])(n);
       const forest = new THREE.Color('#2f4a2c').lerp(new THREE.Color('#3f5d34'), n);
-      const c = meadow.lerp(forest, smooth(6, 22, y) * (0.6 + m * 0.4));
-      return c.lerp(new THREE.Color('#77766a'), smooth(0.45, 0.7, slope));
+      const c = meadow.lerp(forest, smooth(6, 22, y) * (0.6 + m * 0.4)).lerp(new THREE.Color('#46503f'), smooth(140, 200, y) * 0.7);
+      return c.lerp(new THREE.Color('#66675f'), smooth(0.45, 0.7, slope)).lerp(new THREE.Color('#6f716b'), smooth(190, 240, y) * smooth(0.3, 0.55, slope));
     },
   }));
   // the river, winding down the valley past the town
@@ -554,10 +559,11 @@ async function millrace(): Promise<Corner> {
   // the mill race: a stone channel in front of the mill, between the sidewalk and the mill wall
   const r0 = -8.6, r1 = -12.8, rx0 = -9.0, rx1 = -90;
   const rl = rx0 - rx1, rcx = (rx0 + rx1) / 2;
-  g.add(box(S.raceWall, rl, 2.4, 0.5, rcx, -2.25, r0 - 0.25, 0, 0));
-  g.add(box(S.raceWall, 0.5, 2.4, r0 - r1, rx0 + 0.25, -2.25, (r0 + r1) / 2, 0, 0));
-  g.add(box(S.raceBed, rl, 0.1, r0 - r1, rcx, -2.3, (r0 + r1) / 2, 0, 0));
-  g.add(flat(S.water, rl, r0 - r1, rcx, -1.25, (r0 + r1) / 2));
+  g.add(box(S.raceWall, rl, 2.35, 0.5, rcx, -2.35, r0 - 0.25, 0, 0));
+  g.add(box(S.raceWall, 0.5, 2.35, r0 - r1, rx0 + 0.25, -2.35, (r0 + r1) / 2, 0, 0));
+  g.add(box(S.raceBed, rl, 0.1, r0 - r1, rcx, -2.4, (r0 + r1) / 2, 0, 0));
+  const raceY = -0.12; // the race runs brim-full, just under the coping, so its water reads from the street
+  g.add(flat(S.water, rl, r0 - r1, rcx, raceY, (r0 + r1) / 2));
   g.add(box(S.stone, rl, 0.2, 0.62, rcx, 0, r0 - 0.2, 0, 0)); // coping
   railing(g, S.black, rx0, r0 + 0.05, rx1, r0 + 0.05, 0.2, 1.1, 1.4);
   // the mill: four storeys of brick standing in the race, the engine house at the corner with the ghost sign
@@ -613,6 +619,13 @@ async function millrace(): Promise<Corner> {
   wheel.traverse((o) => { o.userData.nobake = true; });
   g.add(wheel);
   g.add(box(S.stone, 1.2, 2.4, 1.2, wx, -1.25, r1 + 0.2), box(S.stone, 0.8, 0.5, 0.8, wx, 0.95, r1 + 0.2)); // the bearing pier
+  // the head race: a timber flume on trestles brings water in over the top of the wheel; it churns white where the wheel dips in
+  const fl = 11.6, fx = wx - 0.4 - fl / 2, fy = wy + R + 0.15;
+  g.add(box(S.planks, fl, 0.12, 1.5, fx, fy, wz, 0, 0));
+  for (const sz of [-0.7, 0.7]) g.add(box(S.planks, fl, 0.6, 0.1, fx, fy, wz + sz, 0, 0));
+  g.add(flat(S.water, fl, 1.3, fx, fy + 0.42, wz));
+  for (const px of [wx - 4.6, wx - 9.2]) for (const sz of [-0.62, 0.62]) g.add(box(S.planks, 0.22, fy + 2.4, 0.22, px, -2.4, wz + sz, 0, 0));
+  for (const [ox, w, d] of [[0.4, 4.6, 2.6], [-3.2, 3.4, 2.2], [3.6, 3.2, 1.8], [7.2, 2.6, 1.2]] as const) g.add(flat(S.foam, w, d, wx + ox, raceY + 0.012, wz + (rnd() - 0.5) * 0.6));
   // iron footbridges from the sidewalk over the race to the mill doors
   for (const bx of [-15.5, -33]) {
     g.add(box(S.green, 1.8, 0.14, r0 - r1 + 1, bx, 0.05, (r0 + r1) / 2, 0, 0));
@@ -644,20 +657,29 @@ async function millrace(): Promise<Corner> {
     }));
   // grass verges and bushes along the race beyond the mill
   g.add(flat(S.verge, 60, 6, -75, 0.01, -5.6));
-  // pines across the hills, a few big ones close by, and mist lying in the valley
-  const trees: [number, number, number, number][] = [];
+  // forest across the hills up to a treeline, a few big trees close by, and mist lying in the valley.
+  // Grit gets realistic firs with broadleaf on the low slopes; Ink and Toy keep their stylised cone pines.
+  const conifers: [number, number, number, number][] = [], broad: [number, number, number, number][] = [];
   for (let i = 0; i < 2400; i++) {
     const a = rnd() * Math.PI * 2, r = 120 + Math.sqrt(rnd()) * 520;
     const x = Math.cos(a) * r, z = Math.sin(a) * r, y = valleyHeight(x, z);
-    if (y < 4 || noise(x * 0.01, z * 0.01) < -0.35) continue;
-    trees.push([x, y - 0.5, z, 12 + rnd() * 12]);
+    if (y < 4 || y > 150 + 30 * noise(x * 0.02, z * 0.02) || noise(x * 0.01, z * 0.01) < -0.35) continue;
+    const h = 12 + rnd() * 12;
+    if (style === 'grit' && y < 45 && noise(x * 0.006 + 9, z * 0.006) > 0.1) broad.push([x, y - 0.5, z, h * 0.8]);
+    else conifers.push([x, y - 0.5, z, h]);
   }
-  for (const [x, z] of [[-70, -30], [-78, -24], [-86, -34], [-64, 26], [-90, 30], [60, -40], [72, -30]] as const) trees.push([x, 0, z, 14 + rnd() * 6]);
-  g.add(pines(S.pine, S.trunk, trees));
+  for (const [x, z, b] of [[-70, -30, 0], [-78, -24, 1], [-86, -34, 0], [-64, 26, 1], [-90, 30, 0], [60, -40, 1], [72, -30, 0]] as const) {
+    if (style === 'grit' && b) broad.push([x, 0, z, 12 + rnd() * 4]);
+    else conifers.push([x, 0, z, 14 + rnd() * 6]);
+  }
+  if (style === 'grit') {
+    g.add(trees('fir', firTex('mr-fir', '#5b7a4c', '#24361f'), S.trunk, conifers));
+    g.add(trees('broad', leafTex('mr-leaf', '#7d9450', '#3d5426'), S.trunk, broad));
+  } else g.add(pines(S.pine, S.trunk, conifers));
   const haze = mistSurface('mr-mist', '#f2f3ee', 0.38);
   const banks: [number, number, number, number][] = [];
   for (let i = 0; i < 26; i++) {
-    const a = rnd() * Math.PI * 2, r = 70 + rnd() * 360;
+    const a = rnd() * Math.PI * 2, r = 70 + rnd() * 240; // in the valley, short of the peaks
     banks.push([Math.cos(a) * r, 2 + rnd() * 14, Math.sin(a) * r, 40 + rnd() * 70]);
   }
   for (let x = -80; x >= -420; x -= 40) banks.push([x, 1 + rnd() * 3, riverZ(x) + (rnd() - 0.5) * 30, 35 + rnd() * 25]); // along the river, in frame
@@ -929,16 +951,16 @@ export const DISTRICTS: Record<DistrictId, District> = {
     paint: { top: '#3f86c9', horizon: '#a9d2ee', glow: '#eaf3f4', ink: '#1d2430' },
     cast: {
       foxes: [
-        { id: 4804, x: -2.7, z: 0.9, ry: 0.28, pose: 'hips' },
-        { id: 1165, x: -1.3, z: 0.3, ry: 0.12 },
-        { id: 77, x: 0.1, z: 0.9, ry: -0.06, pose: 'wave' },
+        { id: 4804, x: -2.7, z: 0.9, ry: 0.28, pose: 'hips', phone: [-2.3, 1.0, 0.15] },
+        { id: 1165, x: -1.3, z: 0.3, ry: 0.12, phone: [-1.3, 1.0, 0.05] },
+        { id: 77, x: 0.1, z: 0.9, ry: -0.06, pose: 'wave', phone: [-0.3, 1.0, -0.05] },
       ],
       parked: [{ bike: 'vespa', x: -4.9, z: -0.6, ry: 1.25 }, { bike: 'scrambler', x: 2.4, z: -1.0, ry: -1.1 }],
       rider: { bike: 'chopper', fox: 911, from: [60, -2.6], to: [-60, -2.6], speed: 7 },
     },
     shots: {
       hero: { pos: [0.2, 2.3, 7.6], look: [-1.2, 1.1, -30], fov: 42, ride: 0.455 },
-      phone: { pos: [-1.3, 1.8, 8.8], look: [-1.3, 1.4, -30], fov: 58, ride: 0.1 },
+      phone: { pos: [-1.3, 1.8, 8.25], look: [-1.3, 7.55, -19], fov: 58, ride: 0.1 },
       wide: { pos: [32, 16, 22], look: [0, 0, -30], fov: 52 },
     },
     build: saltmarsh,
@@ -947,20 +969,20 @@ export const DISTRICTS: Record<DistrictId, District> = {
     id: 'millrace', name: 'Millrace', where: 'Kiln St & Race Ln, on the mill race, misty morning',
     sky: 'qwantani_morning_puresky', skyTurn: -34,
     sun: { az: 20, el: 20, color: '#ffe0b4', i: 3.2 },
-    hemi: ['#c9daea', '#5c5a44', 0.6], env: 1.0, fog: ['#e8ebe6', 0.006], exposure: 1.05,
+    hemi: ['#c9daea', '#5c5a44', 0.6], env: 1.0, fog: ['#cdd6da', 0.004], exposure: 1.05,
     paint: { top: '#6e9ccc', horizon: '#dfe6e6', glow: '#fbf0dc', ink: '#1d2124' },
     cast: {
       foxes: [
-        { id: 3930, x: -7.2, z: -6.5, ry: 0.5, pose: 'point' },
-        { id: 5150, x: -8.8, z: -7.1, ry: 0.75, pose: 'hips' },
-        { id: 2650, x: -10.4, z: -6.6, ry: 0.65 },
+        { id: 3930, x: -7.2, z: -6.5, ry: 0.5, pose: 'point', phone: [-7.98, -7.01, 0.65] },
+        { id: 5150, x: -8.8, z: -7.1, ry: 0.75, pose: 'hips', phone: [-8.96, -6.63, 0.65] },
+        { id: 2650, x: -10.4, z: -6.6, ry: 0.65, phone: [-10.02, -6.19, 0.65] },
       ],
       parked: [{ bike: 'steampunk', x: -13.4, z: -4.2, ry: 0.5 }, { bike: 'hog', x: -23.5, z: -3.6, ry: 0.45, rider: 2177 }],
       rider: { bike: 'dirt_bike', fox: 1, from: [52, 2.4], to: [-52, 2.4], speed: 8 },
     },
     shots: {
       hero: { pos: [-3.4, 1.9, -1.8], look: [-20, 2.6, -9.6], fov: 46, ride: 0.62 },
-      phone: { pos: [-5.0, 1.4, -2.0], look: [-11.5, 3.4, -10.5], fov: 60, ride: 0.9 },
+      phone: { pos: [-4.67, 1.8, -1.35], look: [-20.94, 6.3, -22.63], fov: 60, ride: 0.9 },
       wide: { pos: [4, 30, 30], look: [-30, 0, -36], fov: 52 },
     },
     build: millrace,
@@ -973,16 +995,16 @@ export const DISTRICTS: Record<DistrictId, District> = {
     paint: { top: '#4f8fd0', horizon: '#f0d2b2', glow: '#ffe3bf', ink: '#2a1a16' },
     cast: {
       foxes: [
-        { id: 2177, x: -8.7, z: -8.3, ry: 0.55, pose: 'hips' },
-        { id: 3930, x: -9.4, z: -6.7, ry: 0.68 },
-        { id: 5150, x: -11.0, z: -5.6, ry: 0.85, pose: 'point' },
+        { id: 2177, x: -8.7, z: -8.3, ry: 0.55, pose: 'hips', phone: [-8.9, -7.5, 0.64] },
+        { id: 3930, x: -9.4, z: -6.7, ry: 0.68, phone: [-9.7, -6.9, 0.64] },
+        { id: 5150, x: -11.0, z: -5.6, ry: 0.85, pose: 'point', phone: [-10.5, -6.3, 0.64] },
       ],
       parked: [{ bike: 'hog', x: -13.6, z: -8.4, ry: 0.45 }, { bike: 'lowrider', x: -12.6, z: -11.6, ry: 0.3, rider: 77 }],
       rider: { bike: 'tron', fox: 4804, from: [70, 2.4], to: [-70, 2.4], speed: 10 },
     },
     shots: {
       hero: { pos: [-4.4, 1.35, -1.8], look: [-17, 3.6, -13], fov: 44, ride: 0.55 },
-      phone: { pos: [-4.6, 1.5, 0.2], look: [-10.6, 3.4, -7.8], fov: 60, ride: 0.9 },
+      phone: { pos: [-5.8, 1.8, -1.7], look: [-21.7, 6.8, -22.9], fov: 60, ride: 0.9 },
       wide: { pos: [22, 14, 24], look: [-14, 2, -12], fov: 52 },
     },
     build: drywash,

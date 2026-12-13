@@ -19,7 +19,8 @@ const POSE: Record<string, Aim[]> = {
 export type PoseName = keyof typeof POSE;
 
 export interface CastSpec {
-  foxes: { id: number; x: number; z: number; ry: number; pose?: PoseName }[];
+  /** `phone`: where the fox stands on a phone instead ([x, z, ry]): a portrait frame needs the cast closer together */
+  foxes: { id: number; x: number; z: number; ry: number; pose?: PoseName; phone?: [number, number, number] }[];
   parked: { bike: string; x: number; z: number; ry: number; rider?: number }[];
   /** a rider looping from `from` to `to` (x, z), at `speed` m/s */
   rider?: { bike: string; fox: number; from: [number, number]; to: [number, number]; speed: number };
@@ -67,7 +68,7 @@ async function fox(id: number, lod: boolean) {
   return f;
 }
 
-export async function buildCast(spec: CastSpec, { lod = false } = {}): Promise<Cast> {
+export async function buildCast(spec: CastSpec, { lod = false, portrait = false } = {}): Promise<Cast> {
   const group = new THREE.Group();
   group.name = 'cast';
   const foxes: Fox[] = [];
@@ -75,8 +76,9 @@ export async function buildCast(spec: CastSpec, { lod = false } = {}): Promise<C
   for (const s of spec.foxes)
     jobs.push(fox(s.id, lod).then((f) => {
       pose(f, POSE[s.pose ?? 'stand'] as never);
-      f.position.set(s.x, 0, s.z);
-      f.rotation.y = s.ry;
+      const [x, z, ry] = portrait && s.phone ? s.phone : [s.x, s.z, s.ry];
+      f.position.set(x, 0, z);
+      f.rotation.y = ry;
       foxes.push(f);
       group.add(f);
     }));

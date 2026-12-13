@@ -11,13 +11,14 @@ const BASE = process.env.BASE || 'http://localhost:5199';
 const OUT = process.env.OUT || path.join(process.cwd(), 'shots');
 const args = process.argv.slice(2);
 const sizes = args.filter((a) => a === 'desktop' || a === 'phone');
+// district:style, or district:style:shot to take that combo's other shot (e.g. millrace:grit:wide)
 const combos = args.filter((a) => a.includes(':')).map((a) => a.split(':'));
 const ALL = ['saltmarsh', 'millrace', 'drywash'].flatMap((d) => ['grit', 'ink', 'toy'].map((s) => [d, s]));
 const VIEW = {
   desktop: { viewport: { width: 1600, height: 900 }, deviceScaleFactor: 1, tier: 'desktop' },
   phone: { viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, tier: 'phone', isMobile: true, hasTouch: true },
 };
-const shot = process.env.SHOT || 'hero';
+const defaultShot = process.env.SHOT || 'hero';
 const ride = process.env.RIDE; // default: each shot's own rider point
 const backend = process.env.BACKEND ? `&backend=${process.env.BACKEND}` : '';
 // Blob files: served from the local build of the art (checked against the hash in their name), else from a disk
@@ -79,13 +80,14 @@ try {
     page.on('console', (m) => { if (m.type() === 'error' || m.type() === 'warning' || m.text().includes('[vite]')) errors.push(`[${size}] ${m.type()}: ${m.text().slice(0, 300)}`); });
     page.on('pageerror', (e) => errors.push(`[${size}] pageerror: ${e.message}`));
     const [d0, s0] = (combos[0] ?? ALL[0]);
-    await page.goto(`${BASE}/lab/art?district=${d0}&style=${s0}&tier=${v.tier}&ui=0&stills=1&shot=${shot}${backend}`, { waitUntil: 'load' });
+    await page.goto(`${BASE}/lab/art?district=${d0}&style=${s0}&tier=${v.tier}&ui=0&stills=1&shot=${defaultShot}${backend}`, { waitUntil: 'load' });
     console.log('loaded');
     await page.waitForFunction(() => window.__art, null, { timeout: 20000 });
     console.log('hook up');
     await page.evaluate(() => window.__art.ready);
     console.log('ready');
-    for (const [d, s] of combos.length ? combos : ALL) {
+    for (const [d, s, own] of combos.length ? combos : ALL) {
+      const shot = own || defaultShot;
       const t = Date.now();
       console.log('building', size, d, s);
       await page.evaluate(([d, s, shot, ride]) => window.__art.show(d, s, shot, ride === undefined ? undefined : Number(ride)), [d, s, shot, ride]);

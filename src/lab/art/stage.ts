@@ -123,11 +123,11 @@ export class Stage {
     const d = DISTRICTS[districtId], style = STYLES[styleId];
     this.teardown();
     resetLook(style.round);
-    const corner = await d.build();
+    const corner = await d.build(styleId);
     CORNER_LIGHTS.current = corner.lights;
     const surfaces: Surface[] = [];
     corner.group.traverse((o) => { if (o.userData.surface) surfaces.push(o.userData.surface as Surface); });
-    const [cast] = await Promise.all([buildCast(d.cast, { lod: this.opts.tier === 'phone' }), style.prepare(surfaces, d)]);
+    const [cast] = await Promise.all([buildCast(d.cast, { lod: this.opts.tier === 'phone', portrait: this.opts.tier === 'phone' }), style.prepare(surfaces, d)]);
     const made = new Map<string, THREE.Material>();
     corner.group.traverse((o) => {
       const m = o as THREE.Mesh;

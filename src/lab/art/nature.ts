@@ -278,6 +278,140 @@ export function pines(leaf: Surface, trunk: Surface, at: [number, number, number
   return g;
 }
 
+// ---------------------------------------------------------------- realistic trees (Grit): branch cards
+
+/** a fir branch spray on a transparent ground: a twig along u with needles and side shoots */
+export function firTex(key: string, light: string, dark: string): Surface {
+  const map = canvasTex(512, 160, (c, w, h) => {
+    c.clearRect(0, 0, w, h);
+    c.lineCap = 'round';
+    const needles = (x0: number, y0: number, x1: number, y1: number, len: number) => {
+      const n = Math.round(Math.hypot(x1 - x0, y1 - y0) / 3);
+      for (let i = 0; i < n; i++) {
+        const t = i / n, x = x0 + (x1 - x0) * t, y = y0 + (y1 - y0) * t, l = len * (1 - t * 0.55);
+        const a = Math.atan2(y1 - y0, x1 - x0);
+        for (const sgn of [-1, 1]) {
+          c.strokeStyle = rnd() < 0.55 ? dark : light;
+          c.lineWidth = 2 + rnd() * 1.5;
+          const b = a + sgn * (0.9 + rnd() * 0.4);
+          c.beginPath();
+          c.moveTo(x, y);
+          c.lineTo(x + Math.cos(b) * l, y + Math.sin(b) * l + 2);
+          c.stroke();
+        }
+      }
+    };
+    const mid = h / 2;
+    for (let k = 0; k < 7; k++) { // side shoots, alternating, sweeping towards the tip
+      const x = w * (0.1 + k * 0.12), sgn = k % 2 ? 1 : -1, len = w * (0.3 - k * 0.03);
+      needles(x, mid, x + len * 0.85, mid + sgn * h * (0.36 - k * 0.03), 20 - k);
+    }
+    needles(0, mid, w * 0.98, mid + 4, 26);
+    c.strokeStyle = '#4a3a2a';
+    c.lineWidth = 4;
+    c.beginPath();
+    c.moveTo(0, mid);
+    c.lineTo(w * 0.9, mid + 3);
+    c.stroke();
+  });
+  return { key, color: '#ffffff', map, cut: true, rough: 0.85 };
+}
+
+/** a broadleaf cluster: overlapping leaves on a transparent ground */
+export function leafTex(key: string, light: string, dark: string): Surface {
+  const map = canvasTex(256, 256, (c, w, h) => {
+    c.clearRect(0, 0, w, h);
+    for (let i = 0; i < 260; i++) {
+      const a = rnd() * Math.PI * 2, r = Math.sqrt(rnd()) * w * 0.44;
+      const x = w / 2 + Math.cos(a) * r, y = h / 2 + Math.sin(a) * r;
+      c.fillStyle = rnd() < 0.5 ? dark : light;
+      c.beginPath();
+      c.ellipse(x, y, 7 + rnd() * 4, 3.5 + rnd() * 2, rnd() * Math.PI, 0, Math.PI * 2);
+      c.fill();
+    }
+  });
+  return { key, color: '#ffffff', map, cut: true, rough: 0.8 };
+}
+
+/** normals that bulge out from the tree's axis and up: foliage lit as a soft volume, not as flat cards */
+function bulge(g: THREE.BufferGeometry, cy: (y: number) => number) {
+  const p = g.getAttribute('position') as THREE.BufferAttribute;
+  const n = new Float32Array(p.count * 3), v = new THREE.Vector3();
+  for (let i = 0; i < p.count; i++) {
+    v.set(p.getX(i), (p.getY(i) - cy(p.getY(i))) * 0.6 + 0.35, p.getZ(i)).normalize();
+    n.set([v.x, v.y, v.z], i * 3);
+  }
+  g.setAttribute('normal', new THREE.BufferAttribute(n, 3));
+  return g;
+}
+
+/** one card quad from a to the tip along dir, `w` wide, twisted by `roll` about its length */
+function card(len: number, w: number, roll: number) {
+  const g = new THREE.PlaneGeometry(len, w).translate(len / 2, 0, 0).rotateX(Math.PI / 2 + roll);
+  return g.toNonIndexed();
+}
+
+/** a fir of height 1: whorls of drooping branch cards, two crossed cards each, shortening to a spire */
+function firGeo() {
+  const parts: THREE.BufferGeometry[] = [];
+  const whorls = 12;
+  for (let i = 0; i < whorls; i++) {
+    const t = i / (whorls - 1), y = 0.14 + t * 0.8, len = 0.06 + 0.3 * (1 - t) ** 1.05, k = i < whorls - 2 ? 7 : 4;
+    for (let j = 0; j < k; j++) {
+      const yaw = (j / k) * Math.PI * 2 + i * 0.9 + hash2(i, j) * 0.4, droop = 0.18 + 0.32 * (1 - t) + hash2(j, i) * 0.12;
+      for (const roll of [0, Math.PI / 2]) {
+        const c = card(len, len * 0.34, roll);
+        c.rotateZ(-droop).rotateY(yaw).translate(0, y, 0);
+        parts.push(c);
+      }
+    }
+  }
+  for (const r of [0, Math.PI / 2]) parts.push(new THREE.PlaneGeometry(0.06, 0.14).rotateY(r).translate(0, 0.98, 0).toNonIndexed());
+  return bulge(mergeGeometries(parts)!, () => 0.55);
+}
+
+/** a broadleaf of height 1: leaf clusters (three crossed cards each) round a crown */
+function broadGeo() {
+  const parts: THREE.BufferGeometry[] = [];
+  for (let i = 0; i < 14; i++) {
+    const a = i * 2.4, r = 0.08 + hash2(i, 3) * 0.2, y = 0.45 + hash2(i, 7) * 0.45, sz = 0.28 + hash2(i, 9) * 0.12;
+    for (const [rx, ry] of [[0, 0], [Math.PI / 2, 0], [Math.PI / 2, Math.PI / 2]] as const) {
+      parts.push(new THREE.PlaneGeometry(sz, sz).rotateX(rx).rotateY(ry + a).translate(Math.cos(a) * r, y, Math.sin(a) * r).toNonIndexed());
+    }
+  }
+  return bulge(mergeGeometries(parts)!, () => 0.68);
+}
+
+/** Many realistic trees as instanced meshes: each [x, y, z, height]; `kind` picks fir or broadleaf. */
+export function trees(kind: 'fir' | 'broad', leaf: Surface, trunk: Surface, at: [number, number, number, number][], shadows = false) {
+  const g = new THREE.Group();
+  const fol = new THREE.InstancedMesh(kind === 'fir' ? firGeo() : broadGeo(), undefined, at.length);
+  const stemGeo = kind === 'fir'
+    ? new THREE.CylinderGeometry(0.006, 0.022, 0.96, 6).translate(0, 0.48, 0)
+    : new THREE.CylinderGeometry(0.02, 0.045, 0.62, 7).translate(0, 0.31, 0);
+  const stem = new THREE.InstancedMesh(stemGeo, undefined, at.length);
+  const m = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), c = new THREE.Color();
+  at.forEach(([x, y, z, h], i) => {
+    e.set((hash2(i, 3) - 0.5) * 0.05, hash2(i, 5) * 6.28, (hash2(i, 9) - 0.5) * 0.05);
+    q.setFromEuler(e);
+    const w = h * (kind === 'fir' ? 0.9 + hash2(i, 11) * 0.3 : 0.8 + hash2(i, 11) * 0.3);
+    m.compose(new THREE.Vector3(x, y, z), q, new THREE.Vector3(w, h, w));
+    fol.setMatrixAt(i, m);
+    stem.setMatrixAt(i, m);
+    c.setHSL(0.2 + hash2(i, 13) * 0.12, 0.18, 0.72 + hash2(i, 19) * 0.26); // a near-white tint: each tree a little lighter or yellower
+    fol.setColorAt(i, c);
+  });
+  for (const [im, s] of [[fol, leaf], [stem, trunk]] as const) {
+    im.userData.surface = s;
+    im.userData.nobake = true;
+    im.castShadow = shadows;
+    im.receiveShadow = true;
+    im.computeBoundingSphere();
+    g.add(im);
+  }
+  return g;
+}
+
 // ---------------------------------------------------------------- mist
 
 /** a soft, uneven disc of white: the alpha of a mist bank */
