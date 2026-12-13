@@ -159,7 +159,7 @@ const ready = (async () => {
 })().catch((e) => {
   loading.hidden = true;
   describe(e instanceof Error ? e.message : String(e));
-  throw e;
+  console.error(e); // shown on the card; logged once, not re-thrown as an unhandled rejection
 });
 
 let acc = 0, frames = 0, last = performance.now();
@@ -191,6 +191,7 @@ declare global {
 window.__play = {
   ready,
   async view(id) {
+    if (!(id in VIEWS)) throw new Error(`unknown view ${id}: ${Object.keys(VIEWS).join(', ')}`);
     go(id);
     await new Promise((r) => setTimeout(r, 600)); // shadows, AO and bloom settle
   },

@@ -5,6 +5,7 @@ import surfacesJson from '../../../data/surfaces.json';
 import assetsJson from '../assets.json';
 import { checkCounty, CountyDataError } from './load';
 import type { County, Rules, SurfaceTable } from './types';
+import { groundTile } from './mesh';
 import { buildWorld } from './world';
 
 const county = countyJson as unknown as County, rules = rulesJson as unknown as Rules, surfaces = surfacesJson as unknown as SurfaceTable;
@@ -37,12 +38,40 @@ describe('county data', () => {
       expect(p).toContain('rules.roadClasses.highway.surface: unknown surface undefined');
     }
   });
+  it('rejects data that would quietly break the ground: bad landmarks, wrong water shapes, duplicate ids, missing light', () => {
+    const broken = structuredClone(county);
+    const mesa = broken.landmarks.find((l) => l.kind === 'mesa')!;
+    delete (mesa as { x?: number }).x;
+    const river = broken.water.find((w) => w.kind === 'river')!;
+    river.width = 0;
+    broken.water.push({ id: 'pond', name: 'Pond', kind: 'pond' as never, polygon: [[0, 0], [10, 0], [0, 10]] });
+    broken.nodes.push({ ...broken.nodes[0] });
+    delete (broken.light as { fog?: unknown }).fog;
+    const p = (() => {
+      try {
+        checkCounty(broken, rules, surfaces);
+      } catch (e) {
+        return (e as CountyDataError).problems.join('\n');
+      }
+      return '';
+    })();
+    expect(p).toContain(`county.landmarks.${mesa.id}: needs x and z`);
+    expect(p).toContain('county.water.river: a river needs a line of 2 or more [x, z] points and a width > 0');
+    expect(p).toContain('county.water.pond.kind: unknown water kind "pond"');
+    expect(p).toContain(`county.nodes.${broken.nodes[0].id}: duplicate id`);
+    expect(p).toContain('county.light: needs');
+  });
 });
 
 describe('surface grip comes from data', () => {
   it('every road class and district resolves to a surface with a grip', () => {
     for (const [id, c] of Object.entries(rules.roadClasses)) if (id !== 'offroad') expect(surfaces.surfaces[c.surface!].grip, id).toBeGreaterThan(0);
     for (const d of county.districts) expect(surfaces.surfaces[d.offroad].grip, d.id).toBeGreaterThan(0);
+  });
+  it('open water is a surface in the table too', () => {
+    const g = world.ground(-2450, 0); // out in the Sound
+    expect(g.water?.id).toBe('sea');
+    expect(surfaces.surfaces[g.surface].grip).toBeGreaterThan(0);
   });
   it('a road is its class surface; off it, the district, beach, marsh or wash decides', () => {
     const h = mid('r9_forks_w');
@@ -117,5 +146,18 @@ describe('the ground', () => {
         const run = r.cum[i] - r.cum[i - 1];
         expect(Math.abs(r.y[i] - r.y[i - 1]), `${r.id} at ${Math.round(r.cum[i])} m`).toBeLessThanOrEqual(r.cls.grade! * run + 1e-6);
       }
+  });
+});
+
+describe('ground tiles', () => {
+  it('a tile only holds its own ground and skirt, so it culls as one tile', () => {
+    for (const cells of [16, 32, 64]) {
+      const g = groundTile(world, 2048, 1280, 256, cells);
+      const p = g.getAttribute('position'), idx = g.getIndex()!;
+      let top = 0;
+      for (let i = 0; i < idx.count; i++) top = Math.max(top, idx.getX(i));
+      expect(top, `${cells} cells`).toBe(p.count - 1); // no unused vertices
+      expect(g.boundingSphere!.radius, `${cells} cells`).toBeLessThan(256);
+    }
   });
 });
