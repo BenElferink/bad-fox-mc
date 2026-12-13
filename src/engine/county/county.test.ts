@@ -4,6 +4,7 @@ import rulesJson from '../../../data/county/rules.json';
 import surfacesJson from '../../../data/surfaces.json';
 import assetsJson from '../assets.json';
 import { checkCounty, CountyDataError } from './load';
+import { polySigned } from './geom';
 import type { County, Rules, SurfaceTable } from './types';
 import { groundTile, horizonGround, roadMeshes } from './mesh';
 import { BED, buildWorld, lineLevels } from './world';
@@ -180,6 +181,40 @@ describe('the ground', () => {
         const run = r.cum[i] - r.cum[i - 1];
         expect(Math.abs(r.y[i] - r.y[i - 1]), `${r.id} at ${Math.round(r.cum[i])} m`).toBeLessThanOrEqual(r.cls.grade! * run + 1e-6);
       }
+  });
+});
+
+describe('lakes and mesas', () => {
+  it('gives the reservoir and the marsh natural shores: no straight runs, wandering off the data outline', () => {
+    for (const id of ['reservoir', 'marsh']) {
+      const sh = world.shoreline(id)!, poly = county.water.find((w) => w.id === id)!.polygon!;
+      expect(sh.length).toBeGreaterThan(poly.length * 8);
+      let straightest = Infinity, wander = 0;
+      for (let i = 0; i < sh.length; i++) {
+        const a = sh[i], b = sh[(i + 4) % sh.length], L = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
+        let dev = 0;
+        for (let k = 1; k < 4; k++) {
+          const p = sh[(i + k) % sh.length];
+          dev = Math.max(dev, Math.abs((b[0] - a[0]) * (p[1] - a[1]) - (b[1] - a[1]) * (p[0] - a[0])) / L);
+        }
+        straightest = Math.min(straightest, dev);
+        wander = Math.max(wander, Math.abs(polySigned(a[0], a[1], poly)));
+      }
+      expect(straightest).toBeGreaterThan(0.05); // every 80 m of shore bends
+      expect(wander).toBeGreaterThan(20); // coves and headlands, not the polygon
+    }
+  });
+  it("meets the reservoir's water at its shore", () => {
+    const lv = world.waterLevel('reservoir');
+    for (const [x, z] of world.shoreline('reservoir')!.filter((_, i) => i % 5 === 0)) expect(Math.abs(world.baseHeight(x, z) - lv)).toBeLessThan(1);
+  });
+  it('raises the mesas as flat-topped tables on sheer walls, with no road over them', () => {
+    for (const m of county.landmarks.filter((l) => l.kind === 'mesa')) {
+      const top = world.baseHeight(m.x, m.z), foot = Math.min(...[0, 1, 2, 3].map((k) => world.baseHeight(m.x + Math.cos(k * 1.57) * m.r! * 2.6, m.z + Math.sin(k * 1.57) * m.r! * 2.6)));
+      expect(top - foot).toBeGreaterThan(m.h! * 0.85);
+      expect(world.mesaCap(m.x, m.z)).toBe(1);
+      for (const r of world.roads) for (const [x, z] of r.pts) expect(world.mesaCap(x, z)).toBe(0);
+    }
   });
 });
 

@@ -30,12 +30,15 @@ export function countyScene(world: CountyWorld, focus: [number, number], detail 
   const B = world.county.bounds, group = new THREE.Group(), ground = groundSurface(world);
   group.name = 'county';
   let tiles = 0;
+  const mesas = world.county.landmarks.filter((l) => l.kind === 'mesa' && l.r);
   const x0 = Math.floor((B.minX - MARGIN) / TILE) * TILE, z0 = Math.floor((B.minZ - MARGIN) / TILE) * TILE;
   const x1 = Math.ceil((B.maxX + MARGIN) / TILE) * TILE, z1 = Math.ceil((B.maxZ + MARGIN) / TILE) * TILE;
   for (let z = z0; z < z1; z += TILE)
     for (let x = x0; x < x1; x += TILE) {
       const d = Math.hypot(x + TILE / 2 - focus[0], z + TILE / 2 - focus[1]);
-      const cells = detail.find((r) => d < r.within)!.cells;
+      // tiles a mesa stands on are always fine, so its walls stay sheer from across the county
+      const mesa = mesas.some((m) => Math.max(Math.abs(x + TILE / 2 - m.x), Math.abs(z + TILE / 2 - m.z)) < TILE / 2 + m.r! * 2.4);
+      const cells = Math.max(detail.find((r) => d < r.within)!.cells, mesa ? detail[0].cells : 0);
       const m = new THREE.Mesh(groundTile(world, x, z, TILE, cells));
       m.userData.surface = ground;
       m.receiveShadow = true;

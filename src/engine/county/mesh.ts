@@ -53,7 +53,7 @@ export function groundPaint(world: CountyWorld) {
     const k = tex.indexOf(S[id]?.tex ?? '');
     if (k >= 0) into[k] += w;
   };
-  const rock = new THREE.Color('#8a7464'), mud = new THREE.Color('#4f4a38'), tmp = new THREE.Color();
+  const rock = new THREE.Color('#8a7464'), caprock = new THREE.Color('#b66a44'), mud = new THREE.Color('#4f4a38'), tmp = new THREE.Color();
   const offroad = new Set(world.county.districts.flatMap((d) => [d.offroad, ...(d.shore ? [d.shore.surface] : [])]));
   return (x: number, z: number, up: number, c: THREE.Color, sw: number[]) => {
     sw.fill(0);
@@ -79,6 +79,10 @@ export function groundPaint(world: CountyWorld) {
     for (let i = 0; i < sw.length; i++) sw[i] *= 1 - steep;
     c.multiplyScalar(0.92 + 0.16 * fbm(x * 0.013, z * 0.013, 3) + 0.06 * fbm(x * 0.11, z * 0.11, 2));
     c.lerp(rock, steep);
+    // a mesa's cap is weathered caprock, redder than the flats round it, so from far off it reads as a table and not
+    // just a ring of cliff
+    const cap = world.mesaCap(x, z);
+    if (cap > 0) c.lerp(caprock, cap * 0.55);
     // damp, darker ground along the water's edge
     const wet = world.wetness(x, z);
     if (wet > 0) c.lerp(mud, wet * 0.6);
@@ -548,8 +552,7 @@ export function waterMeshes(world: CountyWorld) {
   });
   for (const w of world.county.water) {
     if (w.kind === 'sea') continue;
-    else if (w.kind === 'reservoir' && w.polygon) gs.push(shape(w.polygon, world.waterLevel(w.id)));
-    else if (w.kind === 'marsh' && w.polygon) gs.push(shape(w.polygon, world.waterLevel(w.id)));
+    else if ((w.kind === 'reservoir' || w.kind === 'marsh') && w.polygon) gs.push(shape(world.shoreline(w.id)!, world.waterLevel(w.id)));
     else if (w.kind === 'river' && w.line) gs.push(river(world, w));
   }
   for (const g of gs) {
