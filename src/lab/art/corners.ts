@@ -473,6 +473,7 @@ function valleyHeight(x: number, z: number) {
 
 async function millrace(style: StyleId): Promise<Corner> {
   reseed(23);
+  const grit = style === 'grit';
   const g = new THREE.Group();
   const S = {
     road: { key: 'mr-road', color: '#3e4043', tex: 'asphalt_02', tile: 5, rough: 0.5 },
@@ -509,6 +510,24 @@ async function millrace(style: StyleId): Promise<Corner> {
     sigG: { key: 'mr-sig-g', color: '#10301e', rough: 0.3, flat: true },
     puddle: blob('mr-puddle', 'rgba(20,24,26,0.55)', true),
     foam: blob('mr-foam', 'rgba(238,242,238,0.78)'),
+    // the overshot water pouring down the wheel: streaks running along the flow, the sheet's edges thinning out
+    fall: {
+      key: 'mr-fall', color: '#e4efef', mist: true, flat: true, opacity: 0.8,
+      map: canvasTex(256, 64, (c, w, h) => {
+        c.clearRect(0, 0, w, h);
+        for (let i = 0; i < 90; i++) {
+          const y = rnd() * h, edge = Math.min(y, h - y) / (h / 2);
+          c.strokeStyle = `rgba(255,255,255,${(0.25 + rnd() * 0.6) * Math.min(1, edge * 2.2)})`;
+          c.lineWidth = 1 + rnd() * 3;
+          const x0 = rnd() * w * 0.4;
+          c.beginPath();
+          c.moveTo(x0, y);
+          c.lineTo(x0 + w * (0.5 + rnd() * 0.6), y + (rnd() - 0.5) * 3);
+          c.stroke();
+        }
+      }),
+    } satisfies Surface,
+    spray: mistSurface('mr-spray', '#ffffff', 0.75),
     oil: blob('mr-oil', 'rgba(10,10,10,0.35)'),
     stop: { key: 'mr-stop', color: '#ffffff', flat: true, map: sign('mr-stop-map', 'STOP', 1, { bg: '#c8102e', fg: '#ffffff' }).map },
   } satisfies Record<string, Surface>;
@@ -542,8 +561,8 @@ async function millrace(style: StyleId): Promise<Corner> {
       const n = noise(x * 0.05, z * 0.05) * 0.5 + 0.5, m = noise(x * 0.012 + 5, z * 0.012) * 0.5 + 0.5;
       const meadow = ramp([[0, '#5b7a35'], [0.5, '#7a9748'], [1, '#9aaa5a']])(n);
       const forest = new THREE.Color('#2f4a2c').lerp(new THREE.Color('#3f5d34'), n);
-      const c = meadow.lerp(forest, smooth(6, 22, y) * (0.6 + m * 0.4)).lerp(new THREE.Color('#46503f'), smooth(140, 200, y) * 0.7);
-      return c.lerp(new THREE.Color('#66675f'), smooth(0.45, 0.7, slope)).lerp(new THREE.Color('#6f716b'), smooth(190, 240, y) * smooth(0.3, 0.55, slope));
+      const c = meadow.lerp(forest, (grit ? smooth(2, 9, y) : smooth(6, 22, y)) * (0.85 + m * 0.15)).lerp(new THREE.Color('#434b3b'), smooth(140, 200, y) * 0.75);
+      return c.lerp(new THREE.Color('#5b5d55'), smooth(0.45, 0.7, slope)).lerp(new THREE.Color('#585a54'), smooth(190, 240, y) * smooth(0.3, 0.55, slope));
     },
   }));
   // the river, winding down the valley past the town
@@ -626,6 +645,20 @@ async function millrace(style: StyleId): Promise<Corner> {
   g.add(flat(S.water, fl, 1.3, fx, fy + 0.42, wz));
   for (const px of [wx - 4.6, wx - 9.2]) for (const sz of [-0.62, 0.62]) g.add(box(S.planks, 0.22, fy + 2.4, 0.22, px, -2.4, wz + sz, 0, 0));
   for (const [ox, w, d] of [[0.4, 4.6, 2.6], [-3.2, 3.4, 2.2], [3.6, 3.2, 1.8], [7.2, 2.6, 1.2]] as const) g.add(flat(S.foam, w, d, wx + ox, raceY + 0.012, wz + (rnd() - 0.5) * 0.6));
+  // the water itself: a sheet spilling off the flume over the top of the wheel and down its street side, spray where it lands
+  const fall = new THREE.Mesh(new THREE.CylinderGeometry(R + 0.06, R + 0.06, 1.3, 36, 1, true, 1.1, Math.PI - 0.95).rotateX(Math.PI / 2));
+  fall.position.set(wx, wy, wz);
+  fall.userData.surface = S.fall;
+  fall.userData.nobake = true;
+  g.add(fall);
+  for (const [ox, w, h, oz] of [[1.6, 3.4, 1.3, 0.5], [3.4, 2.6, 0.8, 0.2], [0.2, 2.4, 0.9, 0.7]] as const) {
+    const puff = new THREE.Mesh(new THREE.PlaneGeometry(w, h));
+    puff.position.set(wx + ox, raceY + h * 0.4, wz + oz);
+    puff.rotation.y = 1.19; // square to the street
+    puff.userData.surface = S.spray;
+    puff.userData.nobake = true;
+    g.add(puff);
+  }
   // iron footbridges from the sidewalk over the race to the mill doors
   for (const bx of [-15.5, -33]) {
     g.add(box(S.green, 1.8, 0.14, r0 - r1 + 1, bx, 0.05, (r0 + r1) / 2, 0, 0));
@@ -660,12 +693,13 @@ async function millrace(style: StyleId): Promise<Corner> {
   // forest across the hills up to a treeline, a few big trees close by, and mist lying in the valley.
   // Grit gets realistic firs with broadleaf on the low slopes; Ink and Toy keep their stylised cone pines.
   const conifers: [number, number, number, number][] = [], broad: [number, number, number, number][] = [];
-  for (let i = 0; i < 2400; i++) {
-    const a = rnd() * Math.PI * 2, r = 120 + Math.sqrt(rnd()) * 520;
+  // Grit's forest is dense and thickest on the near slopes, where it reads as stands of trees rather than single ones
+  for (let i = 0; i < (grit ? 7000 : 3600); i++) {
+    const a = rnd() * Math.PI * 2, r = grit ? 105 + rnd() * 535 : 120 + Math.sqrt(rnd()) * 520;
     const x = Math.cos(a) * r, z = Math.sin(a) * r, y = valleyHeight(x, z);
     if (y < 4 || y > 150 + 30 * noise(x * 0.02, z * 0.02) || noise(x * 0.01, z * 0.01) < -0.35) continue;
     const h = 12 + rnd() * 12;
-    if (style === 'grit' && y < 45 && noise(x * 0.006 + 9, z * 0.006) > 0.1) broad.push([x, y - 0.5, z, h * 0.8]);
+    if (grit && y < 45 && noise(x * 0.006 + 9, z * 0.006) > 0.1) broad.push([x, y - 0.5, z, h * 0.8]);
     else conifers.push([x, y - 0.5, z, h]);
   }
   for (const [x, z, b] of [[-70, -30, 0], [-78, -24, 1], [-86, -34, 0], [-64, 26, 1], [-90, 30, 0], [60, -40, 1], [72, -30, 0]] as const) {
@@ -969,7 +1003,7 @@ export const DISTRICTS: Record<DistrictId, District> = {
     id: 'millrace', name: 'Millrace', where: 'Kiln St & Race Ln, on the mill race, misty morning',
     sky: 'qwantani_morning_puresky', skyTurn: -34,
     sun: { az: 20, el: 20, color: '#ffe0b4', i: 3.2 },
-    hemi: ['#c9daea', '#5c5a44', 0.6], env: 1.0, fog: ['#cdd6da', 0.004], exposure: 1.05,
+    hemi: ['#c9daea', '#5c5a44', 0.6], env: 1.0, fog: ['#c3ccd0', 0.0028], exposure: 1.05,
     paint: { top: '#6e9ccc', horizon: '#dfe6e6', glow: '#fbf0dc', ink: '#1d2124' },
     cast: {
       foxes: [
@@ -999,7 +1033,7 @@ export const DISTRICTS: Record<DistrictId, District> = {
         { id: 3930, x: -9.4, z: -6.7, ry: 0.68, phone: [-9.7, -6.9, 0.64] },
         { id: 5150, x: -11.0, z: -5.6, ry: 0.85, pose: 'point', phone: [-10.5, -6.3, 0.64] },
       ],
-      parked: [{ bike: 'hog', x: -13.6, z: -8.4, ry: 0.45 }, { bike: 'lowrider', x: -12.6, z: -11.6, ry: 0.3, rider: 77, phone: [-17.4, -8.0, 0.3] }],
+      parked: [{ bike: 'hog', x: -13.6, z: -8.4, ry: 0.45, phone: [-16.0, -4.4, 0.45] }, { bike: 'lowrider', x: -12.6, z: -11.6, ry: 0.3, rider: 77, phone: [-17.4, -8.0, 0.3] }],
       rider: { bike: 'tron', fox: 4804, from: [70, 2.4], to: [-70, 2.4], speed: 10 },
     },
     shots: {
