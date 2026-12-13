@@ -155,7 +155,7 @@ async function forks(st: StyleId): Promise<Corner> {
   }));
   // a roadhouse false front rising past the eave, the club's sign on it
   g.add(box(S.board, 20.8, 3.0, 0.3, -4, 3.2, -10.75, 0, 0), box(S.trim, 21, 0.16, 0.42, -4, 6.2, -10.75, 0, 0));
-  g.add(box(S.trim, 7.9, 2.3, 0.08, -4, 3.6, -10.57, 0, 0), panel(club, 7.6, 2.11, -4, 4.75, -10.52, 0));
+  g.add(box(S.trim, 7.1, 2.1, 0.08, -4, 3.7, -10.57, 0, 0), panel(club, 6.8, 1.89, -4, 4.75, -10.52, 0));
   postSign(g, S.metal, members, 1.6, 0.5, 9.6, -10.6, 0, 1.0);
   // the pole sign at the lot entrance
   g.add(cyl(S.metal, 0.14, 7.2, 13.5, 0, 0.6, 10), cyl(S.metal, 0.14, 7.2, 17.3, 0, 0.6, 10));
@@ -748,7 +748,7 @@ export const SCENES: Record<SceneId, District> = {
         { id: 4804, x: -3.2, z: -6.2, ry: 0.35, pose: 'hips', phone: [-5.4, -6.4, 0.3] },
         { id: 1165, x: -0.6, z: -4.4, ry: -0.5, phone: [-3.6, -4.2, -0.2] },
         { id: 77, x: 1.8, z: -7.8, ry: -0.2, pose: 'wave', phone: [-2.2, -6.8, -0.3] },
-        { id: 3930, x: -6.6, z: -9.6, ry: 0.9, pose: 'point', phone: [-0.4, -10.2, -0.4] },
+        { id: 3930, x: -6.6, z: -9.6, ry: 0.9, pose: 'point', phone: [-4.6, -10.4, 0.2] },
       ],
       parked: [
         { bike: 'chopper', x: -5.6, z: -5.0, ry: 0.9, phone: [-5.8, -10.0, 0.5] },
@@ -760,7 +760,7 @@ export const SCENES: Record<SceneId, District> = {
     },
     shots: {
       hero: { pos: [2.6, 1.6, 1.6], look: [-2.6, 2.4, -13], fov: 52, ride: 0.95 },
-      phone: { pos: [-3.4, 1.6, 1.4], look: [-4, 3.6, -14], fov: 64, ride: 0.95 },
+      phone: { pos: [-3.4, 1.6, 2.4], look: [-4, 3.6, -14], fov: 64, ride: 0.95 },
       wide: { pos: [34, 20, 40], look: [-6, 0, -10], fov: 50, ride: 0.55 },
     },
     build: forks,
