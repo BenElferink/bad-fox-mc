@@ -4,7 +4,7 @@
 import { APPS, countySVG, icon, ICON, patch, rocker, wings } from './art';
 import { ACTIONS, esc, glyph, prompt } from './input';
 import type { ActionId } from './input';
-import type { Branch, Direction, HudState, InputMode, Screen } from './state';
+import type { Branch, Direction, HudState, InputMode, Note, Screen } from './state';
 import { crewLabel, crewState, fill, mmss, pad4, rival, standings } from './state';
 
 export interface Ctx { input: InputMode; /** a landscape phone: the Burner is the whole screen */ compact: boolean }
@@ -28,7 +28,7 @@ function frame(s: HudState, c: Ctx, { peek = true }: { peek?: boolean } = {}): s
 
 /** the district rocker, only on the way in; the controller adds it for a few seconds after you enter a district */
 function enterRocker(s: HudState): string {
-  const owner = s.phase === 'taken' ? 'BAD FOX TURF' : `${rival(s).name.toUpperCase()} TURF`;
+  const owner = `${(s.phase === 'taken' ? s.clubs[s.player.club]!.short : rival(s).name).toUpperCase()} TURF`;
   return `<div class="ab-enter" data-hud="enter" role="status" hidden><div>${rocker(esc(s.district.name.toUpperCase()), { w: 440, cls: 'top' })}<span>${esc(owner)}</span></div></div>`;
 }
 
@@ -37,7 +37,7 @@ function touchPads(): string {
   return `<div class="touch a-touch">
     <div class="a-steer">${b('data-touch="l"', 'Steer left', ICON.left)}${b('data-touch="r"', 'Steer right', ICON.right)}</div>
     <div class="a-throttle">${b('data-touch="gas"', 'Throttle', ICON.up)}${b('data-touch="brake"', 'Brake', ICON.down)}</div>
-    <div class="a-acts"><button class="tbtn" data-tap="swing">Swing</button><button class="tbtn" data-tap="hop">Hop</button></div>
+    <div class="a-acts"><button class="tbtn" data-toggle="boost" aria-pressed="false">Boost</button><button class="tbtn" data-tap="swing">Swing</button><button class="tbtn" data-tap="hop">Hop</button></div>
     <button class="tbtn a-tphone" data-go="burner" aria-label="Open the Burner">${icon(ICON.phone)}</button>
   </div>`;
 }
@@ -76,13 +76,15 @@ function junction(s: HudState, c: Ctx): string {
     <div class="a-tell">${c.input === 'touch' ? 'Tap a road, or steer into it' : 'Steer into a road to take it'}${back ? ` · <button class="a-back" data-branch="back">${glyph('turnback', c.input)} back to ${esc(fill(back.to, s))}</button>` : ''}</div>`;
 }
 
+function note(n: Note, s: HudState): string {
+  const clock = n.urgent && s.attack ? `<div class="clock"><span>Hold for</span><b data-hud="attack-left">${mmss(s.attack.left)}</b></div>` : '';
+  return `<div class="note${n.urgent ? ' urgent' : ''}"><header><i${n.color ? ` style="background:${esc(n.color)}"` : ''}></i><span>${esc(n.from)}</span><time>${esc(n.time)}</time></header>${n.title ? `<b>${esc(n.title)}</b>` : ''}<p>${esc(n.text)}</p>${clock}</div>`;
+}
+
 function alert(s: HudState, c: Ctx): string {
-  const a = s.attack;
-  if (!a) return ride(s, c); // nothing is hitting a turf: there is nothing to buzz about
-  const club = s.clubs[a.club]!, node = s.county.nodes[a.turf]!;
+  if (!s.attack) return ride(s, c); // nothing is hitting a turf: there is nothing to buzz about
   return `${frame(s, c, { peek: false })}<div class="a-buzz" role="alert">${phone('home', s, c, `<div class="ph-lock"><b data-hud="clock">${esc(s.clock)}</b><span>${esc(s.week.day)}, ${esc(s.week.label.toLowerCase())}</span>
-      <div class="note urgent"><header><i style="background:${esc(club.color)}"></i><span>Crew chat</span><time>now</time></header><b>${esc(club.name)} are hitting ${esc(node.name)}</b><p>${a.crew} bikes at the tower yard. Hold it or it flips.</p><div class="clock"><span>Hold for</span><b data-hud="attack-left">${mmss(a.left)}</b></div></div>
-      <div class="note"><header><i></i><span>$redline</span><time>4 min</time></header><p>Bluff Road. You and me. Now.</p></div></div>`, 'half')}
+      ${s.inbox.map((n) => note(n, s)).join('')}</div>`, 'half')}
       <div class="a-acts-k no-touch">${prompt('phone', c.input, 'Answer')}${prompt('call', c.input, 'Send the crew')}</div></div>`;
 }
 
@@ -109,11 +111,11 @@ function crewApp(s: HudState, c: Ctx): string {
 }
 
 function marketApp(s: HudState, c: Ctx): string {
-  const chips = ['Near you', 'Foxes', 'Wheels', 'Your listings'];
+  const chips = s.market.chips;
   return `<div class="a-dim"></div>${phone('burner', s, c, `<div class="app market"><header><b>Backlot</b><span>Floor ${ADA}${s.floor}</span></header>
     <div class="chips" role="group" aria-label="Filter">${chips.map((t, i) => `<button data-chip="${i}" aria-pressed="${i === 0}" class="${i === 0 ? 'on' : ''}">${t}</button>`).join('')}</div>
     <ul class="grid">${s.listings.map((l) => `<li class="lst"><img data-fox="${l.n}" alt="Bad Fox ${l.n}"><b>${pad4(l.n)}</b><small>${esc(s.county.nodes[l.where]!.name)}</small><span>${ADA}${l.price.toLocaleString('en')}</span></li>`).join('')}</ul>
-    <p class="mock">Sample listings. Nothing is for sale or signed here.</p></div>`)}`;
+    ${s.market.note ? `<p class="mock">${esc(s.market.note)}</p>` : ''}</div>`)}`;
 }
 
 function garageApp(s: HudState, c: Ctx): string {
@@ -121,16 +123,16 @@ function garageApp(s: HudState, c: Ctx): string {
   const bar = (k: 'reach' | 'speed' | 'damage') => `<dt>${k}</dt><dd role="progressbar" aria-label="${k}" aria-valuemin="0" aria-valuemax="5" aria-valuenow="${w[k]}"><i style="width:${w[k] * 20}%"></i></dd>`;
   return `<div class="b-garage"><div class="nameplate"><small>BAD FOX</small><b>${pad4(g.fox.n)}</b><span>${esc(g.fox.skin)}</span></div></div>
     ${phone('garage', s, c, `<div class="app garage"><header><b>Garage</b><span>Your foxes · your bikes</span></header>
-    <div class="me"><img data-fox="${g.fox.n}" alt=""><div><b>Bad Fox ${pad4(g.fox.n)}</b><small>${esc(g.fox.skin)} · ${esc(g.fox.back ?? 'Bare hands')}</small></div></div>
+    <div class="me"><img data-fox="${g.fox.n}" alt=""><div><b>Bad Fox ${pad4(g.fox.n)}</b><small>${esc(g.fox.skin)} · ${esc(g.fox.back)}</small></div></div>
     <div class="foxes" role="group" aria-label="Your foxes">${g.foxes.map((n) => `<button data-cmd="fox" data-n="${n}" class="${n === g.fox.n ? 'on' : ''}" aria-pressed="${n === g.fox.n}" aria-label="Bad Fox ${n}"><img data-fox="${n}" alt=""></button>`).join('')}</div>
     <h4>Back weapon</h4><dl class="wstat">${bar('reach')}${bar('speed')}${bar('damage')}</dl>
     <h4>Bike</h4><div class="bikes" role="group" aria-label="Bike">${g.bikes.map((b, i) => `<button data-cmd="bike" data-i="${i}" class="${i === g.bike ? 'on' : ''}" aria-pressed="${i === g.bike}">${esc(b)}</button>`).join('')}</div>
-    ${g.guestBikes ? '<p class="mock">Guest bikes until the 3,000-bike mint.</p>' : ''}
+    ${g.note ? `<p class="mock">${esc(g.note)}</p>` : ''}
     <button class="btn wide" data-cmd="ride-out">Ride out</button></div>`)}`;
 }
 
 function pauseScreen(s: HudState, c: Ctx): string {
-  const show: ActionId[] = ['gas', 'steer', 'hop', 'swing', 'call', 'map', 'phone', 'pause'];
+  const show: ActionId[] = ['gas', 'brake', 'steer', 'boost', 'hop', 'swing', 'call', 'map', 'jobs', 'crew', 'garage', 'phone', 'pause'];
   const items: [string, string][] = [['resume', 'RESUME'], ['controls', 'CONTROLS'], ['settings', 'SETTINGS'], ['leave', 'LEAVE TO CLUBHOUSE']];
   const title = c.input === 'pad' ? 'GAMEPAD' : c.input === 'touch' ? 'TOUCH' : 'KEYBOARD';
   return `<div class="b-dim deep"></div><div class="b-cut" role="dialog" aria-modal="true" aria-label="Paused">

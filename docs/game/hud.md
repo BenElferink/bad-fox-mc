@@ -13,7 +13,7 @@ import { mountHud, sampleState, type HudState } from '../hud'
 const hud = mountHud(document.body, {
   state: sampleState(),            // later: the game's own HudState
   portrait: (n) => portraitUrl(n), // a fox portrait for a token number (the engine renders it from the trait files)
-  onControl: (c) => bike.touch(c), // touch thumbs: { control: 'l'|'r'|'gas'|'brake', down } or { tap: 'swing'|'hop' }
+  onControl: (c) => bike.touch(c), // touch thumbs: { control: 'l'|'r'|'gas'|'brake'|'boost', down } or { tap: 'swing'|'hop' }
   onCommand: (c) => game.command(c), // { type: 'branch' | 'route' | 'rally' | 'fox' | 'bike' | 'ride-out' | 'resume' | … }
 })
 // every frame:
@@ -38,7 +38,8 @@ opens or closes the Burner.
 
 `src/hud/state.ts` is the contract. `HudState` carries what is on screen: speed, health, back weapon, district and turf, the crew,
 who holds which turf and how firmly, a live attack, the fork's branches, objectives, crew chat, Backlot listings, the garage, the
-county geometry, and the pins and minimap. `fixture.ts` is the same data as the approved mockup (typed), and `stagedState(screen)`
+county geometry, and the pins and minimap. **No words are fixed in the views**: the Burner's lock-screen notes (`inbox`), the Backlot's
+chips and footnote (`market`) and the garage footnote (`garage.note`) all come from the state; the views only name controls and labels. `fixture.ts` is the same data as the approved mockup (typed), and `stagedState(screen)`
 stages it for each of the ten screens. Everything in the fixture is **sample data**: nothing is for sale or signed, and the county
 layout is a stand-in until #20's road graph feeds it.
 
@@ -70,7 +71,9 @@ prompts:
 - **Focus.** Overlays take focus and keep it (Tab wraps), the road never steals it; one orange focus ring with a dark halo on every
   control. Prompts have screen-reader names ("Map: M", "D-pad up"); health, turf control and the legend are named; a polite live
   region announces each screen.
-- **Touch.** Targets are at least 44 px.
+- **Touch.** Targets are at least 44 px. Boost is a latch in the same column as Swing and Hop, away from the steering and throttle thumbs:
+  a tap turns it on (`onControl({ control: 'boost', down: true })`), the next tap off, so one thumb can keep the throttle down. The
+  pause legend lists every control that works for the input in use.
 - **Reduced motion.** No animation or transition runs; the district rocker simply shows and goes.
 
 ## Tokens
@@ -80,10 +83,11 @@ reaches every screen.
 
 ## Not done yet
 
-- **Fonts.** The mockup loads Oswald, Barlow, Barlow Condensed and Pirata One from Google Fonts. The HUD names them in its type
-  stacks (`--f-display`, `--f-cond`, `--f-body`, `--f-blackletter`) but does not self-host them yet: they fall back to system
-  condensed faces until subsets are fetched and put in `src/assets/fonts/` (like the Anton subset).
-- **Wiring.** The one-line mount in `/play` is for #21's branch.
+- **Fonts.** `src/hud/fonts.css` has the `@font-face` rules for the self-hosted Latin subsets (Oswald, Barlow, Barlow Condensed,
+  Pirata One). `bun tools/hud/fonts.ts` fetches the files into `src/assets/fonts/hud/` and each licence into `public/fonts/`, and
+  refuses any family that google/fonts does not list as OFL. It has not been run yet, so the files are not in the repo.
+- **Wiring.** `src/play/plugins/hud.ts` registers the HUD in `/play` (sample state; `?hudscreen=<screen>&hudinput=<kb|pad|touch>`)
+  until the engine writes a real `HudState`.
 
 ## Preview harness
 

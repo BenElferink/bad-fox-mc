@@ -191,6 +191,6 @@
   .hud .b-cut .menu { width: 230px; gap: 5px; margin: 4px 0; }
   .hud .b-cut .menu button { min-height: var(--hit); font-size: 13px; }
   .hud .b-cut .binds { padding: 12px; }
-  .hud .b-cut dl { font-size: 13px; gap: 5px; }
+  .hud .b-cut dl { font-size: 13px; gap: 5px 8px; grid-template-columns: 1fr auto 1fr auto; }
 }
 @keyframes a-pulse { from { r: 22px; opacity: 1; } to { r: 44px; opacity: 0; } }

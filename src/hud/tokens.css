@@ -1,6 +1,6 @@
 /* HUD design tokens: the club kit (leather, enamel, chrome, thread) and the type scale. Every other HUD rule reads these,
-   so a change here reaches every screen. The fonts are the approved mockup's; they are not self-hosted yet, so the
-   stacks end in system condensed faces (see docs/hud.md). */
+   so a change here reaches every screen. The fonts are the approved mockup's, self-hosted by fonts.css; the stacks
+   end in system condensed faces for the moment before they load. */
 .hud {
   /* colour */
   --org: #f2672a;          /* Bad Fox orange */

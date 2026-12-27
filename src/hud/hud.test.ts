@@ -153,6 +153,31 @@ describe('the ten screens', () => {
     const html = render('alert', stagedState('alert'), { input: 'kb', compact: false });
     expect(html).toContain('role="alert"'); expect(html).toContain('Ironworks Crows are hitting Water Tower'); expect(html).toContain('1:12'); expect(html).toContain('Send the crew');
   });
+  it('shows the words the state carries and none of its own', () => {
+    const s = sampleState({
+      buzz: true,
+      inbox: [{ from: 'Zed', time: '9 min', text: 'Marker line one', urgent: true }, { from: 'Quill', time: '1 min', text: 'Marker line two' }],
+      market: { chips: ['Alpha', 'Beta'], note: 'Marker market note' },
+      garage: { ...sampleState().garage, note: 'Marker garage note', fox: { n: 1203, skin: 'Rust', back: 'Marker back' } },
+    });
+    const alert = render('alert', s, { input: 'kb', compact: false });
+    for (const t of ['Marker line one', 'Marker line two', 'Zed', 'Quill']) expect(alert).toContain(t);
+    for (const t of ['Hold it or it flips', 'Bluff Road', 'tower yard']) expect(alert).not.toContain(t);
+    const market = render('burner', s, { input: 'kb', compact: false });
+    expect(market).toContain('Alpha'); expect(market).toContain('Marker market note'); expect(market).not.toContain('Near you'); expect(market).not.toContain('Sample listings');
+    const garage = render('garage', s, { input: 'kb', compact: false });
+    expect(garage).toContain('Marker garage note'); expect(garage).toContain('Marker back'); expect(garage).not.toContain('Guest bikes'); expect(garage).not.toContain('Bare hands');
+    const none = render('garage', sampleState({ garage: { ...sampleState().garage, note: null } }), { input: 'kb', compact: false });
+    expect(none).not.toContain('class="mock"');
+  });
+  it('touch players reach boost, and the pause legend names every working control', () => {
+    const touch = render('ride', sampleState(), { input: 'touch', compact: false });
+    expect(touch).toContain('data-toggle="boost"');
+    for (const input of ['kb', 'pad', 'touch'] as InputMode[]) {
+      const pause = render('pause', sampleState(), { input, compact: false });
+      for (const a of ['gas', 'brake', 'steer', 'boost', 'hop', 'swing', 'call', 'map', 'jobs', 'crew', 'garage', 'phone', 'pause'] as ActionId[]) expect(pause).toContain(`<dt>${esc(ACTIONS[a].label)}</dt>`);
+    }
+  });
   it('the map lists every turf and the standings, and sets a route', () => {
     const s = sampleState(), html = render('map', s, { input: 'kb', compact: false });
     expect((html.match(/class="t[ "]/g) ?? []).length).toBeGreaterThanOrEqual(COUNTY.turfs.length);

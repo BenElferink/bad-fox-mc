@@ -62,16 +62,27 @@ export interface Branch { dir: Direction; to: string; note: string; eta: string;
 export interface JunctionState { branches: Branch[] }
 export interface AttackState { turf: string; club: ClubKey; crew: number; /** seconds left to hold */ left: number }
 export interface ChatLine { from: string; text: string }
+/** a lock-screen note on the Burner when it buzzes. The game writes the words; the HUD only lays them out. */
+export interface Note {
+  from: string;
+  /** a swatch beside the sender (a club colour) */
+  color?: string;
+  time: string;
+  title?: string;
+  text: string;
+  /** the attack note: it carries the live "hold for" clock */
+  urgent?: boolean;
+}
 export interface Listing { n: number; price: number; where: string; seller: string | null }
 
 // ---------- garage ----------
 export interface GarageState {
-  fox: { n: number; skin: string; back: string | null };
+  fox: { n: number; skin: string; /** the back weapon's name, or what to say for none */ back: string };
   foxes: number[];
   bikes: string[];
   bike: number;
-  /** guest bikes until the 3,000-bike mint */
-  guestBikes: boolean;
+  /** a line under the bikes (for example that guest bikes stand in until the mint); null for none */
+  note: string | null;
 }
 
 // ---------- the world, projected for the HUD ----------
@@ -132,11 +143,15 @@ export interface HudState {
   attack: AttackState | null;
   /** the Burner is buzzing about the attack right now (it settles after a few seconds) */
   buzz: boolean;
+  /** what the Burner shows while it buzzes, newest first */
+  inbox: Note[];
   junction: JunctionState | null;
   objectives: Objective[];
   chat: ChatLine[];
   listings: Listing[];
   floor: number;
+  /** the Backlot's filter chips and the line under the listings (null for none) */
+  market: { chips: string[]; note: string | null };
   garage: GarageState;
   /** the node the map's "you are here" arrow sits on */
   here: string;

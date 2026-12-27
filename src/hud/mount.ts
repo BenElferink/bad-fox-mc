@@ -21,8 +21,8 @@ export type HudCommand =
   | { type: 'settings' }
   | { type: 'leave' };
 
-/** touch controls feed the bike: held (l, r, gas, brake) or tapped (swing, hop) */
-export type HudControl = { control: 'l' | 'r' | 'gas' | 'brake'; down: boolean } | { tap: 'swing' | 'hop' };
+/** touch controls feed the bike: held (l, r, gas, brake), latched (boost: a tap turns it on, the next turns it off, so one thumb can keep the throttle down) or tapped (swing, hop) */
+export type HudControl = { control: 'l' | 'r' | 'gas' | 'brake' | 'boost'; down: boolean } | { tap: 'swing' | 'hop' };
 
 export interface HudOptions {
   state: HudState;
@@ -67,7 +67,7 @@ export function mountHud(parent: HTMLElement, opts: HudOptions): HudHandle {
 
   let state = opts.state, input: InputMode = opts.input ?? 'kb', forced: Screen | 'auto' = opts.screen ?? 'auto';
   let overlay: Screen | null = null, compact = false, built: Built | null = null, key = '', shown: Screen | null = null;
-  let enterAt = 0, enterDistrict = '', raf = 0, destroyed = false, chosen = false;
+  let boostOn = false, enterAt = 0, enterDistrict = '', raf = 0, destroyed = false, chosen = false;
   const enterMs = opts.enterMs ?? 3600;
 
   const current = (): Screen => overlay ?? (forced !== 'auto' ? forced : roadScreen(state));
@@ -80,6 +80,13 @@ export function mountHud(parent: HTMLElement, opts: HudOptions): HudHandle {
     });
   }
 
+  function syncBoost(): void {
+    const b = stage.querySelector<HTMLElement>('[data-toggle="boost"]');
+    if (!b) return;
+    b.classList.toggle('on', boostOn);
+    b.setAttribute('aria-pressed', String(boostOn));
+  }
+
   function draw(): void {
     const screen = current();
     const keep = focusKey();
@@ -90,6 +97,7 @@ export function mountHud(parent: HTMLElement, opts: HudOptions): HudHandle {
     key = structureKey(state);
     chosen = false;
     fillPortraits();
+    syncBoost();
     if (shown === screen && keep) restoreFocus(keep);
     if (shown !== screen) {
       live.textContent = LABEL[screen];
@@ -209,6 +217,12 @@ export function mountHud(parent: HTMLElement, opts: HudOptions): HudHandle {
     hold(e, true);
     const tap = (e.target as HTMLElement).closest<HTMLElement>('[data-tap]');
     if (tap) { e.preventDefault(); opts.onControl?.({ tap: tap.dataset.tap as 'swing' | 'hop' }); }
+    if ((e.target as HTMLElement).closest('[data-toggle="boost"]')) {
+      e.preventDefault();
+      boostOn = !boostOn;
+      syncBoost();
+      opts.onControl?.({ control: 'boost', down: boostOn });
+    }
   };
   const onUp = (e: PointerEvent): void => hold(e, false);
 
