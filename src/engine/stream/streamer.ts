@@ -7,6 +7,7 @@ import type { CountyWorld } from '../county/world';
 import { chunkGeometry, type ChunkData } from './build';
 import { DETAIL, planChunks, TILE, type ChunkKey, type ChunkPlan, type Detail } from './chunks';
 import type { FromChunkWorker, ToChunkWorker } from './worker';
+import type { CoverMap } from '../cover/map';
 
 export interface Chunk {
   plan: ChunkPlan;
@@ -29,6 +30,8 @@ export interface StreamerOptions {
   detail?: Detail[];
   /** made by the page, so the bundler sees the worker's URL: new Worker(new URL('…/worker.ts', import.meta.url), { type: 'module' }) */
   worker: Worker;
+  /** a new ground-cover map around the focus (cover/map.ts), for the grass */
+  onCover?: (map: CoverMap) => void;
 }
 
 export class Streamer {
@@ -48,6 +51,7 @@ export class Streamer {
     o.worker.onmessage = (e: MessageEvent<FromChunkWorker>) => {
       const m = e.data;
       if (m.type === 'error') return console.error(`chunk ${m.key}: ${m.message}`);
+      if (m.type === 'cover') return this.o.onCover?.(m.map);
       const want = this.wanted.get(m.data.plan.key);
       // a chunk the plan has moved on from is dropped
       if (want && same(want, m.data.plan)) this.built.push(m.data);
@@ -68,6 +72,7 @@ export class Streamer {
     for (const p of plans) this.wanted.set(p.key, p);
     this.built = this.built.filter((b) => { const w = this.wanted.get(b.plan.key); return w && same(w, b.plan); });
     this.o.worker.postMessage({ type: 'want', plans } satisfies ToChunkWorker);
+    if (this.o.onCover) this.o.worker.postMessage({ type: 'cover', x, z } satisfies ToChunkWorker);
     this.settle();
   }
 

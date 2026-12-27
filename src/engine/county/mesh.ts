@@ -125,7 +125,7 @@ const FINE = 4;
  * The finest ground tile's own surface at (x, z): the height its triangles draw there, and (into `n`) its shading
  * normal, interpolated the way the tile's are. `memo` keeps the grid corners' heights between calls.
  */
-function fineGround(world: CountyWorld, memo: Map<number, number>, x: number, z: number, n?: THREE.Vector3) {
+export function fineGround(world: CountyWorld, memo: Map<number, number>, x: number, z: number, n?: THREE.Vector3) {
   const H = (i: number, j: number) => {
     const k = (i + 8192) * 16384 + (j + 8192);
     let y = memo.get(k);
