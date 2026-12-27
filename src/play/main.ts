@@ -2,6 +2,7 @@
 // URL: ?view=forks|rider|overview|harbor|ironbridge|drywash  &tier=desktop|phone  &backend=webgl  &ui=0
 //      look-dev: &ao=0  &shadows=0  &verges=mark  &normals=1
 //      engine (PR 2, in progress): &stream=1 streams the ground from a worker and grows the grass
+//      plugins (src/play/plug.ts): &district=<id>[,<id>…]|all  &ride=<id>  &hud=0; each streams the ground too
 import * as THREE from 'three/webgpu';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import './play.css';
@@ -9,14 +10,23 @@ import { loadedBytes } from '../engine/assets';
 import { redtail } from '../engine/county/redtail';
 import { countyScene, skin } from '../engine/county/scene';
 import { groundSurface } from '../engine/county/mesh';
-import { DETAIL } from '../engine/stream/chunks';
+import { DETAIL, TILE } from '../engine/stream/chunks';
 import { Streamer } from '../engine/stream/streamer';
 import { grassField } from '../engine/cover/grass';
 import { followSun } from '../engine/look/light';
 import { prepareSunlit, sunlitMaterial, sunlitStage, type LookQuality } from '../engine/look/sunlit';
+import { Instances } from '../engine/instance/instances';
+import { Physics } from '../engine/physics/client';
+import { chosen, type DistrictHandle, type HudHandle, type PlayContext, type RideSession, type Tier } from './plug';
+
+// every plugin registers itself when its file loads (src/play/plug.ts)
+import.meta.glob('./plugins/*.ts', { eager: true });
 
 const q = new URLSearchParams(location.search);
-type Tier = 'desktop' | 'phone';
+let pickError = '';
+const pick = (() => {
+  try { return chosen(q); } catch (e) { pickError = (e as Error).message; return { districts: [], huds: [], ride: null }; }
+})();
 const tier: Tier = q.get('tier') === 'phone' || (q.get('tier') !== 'desktop' && matchMedia('(max-width: 640px), (pointer: coarse)').matches) ? 'phone' : 'desktop';
 const QUALITY: Record<Tier, LookQuality & { pixelRatio: number; shadowExtent: number }> = {
   desktop: { shadowSize: 2048, aoScale: 0.75, bloom: true, pixelRatio: 2, shadowExtent: 70 },
@@ -41,7 +51,8 @@ const bar = el('header', { className: 'play-bar' },
   el('div', { className: 'play-title' }, el('span', { className: 'play-badge' }, 'Turf Wars'), el('span', {}, el('a', { href: '/lab' }, 'Lab'), ' · Play preview, #21')),
   views);
 const card = el('section', { className: 'play-card', ariaLive: 'polite' });
-document.body.append(canvas, bar, card, loading);
+const hud = el('div', { className: 'play-hud' });
+document.body.append(canvas, hud, bar, card, loading);
 
 const world = redtail();
 const C = world.county;
@@ -104,6 +115,9 @@ const VIEWS: Record<string, { name: string; at: () => { pos: THREE.Vector3; look
     at: () => ({ pos: new THREE.Vector3(-900, 1900, 2900), look: new THREE.Vector3(200, 0, -150), fov: 50 }),
   },
 };
+for (const d of pick.districts)
+  for (const [id, v] of Object.entries(d.views?.(world) ?? {}))
+    VIEWS[id] = { name: v.name, at: () => ({ pos: new THREE.Vector3(...v.pos), look: new THREE.Vector3(...v.look), fov: v.fov }) };
 const viewIds = Object.keys(VIEWS);
 let view = viewIds.includes(q.get('view') ?? '') ? q.get('view')! : 'forks';
 
@@ -180,8 +194,35 @@ function describe(err?: string) {
 
 let sun: THREE.DirectionalLight | null = null;
 let pipeline: THREE.RenderPipeline | null = null;
-const streaming = q.get('stream') === '1';
+const streaming = q.get('stream') === '1' || pick.districts.length > 0 || !!pick.ride;
 let streamer: Streamer | null = null, coverAt = 0;
+let instances: Instances | null = null, physics: Physics | null = null, ctx: PlayContext | null = null;
+let districts: { id: string; h: DistrictHandle }[] = [], huds: HudHandle[] = [], ride: RideSession | null = null;
+/** the ground streams around the ride's focus while one runs, around the orbit camera's target otherwise */
+const focus = (): [number, number] => (ride ? ride.focus() : [controls.target.x, controls.target.z]);
+function startPhysics(s: Streamer) {
+  const p = new Physics(new Worker(new URL('../engine/physics/worker.ts', import.meta.url), { type: 'module' }));
+  // a chunk swapped for another detail unloads first, then loads; only the finest have heights
+  const put = (c: ReturnType<Streamer['chunks']>[number]) => {
+    if (c.heights) p.addChunk(c.plan.key, c.plan.ix * TILE, c.plan.iz * TILE, TILE, c.plan.cells, c.heights);
+  };
+  s.chunks().forEach(put);
+  s.on('load', put);
+  s.on('unload', (c) => p.removeChunk(c.plan.key));
+  return p;
+}
+/** waits for what the districts and the ride show from here */
+async function settlePlugins() {
+  const t0 = performance.now();
+  let done = false;
+  const all = Promise.all([...districts.map((d) => d.h.ready()), ride?.ready?.()]).then(() => (done = true));
+  while (!done && performance.now() - t0 < 60000) {
+    for (const d of districts) d.h.update(camera);
+    streamer?.update(30);
+    await Promise.race([all, new Promise((r) => setTimeout(r, 16))]);
+  }
+  instances?.update(camera);
+}
 const grass = streaming ? grassField(tier === 'desktop' ? { count: 150_000, radius: 32 } : { count: 25_000, radius: 20 }) : null;
 /** swaps in streamed chunks until everything around the focus is in, and, when the plan moved, a newer cover map */
 async function settle(moved: boolean) {
@@ -216,6 +257,20 @@ const ready = (async () => {
     });
     scene.add(grass!.mesh);
     await settle(streamer.setFocus(controls.target.x, controls.target.z));
+    instances = new Instances(scene);
+    const s = streamer;
+    ctx = {
+      world, scene, camera, renderer, controls, tier, params: q, streamer: s, instances, hud,
+      physics: () => (physics ??= startPhysics(s)),
+    };
+    for (const d of pick.districts) districts.push({ id: d.id, h: await d.attach(ctx) });
+    huds = pick.huds.map((h) => h.mount(hud, ctx!));
+    if (pick.ride) {
+      ride = await pick.ride.start(ctx);
+      controls.enabled = false;
+      await settle(streamer.setFocus(...focus()));
+    }
+    await settlePlugins();
   }
   if (q.get('verges') === 'mark') {
     const v = built.group.getObjectByName('verges') as THREE.Mesh | undefined;
@@ -234,29 +289,39 @@ const ready = (async () => {
   info.tiles = streamer ? streamer.chunks().length : built.tiles;
   info.buildMs = performance.now() - t;
   loading.hidden = true;
-  describe();
+  describe(pickError || undefined);
 })().catch((e) => {
   loading.hidden = true;
   describe(e instanceof Error ? e.message : String(e));
   console.error(e); // shown on the card; logged once, not re-thrown as an unhandled rejection
 });
 
-let acc = 0, frames = 0, last = performance.now();
+let acc = 0, frames = 0, last = performance.now(), lastFrame = 0;
 renderer.setAnimationLoop(() => {
   const now = performance.now();
   acc += (now - last) / 1000;
   last = now;
   frames++;
-  controls.update();
-  // never under the ground
-  const floor = world.height(camera.position.x, camera.position.z) + 1.2;
-  if (camera.position.y < floor) camera.position.y = floor;
+  const dt = Math.min(0.1, (now - (lastFrame || now)) / 1000);
+  lastFrame = now;
+  physics?.frame(now);
+  if (ride) ride.update(dt);
+  else {
+    controls.update();
+    // never under the ground
+    const floor = world.height(camera.position.x, camera.position.z) + 1.2;
+    if (camera.position.y < floor) camera.position.y = floor;
+  }
   if (!pipeline) return;
-  if (sun) followSun(sun, controls.target.x, controls.target.y, controls.target.z);
+  const [fx, fz] = focus();
+  if (sun) followSun(sun, fx, ride ? world.height(fx, fz) : controls.target.y, fz);
   if (streamer) {
-    streamer.setFocus(controls.target.x, controls.target.z);
+    streamer.setFocus(fx, fz);
     streamer.update(tier === 'desktop' ? 2 : 1);
   }
+  for (const d of districts) d.h.update(camera);
+  instances?.update(camera);
+  for (const h of huds) h.update?.(dt);
   renderer.info.reset();
   pipeline.render();
   if (acc > 1) {
@@ -282,10 +347,14 @@ window.__play = {
   async view(id) {
     if (!(id in VIEWS)) throw new Error(`unknown view ${id}: ${Object.keys(VIEWS).join(', ')}`);
     go(id);
-    if (streamer) await settle(streamer.setFocus(controls.target.x, controls.target.z));
+    if (streamer) await settle(streamer.setFocus(...focus()));
+    await settlePlugins();
     await new Promise((r) => setTimeout(r, 600)); // shadows, AO and bloom settle
   },
-  info: () => ({ ...info, view, tier, artMB: loadedBytes() / 1e6 }),
+  info: () => ({
+    ...info, view, tier, artMB: loadedBytes() / 1e6,
+    ...(districts.length ? { districts: Object.fromEntries(districts.map((d) => [d.id, d.h.stats?.() ?? {}])) } : {}),
+  }),
   // look-dev: any camera (for close-ups of a defect), and the land's height under a point
   async look(pos, at, fov = 50) {
     camera.position.set(...pos);

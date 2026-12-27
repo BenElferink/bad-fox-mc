@@ -66,3 +66,5 @@ body {
   .play-seg::-webkit-scrollbar { display: none; }
   .play-seg button { padding: 6px 9px; }
 }
+/* game UI from HUD plugins (src/play/plug.ts): over the canvas, under the preview's own bar and card */
+.play-hud { position: fixed; inset: 0; z-index: 1; pointer-events: none; }
