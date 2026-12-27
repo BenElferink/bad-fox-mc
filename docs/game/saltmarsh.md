@@ -7,7 +7,7 @@ Sunlit look. How districts work is in [districts.md](districts.md); the data is 
 
 | Place | What stands there | `/play` view |
 |---|---|---|
-| Harbour town: Harbor Way, Gull Street, the promenade | Named shops wall to wall, sidewalks, lamps, palms, poles and wires, cottages behind | `sm_harbor`, `sm_gull`, `sm_promenade`, `sm_over` |
+| Harbour town: Harbor Way, Gull Street, the promenade | Named shops wall to wall, sidewalks, lamps, palms, poles and wires, cars at the kerb, cottages behind | `sm_harbor`, `sm_gull`, `sm_promenade`, `sm_over` |
 | Fish Market | The market hall, stalls under umbrellas on a paved plaza | `sm_market` |
 | Fish quay | A timber quay with trawlers and skiffs alongside, nets and pots | `sm_fishquay` |
 | Container docks | A concrete quay, three cranes, container stacks, a ship at berth, warehouses on Dock Road, a wagon siding | `sm_docks`, `sm_quay` |
@@ -24,7 +24,8 @@ Open them at `/play?district=saltmarsh&view=<id>`.
 
 ## Art list
 
-Nothing here has been downloaded or modelled yet. Every fetched item is **CC0 1.0 from [Poly Haven](https://polyhaven.com/license)**,
+Nothing here has been downloaded or modelled in Blender yet. The 21 models are approved; the textures wait for
+their date. Every fetched item is **CC0 1.0 from [Poly Haven](https://polyhaven.com/license)**,
 through `tools/art` to Vercel Blob. "Download" is the size Poly Haven lists for the 1k files. "Shipped" is an estimate from
 the models and textures already on Blob, which came out at 0.07–0.55 MB and 0.15–1.2 MB each.
 
@@ -68,10 +69,10 @@ matching code-built props; the code-built ones stay for the distance. No downloa
 
 | Model | Where it goes | How | Shipped |
 |---|---|---|---|
-| Parked cars, a pickup and a van, each in 4–5 paints, no real make | Kerbs, forecourt, market, docks | Blender, our own work | 1.5 MB |
+| Close-range parked cars, a pickup and a van, no real make | Kerbs, forecourt, market, docks, driveways: the nearest level of the `vehicle` kit | Blender, our own work | 1.5 MB |
 | A forklift and a dock tractor with trailer | Docks | Blender, our own work | 0.6 MB |
 | A close-range palm (trunk rings, separate fronds) | Streets and promenade; the code-built palm stays for the distance | Blender, our own work | 0.5 MB |
 | Gulls, on posts and in the air | Harbour | Blender, our own work | 0.1 MB |
 
-The empty kerbs are the biggest gap: a street this size with no vehicles does not read as lived in. Buying models instead would
-be faster, but that is Ben's call, and they could not go in this public repo under CC0.
+Until then the `vehicle` kit draws all of them in code at every distance: a saloon, a hatchback, a pickup and a van in ten
+paints. It stays as the distant levels. Nothing is bought.

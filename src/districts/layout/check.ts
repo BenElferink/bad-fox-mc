@@ -2,14 +2,15 @@
 // buried, or standing in something else. It measures the finished placements, whatever placed them.
 import type { CountyWorld } from '../../engine/county/world';
 import { kitOf } from '../kit';
-import { contains, DEFAULT_CLEAR, joined, owner, roadEdge, samples, touch, type Placement } from './place';
+import { clearOf } from '../kit/kit';
+import { contains, joined, owner, plane, roadEdge, samples, touch, type Placement } from './place';
 import type { Resolved, Sown } from './resolve';
 
 export function checkPlacements(world: CountyWorld, r: Resolved): string[] {
   const bad: string[] = [], byId = new Map(r.placements.map((p) => [p.id, p])), say = (p: { id: string }, why: string) => void bad.push(`${p.id}: ${why}`);
   if (byId.size !== r.placements.length) bad.push('two placements share an id');
   for (const p of r.placements) {
-    const kit = kitOf(p.kit), clear = (kit.clear ?? DEFAULT_CLEAR) - 0.05;
+    const kit = kitOf(p.kit), clear = clearOf(kit, p.p) - 0.05;
     if (![p.x, p.y, p.z, p.yaw].every(Number.isFinite)) { say(p, 'not at a number'); continue; }
     if (p.deck) {
       const d = byId.get(p.deck);
@@ -40,6 +41,11 @@ export function checkPlacements(world: CountyWorld, r: Resolved): string[] {
     }
     if (wet) say(p, 'stands in the water');
     if (kit.drape) continue; // laid on the ground, wherever that goes
+    if (kit.tilt) {
+      const g = plane(world, p), lift = kitOf(r.paved.over(p.x, p.z)?.kit ?? p.kit).lift ?? 0, up = p.y - g.y - lift;
+      if (Math.abs(up) > 0.02 || g.off > 0.12) say(p, `its wheels are ${Math.max(Math.abs(up), g.off).toFixed(2)} m off the ground`);
+      continue;
+    }
     if (p.y - low > (kit.foundation ?? 0.3) + 0.15) say(p, `floats ${(p.y - low).toFixed(1)} m above the ground at a corner; its foundation is ${kit.foundation ?? 0.3}`);
     if (hi - p.y > 0.6) say(p, `buried ${(hi - p.y).toFixed(1)} m`);
   }

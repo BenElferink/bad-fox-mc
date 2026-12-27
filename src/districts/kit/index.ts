@@ -4,8 +4,9 @@ import { HARBOUR } from './harbour';
 import type { Kit } from './kit';
 import { PLANTS } from './plants';
 import { STREET } from './street';
+import { VEHICLES } from './vehicles';
 
-export const KITS: ReadonlyMap<string, Kit> = new Map([...BUILDINGS, ...HARBOUR, ...STREET, ...PLANTS].map((k) => [k.id, k]));
+export const KITS: ReadonlyMap<string, Kit> = new Map([...BUILDINGS, ...HARBOUR, ...STREET, ...PLANTS, ...VEHICLES].map((k) => [k.id, k]));
 export function kitOf(id: string): Kit {
   const k = KITS.get(id);
   if (!k) throw new Error(`no kit "${id}": ${[...KITS.keys()].join(', ')}`);

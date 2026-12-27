@@ -394,7 +394,7 @@ function crateAt(m: Kitting, x: number, y: number, z: number, rnd: Random) {
 /** a boat out of the water on a steel cradle, or on trestles, for the boatyard */
 export const cradled: Kit = {
   id: 'cradled',
-  on: 'land', foundation: 0.5, clear: 1, instanced: true, range: [70, 220, 2600],
+  on: 'land', foundation: 0.8, clear: 1, instanced: true, range: [70, 220, 2600],
   size: (p) => { const s = boat.size(p); return { w: s.w + 0.8, d: s.d, h: s.h + 1.6 }; },
   solids: (p) => { const s = boat.size(p); return solidBox(s.w, 2.4, s.d); },
   build(m, p, lod) {
@@ -407,7 +407,9 @@ export const cradled: Kit = {
         m.beam('rust', [s * (B / 2 + 0.15), 0.2, z], [s * B * 0.42, y + 0.1, z], 0.11, { tint: '#b99a86' });
         m.beam('rust', [s * B * 0.2, 0.2, z], [s * B * 0.42, y + 0.05, z], 0.08, { tint: '#b99a86' });
       }
-      m.box('timber', 0.4, y - L * 0.07 - 0.02, 0.35, 0, 0, z, { tint: '#9c8a72' });
+      // blocks under the keel and both rails, down to the ground where the yard falls away
+      m.box('timber', 0.4, y - L * 0.07 - 0.02 + 0.8, 0.35, 0, -0.8, z, { tint: '#9c8a72' });
+      for (const s of [-1, 1]) m.box('timber', 0.34, 0.8, 0.5, s * (B / 2 + 0.1), -0.8, z, { tint: '#8f7d66' });
     }
     for (const s of [-1, 1]) m.box('rust', 0.16, 0.16, L * 0.55, s * (B / 2 + 0.1), 0, -L * 0.05, { tint: '#b99a86', skip: '' });
   },
@@ -437,49 +439,52 @@ export const travellift: Kit = {
   },
 };
 
-/** a freight wagon on its own length of siding (along z): a boxcar, or a flat with a container */
+/** the wagon itself, its wheels' rims at y = 0.45 */
+function wagonBody(m: Kitting, p: Params, lod: Lod, flat: boolean, tint: string, L: number) {
+  for (const z of [-4.8, 4.8]) {
+    m.box('steel', 2.1, 0.35, 2.6, 0, 0.75, z, { tint: '#3a3d3e', skip: '' });
+    for (const dz of [-0.9, 0.9]) for (const s of [-0.72, 0.72]) m.at([s, 0.88, z + dz], {}, () => m.tube('steel', [[-0.07, 0, 0], [0.07, 0, 0]], 0.43, lod ? 8 : 14, { tint: '#5d5651' }));
+  }
+  m.box('paint', 2.9, 0.35, L, 0, 1.15, 0, { tint: '#3f4445', skip: '' });
+  if (flat) return void m.at([0, 1.52, 0], {}, () => containerAt(m, true, str(p, 'box', '#24507a'), lod, num(p, 'seed', 1)));
+  m.box('paint', 2.9, 2.75, L - 0.3, 0, 1.5, 0, { tint, cell: lod ? 0 : 1.4 });
+  m.quad('steel', [-1.6, 4.25, 7], [0, 4.55, 7], [0, 4.55, -7], [-1.6, 4.25, -7], { tint: '#8c8b86' });
+  m.quad('steel', [0, 4.55, 7], [1.6, 4.25, 7], [1.6, 4.25, -7], [0, 4.55, -7], { tint: '#8c8b86' });
+  if (lod) return;
+  for (const s of [1, -1]) m.at([0, 1.5, 0], { ry: (s * Math.PI) / 2 }, () => {
+    for (let x = -6.6; x <= 6.6; x += 0.94) m.box('paint', 0.08, 2.7, 0.06, x, 0, 1.47, { tint, shade: 0.8 });
+    m.box('paint', 2.6, 2.5, 0.08, 0.6, 0.05, 1.5, { tint, shade: 1.1 });
+    for (const y of [0, 2.6]) m.box('steel', 6, 0.08, 0.12, 1, y, 1.5, { tint: '#5d5a55', skip: '' });
+    m.sign({ text: `RCF ${4100 + (num(p, 'seed', 1) * 37) % 900}`, sub: 'REDTAIL COUNTY FREIGHT', aspect: 3.5, bg: tint, fg: '#e9e2d0', style: 'poster', px: 64 }, 2.6, 0.74, -3.8, 1.9, 1.5);
+  });
+}
+
+/** a freight wagon, standing on a `track` (its wheels at y = 0, along z): a boxcar, or a flat with a container */
 export const wagon: Kit = {
   id: 'wagon',
-  on: 'land', foundation: 0.8, clear: 1.2, instanced: true, range: [90, 260, 3000],
+  on: 'land', foundation: 0.8, clear: 1.2, tilt: true, range: [90, 260, 3000],
   size: () => ({ w: 3.2, d: 15.4, h: 4.6 }),
-  solids: () => [{ half: [1.5, 2.2, 7], at: [0, 2.4, 0] }],
+  solids: () => [{ half: [1.5, 2.1, 7], at: [0, 2.1, 0] }],
   build(m, p, lod) {
     const flat = flag(p, 'flat'), tint = str(p, 'tint', flat ? '#6a6f70' : '#7d3b2e'), L = 14;
     m.weather({ foot: 0.6, footH: 1.5, streak: 1, patch: 0.7, toward: '#5e3e2c' }, num(p, 'seed', 1));
-    m.box('concrete', 3.4, 0.9, 15.4, 0, -0.75, 0, { tint: '#8b8378', cell: lod ? 0 : 2 }); // ballast shoulder
-    for (const s of [-0.72, 0.72]) m.box('rust', 0.08, 0.17, 15.4, s, 0.28, 0, { tint: '#cbb6a6', skip: '' });
-    if (lod === 0) for (let z = -7.4; z <= 7.4; z += 0.7) m.box('timber', 2.5, 0.16, 0.24, 0, 0.13, z, { tint: '#6f604e', uv: [z, z] });
-    for (const z of [-4.8, 4.8]) {
-      m.box('steel', 2.1, 0.35, 2.6, 0, 0.75, z, { tint: '#3a3d3e', skip: '' });
-      for (const dz of [-0.9, 0.9]) for (const s of [-0.72, 0.72]) m.at([s, 0.88, z + dz], {}, () => m.tube('steel', [[-0.07, 0, 0], [0.07, 0, 0]], 0.43, lod ? 8 : 14, { tint: '#5d5651' }));
-    }
-    m.box('paint', 2.9, 0.35, L, 0, 1.15, 0, { tint: '#3f4445', skip: '' });
-    if (flat) return void m.at([0, 1.52, 0], {}, () => containerAt(m, true, str(p, 'box', '#24507a'), lod, num(p, 'seed', 1)));
-    m.box('paint', 2.9, 2.75, L - 0.3, 0, 1.5, 0, { tint, cell: lod ? 0 : 1.4 });
-    m.quad('steel', [-1.6, 4.25, 7], [0, 4.55, 7], [0, 4.55, -7], [-1.6, 4.25, -7], { tint: '#8c8b86' });
-    m.quad('steel', [0, 4.55, 7], [1.6, 4.25, 7], [1.6, 4.25, -7], [0, 4.55, -7], { tint: '#8c8b86' });
-    if (lod) return;
-    for (const s of [1, -1]) m.at([0, 1.5, 0], { ry: (s * Math.PI) / 2 }, () => {
-      for (let x = -6.6; x <= 6.6; x += 0.94) m.box('paint', 0.08, 2.7, 0.06, x, 0, 1.47, { tint, shade: 0.8 });
-      m.box('paint', 2.6, 2.5, 0.08, 0.6, 0.05, 1.5, { tint, shade: 1.1 });
-      for (const y of [0, 2.6]) m.box('steel', 6, 0.08, 0.12, 1, y, 1.5, { tint: '#5d5a55', skip: '' });
-      m.sign({ text: `RCF ${4100 + (num(p, 'seed', 1) * 37) % 900}`, sub: 'REDTAIL COUNTY FREIGHT', aspect: 3.5, bg: tint, fg: '#e9e2d0', style: 'poster', px: 64 }, 2.6, 0.74, -3.8, 1.9, 1.5);
-    });
+    m.at([0, -0.45, 0], {}, () => wagonBody(m, p, lod, flat, tint, L));
   },
 };
 
-/** a length of siding along z: rails on sleepers in a low bank of ballast; the rail heads at y = 0 */
+/** a length of siding along z, laid on the ground: rails on sleepers in a low bank of ballast; its lift is the rail heads' height */
 export const track: Kit = {
   id: 'track',
-  on: 'land', foundation: 1.2, clear: 1.2, ghost: true, instanced: true, range: [60, 180, 900],
+  on: 'land', foundation: 1.2, clear: 1.2, ghost: true, drape: true, lift: 0.3, range: [60, 180, 900],
   size: (p) => ({ w: 3, d: num(p, 'd', 15.4), h: 0.1 }),
   build(m, p, lod) {
     const d = num(p, 'd', 15.4), rnd = seedP(p, 'track');
     m.weather({ patch: 0.6, toward: '#5a4a3a' }, num(p, 'seed', 1));
-    m.quad('rock', [-1.35, -0.17, d / 2], [1.35, -0.17, d / 2], [1.35, -0.17, -d / 2], [-1.35, -0.17, -d / 2], { tint: '#b9ab98', cell: lod ? 0 : 1.4 });
-    for (const s of [1, -1]) m.at([0, 0, 0], { ry: s > 0 ? 0 : Math.PI }, () => m.quad('rock', [1.35, -0.17, d / 2], [2.3, -1.3, d / 2], [2.3, -1.3, -d / 2], [1.35, -0.17, -d / 2], { tint: '#a89a87', cell: lod ? 0 : 1.4 }));
-    if (lod < 2) for (let z = -d / 2 + 0.35; z < d / 2; z += 0.7) m.box('timber', 2.5, 0.15, 0.24, rnd.range(-0.03, 0.03), -0.27, z, { tint: '#6d5c4a', ry: rnd.range(-0.02, 0.02), skip: lod ? 'YxX' : 'Y' });
-    for (const s of [-1, 1]) { m.box('rust', 0.07, 0.15, d, s * 0.75, -0.15, 0, { tint: '#8d6a55' }); if (lod === 0) m.box('steel', 0.055, 0.006, d, s * 0.75, 0, 0, { tint: '#b9b2aa', skip: 'YxXzZ' }); }
+    const top = 0.13, foot = -0.8, cell = [1.4, 4, 8][lod];
+    m.quad('rock', [-1.35, top, d / 2], [1.35, top, d / 2], [1.35, top, -d / 2], [-1.35, top, -d / 2], { tint: '#b9ab98', cell });
+    for (const s of [1, -1]) m.at([0, 0, 0], { ry: s > 0 ? 0 : Math.PI }, () => m.quad('rock', [1.35, top, d / 2], [2.3, foot, d / 2], [2.3, foot, -d / 2], [1.35, top, -d / 2], { tint: '#a89a87', cell }));
+    if (lod < 2) for (let z = -d / 2 + 0.35; z < d / 2; z += 0.7) m.box('timber', 2.5, 0.15, 0.24, rnd.range(-0.03, 0.03), 0.03, z, { tint: '#6d5c4a', ry: rnd.range(-0.02, 0.02), skip: lod ? 'YxX' : 'Y' });
+    for (const s of [-1, 1]) { m.box('rust', 0.07, 0.15, d, s * 0.75, 0.15, 0, { tint: '#8d6a55', cell }); if (lod === 0) m.box('steel', 0.055, 0.006, d, s * 0.75, 0.3, 0, { tint: '#b9b2aa', cell, skip: 'YxXzZ' }); }
   },
 };
 

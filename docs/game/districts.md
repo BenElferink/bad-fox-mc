@@ -10,7 +10,7 @@ The county ([county.md](county.md)) already gives the land, water and roads. A d
 | | Path | For Millrace and Dry Wash |
 |---|---|---|
 | **District data** | `data/county/<id>/layout.json` | New file. Nearly all of a district's work |
-| **Entry points** | `src/districts/<id>/`: `layout.ts` (loads the data), `worker.ts` and `index.ts` (a few lines each), `views.ts` (cameras), `<id>.test.ts` | Copy Saltmarsh's and change the names |
+| **Entry points** | `src/districts/<id>/`: `layout.ts` (loads the data), `worker.ts` and `index.ts` (a few lines each), `views.ts` (cameras), `<id>.test.ts`; and `src/play/plugins/<id>.ts`, which registers it with `/play` | Copy Saltmarsh's and change the names |
 | **Kits** | `src/districts/kit/`: models as code | Reuse; add what the district lacks (a mill, a mesa motel) |
 | **Layout engine** | `src/districts/layout/` | Reuse as is |
 | **Engine** | `src/engine/` | Not touched by districts |
@@ -23,7 +23,7 @@ The types, with a comment on each field, are in `src/districts/layout/types.ts`.
 | Part | What it places | Where it doesn't fit |
 |---|---|---|
 | `sites` | Things set by hand in a local frame (a market, a quay): `at` is [right, out]. `deck` stands an item on a deck, `grid` repeats it | Reported in `dropped`, and the test fails. Grids and `loose` clutter are left out |
-| `lines` | One thing after another along a road's edge or a path: poles and wires, lamps, sidewalks, fences, seawalls | That one is skipped |
+| `lines` | One thing after another along a road's edge or a path: poles and wires, lamps, sidewalks, fences, seawalls, cars at the kerb (`skip` leaves some out) | That one is skipped |
 | `rows` | Buildings side by side along a road, facing it, picked by weight, with clutter (`with`) round each | It moves on 2 m and tries again |
 | `scatters` | Plants and litter over a polygon, by surface, height and clumping | Left out |
 
@@ -37,6 +37,7 @@ Scatters are worked out last, per chunk.
 
 - no footprint nearer a road's edge than its kit's `clear`;
 - land kits not in water, and with the ground under every corner within reach of their foundation;
+- vehicles and wagons (`tilt`) lean with the ground, all four corners on it, and not on a steep slope;
 - boats and ships wholly over water deep enough for their `draft`;
 - things on a deck wholly on it, at its height;
 - no two footprints in each other, except lengths of one wall or fence meeting at a bend;
@@ -61,13 +62,17 @@ The district's worker resolves the layout once. As the streamer loads a chunk, `
 
 - **cells** of 128 m, merged into one mesh per material, at four levels by distance (0, 110, 320 and 900 m);
 - **repeats** (any model used six times or more, and all scatters) through the engine's `Instances`;
-- **solids** on the finest chunks: boxes for walls, and decks with their surface so grip and sound follow.
+- **solids** on the finest chunks: boxes for walls, and decks with their surface so grip and sound follow. The first one
+  starts the physics worker;
+- **bare ground**: the footprints of decks, buildings, paving and quays, which keep the engine's grass out
+  (`Streamer.setCoverMask`). A footprint is listed under every chunk it touches.
 
-Leaving a chunk frees all of it. `DISTRICT_TIERS` sets the desktop and phone budgets.
+Leaving a chunk frees all of it, and its grass grows back. `DISTRICT_TIERS` sets the desktop and phone budgets.
 
 ## Making the next one
 
 1. Write `layout.json`: sites for the landmarks in `county.json`, then lines and rows per street, then scatters.
-2. Copy `src/districts/saltmarsh/` and its test. The test lists every placement the rules refuse, with the reason.
+2. Copy `src/districts/saltmarsh/`, its test and `src/play/plugins/saltmarsh.ts`. The test lists every placement
+   the rules refuse, with the reason.
 3. Add the kits it lacks. The test builds every model at every level and checks its size, winding and triangle count.
 4. Add views, open `/play?district=<id>`, and look at every place near and far, on desktop and phone.

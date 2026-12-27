@@ -1,6 +1,6 @@
 // Puts a district into the running world: listens to the streamer's chunks, asks the district's worker for what stands
-// on them, draws it (merged cells by distance, repeats through the engine's instanced sets) and gives the physics its
-// solids on the finest chunks. Leaving a chunk frees all of it.
+// on them, draws it (merged cells by distance, repeats through the engine's instanced sets), keeps the grass off it
+// and gives the physics its solids on the finest chunks. Leaving a chunk frees all of it.
 import * as THREE from 'three/webgpu';
 import type { InstanceSet, Instances } from '../../engine/instance/instances';
 import type { Physics } from '../../engine/physics/client';
@@ -36,8 +36,8 @@ export interface DistrictOptions {
   tier: DistrictTier;
   /** starts the district's own worker (made in the district's index.ts, so the bundler sees its URL) */
   worker: () => Worker;
-  /** without it nothing is solid */
-  physics?: Physics;
+  /** asked for when the first solid goes in (it starts the physics worker); without it nothing is solid */
+  physics?: () => Physics;
 }
 
 interface Cell extends CellInfo { level: Level | null; want: Level | null; group: THREE.Group | null }
@@ -56,6 +56,12 @@ function geometry(p: Part) {
   g.setIndex(new THREE.BufferAttribute(p.index, 1));
   return g;
 }
+/** how far a model reaches from where it stands, upward too: its shadow falls into view from behind the camera */
+const reachOf = (parts: Part[]) => {
+  let r = 0;
+  for (const { position: p } of parts) for (let i = 0; i < p.length; i += 3) r = Math.max(r, Math.hypot(p[i], p[i + 1], p[i + 2]));
+  return r;
+};
 /** a level at which a model has nothing of some material: one triangle of no size */
 const nothing = (mat: string) => geometry({ mat, position: new Float32Array(9), normal: new Float32Array([0, 1, 0, 0, 1, 0, 0, 1, 0]), uv: new Float32Array(6), color: new Float32Array(9), index: new Uint32Array([0, 1, 2]) });
 
@@ -71,6 +77,7 @@ export class District {
   private built = new Map<ChunkKey, BuiltChunk>();
   private asked = new Set<ChunkKey>();
   private placed = new Set<ChunkKey>();
+  private masked = new Set<ChunkKey>();
   private solids = new Map<ChunkKey, { statics: number[]; decks: string[] }>();
   private sets = new Map<string, InstanceSet[]>();
   private at: [number, number] | null = null;
@@ -96,6 +103,8 @@ export class District {
     if (!this.listed || (!this.dirty && this.at && Math.hypot(x - this.at[0], z - this.at[1]) < RELEVEL)) return;
     this.at = [x, z];
     this.dirty = false;
+    // (here and not on `unload`: a chunk that only changes detail unloads and loads again, and keeps its mask)
+    for (const k of this.masked) if (!this.held.has(k)) { this.masked.delete(k); this.o.streamer.setCoverMask(k, []); }
     const want: { key: string; level: Level; d: number }[] = [];
     for (const c of this.cells.values()) {
       if (!this.held.has(c.chunk)) { this.clear(c); c.want = null; continue; }
@@ -111,15 +120,16 @@ export class District {
     this.settle();
   }
 
-  /** resolves once everything wanted around the camera is in the scene (call `update` first) */
+  /** resolves once everything wanted around the camera is in the scene, as the next `update` finds it */
   ready() {
+    this.dirty = true;
     return new Promise<void>((done, fail) => { this.waiters.push({ done, fail }); this.settle(); });
   }
 
   stats() {
     let triangles = 0, meshes = 0;
     for (const c of this.cells.values()) for (const m of c.group?.children ?? []) { meshes++; triangles += ((m as THREE.Mesh).geometry.index?.count ?? 0) / 3; }
-    return { cells: [...this.cells.values()].filter((c) => c.group).length, meshes, triangles, models: this.sets.size, instances: [...this.sets.values()].reduce((a, s) => a + (s[0]?.drawn ?? 0), 0) };
+    return { cells: [...this.cells.values()].filter((c) => c.group).length, meshes, triangles, models: this.sets.size, instances: [...this.sets.values()].reduce((a, s) => a + (s[0]?.drawn ?? 0), 0), dropped: this.dropped };
   }
 
   dispose() {
@@ -128,6 +138,8 @@ export class District {
     for (const c of this.cells.values()) this.clear(c);
     for (const k of [...this.placed]) this.remove(k);
     for (const k of [...this.solids.keys()]) this.soften(k);
+    for (const k of this.masked) this.o.streamer.setCoverMask(k, []);
+    this.masked.clear();
   }
 
   private send(m: ToDistrict) { this.worker.postMessage(m); }
@@ -193,7 +205,8 @@ export class District {
       this.placed.add(key);
       for (const i of b.items) for (const s of this.sets.get(i.model) ?? []) s.add(key, i.data);
     }
-    if (c.heights && this.o.physics && !this.solids.has(key)) this.harden(key, b.solids, this.o.physics);
+    if (b.bare.length && !this.masked.has(key)) { this.masked.add(key); this.o.streamer.setCoverMask(key, b.bare); }
+    if (c.heights && b.solids.length && this.o.physics && !this.solids.has(key)) this.harden(key, b.solids, this.o.physics());
   }
 
   private remove(key: ChunkKey) {
@@ -217,8 +230,9 @@ export class District {
   private soften(key: ChunkKey) {
     const s = this.solids.get(key);
     if (!s || !this.o.physics) return;
-    for (const id of s.statics) this.o.physics.remove(id);
-    for (const id of s.decks) this.o.physics.removeDeck(id);
+    const physics = this.o.physics();
+    for (const id of s.statics) physics.remove(id);
+    for (const id of s.decks) physics.removeDeck(id);
     this.solids.delete(key);
   }
 
@@ -226,10 +240,11 @@ export class District {
   private define(d: Model) {
     const k = d.count ? 1 : this.o.tier.reach, budget = d.count || this.o.tier.scatter;
     const until = d.range.map((r) => r * k), mats = [...new Set(d.lods.flatMap((l) => l.map((p) => p.mat)))];
+    const radius = reachOf(d.lods[0]) * (d.count ? 1 : 1.5); // (scattered ones are scaled up to half as big again)
     this.sets.set(d.key, mats.map((mat) => {
       const parts = d.lods.map((l) => l.find((p) => p.mat === mat)), last = parts.findLastIndex(Boolean);
       return this.o.instances.define({
-        key: `${d.key} ${mat}`, budget,
+        key: `${d.key} ${mat}`, budget, radius,
         lods: parts.slice(0, last + 1).map((p, i) => ({ geometry: p ? geometry(p) : nothing(mat), material: this.materials.get(mat)!, until: until[i] })),
         castShadow: !spec(mat).flat, shadowUntil: this.o.tier.shadowUntil,
       });

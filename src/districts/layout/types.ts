@@ -59,12 +59,14 @@ export interface Line {
   /** metres from one to the next; kits with a `w` are cut to fit when `fit` */
   step: number;
   fit?: boolean;
-  /** which way fronts look: at the road, away from it, or down the line; paths: r and l of their direction */
-  face?: 'road' | 'away' | 'along' | 'r' | 'l';
+  /** which way fronts look: at the road, away from it, or down the line (`against`: back up it); paths: r and l of their direction */
+  face?: 'road' | 'away' | 'along' | 'against' | 'r' | 'l';
   /** hang wires from each to the next */
   wires?: boolean;
   /** one height for neighbours, stepping only as the ground does (a seawall) */
   level?: boolean;
+  /** the share left out, picked by the seed (cars at a kerb) */
+  skip?: number;
   /** every nth gets these parameters too */
   every?: { n: number; p: Params };
   vary?: number;

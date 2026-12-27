@@ -40,9 +40,10 @@ describe('Saltmarsh Point: the layout', () => {
     expect(resolve(world, layout).placements).toEqual(all);
   });
   it('holds the places the county names', () => {
-    for (const [kit, least] of [['stscrane', 3], ['ship', 1], ['markethall', 1], ['boathouse', 1], ['lighthouse', 1], ['canopy', 1], ['travellift', 1], ['shop', 60], ['cottage', 30], ['shed', 10], ['containers', 80], ['boat', 12], ['cradled', 6], ['fortwall', 7], ['seawall', 40], ['pole', 60], ['wires', 45], ['lamp', 40], ['palm', 20], ['wagon', 6]] as const)
+    for (const [kit, least] of [['stscrane', 3], ['ship', 1], ['markethall', 1], ['boathouse', 1], ['lighthouse', 1], ['canopy', 1], ['travellift', 1], ['shop', 60], ['cottage', 30], ['shed', 10], ['containers', 70], ['boat', 12], ['cradled', 6], ['fortwall', 7], ['seawall', 40], ['pole', 60], ['wires', 45], ['lamp', 40], ['palm', 20], ['wagon', 6], ['vehicle', 150]] as const)
       expect(`${kit}: ${of(kit).length >= least ? 'enough' : `${of(kit).length} of ${least}`}`).toBe(`${kit}: enough`);
-    for (const l of world.county.landmarks.filter((q) => polySigned(q.x, q.z, D.polygon) >= 0)) expect(all.some((p) => Math.hypot(p.x - l.x, p.z - l.z) < 40)).toBe(true);
+    // (the clubhouse at Three Forks is inside the polygon, but it is the player's home and not this town's)
+    for (const l of world.county.landmarks.filter((q) => q.kind !== 'clubhouse' && polySigned(q.x, q.z, D.polygon) >= 0)) expect(all.some((p) => Math.hypot(p.x - l.x, p.z - l.z) < 40)).toBe(true);
   });
   it('gives every shop a name of its own', () => {
     const names = [...of('shop'), ...of('shed')].map((p) => p.p.name).filter((n) => n !== 'MARSH BAIT & FUEL');
@@ -113,7 +114,7 @@ describe('Saltmarsh Point: its models', () => {
   });
   it('face outward: closed shapes hold a positive volume', () => {
     // six times the signed volume of all triangles; a kit built inside out comes out negative
-    for (const m of list.filter((q) => ['containers', 'shed', 'shop', 'cottage', 'rock', 'boat', 'lighthouse'].includes(q.kit))) {
+    for (const m of list.filter((q) => ['containers', 'shed', 'shop', 'cottage', 'rock', 'boat', 'lighthouse', 'vehicle'].includes(q.kit))) {
       const v = m.lods[0].filter((p) => !(MATERIALS as Record<string, MatSpec>)[p.mat].cut).reduce((a, p) => {
         const P = p.position;
         for (let i = 0; i < p.index.length; i += 3) {

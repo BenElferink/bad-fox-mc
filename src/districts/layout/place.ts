@@ -1,7 +1,7 @@
 // The rules of standing somewhere: footprints, what they may touch, and the height they stand at. The resolver places by
 // these rules and the check (check.ts) reads the result back with them.
 import type { CountyWorld } from '../../engine/county/world';
-import type { Kit, Params } from '../kit/kit';
+import { clearOf, type Kit, type Params } from '../kit/kit';
 
 /** a footprint: w along its own x, d along its z, turned yaw (radians) */
 export interface Foot { x: number; z: number; yaw: number; w: number; d: number }
@@ -12,6 +12,8 @@ export interface Placement extends Foot {
   p: Params;
   y: number;
   h: number;
+  /** how it leans, for kits that do: the rise per metre along its own x and z */
+  tilt?: [number, number];
   /** the deck it stands on */
   deck?: string;
 }
@@ -89,17 +91,29 @@ export class Occupancy {
   }
 }
 
-export const DEFAULT_CLEAR = 0.4;
 /** the step up onto a deck or a building's floor that still reads as built: a kerb and a bit */
 export const LIP = 0.03;
+/** a road's drawn surface is this much over its height (county/mesh.ts LIFT) */
+export const ROAD_TOP = 0.05;
 
-export interface Stand { y: number; /** the lowest ground under it */ low: number }
+/** the plane under a footprint's corners: its height in the middle, its slopes, and how far a corner is off it */
+export function plane(world: CountyWorld, f: Foot) {
+  const [a, b, c, d] = [[-1, -1], [1, -1], [-1, 1], [1, 1]].map(([i, j]) => {
+    const g = world.ground(...local(f, (i * f.w) / 2, (j * f.d) / 2));
+    return g.y + (g.road ? ROAD_TOP : 0);
+  });
+  const tilt: [number, number] = [(b + d - a - c) / 2 / f.w, (c + d - a - b) / 2 / f.d];
+  return { y: (a + b + c + d) / 4, tilt, off: Math.abs(a - b - c + d) / 4 };
+}
+
+export interface Stand { y: number; /** the lowest ground under it */ low: number; tilt?: [number, number] }
 /**
  * Where a kit stands with this footprint: its height, or why it can't. Land kits stand on the highest ground under them
- * (their foundations reach down to the rest), small ones on the ground at their middle; water kits float.
+ * (their foundations reach down to the rest), small ones on the ground at their middle, ones that tilt on the plane
+ * under their four corners; water kits float.
  */
-export function stand(world: CountyWorld, kit: Kit, f: Foot, minY = -Infinity): Stand | string {
-  const built = kit.id === 'deck' || kit.id === 'seawall', clear = kit.clear ?? DEFAULT_CLEAR, big = Math.max(f.w, f.d);
+export function stand(world: CountyWorld, kit: Kit, p: Params, f: Foot, minY = -Infinity): Stand | string {
+  const built = kit.id === 'deck' || kit.id === 'seawall', clear = clearOf(kit, p), big = Math.max(f.w, f.d);
   const pts = samples(f, Math.max(2, big / 30));
   let hi = -Infinity, low = Infinity, wet = 0, level = 0;
   for (const [x, z] of pts) {
@@ -120,6 +134,12 @@ export function stand(world: CountyWorld, kit: Kit, f: Foot, minY = -Infinity): 
   if (kit.drape) return wet ? 'in water' : { y: world.height(f.x, f.z), low };
   if (built) return { y: Math.max(minY, hi + LIP), low }; // (their piles and walls go down into the water)
   if (wet) return 'in water';
+  if (kit.tilt) {
+    const { y, tilt, off } = plane(world, f);
+    if (off > 0.12) return `one corner is ${off.toFixed(2)} m off the ground`;
+    if (Math.hypot(...tilt) > 0.14) return `on a slope of ${(Math.hypot(...tilt) * 100).toFixed(0)}%`;
+    return { y, low, tilt };
+  }
   const mid = world.height(f.x, f.z), y = big > 4 ? hi + LIP : mid - 0.02;
   if (y - low > (kit.foundation ?? 0.3)) return `floats: the ground falls ${(y - low).toFixed(1)} m under it and its foundation is ${kit.foundation ?? 0.3}`;
   if (hi - y > 0.5) return `sunk ${(hi - y).toFixed(1)} m into a slope`;

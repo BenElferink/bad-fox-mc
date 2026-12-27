@@ -10,6 +10,7 @@ import { kitOf } from '../kit';
 import type { Params } from '../kit/kit';
 import { hash, Random, seedOf } from '../kit/shape';
 import type { BoardSpec } from '../kit/street';
+import { along } from './along';
 import { local, Occupancy, roadEdge, stand, type Foot, type Placement } from './place';
 import type { Choice, Item, Layout, Line, Row, Scatter } from './types';
 
@@ -25,13 +26,6 @@ export interface Resolved {
 const RAD = Math.PI / 180;
 const at = (p: Placement): ChunkKey => chunkKey(Math.floor(p.x / TILE), Math.floor(p.z / TILE));
 
-/** a point `s` metres along a road, with its direction */
-export function along(r: { pts: XZ[]; cum: number[]; length: number }, s: number) {
-  let i = 0;
-  while (i < r.pts.length - 2 && r.cum[i + 1] < s) i++;
-  const [a, b] = [r.pts[i], r.pts[i + 1]], L = r.cum[i + 1] - r.cum[i] || 1, u = (s - r.cum[i]) / L;
-  return { x: a[0] + (b[0] - a[0]) * u, z: a[1] + (b[1] - a[1]) * u, tx: (b[0] - a[0]) / L, tz: (b[1] - a[1]) / L };
-}
 const span = (L: number, from = 0, to = L): [number, number] => [from < 0 ? L + from : from, Math.min(L, to <= 0 ? L + to : to)];
 
 class Resolver {
@@ -54,7 +48,7 @@ class Resolver {
   put(id: string, kitId: string, p: Params, x: number, z: number, yaw: number, o: { deck?: string; minY?: number; y?: number } = {}): Placement | string {
     const kit = kitOf(kitId), { w, d, h } = kit.size(p), f: Foot = { x, z, yaw, w, d };
     if (this.byId.has(id)) return `the id "${id}" is taken`;
-    let y: number, low: number;
+    let y: number, low: number, tilt: [number, number] | undefined;
     if (o.deck) {
       const deck = this.byId.get(o.deck);
       if (!deck) return `no deck "${o.deck}" before it`;
@@ -63,10 +57,10 @@ class Resolver {
       if (Math.abs(ax) + (w * c + d * s) / 2 > deck.w / 2 || Math.abs(az) + (w * s + d * c) / 2 > deck.d / 2) return `hangs over the edge of ${o.deck}`;
       y = low = deck.y;
     } else {
-      const g = stand(this.world, kit, f, o.minY);
+      const g = stand(this.world, kit, p, f, o.minY);
       if (typeof g === 'string') return g;
-      ({ y, low } = g);
-      const under = !kit.drape && Math.max(w, d) <= 4 ? this.paved.over(x, z) : undefined;
+      ({ y, low, tilt } = g);
+      const under = !kit.drape && (kit.tilt || Math.max(w, d) <= 4) ? this.paved.over(x, z) : undefined;
       if (under) y += kitOf(under.kit).lift ?? 0; // on the sidewalk, not in it
       if (o.y !== undefined) y = Math.max(y, o.y);
     }
@@ -76,7 +70,7 @@ class Resolver {
     }
     // a deck's piles, walls and fenders reach its lowest ground
     const q = kitId === 'deck' ? { ...p, drop: Math.min(9, Math.ceil((y - low + 0.6) * 2) / 2) } : p;
-    const made: Placement = { id, kit: kitId, p: q, x, y, z, yaw, w, d, h, ...(o.deck ? { deck: o.deck } : {}) };
+    const made: Placement = { id, kit: kitId, p: q, x, y, z, yaw, w, d, h, ...(tilt ? { tilt } : {}), ...(o.deck ? { deck: o.deck } : {}) };
     this.out.push(made);
     this.byId.set(id, made);
     if (kit.drape) this.paved.add(made);
@@ -138,6 +132,7 @@ class Resolver {
     const face = (tx: number, tz: number, side: number) => {
       const f = l.face ?? (road ? 'road' : 'r');
       if (f === 'along') return Math.atan2(tx, tz);
+      if (f === 'against') return Math.atan2(-tx, -tz);
       const k = f === 'r' ? 1 : f === 'l' ? -1 : f === 'road' ? -side : side;
       return Math.atan2(-tz * k, tx * k);
     };
@@ -145,8 +140,8 @@ class Resolver {
       const [s0, s1] = span(road.length, a.from, a.to), sgn = a.side === 'r' ? 1 : -1, n = Math.max(1, Math.floor((s1 - s0) / l.step));
       const offs = (s: number): XZ => { const q = along(road, s); return [q.x - q.tz * sgn * (road.width / 2 + a.off), q.z + q.tx * sgn * (road.width / 2 + a.off)]; };
       for (let i = 0; i < n; i++) {
-        // a length of fence spans its own chord of the curve
-        const s = s0 + ((s1 - s0) * (i + 0.5)) / n, h = (s1 - s0) / n / 2, A = offs(s - h), B = offs(s + h), L = Math.hypot(B[0] - A[0], B[1] - A[1]) || 1;
+        // a length of fence spans its own chord of the curve; things farther apart stand on the curve itself
+        const s = s0 + ((s1 - s0) * (i + 0.5)) / n, h = Math.min(4, (s1 - s0) / n / 2), A = offs(s - h), B = offs(s + h), L = Math.hypot(B[0] - A[0], B[1] - A[1]) || 1;
         spots.push({ x: (A[0] + B[0]) / 2, z: (A[1] + B[1]) / 2, yaw: face((B[0] - A[0]) / L, (B[1] - A[1]) / L, sgn), w: L });
       }
     } else if ('path' in a) for (let k = 0; k < a.path.length - 1; k++) {
@@ -155,9 +150,10 @@ class Resolver {
     }
     const kit = kitOf(l.kit), params = (i: number, w: number): Params => ({ seed: 1 + Math.floor(hash(seedOf(l.id), i) * (l.vary ?? 4)), ...l.p, ...(l.every && i % l.every.n === 0 ? l.every.p : {}), ...(l.fit ? { w: Math.round(w * 20) / 20 } : {}) });
     // a wall keeps one height past small dips: the highest ground over three bays each way, in steps of 10 cm
-    const tops = l.level ? spots.map((s, i) => { const g = stand(this.world, kit, { ...s, ...kit.size(params(i, s.w)) }); return typeof g === 'string' ? -Infinity : g.y; }) : null;
+    const tops = l.level ? spots.map((s, i) => { const p = params(i, s.w), g = stand(this.world, kit, p, { ...s, ...kit.size(p) }); return typeof g === 'string' ? -Infinity : g.y; }) : null;
     let last: Placement | null = null, wire = 0;
     spots.forEach((s, i) => {
+      if (l.skip && hash(seedOf(l.id) + 11, i) < l.skip) return;
       const y = tops ? Math.ceil(Math.max(...tops.slice(Math.max(0, i - 3), i + 4)) * 10) / 10 : undefined;
       const got = this.put(`${l.id}/${i}`, l.kit, params(i, s.w), s.x, s.z, s.yaw, { y });
       if (typeof got === 'string') return;

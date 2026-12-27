@@ -1,7 +1,7 @@
 // Where to look at Saltmarsh Point from: a rider's eye along its streets, and wider shots of each place. For /play's
 // view buttons and the proof screenshots; positions come from the county's roads and ground.
 import type { CountyWorld } from '../../engine/county/world';
-import { along } from '../layout/resolve';
+import { along } from '../layout/along';
 
 export interface View { name: string; pos: [number, number, number]; look: [number, number, number]; fov: number }
 

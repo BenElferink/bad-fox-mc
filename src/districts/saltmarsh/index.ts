@@ -1,5 +1,9 @@
 // Saltmarsh Point (#23): the Dockside Kings' harbour town, from data/county/saltmarsh/layout.json.
-import { attachDistrict, type DistrictOptions } from '../layout/attach';
+import type { PlayContext } from '../../play/plug';
+import { attachDistrict, DISTRICT_TIERS } from '../layout/attach';
 
-export const attachSaltmarsh = (o: Omit<DistrictOptions, 'worker'>) =>
-  attachDistrict({ ...o, worker: () => new Worker(new URL('./worker.ts', import.meta.url), { type: 'module' }) });
+export const attachSaltmarsh = (ctx: Pick<PlayContext, 'streamer' | 'instances' | 'scene' | 'tier' | 'physics'>) =>
+  attachDistrict({
+    streamer: ctx.streamer, instances: ctx.instances, parent: ctx.scene, tier: DISTRICT_TIERS[ctx.tier], physics: () => ctx.physics(),
+    worker: () => new Worker(new URL('./worker.ts', import.meta.url), { type: 'module' }),
+  });

@@ -387,17 +387,17 @@ export const shed: Kit = {
 /** an open market hall: steel columns on concrete feet, trusses, a long double roof, stalls and ice under it */
 export const markethall: Kit = {
   id: 'markethall',
-  on: 'land', foundation: 1.2, clear: 3, range: [90, 260, 3000],
+  on: 'land', foundation: FOUNDATION, clear: 3, range: [90, 260, 3000],
   size: (p) => ({ w: num(p, 'w', 36), d: num(p, 'd', 18), h: 10 }),
   solids: (p) => {
-    const w = num(p, 'w', 36), d = num(p, 'd', 18), n = Math.round(w / 6), out: { half: V3; at: V3; surface?: string }[] = [{ half: [w / 2, 0.6, d / 2], at: [0, -0.42, 0], surface: 'concrete' }];
+    const w = num(p, 'w', 36), d = num(p, 'd', 18), n = Math.round(w / 6), out: { half: V3; at: V3; surface?: string }[] = [{ half: [w / 2, 0.9, d / 2], at: [0, -0.72, 0], surface: 'concrete' }];
     for (let i = 0; i <= n; i++) for (const s of [-1, 1]) out.push({ half: [0.2, 2.4, 0.2], at: [-w / 2 + 0.6 + (i * (w - 1.2)) / n, 2.4, s * (d / 2 - 0.6)] });
     return out;
   },
   build(m, p, lod) {
     const rnd = seedP(p, 'markethall'), w = num(p, 'w', 36), d = num(p, 'd', 18), H = 4.8, n = Math.round(w / 6), rise = 2.6, green = '#2f5d5a';
     m.weather({ foot: 0.7, streak: 0.5, patch: 0.5, toward: '#6f5a48' }, num(p, 'seed', 1));
-    m.box('concrete', w, 0.18 + 1.2, d, 0, -1.2, 0, { tint: '#c7c1b4', cell: lod ? 0 : 2.5 });
+    m.box('concrete', w, 0.18 + FOUNDATION, d, 0, -FOUNDATION, 0, { tint: '#c7c1b4', cell: lod ? 0 : 2.5 });
     for (const s of [1, -1]) {
       const e = (x: number, y: number, z: number): V3 => [s * x, y, s * z], X = w / 2 + 0.8, Z = d / 2 + 1.2;
       m.quad('corrugated', e(-X, H - 0.3, Z), e(X, H - 0.3, Z), e(X, H + rise, 1.6), e(-X, H + rise, 1.6), { tint: '#8fa7a5', cell: lod ? 0 : 3 });

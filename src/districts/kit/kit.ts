@@ -28,6 +28,8 @@ export interface Kit {
   draft?: number;
   /** metres to keep between its footprint and any road's edge (default 0.4; negative lets it stand on the verge) */
   clear?: number;
+  /** the same where it depends on the parameters (a car parked at the kerb) */
+  clearOf?(p: Params): number;
   /** it spans over things (wires, canopies): it blocks nothing under it and nothing blocks it */
   overhead?: boolean;
   /** small enough that it may stand among others without a footprint check (grass, litter) */
@@ -36,6 +38,8 @@ export interface Kit {
   drape?: boolean;
   /** and this much above it: what small things standing on it are lifted by */
   lift?: number;
+  /** it leans with the ground instead of standing level (vehicles, wagons); such kits are merged, not instanced */
+  tilt?: boolean;
   /** share one mesh per variant and draw it instanced, instead of merging it into its chunk */
   instanced?: boolean;
   /** metres at which it steps down to LOD 1, to LOD 2, and stops being drawn */
@@ -73,6 +77,9 @@ export const modelKey = (kit: string, p: Params) => `${kit}|${Object.keys(p).sor
 
 /** one solid box over the whole footprint: what most kits need */
 export const solidBox = (w: number, h: number, d: number, surface?: string): Solid[] => [{ half: [w / 2, h / 2, d / 2], at: [0, h / 2, 0], ...(surface ? { surface } : {}) }];
+
+export const DEFAULT_CLEAR = 0.4;
+export const clearOf = (kit: Kit, p: Params) => kit.clearOf?.(p) ?? kit.clear ?? DEFAULT_CLEAR;
 
 /** the distances a placement's model steps down and drops out at */
 export const rangeOf = (kit: Kit, p: Params) => kit.rangeOf?.(p) ?? kit.range;

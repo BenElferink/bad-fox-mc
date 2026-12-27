@@ -1,13 +1,16 @@
 // Builds what a district shows, off the main thread: resolves its layout once, then hands out
 //   - cells: everything that stands once or a few times, merged by material per 128 m cell, at a level of detail;
-//   - chunks: the items of repeated models and scattered plants for the engine's instanced sets, and the solids;
+//   - chunks: the items of repeated models and scattered plants for the engine's instanced sets, the solids, and the
+//     footprints no ground cover grows in;
 //   - models: each repeated model's own geometry, sent the first time a chunk needs it;
 //   - signs: what to paint on the district's sign sheet, as signs are first used.
 // Plain arrays only (layout/worker.ts posts them), no three.js.
 import type { CountyWorld } from '../../engine/county/world';
+import { MASK_EDGE, type Footprint } from '../../engine/cover/mask';
 import { chunkKey, TILE, type ChunkKey } from '../../engine/stream/chunks';
 import { kitOf } from '../kit';
 import { buildKit, LODS, modelKey, rangeOf, type Params } from '../kit/kit';
+import { PLANTS } from '../kit/plants';
 import { hash, seedOf, type Part } from '../kit/shape';
 import { SignSheet, type Booked } from '../kit/signs';
 import { local, type Placement } from './place';
@@ -27,7 +30,14 @@ export interface BuiltCell { key: string; level: Level; /** the parts' origin */
 export interface Model { key: string; range: [number, number, number]; /** how many the layout places; 0: scattered, any number */ count: number; lods: Part[][] }
 /** a box, by its centre; `surface`: what it is to ride on */
 export interface SolidBox { half: [number, number, number]; at: [number, number, number]; yaw: number; surface?: string }
-export interface BuiltChunk { key: ChunkKey; items: { model: string; data: Float32Array }[]; models: Model[]; solids: SolidBox[] }
+export interface BuiltChunk { key: ChunkKey; items: { model: string; data: Float32Array }[]; models: Model[]; solids: SolidBox[]; /** where no ground cover grows in this chunk, whichever chunk the thing itself is in */ bare: Footprint[] }
+
+const GROWN = new Set(PLANTS.map((k) => k.id));
+/** whether the ground under it is bare: decks, walls, buildings, paving, track and anything wide that stands on the land */
+function bares(p: Placement) {
+  const kit = kitOf(p.kit);
+  return !p.deck && kit.on === 'land' && !kit.overhead && !GROWN.has(p.kit) && (!!kit.drape || (!kit.ghost && Math.min(p.w, p.d) >= 0.9));
+}
 
 const cellKey = (x: number, z: number) => `${Math.floor(x / CELL)},${Math.floor(z / CELL)}`;
 
@@ -37,6 +47,7 @@ export class DistrictBuilder {
   private world: CountyWorld;
   private layout: Layout;
   private cells = new Map<string, Placement[]>();
+  private bare = new Map<ChunkKey, Footprint[]>();
   private repeated = new Map<string, number>();
   private sent = new Set<string>();
   private painted = 0;
@@ -48,6 +59,16 @@ export class DistrictBuilder {
     const count = new Map<string, number>();
     for (const p of this.resolved.placements) if (kitOf(p.kit).instanced) { const k = modelKey(p.kit, p.p); count.set(k, (count.get(k) ?? 0) + 1); }
     for (const [k, n] of count) if (n >= REPEATS) this.repeated.set(k, n);
+    for (const p of this.resolved.placements) if (bares(p)) {
+      // the cover map reads only the masks of the chunks it overlaps, so a footprint is listed under every one it touches
+      const c = Math.abs(Math.cos(p.yaw)), s = Math.abs(Math.sin(p.yaw)), ex = (p.w * c + p.d * s) / 2 + MASK_EDGE, ez = (p.w * s + p.d * c) / 2 + MASK_EDGE;
+      const f: Footprint = { kind: 'rect', x: p.x, z: p.z, halfW: p.w / 2, halfD: p.d / 2, yaw: p.yaw };
+      for (let i = Math.floor((p.x - ex) / TILE); i <= Math.floor((p.x + ex) / TILE); i++)
+        for (let j = Math.floor((p.z - ez) / TILE); j <= Math.floor((p.z + ez) / TILE); j++) {
+          const k = chunkKey(i, j), l = this.bare.get(k);
+          if (l) l.push(f); else this.bare.set(k, [f]);
+        }
+    }
     for (const p of this.resolved.placements) {
       if (this.isRepeated(p)) continue;
       const k = cellKey(p.x, p.z), c = this.cells.get(k);
@@ -101,7 +122,7 @@ export class DistrictBuilder {
       put(s.kit, s.p, s.x, s.y, s.z, s.yaw, s.scale, 0);
       solid(s.kit, s.p, s, s.y, s.scale);
     }
-    return { key, items: [...items].map(([model, d]) => ({ model, data: Float32Array.from(d) })), models, solids };
+    return { key, items: [...items].map(([model, d]) => ({ model, data: Float32Array.from(d) })), models, solids, bare: this.bare.get(key) ?? [] };
   }
 
   /** the signs booked since the last call */
@@ -128,14 +149,16 @@ class Merge {
       const out: Part = { mat, position: new Float32Array(nv), normal: new Float32Array(nv), uv: new Float32Array((nv / 3) * 2), color: new Float32Array(nv), index: new Uint32Array(ni) };
       let v = 0, i = 0;
       for (const { part: q, at } of list) {
-        const drape = kitOf(at.kit).drape, c = Math.cos(at.yaw), s = Math.sin(at.yaw), dx = at.x - this.x, dz = at.z - this.z, n = q.position.length, shift = (hash(seedOf(at.id), 1) * 8);
+        const drape = kitOf(at.kit).drape, c = Math.cos(at.yaw), s = Math.sin(at.yaw), dx = at.x - this.x, dz = at.z - this.z, [tx, tz] = at.tilt ?? [0, 0], n = q.position.length, shift = (hash(seedOf(at.id), 1) * 8);
         for (let k = 0; k < n; k += 3) {
-          const [px, pz, nx, nz] = [q.position[k], q.position[k + 2], q.normal[k], q.normal[k + 2]];
+          const px = q.position[k], pz = q.position[k + 2], ny = q.normal[k + 1];
+          let nx = q.normal[k], nz = q.normal[k + 2], up = 1;
+          if (at.tilt) { nx -= tx * ny; nz -= tz * ny; up = 1 / (Math.hypot(nx, ny, nz) || 1); nx *= up; nz *= up; }
           out.position[v + k] = px * c + pz * s + dx;
-          out.position[v + k + 1] = q.position[k + 1] + (drape ? this.world.height(px * c + pz * s + at.x, pz * c - px * s + at.z) : at.y);
+          out.position[v + k + 1] = q.position[k + 1] + (drape ? this.world.height(px * c + pz * s + at.x, pz * c - px * s + at.z) : at.y + px * tx + pz * tz);
           out.position[v + k + 2] = pz * c - px * s + dz;
           out.normal[v + k] = nx * c + nz * s;
-          out.normal[v + k + 1] = q.normal[k + 1];
+          out.normal[v + k + 1] = ny * up;
           out.normal[v + k + 2] = nz * c - nx * s;
         }
         // each piece starts its texture somewhere else, except where the UVs mean something (signs, leaves, cloth)
