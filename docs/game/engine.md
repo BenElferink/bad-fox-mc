@@ -144,9 +144,9 @@ cross-origin isolation headers).
 | `src/engine/stream/worker.ts` | The chunk worker: takes requests, posts `ChunkData` back with its buffers transferred | `build.ts` |
 | `src/engine/stream/streamer.ts` | Main thread: requests what `chunks.ts` asks for, keeps an LRU of built chunks, swaps meshes in a frame budget, tells listeners | `chunks.ts`, three |
 | `src/engine/physics/protocol.ts` | The physics worker's messages, shared by both sides | nothing |
-| `src/engine/physics/worker.ts` | Rapier world: heightfield per chunk, road decks and bridges as trimeshes, bodies, the vehicle primitive, wheel surface lookups | Rapier, `county/world.ts` |
-| `src/engine/physics/client.ts` | Main-thread handle: sends inputs, keeps the last two snapshots, interpolates poses for the frame | `protocol.ts` |
-| `src/engine/instance/` | Instanced sets that add and drop per chunk, culled by distance, within a tier budget | three |
+| `src/engine/physics/worker.ts` | Rapier world: heightfield per chunk, road decks and bridges as trimeshes, static and free bodies, vehicles (wheeled and hover), wheel surface lookups, impacts, camera probes | Rapier, `county/world.ts` |
+| `src/engine/physics/client.ts` | Main-thread handle: sends inputs and probes, keeps the last two snapshots, interpolates poses and vehicle state for the frame, raises impacts | `protocol.ts` |
+| `src/engine/instance/instances.ts` | Instanced sets that add and drop per chunk, culled by distance, a level of detail per range, within a tier budget | three |
 | `src/engine/cover/` | Ground cover: grass blades drawn on the GPU around the camera | three (TSL) |
 
 `county/scene.ts`'s one-shot build stays for tests and the overview; `/play` moves to the streamer.
@@ -170,28 +170,72 @@ interface Streamer {
   ready(): Promise<void>;                             // everything around the focus is built
 }
 
-// physics/client.ts
+// physics/client.ts (types in physics/protocol.ts)
 interface Physics {
-  addVehicle(spec: VehicleSpec): Vehicle;
+  ready: Promise<void>;
+  addVehicle(spec: VehicleSpec, at: Pose): Vehicle;
+  addBody(spec: BodySpec): Body;                      // a fox thrown off its bike
   addStatic(shape: StaticShape, at: Pose): number;    // props and buildings from #23-#25
   remove(id: number): void;
-  step(alpha?: number): void;                         // main thread: interpolate poses for this frame
+  probe(p: Omit<Probe, 'id'>): Promise<ProbeHit>;     // the chase camera's sphere cast, answered with the next step
+  on(e: 'impact', fn: (i: Impact) => void): () => void;
+  frame(now?: number): void;                          // once a frame, before reading poses: picks the two steps to blend
 }
-interface VehicleSpec {                               // #22 fills this from each bike's ride profile
-  mass: number; wheelbase: number; wheelRadius: number;
+interface VehicleSpec {                               // #22 fills this from each bike's rig and ride profile
+  mass: number;                                       // kg, bike and rider
+  body: BodyShape;                                    // box or capsule in bike space, from rig.bounds
+  wheels: { center: Vec3; radius: number; width: number; steered: boolean; driven: boolean }[]; // [] when hovering
   suspension: { travel: number; stiffness: number; damping: number };
-  engine: { power: number; topSpeed: number }; brake: number; steerMax: number;
-  lean?: boolean; hover?: { height: number };        // the Champ hover toggle
+  engine: { accel: number; topSpeed: number };        // ride.accel m/s², top speed m/s
+  brake: number;                                      // m/s²
+  steerMax: number;                                   // radians at walking pace, narrowing with speed
+  handling: number;                                   // ride.handling 1..10
+  offroadGrip: number;                                // ride.offroadGrip 0..1, scales grip off roads
+  lean?: boolean;                                     // two wheels
+  hover?: { height: number; bob: number; bobHz: number; maxRoll: number; maxPitch: number }; // ride.hover, radians
 }
 interface Vehicle {
   id: number;
   input(i: { throttle: number; brake: number; steer: number; lean?: number; hop?: boolean }): void;
   pose(): Pose;                                       // interpolated, for the frame
-  wheels(): { contact: boolean; surface: string; slip: number }[]; // surface: a key into data/surfaces.json
-  teleport(at: Pose): void;
+  state(): { speed: number; steer: number; lean: number; airborne: boolean; rough: number }; // interpolated: RideController.set
+  wheels(): { contact: boolean; slip: number; surface: string }[]; // surface: a key into data/surfaces.json
+  teleport(at: Pose, velocity?: Vec3): void;
 }
-type Pose = { p: [number, number, number]; q: [number, number, number, number] };
+interface Body { id: number; pose(): Pose; atRest(): boolean }
+interface BodySpec { shape: { kind: 'capsule'; radius: number; halfHeight: number }; mass: number; at: Pose; velocity: Vec3; spin?: Vec3 }
+interface Impact {                                    // #22 decides whether it is a crash
+  id: number; impulse: number;                        // N·s over the step; under IMPACT_MIN is not reported
+  point: Vec3; normal: Vec3;                          // world; the normal points away from what was hit
+  hit: { kind: 'ground'; surface: string } | { kind: 'static' | 'vehicle' | 'body'; id: number } | { kind: 'deck'; key: string };
+}
+interface Probe { from: Vec3; to: Vec3; radius: number; ignore?: number[] }
+interface ProbeHit { id: number; hit: boolean; t: number; point?: Vec3; normal?: Vec3 } // t: 0..1 along from → to, 1 if clear
+type Pose = { p: Vec3; q: [number, number, number, number] };
+
+// instance/instances.ts
+interface InstanceSetSpec {
+  key: string;                                        // 'saltmarsh/reed'
+  lods: { geometry: THREE.BufferGeometry; material: THREE.Material; until: number }[]; // nearest first; the last's until culls
+  budget: number;                                     // most instances drawn, for this tier
+  castShadow?: boolean; shadowUntil?: number;         // shadows only for the nearest
+}
+interface InstanceSet {
+  add(chunk: ChunkKey, items: Float32Array): void;    // ITEM_STRIDE floats each: x y z yaw scale tint
+  drop(chunk: ChunkKey): void;
+  readonly drawn: number;                             // after the last update
+}
+interface Instances {
+  define(spec: InstanceSetSpec): InstanceSet;
+  update(camera: THREE.Camera): void;                 // once a frame: re-sorts only after the camera moves a few metres
+  dispose(): void;
+}
 ```
+
+**Spaces.** The world is three.js's: metres, +Y up. A vehicle's own space is bike space (`docs/traits.md`): +Y up, facing
++Z, its left +X, the ground at y = 0. Angles are radians, and + steer and + lean are to the left, as
+[#19](https://github.com/BenElferink/bad-fox-mc/issues/19)'s `RideController.set` takes them, so a vehicle's `state()` goes to
+it as is (with `topSpeed`, `throttle` and `brake` from the input).
 
 - **Grip is data.** Each wheel's contact asks `world.ground(x, z).surface` in the physics worker; its `grip`, `rolling`,
   `bumps` and `speed` scale the tyre model. A surface edit changes the ride with no code change. #22 owns the ride feel on
@@ -201,6 +245,17 @@ type Pose = { p: [number, number, number]; q: [number, number, number, number] }
   inside the finest ring.
 - **Districts attach per chunk.** #23 listens to `load`/`unload` to place its props (instanced, `instance/`) and their
   colliders (`addStatic`), from data, so leaving a chunk frees both.
+- **Snapshots, not calls.** The worker steps at 60 Hz and posts a snapshot each step: every moving body's pose, each
+  vehicle's state and wheels, the step's impacts and the answers to that step's probes. The client keeps the last two and
+  blends them for the frame, so the render rate and the physics rate are free of each other. Inputs and probes go the
+  other way and apply on the next step.
+- **Crashes are #22's call.** The engine reports impacts with their impulse, point, normal and what was hit; #22 decides
+  what is a crash, takes the fox off (`addBody` with the bike's velocity) and puts it back once `atRest()`.
+- **Bikes don't fall over by themselves.** A two-wheeled vehicle is a raycast vehicle whose roll the solver holds; the lean
+  in its state is worked out from speed and turn rate (and the rider's `lean` input), so it looks right without the bike
+  having to balance. A hover vehicle rides on four springs to the ground at `hover.height`, rolls and pitches within its
+  limits and bobs.
+- **The chase camera** asks `probe()` each frame from the bike to where it wants to be, and pulls in to `t` on a hit.
 
 ### Ground cover
 
