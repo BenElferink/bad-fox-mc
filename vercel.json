@@ -17,7 +17,8 @@
   ],
   "functions": {
     "api/holdings.ts": {
-      "maxDuration": 60
+      "maxDuration": 60,
+      "includeFiles": "node_modules/{@utxorpc,@connectrpc,@bufbuild,@fastify,undici,buffer,base64-js,ieee754}/**"
     }
   },
   "rewrites": [
