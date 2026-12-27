@@ -5,7 +5,7 @@ import type { SurfaceSpec } from '../engine/county/types';
 import type { Impact, Vec3 } from '../engine/physics/protocol';
 import { measure, Plain, type Measure } from './bench';
 import { guestBikes, otherVariant, variantOf, vehicleSpec, type BikeEntry, type GuestBike } from './bikes';
-import { ChaseCamera, type ChaseInput } from './camera';
+import { ChaseCamera, type ChaseInput, type ChaseWorld } from './camera';
 import { CrashJudge, throwOff } from './crash';
 import { looseness } from './feel';
 import { FEELS, feelOf } from './feels';
@@ -299,7 +299,7 @@ describe('the chase camera', () => {
   const chase = (o: Partial<ChaseInput> = {}): ChaseInput => ({
     at: [0, 0, 0], yaw: 0, velocity: [0, 0, 0], fast: 0, lean: 0, rough: 0, slide: 0, jolt: 0, look: [0, 0], lookBack: false, near: false, ...o,
   });
-  const flat = { height: () => 0, clear: 1 };
+  const flat: ChaseWorld = { height: () => 0, clear: 1 };
   const settle = (c: ChaseCamera, i: ChaseInput, world = flat, seconds = 4) => {
     let f = c.step(i, world, DT);
     for (let t = 0; t < seconds; t += DT) f = c.step(i, world, DT);

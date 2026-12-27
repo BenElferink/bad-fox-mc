@@ -53,7 +53,10 @@ export class Plain {
   }
 
   run(seconds: number, c: Partial<RideControls>, each?: (f: FeelFrame, t: number) => boolean | void): number {
-    for (let t = 0; t < seconds; t += DT) if (each?.(this.step(c), t)) return t;
+    for (let t = 0; t < seconds; t += DT) {
+      const f = this.step(c);
+      if (each?.(f, t)) return t;
+    }
     return seconds;
   }
 }

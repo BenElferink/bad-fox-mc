@@ -217,7 +217,7 @@ export class RideSession {
       lost: i.recover || (this.settle === 0 && this.water(flyer ? flyer.p : on ? pose.p : this.walker.p)),
     }, dt);
     this.rider = next.state;
-    for (const e of next.effects) this.apply(e, pose, yaw);
+    for (const e of next.effects) this.apply(e, yaw);
     this.fall(dt);
     this.o.view.show(this.vehicle.pose(), f.body, f.bars, state.speed * dt, this.fallen);
     this.moveFox(i, f, dt);
@@ -252,7 +252,7 @@ export class RideSession {
     p.then(() => { if (n === this.waiting) this.done = true; }, () => { if (n === this.waiting) this.failed = true; });
   }
 
-  private apply(e: RiderEffect, pose: Pose, yaw: number) {
+  private apply(e: RiderEffect, yaw: number) {
     const { actor, physics } = this.o;
     switch (e.type) {
       case 'approach':
