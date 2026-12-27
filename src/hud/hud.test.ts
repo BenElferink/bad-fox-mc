@@ -1,0 +1,207 @@
+import { describe, expect, it } from 'bun:test';
+import { COUNTY, OBJECTIVES, sampleState, stagedState } from './fixture';
+import { ACTIONS, accessibleName, esc, glyph, prompt } from './input';
+import type { ActionId } from './input';
+import { applyIntent, isRoad, keyIntent, padIntents, stepFocus } from './nav';
+import { SCREENS, clamp, crewLabel, fill, mmss, pad4, roadScreen, standings } from './state';
+import type { InputMode, Screen } from './state';
+import { structureKey } from './struct';
+import { render } from './views';
+
+const INPUTS: InputMode[] = ['kb', 'pad', 'touch'];
+
+describe('the typed state and its fixture', () => {
+  it('has an owner and an influence for every turf, and every road joins two known nodes', () => {
+    const s = sampleState();
+    for (const t of COUNTY.turfs) { expect(s.owners[t]).toBeDefined(); expect(s.influence[t]).toBeGreaterThan(0); expect(COUNTY.nodes[t]).toBeDefined(); }
+    for (const [a, b] of COUNTY.roads) { expect(COUNTY.nodes[a]).toBeDefined(); expect(COUNTY.nodes[b]).toBeDefined(); }
+    for (const o of OBJECTIVES) if (o.at !== 'slice') expect(COUNTY.nodes[o.at]).toBeDefined();
+  });
+  it('counts turf per club, biggest first, with ours ahead on a tie', () => {
+    const st = standings(sampleState());
+    expect(st.reduce((n, c) => n + c.n, 0)).toBe(COUNTY.turfs.length);
+    expect(st.map((c) => c.n)).toEqual([...st.map((c) => c.n)].sort((a, b) => b - a));
+    expect(st.find((c) => c.me)!.n).toBe(3);
+  });
+  it('formats the little things', () => {
+    expect(pad4(7)).toBe('#0007'); expect(mmss(72)).toBe('1:12'); expect(mmss(-4)).toBe('0:00'); expect(clamp(9, 0, 5)).toBe(5);
+    expect(fill('Take {turf} from {club}', sampleState())).toBe('Take Gull Street from Dockside Kings');
+    expect(crewLabel(sampleState().crew[0]!)).toBe('You');
+  });
+  it('picks the road screen from the game', () => {
+    expect(roadScreen(sampleState())).toBe('ride');
+    expect(roadScreen(stagedState('junction'))).toBe('junction');
+    expect(roadScreen(stagedState('turf'))).toBe('turf');
+    expect(roadScreen(stagedState('alert'))).toBe('alert');
+    expect(roadScreen({ ...stagedState('turf'), buzz: true })).toBe('turf');
+  });
+  it('re-renders only when the structure changes, not the numbers', () => {
+    const a = sampleState(), b = { ...a, speedKmh: 12, hp: 40, turf: { ...a.turf, distM: 3, control: 0.5 } };
+    expect(structureKey(b)).toBe(structureKey(a));
+    expect(structureKey({ ...a, garage: { ...a.garage, bike: 2 } })).not.toBe(structureKey(a));
+    expect(structureKey({ ...a, crew: a.crew.slice(1) })).not.toBe(structureKey(a));
+  });
+});
+
+describe('input prompts', () => {
+  it('every action has a binding on all three inputs', () => {
+    for (const [id, a] of Object.entries(ACTIONS)) { expect(a.key.length, id).toBeGreaterThan(0); expect(a.pad.length, id).toBeGreaterThan(0); expect(a.touch, id).not.toBe(''); }
+  });
+  it('draws keycaps, generic gamepad glyphs or the touch name', () => {
+    expect(glyph('map', 'kb')).toContain('<kbd>M</kbd>');
+    expect(glyph('map', 'pad')).toContain('pad-sys');
+    expect(glyph('map', 'touch')).toContain('Map');
+    expect(glyph('phone', 'pad')).toContain('pad-dpad');
+  });
+  it('never names a console or a colour on a gamepad glyph', () => {
+    for (const id of Object.keys(ACTIONS) as ActionId[]) expect(glyph(id, 'pad')).not.toMatch(/xbox|playstation|nintendo|cross|circle button|triangle|square/i);
+  });
+  it('gives every glyph a screen-reader name and escapes labels', () => {
+    for (const i of INPUTS) expect(glyph('gas', i)).toContain('aria-label=');
+    expect(accessibleName('phone', 'pad')).toBe('D-pad up');
+    expect(prompt('map', 'kb', '<b>x</b>')).toContain('&lt;b&gt;');
+    expect(esc(`"&'<`)).toBe('&quot;&amp;&#39;&lt;');
+  });
+});
+
+describe('navigation', () => {
+  it('opens and closes the Burner apps with their keys', () => {
+    expect(keyIntent('m', 'ride')).toEqual({ t: 'open', screen: 'map' });
+    expect(keyIntent('P', 'ride')).toEqual({ t: 'open', screen: 'burner' });
+    expect(applyIntent('map', { t: 'open', screen: 'map' })).toBeNull();
+    expect(applyIntent('ride', { t: 'open', screen: 'crew' })).toBe('crew');
+  });
+  it('Esc pauses from the road and steps back out of an app', () => {
+    expect(applyIntent('ride', keyIntent('Escape', 'ride')!)).toBe('pause');
+    expect(applyIntent('jobs', keyIntent('Escape', 'jobs')!)).toBeNull();
+    expect(applyIntent('pause', { t: 'pause' })).toBeNull();
+  });
+  it('Q and E move between apps and wrap, but only on a Burner app', () => {
+    expect(applyIntent('map', keyIntent('e', 'map')!)).toBe('jobs');
+    expect(applyIntent('map', keyIntent('q', 'map')!)).toBe('pause');
+    expect(keyIntent('e', 'ride')).toBeNull();
+    expect(keyIntent('q', 'turf')).toBeNull();
+  });
+  it('A, D, W and S choose the road at a fork, and only at a fork', () => {
+    expect(keyIntent('a', 'junction')).toEqual({ t: 'branch', dir: 'left' });
+    expect(keyIntent('ArrowUp', 'junction')).toEqual({ t: 'branch', dir: 'straight' });
+    expect(keyIntent('s', 'junction')).toEqual({ t: 'branch', dir: 'back' });
+    expect(keyIntent('a', 'ride')).toBeNull();
+  });
+  it('ignores held keys except Esc', () => {
+    expect(keyIntent('m', 'ride', true)).toBeNull();
+    expect(keyIntent('Escape', 'ride', true)).toEqual({ t: 'back' });
+  });
+  it('arrow keys step focus in menus, not on the road', () => {
+    expect(keyIntent('ArrowDown', 'pause')).toEqual({ t: 'focus', delta: 1 });
+    expect(keyIntent('ArrowDown', 'ride')).toBeNull();
+    expect(stepFocus(-1, 1, 4)).toBe(0); expect(stepFocus(-1, -1, 4)).toBe(3); expect(stepFocus(3, 1, 4)).toBe(0); expect(stepFocus(0, -1, 4)).toBe(3); expect(stepFocus(0, 1, 0)).toBe(-1);
+  });
+  it('maps gamepad buttons: the D-pad opens things on the road and steps focus in a menu', () => {
+    const none = new Array(16).fill(false), press = (i: number) => none.map((_, j) => j === i);
+    expect(padIntents(none, press(12), [0, 0], 'ride')).toEqual([{ t: 'open', screen: 'burner' }]);
+    expect(padIntents(none, press(12), [0, 0], 'crew')).toEqual([{ t: 'focus', delta: -1 }]);
+    expect(padIntents(none, press(9), [0, 0], 'ride')).toEqual([{ t: 'pause' }]);
+    expect(padIntents(none, press(1), [0, 0], 'map')).toEqual([{ t: 'back' }]);
+    expect(padIntents(none, press(1), [0, 0], 'ride')).toEqual([]);
+    expect(padIntents(none, press(5), [0, 0], 'jobs')).toEqual([{ t: 'tab', delta: 1 }]);
+  });
+  it('the stick picks a road at the fork and steps menu focus once per push', () => {
+    const none = new Array(16).fill(false);
+    expect(padIntents(none, none, [-0.9, 0], 'junction')).toEqual([{ t: 'branch', dir: 'left' }]);
+    expect(padIntents(none, none, [0, 0.9], 'pause', [0, 0])).toEqual([{ t: 'focus', delta: 1 }]);
+    expect(padIntents(none, none, [0, 0.9], 'pause', [0, 0.9])).toEqual([]);
+  });
+  it('knows road from overlay', () => { expect(SCREENS.filter(isRoad)).toEqual(['ride', 'junction', 'turf', 'alert']); });
+});
+
+describe('the ten screens', () => {
+  for (const screen of SCREENS) {
+    for (const input of INPUTS) {
+      for (const compact of [false, true]) {
+        it(`${screen} · ${input} · ${compact ? 'phone' : 'desktop'} renders whole`, () => {
+          const html = render(screen, stagedState(screen), { input, compact });
+          expect(html).toContain(`data-screen="${screen}"`);
+          expect(html).not.toMatch(/undefined|NaN|\[object/);
+          // balanced tags: every button opened is closed
+          expect((html.match(/<button/g) ?? []).length).toBe((html.match(/<\/button>/g) ?? []).length);
+          expect((html.match(/<svg/g) ?? []).length).toBe((html.match(/<\/svg>/g) ?? []).length);
+        });
+      }
+    }
+  }
+  it('keeps every element of the approved ride HUD', () => {
+    const html = render('ride', stagedState('ride'), { input: 'kb', compact: false });
+    for (const hook of ['ab-mini', 'wings', 'bezel', 'medal', 'b-crew', 'ab-strip', 'data-hud="speed"', 'data-hud="hp"', 'data-hud="weapon"', 'ab-enter', 'a-peek', 'ab-hints', 'a-pin', 'a-touch', 'a-steer', 'a-throttle', 'a-acts', 'a-tphone']) expect(html, hook).toContain(hook);
+  });
+  it('shows one patch per crew member, ours first', () => {
+    const s = sampleState(), html = render('ride', s, { input: 'kb', compact: false });
+    expect((html.match(/class="pt"/g) ?? []).length).toBe(s.crew.length);
+    expect(html.indexOf('YOU')).toBeLessThan(html.indexOf('#3330'));
+  });
+  it('the fork offers every road with its prompt, and the way back', () => {
+    const html = render('junction', stagedState('junction'), { input: 'kb', compact: false });
+    for (const d of ['left', 'straight', 'right', 'back']) expect(html).toContain(`data-branch="${d}"`);
+    expect(html).toContain('Bluff Road'); expect(html).toContain('Gull Street'); expect(html).toContain('The Marina'); expect(html).toContain('The clubhouse');
+    expect(render('junction', stagedState('junction'), { input: 'touch', compact: false })).toContain('Tap a road');
+  });
+  it('the turf fight carries the control ring and its actions', () => {
+    const html = render('turf', stagedState('turf'), { input: 'pad', compact: false });
+    expect(html).toContain('data-hud="arc"'); expect(html).toContain('Swing'); expect(html).toContain('Rally the crew');
+  });
+  it('the alert buzzes the Burner with the clock and both answers', () => {
+    const html = render('alert', stagedState('alert'), { input: 'kb', compact: false });
+    expect(html).toContain('role="alert"'); expect(html).toContain('Ironworks Crows are hitting Water Tower'); expect(html).toContain('1:12'); expect(html).toContain('Send the crew');
+  });
+  it('the map lists every turf and the standings, and sets a route', () => {
+    const s = sampleState(), html = render('map', s, { input: 'kb', compact: false });
+    expect((html.match(/class="t[ "]/g) ?? []).length).toBeGreaterThanOrEqual(COUNTY.turfs.length);
+    for (const c of Object.values(s.clubs)) expect(html).toContain(c.short);
+    expect(html).toContain('Set route'); expect(html).toContain('under attack');
+  });
+  it('jobs lists every objective with its reward', () => {
+    const html = render('jobs', sampleState(), { input: 'kb', compact: false });
+    for (const o of OBJECTIVES) expect(html).toContain(esc(o.reward));
+    expect(html).toContain('5 open');
+  });
+  it('crew shows the roster, the chat and the rally button', () => {
+    const html = render('crew', sampleState(), { input: 'kb', compact: false });
+    expect(html).toContain('Rally: everyone to me'); expect(html).toContain('Crows rolled up'); expect(html).toContain('prospect'); expect(html).toContain('Down');
+  });
+  it('the Backlot says plainly that nothing is for sale', () => {
+    const html = render('burner', sampleState(), { input: 'kb', compact: false });
+    expect(html).toContain('Nothing is for sale or signed'); expect(html).toContain('₳1,250'); expect(html).toContain('Floor ₳145');
+  });
+  it('the garage marks the chosen fox and bike and offers Ride out', () => {
+    const html = render('garage', sampleState(), { input: 'kb', compact: false });
+    expect(html).toContain('nameplate'); expect(html).toContain('#1203'); expect(html).toContain('aria-pressed="true"'); expect(html).toContain('Ride out'); expect(html).toContain('Guest bikes until the 3,000-bike mint');
+  });
+  it('pause lists the controls for the input in use', () => {
+    expect(render('pause', sampleState(), { input: 'kb', compact: false })).toContain('KEYBOARD');
+    expect(render('pause', sampleState(), { input: 'pad', compact: false })).toContain('GAMEPAD');
+    const t = render('pause', sampleState(), { input: 'touch', compact: false });
+    expect(t).toContain('TOUCH'); for (const b of ['RESUME', 'CONTROLS', 'SETTINGS', 'LEAVE TO CLUBHOUSE']) expect(t).toContain(b);
+    expect(t).toContain('aria-modal="true"');
+  });
+  it('escapes anything the game feeds it', () => {
+    const s = sampleState({ chat: [{ from: '<img src=x onerror=1>', text: '"><script>1</script>' }] }), html = render('crew', s, { input: 'kb', compact: false });
+    expect(html).not.toContain('<script>'); expect(html).not.toContain('<img src=x');
+  });
+  it('every Burner app has the six-app dock, with the current one marked', () => {
+    for (const app of ['map', 'jobs', 'crew', 'burner', 'garage', 'pause'] as Screen[]) {
+      const html = render(app, sampleState(), { input: 'kb', compact: false });
+      if (app === 'pause') continue; // pause is the back patch, not the phone
+      for (const id of ['map', 'jobs', 'crew', 'burner', 'garage', 'pause']) expect(html).toContain(`data-go="${id}"`);
+      expect(html).toContain('aria-current="page"');
+    }
+  });
+  it('every control is a real button or has a name for a screen reader', () => {
+    for (const screen of SCREENS) {
+      const html = render(screen, stagedState(screen), { input: 'touch', compact: false });
+      for (const m of html.matchAll(/<button([^>]*)>([\s\S]*?)<\/button>/g)) {
+        const attrs = m[1]!, inner = m[2]!.replace(/<[^>]+>/g, '').trim();
+        expect(inner.length > 0 || /aria-label=/.test(attrs), `${screen}: ${attrs}`).toBe(true);
+      }
+    }
+  });
+});

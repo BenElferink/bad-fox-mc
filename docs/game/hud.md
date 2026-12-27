@@ -1,0 +1,91 @@
+# The game HUD
+
+The Club Burner HUD ([#30](https://github.com/BenElferink/bad-fox-mc/issues/30)), built from the combined A+B direction Ben chose on
+[#18](https://github.com/BenElferink/bad-fox-mc/issues/18) (the mockup is `mockups/hud/`). It lives in `src/hud/` and draws over
+the game canvas. It reads **one typed state** and has **one mount function**; the game systems that do not exist yet (turf, combat,
+objectives) feed that state with sample data until they land.
+
+## Mounting it
+
+```ts
+import { mountHud, sampleState, type HudState } from '../hud'
+
+const hud = mountHud(document.body, {
+  state: sampleState(),            // later: the game's own HudState
+  portrait: (n) => portraitUrl(n), // a fox portrait for a token number (the engine renders it from the trait files)
+  onControl: (c) => bike.touch(c), // touch thumbs: { control: 'l'|'r'|'gas'|'brake', down } or { tap: 'swing'|'hop' }
+  onCommand: (c) => game.command(c), // { type: 'branch' | 'route' | 'rally' | 'fox' | 'bike' | 'ride-out' | 'resume' | … }
+})
+// every frame:
+hud.setState(nextState)
+```
+
+`setState` is cheap: numbers, bars, pins and the minimap are patched in place; the markup is redrawn only when its structure
+changes (a crew member joins, a bike is picked, a fork appears), and focus is kept. The HUD follows the game by itself
+(`screen: 'auto'`: riding, fork, turf fight, attack); `hud.setScreen(...)` forces one, and `onScreen` reports when the player
+opens or closes the Burner.
+
+### What the game owns
+
+- **The bike.** Keyboard and gamepad driving stay in the engine. The HUD reads the gamepad only to switch the prompts to gamepad
+  glyphs and to run menus (D-pad opens the Burner on the road and steps focus in a menu; the bottom button presses; the east button
+  steps back). The on-screen touch thumbs call `onControl`.
+- **World pins.** The engine projects the turf pin, the control ring, the road sign and the fighters' health bars to HUD pixels each
+  frame (`state.markers`), and gives the minimap world metres (`state.minimap`). The HUD never touches three.js.
+- **Portraits.** `portrait(n)` returns an image URL; until it resolves the patch is empty.
+
+## State
+
+`src/hud/state.ts` is the contract. `HudState` carries what is on screen: speed, health, back weapon, district and turf, the crew,
+who holds which turf and how firmly, a live attack, the fork's branches, objectives, crew chat, Backlot listings, the garage, the
+county geometry, and the pins and minimap. `fixture.ts` is the same data as the approved mockup (typed), and `stagedState(screen)`
+stages it for each of the ten screens. Everything in the fixture is **sample data**: nothing is for sale or signed, and the county
+layout is a stand-in until #20's road graph feeds it.
+
+## The ten screens
+
+Four on the road, six on the Burner or the pause patch, each on desktop and a landscape phone, with keyboard, gamepad and touch
+prompts:
+
+| Screen | What |
+|---|---|
+| ride | the speed strip, health, back weapon, crew patches, chrome minimap with the badge's wings, the turf pin, the district rocker on entry, the Burner peeking |
+| junction | the road sign at the fork, one enamel plate per road, and the way back |
+| turf | the control ring over the corner, the fight's prompts, health bars over the fighters |
+| alert | the Burner buzzes: the attack, the hold clock, and the two answers |
+| map, jobs, crew, burner (Backlot), garage | the Burner's apps, with a dock |
+| pause | your back patch, the menu and the controls for the input in use |
+
+## Keys
+
+`M` map · `P` Burner · `C` crew · `O` objectives · `G` garage · `Esc` pause or back · `Q`/`E` previous/next Burner app · at a fork `A`
+`D` `W` `S` (or the arrows) choose a road. Arrow keys and Tab move focus in a menu; Tab stays inside the open screen.
+
+## Legibility and accessibility
+
+- **Over bright daylight.** White type on the world sits on a soft dark scrim at the bottom and top of the road screens and carries a
+  halo (`--halo`); the control ring and the pins have an enamel disc or a shadow. The Burner and pause are opaque enamel and leather.
+- **Safe areas.** Every edge element sits inside `env(safe-area-inset-*)`; on a landscape phone the Burner is the whole screen and its
+  dock respects the notch.
+- **Focus.** Overlays take focus and keep it (Tab wraps), the road never steals it; one orange focus ring with a dark halo on every
+  control. Prompts have screen-reader names ("Map: M", "D-pad up"); health, turf control and the legend are named; a polite live
+  region announces each screen.
+- **Touch.** Targets are at least 44 px.
+- **Reduced motion.** No animation or transition runs; the district rocker simply shows and goes.
+
+## Tokens
+
+`src/hud/tokens.css` holds the colours, type stacks, safe-area variables and the edge gap. A shared element is fixed in one place and
+reaches every screen.
+
+## Not done yet
+
+- **Fonts.** The mockup loads Oswald, Barlow, Barlow Condensed and Pirata One from Google Fonts. The HUD names them in its type
+  stacks (`--f-display`, `--f-cond`, `--f-body`, `--f-blackletter`) but does not self-host them yet: they fall back to system
+  condensed faces until subsets are fetched and put in `src/assets/fonts/` (like the Anton subset).
+- **Wiring.** The one-line mount in `/play` is for #21's branch.
+
+## Preview harness
+
+`tools/hud/` is a review page for the HUD over a bright stand-in for the Sunlit world, with every screen, input and device size one
+click away. It is not built into the site: `bun run dev`, then open `/tools/hud/`.

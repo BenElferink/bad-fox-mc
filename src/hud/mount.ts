@@ -1,0 +1,271 @@
+// The one mount function (#30). `mountHud(parent, { state, … })` draws the Club Burner HUD over the game canvas and
+// returns a handle: call `setState` with the game's HudState every frame, and listen to `onCommand` / `onControl`.
+// The HUD owns its own screens (Burner apps, pause) and the prompt glyphs; the game owns the bike.
+import './hud.css';
+import { applyIntent, isRoad, keyIntent, modeFor, padIntents, stepFocus, type Intent } from './nav';
+import { mountCanvases, update, type Built } from './update';
+import { render, LABEL } from './views';
+import type { Direction, HudState, InputMode, Screen } from './state';
+import { roadScreen } from './state';
+import { structureKey } from './struct';
+
+export type HudCommand =
+  | { type: 'branch'; dir: Direction }
+  | { type: 'route'; turf: string }
+  | { type: 'rally' }
+  | { type: 'fox'; n: number }
+  | { type: 'bike'; index: number }
+  | { type: 'ride-out' }
+  | { type: 'resume' }
+  | { type: 'controls' }
+  | { type: 'settings' }
+  | { type: 'leave' };
+
+/** touch controls feed the bike: held (l, r, gas, brake) or tapped (swing, hop) */
+export type HudControl = { control: 'l' | 'r' | 'gas' | 'brake'; down: boolean } | { tap: 'swing' | 'hop' };
+
+export interface HudOptions {
+  state: HudState;
+  /** a fixed screen, or 'auto' to follow the game (riding, fork, fight, attack) */
+  screen?: Screen | 'auto';
+  input?: InputMode;
+  /** a fox portrait for a token number: an image URL, rendered by the engine from the trait files */
+  portrait?: (n: number) => Promise<string> | string;
+  onCommand?: (c: HudCommand) => void;
+  onControl?: (c: HudControl) => void;
+  /** the screen changed because the player opened or closed something */
+  onScreen?: (s: Screen) => void;
+  /** read a real gamepad for menus and prompts (default true) */
+  gamepad?: boolean;
+  /** how long the district rocker shows on the way in, ms (default 3600) */
+  enterMs?: number;
+}
+
+export interface HudHandle {
+  readonly el: HTMLElement;
+  readonly screen: Screen;
+  setState(s: HudState): void;
+  setScreen(s: Screen | 'auto'): void;
+  setInput(i: InputMode): void;
+  destroy(): void;
+}
+
+const FOCUSABLE = 'button:not([disabled]), [href], [tabindex]:not([tabindex="-1"])';
+const COMPACT_W = 900;
+
+export function mountHud(parent: HTMLElement, opts: HudOptions): HudHandle {
+  const root = document.createElement('div');
+  root.className = 'hud';
+  root.setAttribute('role', 'region');
+  root.setAttribute('aria-label', 'Game HUD');
+  const live = document.createElement('div');
+  live.className = 'hud-live'; live.setAttribute('role', 'status'); live.setAttribute('aria-live', 'polite');
+  const stage = document.createElement('div');
+  stage.className = 'hud-stage';
+  root.append(stage, live);
+  parent.append(root);
+
+  let state = opts.state, input: InputMode = opts.input ?? 'kb', forced: Screen | 'auto' = opts.screen ?? 'auto';
+  let overlay: Screen | null = null, compact = false, built: Built | null = null, key = '', shown: Screen | null = null;
+  let enterAt = 0, enterDistrict = '', raf = 0, destroyed = false, chosen = false;
+  const enterMs = opts.enterMs ?? 3600;
+
+  const current = (): Screen => overlay ?? (forced !== 'auto' ? forced : roadScreen(state));
+  const emit = (c: HudCommand): void => opts.onCommand?.(c);
+
+  function fillPortraits(): void {
+    if (!opts.portrait) return;
+    stage.querySelectorAll<HTMLImageElement>('img[data-fox]:not([src])').forEach((img) => {
+      Promise.resolve(opts.portrait!(Number(img.dataset.fox))).then((u) => { if (u && !destroyed) img.src = u; }).catch(() => {});
+    });
+  }
+
+  function draw(): void {
+    const screen = current();
+    const keep = focusKey();
+    stage.innerHTML = render(screen, state, { input, compact });
+    root.className = `hud s-${screen} in-${input}${compact ? ' compact' : ''}${isRoad(screen) ? '' : ' overlay'}`;
+    root.dataset.screen = screen;
+    built = mountCanvases(stage);
+    key = structureKey(state);
+    chosen = false;
+    fillPortraits();
+    if (shown === screen && keep) restoreFocus(keep);
+    if (shown !== screen) {
+      live.textContent = LABEL[screen];
+      // overlays take focus (and keep it inside); the road never steals it from the game
+      if (!isRoad(screen)) queueMicrotask(() => (stage.querySelector<HTMLElement>('[data-autofocus], .dock button.on, .menu button.on, .app button, .b-cut button') ?? stage.querySelector<HTMLElement>(FOCUSABLE))?.focus({ preventScroll: true }));
+      else if (document.activeElement instanceof HTMLElement && root.contains(document.activeElement)) document.activeElement.blur();
+      shown = screen;
+      opts.onScreen?.(screen);
+    }
+    syncEnter();
+    update(stage, state, built, performance.now());
+  }
+
+  /** a re-draw (a bike was picked, a fox changed) must not drop the player's place on the screen */
+  function focusKey(): string | null {
+    const a = document.activeElement;
+    if (!(a instanceof HTMLElement) || !stage.contains(a)) return null;
+    for (const k of ['go', 'cmd', 'chip', 'branch']) { const v = a.dataset[k]; if (v !== undefined) return `[data-${k}="${v}"]${a.dataset.i !== undefined ? `[data-i="${a.dataset.i}"]` : ''}${a.dataset.n !== undefined ? `[data-n="${a.dataset.n}"]` : ''}`; }
+    return null;
+  }
+  function restoreFocus(sel: string): void { stage.querySelector<HTMLElement>(sel)?.focus({ preventScroll: true }); }
+
+  function syncEnter(): void {
+    const el = stage.querySelector<HTMLElement>('[data-hud="enter"]');
+    if (!el) return;
+    const t = performance.now() - enterAt, on = t < enterMs && current() !== 'pause';
+    if (el.hidden === on) el.hidden = !on;
+    if (on) (el.firstElementChild as HTMLElement | null)?.style.setProperty('animation-delay', `-${Math.round(t)}ms`);
+  }
+
+  function go(next: Screen | null): void {
+    overlay = next !== null && !isRoad(next) ? next : null;
+    if (next !== null && isRoad(next)) forced = next;
+    draw();
+  }
+
+  function apply(i: Intent): void {
+    if (i.t === 'branch') { choose(i.dir); return; }
+    if (i.t === 'focus') { moveFocus(i.delta); return; }
+    const next = applyIntent(current(), i);
+    if (next === undefined) return;
+    go(next);
+  }
+
+  function choose(dir: Direction): void {
+    if (current() !== 'junction' || chosen) return;
+    chosen = true;
+    stage.querySelector(`[data-branch="${dir}"]`)?.classList.add('picked');
+    root.classList.add('chosen');
+    emit({ type: 'branch', dir });
+  }
+
+  function moveFocus(delta: 1 | -1): void {
+    const items = [...stage.querySelectorAll<HTMLElement>(`.burner:not(.peek) button, .b-cut button`)].filter((b) => b.offsetParent !== null || b.getClientRects().length);
+    const i = items.indexOf(document.activeElement as HTMLElement);
+    items[stepFocus(i, delta, items.length)]?.focus();
+  }
+
+  function setInput(i: InputMode): void {
+    if (i === input) return;
+    input = i; draw();
+  }
+
+  // ---------- events ----------
+  const onKey = (e: KeyboardEvent): void => {
+    if (e.target instanceof HTMLElement && e.target.closest('input,select,textarea')) return;
+    if (e.key === 'Tab' && !isRoad(current())) { trapTab(e); return; }
+    if (e.metaKey || e.ctrlKey || e.altKey) return;
+    if (input !== 'kb') setInput(modeFor('key'));
+    const intent = keyIntent(e.key, current(), e.repeat);
+    if (!intent) return;
+    // Enter and Space on a focused control belong to that control
+    e.preventDefault();
+    apply(intent);
+  };
+  function trapTab(e: KeyboardEvent): void {
+    const items = [...stage.querySelectorAll<HTMLElement>('.burner:not(.peek) button, .b-cut button')];
+    if (!items.length) return;
+    const first = items[0]!, last = items[items.length - 1]!, a = document.activeElement;
+    if (e.shiftKey && (a === first || !items.includes(a as HTMLElement))) { e.preventDefault(); last.focus(); }
+    else if (!e.shiftKey && (a === last || !items.includes(a as HTMLElement))) { e.preventDefault(); first.focus(); }
+  }
+
+  const onClick = (e: MouseEvent): void => {
+    const t = e.target as HTMLElement;
+    const go_ = t.closest<HTMLElement>('[data-go]');
+    if (go_) { go(go_.dataset.go as Screen); return; }
+    const br = t.closest<HTMLElement>('[data-branch]');
+    if (br) { choose(br.dataset.branch as Direction); return; }
+    const chip = t.closest<HTMLElement>('[data-chip]');
+    if (chip) { chip.parentElement?.querySelectorAll('button').forEach((b) => { const on = b === chip; b.classList.toggle('on', on); b.setAttribute('aria-pressed', String(on)); }); return; }
+    const cmd = t.closest<HTMLElement>('[data-cmd]');
+    if (!cmd) return;
+    const d = cmd.dataset;
+    switch (d.cmd) {
+      case 'route': emit({ type: 'route', turf: d.turf ?? '' }); break;
+      case 'rally': emit({ type: 'rally' }); break;
+      case 'fox': emit({ type: 'fox', n: Number(d.n) }); break;
+      case 'bike': emit({ type: 'bike', index: Number(d.i) }); break;
+      case 'ride-out': emit({ type: 'ride-out' }); go(null); break;
+      case 'resume': emit({ type: 'resume' }); go(null); break;
+      case 'controls': emit({ type: 'controls' }); break;
+      case 'settings': emit({ type: 'settings' }); break;
+      case 'leave': emit({ type: 'leave' }); break;
+    }
+  };
+
+  const hold = (e: PointerEvent, down: boolean): void => {
+    const t = (e.target as HTMLElement).closest<HTMLElement>('[data-touch]');
+    if (!t) return;
+    e.preventDefault();
+    opts.onControl?.({ control: t.dataset.touch as 'l' | 'r' | 'gas' | 'brake', down });
+    t.classList.toggle('on', down);
+  };
+  const onDown = (e: PointerEvent): void => {
+    if (e.pointerType === 'touch') setInput(modeFor('pointer-touch'));
+    hold(e, true);
+    const tap = (e.target as HTMLElement).closest<HTMLElement>('[data-tap]');
+    if (tap) { e.preventDefault(); opts.onControl?.({ tap: tap.dataset.tap as 'swing' | 'hop' }); }
+  };
+  const onUp = (e: PointerEvent): void => hold(e, false);
+
+  stage.addEventListener('click', onClick);
+  stage.addEventListener('pointerdown', onDown);
+  for (const n of ['pointerup', 'pointercancel', 'pointerout'] as const) stage.addEventListener(n, onUp);
+  addEventListener('keydown', onKey);
+
+  // phone landscape = a compact stage, decided by the HUD's own width (not the window: it may sit in a frame)
+  const ro = new ResizeObserver(() => {
+    const c = root.clientWidth <= COMPACT_W;
+    if (c !== compact) { compact = c; draw(); }
+  });
+  ro.observe(root);
+
+  // a real gamepad: menus, prompts and the Burner (the bike's own controls are the game's)
+  let padPrev: boolean[] = [], padAxes: [number, number] = [0, 0];
+  function pollPad(): void {
+    const p = [...(navigator.getGamepads?.() ?? [])].find((g): g is Gamepad => !!g);
+    if (!p) return;
+    const now = p.buttons.map((b) => b.pressed), axes: [number, number] = [p.axes[0] ?? 0, p.axes[1] ?? 0];
+    if (now.some(Boolean) && input !== 'pad') setInput(modeFor('pad'));
+    const intents = padIntents(padPrev, now, axes, current(), padAxes);
+    const south = !!now[0] && !padPrev[0];
+    padPrev = now; padAxes = axes;
+    for (const i of intents) apply(i);
+    // the bottom button presses whatever has focus in a menu
+    if (south && !isRoad(current())) (document.activeElement as HTMLElement | null)?.click();
+  }
+
+  const frame = (t: number): void => {
+    if (destroyed) return;
+    raf = requestAnimationFrame(frame);
+    if (opts.gamepad !== false) pollPad();
+    syncEnter();
+    update(stage, state, built, t);
+  };
+
+  enterDistrict = state.district.key; enterAt = performance.now();
+  compact = root.clientWidth > 0 && root.clientWidth <= COMPACT_W;
+  draw();
+  raf = requestAnimationFrame(frame);
+
+  return {
+    el: root,
+    get screen() { return current(); },
+    setState(s) {
+      state = s;
+      if (s.district.key !== enterDistrict) { enterDistrict = s.district.key; enterAt = performance.now(); }
+      // a junction or an attack that ends while it is showing, or a changed structure, redraws; numbers just patch
+      if (current() !== shown || structureKey(s) !== key) draw();
+    },
+    setScreen(s) { overlay = null; forced = s; draw(); },
+    setInput,
+    destroy() {
+      destroyed = true; cancelAnimationFrame(raf); ro.disconnect(); removeEventListener('keydown', onKey);
+      root.remove();
+    },
+  };
+}

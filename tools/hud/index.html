@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="robots" content="noindex, nofollow" />
+    <title>Bad Fox MC · HUD harness</title>
+    <style>
+      html, body { margin: 0; height: 100%; background: #0c0a08; color: #efe2c8; font: 14px system-ui, sans-serif; overflow: hidden; }
+      #bar { position: fixed; top: 0; left: 0; right: 0; height: 52px; z-index: 10; display: flex; gap: 8px; align-items: center; padding: 0 12px; background: #0c0a08; border-bottom: 1px solid #2a241e; overflow-x: auto; }
+      #bar button, #bar select { font: 600 13px system-ui; min-height: 36px; padding: 0 10px; border-radius: 8px; border: 1px solid #2e2720; background: #1a1612; color: #efe2c8; }
+      #bar button[aria-pressed='true'] { background: #efe2c8; color: #141011; }
+      #bar label { display: flex; gap: 6px; align-items: center; color: #b9ae9c; }
+      #stage { position: fixed; inset: 52px 0 0; display: grid; place-items: center; }
+      body.clean #bar { display: none; } body.clean #stage { inset: 0; }
+      /* a stand-in for the Sunlit world: bright sky, pale road, so the HUD's contrast is judged on daylight */
+      #world { position: relative; width: 100%; height: 100%; overflow: hidden; background: linear-gradient(#8fd0ff 0, #cfeeff 46%, #f3e7b8 47%, #d8c88a 100%); }
+      #world::before { content: ''; position: absolute; left: 50%; bottom: 0; width: 34%; height: 54%; transform: translateX(-50%) perspective(380px) rotateX(48deg); transform-origin: bottom; background: repeating-linear-gradient(#bdb6a4 0 24px, #cfc8b6 24px 48px); }
+      body[data-device='phone'] #world { width: 844px; height: 390px; border-radius: 36px; outline: 10px solid #050403; transform: scale(var(--fit, 1)); }
+    </style>
+  </head>
+  <body>
+    <div id="bar"></div>
+    <div id="stage"><div id="world"></div></div>
+    <script type="module" src="./main.ts"></script>
+  </body>
+</html>
