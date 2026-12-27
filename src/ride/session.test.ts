@@ -18,19 +18,20 @@ const IDLE: RideIntent = { throttle: 0, brake: 0, steer: 0, pull: 0, boost: fals
 /** a flat plain with a lake past x = 100, physics that only roll forward, and a fox whose animations end at once */
 function setup(id = 'hog') {
   const listeners = new Set<(i: Impact) => void>();
-  const vehicles: { id: number; spec: VehicleSpec; p: Vec3; speed: number; input: VehicleInput; removed: boolean }[] = [];
+  // like the worker, a new vehicle moves at once but is only seen two frames later
+  const vehicles: { id: number; spec: VehicleSpec; p: Vec3; speed: number; input: VehicleInput; removed: boolean; age: number }[] = [];
   const bodies: { spec: BodySpec; p: Vec3; rest: boolean; removed: boolean }[] = [];
   const log: string[] = [];
   let ids = 0;
   const physics = {
     addVehicle(spec: VehicleSpec, at: Pose) {
-      const v = { id: ++ids, spec, p: [...at.p] as Vec3, speed: 0, input: { throttle: 0, brake: 0, steer: 0 } as VehicleInput, removed: false };
+      const v = { id: ++ids, spec, p: [...at.p] as Vec3, speed: 0, input: { throttle: 0, brake: 0, steer: 0 } as VehicleInput, removed: false, age: 0 };
       vehicles.push(v);
       return {
         id: v.id,
         input(i: VehicleInput) { v.input = i; },
-        pose: (): Pose => ({ p: [...v.p] as Vec3, q: yawQuat(0) }),
-        state: () => ({ speed: v.speed, steer: 0, lean: 0, airborne: false, rough: 0 }),
+        pose: (): Pose => (v.age < 2 ? at : { p: [...v.p] as Vec3, q: yawQuat(0) }),
+        state: () => ({ speed: v.age < 2 ? 0 : v.speed, steer: 0, lean: 0, airborne: false, rough: 0 }),
         wheels: () => spec.wheels.map(() => ({ contact: true, slip: 0, surface: 'asphalt' })),
         teleport(to: Pose, velocity?: Vec3) { v.p = [...to.p]; if (velocity) v.speed = velocity[2]; },
       };
@@ -42,7 +43,7 @@ function setup(id = 'hog') {
     },
     remove(n: number) { const v = vehicles.find((x) => x.id === n); if (v) v.removed = true; else bodies[bodies.length - 1].removed = true; },
     probe: async () => ({ id: 0, hit: false, t: 1 }),
-    on(_: 'impact', fn: (i: Impact) => void) { listeners.add(fn); return () => { listeners.delete(fn); }; },
+    on(_: 'impact', fn: (i: Impact) => void) { listeners.add(fn); return () => void listeners.delete(fn); },
   };
   const fox = { p: [0, 0, 0] as Vec3 };
   const actor: Actor = {
@@ -50,8 +51,8 @@ function setup(id = 'hog') {
     ride() {}, bail() { log.push('bail'); }, place(p) { fox.p = p; }, where: () => ({ p: fox.p, yaw: 0 }), walk() {},
     knockdown(f) { log.push(`down ${f}`); }, getUp: async (f) => { log.push(`up ${f}`); }, update() {},
   };
-  const shown: { fallen: number; body: Body }[] = [];
-  const view: BikeView = { show: (_p, body, _b, _r, fallen) => { shown.push({ fallen, body }); }, use: (v) => { log.push(`use ${v}`); } };
+  const shown: { p: Vec3; fallen: number; body: Body }[] = [];
+  const view: BikeView = { show: (pose, body, _b, _r, fallen) => { shown.push({ p: pose.p, fallen, body }); }, use: (v) => { log.push(`use ${v}`); } };
   const world = {
     height: () => 0,
     ground: (x: number) => ({ y: 0, surface: 'asphalt', road: null, water: x > 100 ? { id: 'lake', level: 2 } : null }),
@@ -62,6 +63,7 @@ function setup(id = 'hog') {
   const step = async (i: Partial<RideIntent> = {}, seconds = DT) => {
     for (let t = 0; t < seconds - 1e-9; t += DT) {
       const v = bike();
+      v.age++;
       v.speed = Math.max(0, v.speed + (v.input.throttle * 8 - v.input.brake * 9) * DT);
       v.p[2] += v.speed * DT;
       for (const b of bodies) if (!b.removed) b.p = [b.p[0], Math.max(0.3, b.p[1] - 4 * DT), b.p[2]];
@@ -151,11 +153,25 @@ describe('the Champ toggle', () => {
     expect(g.vehicles.length).toBe(2);
     expect(g.vehicles[0].removed).toBe(true);
     expect(g.bike().spec.engine.topSpeed).toBeCloseTo(65 / 3.6, 5);
-    expect(g.bike().speed).toBeCloseTo(speed, 0);
+    expect(Math.abs(g.bike().speed - speed)).toBeLessThan(0.5);
     expect(Math.abs(g.bike().p[2] - z)).toBeLessThan(0.5);
     expect(g.s.rider.mode).toBe('riding');
     await g.step({ variant: true });
     expect(g.s.variant).toBe('base');
+  });
+  it('does not stall or jump on screen while the physics catches up', async () => {
+    const g = setup('champ');
+    await g.mount();
+    await g.step({ throttle: 1 }, 2);
+    const from = g.shown.length - 1, each = g.bike().speed * DT;
+    await g.step({ variant: true, throttle: 1 });
+    await g.step({ throttle: 1 }, 0.4);
+    const z = g.shown.slice(from).map((x) => x.p[2]), moves = z.slice(1).map((v, n) => v - z[n]);
+    for (const m of moves) {
+      expect(m).toBeGreaterThan(0);
+      expect(m).toBeLessThan(each * 2);
+    }
+    expect(Math.abs(g.shown[g.shown.length - 1].body.pitch)).toBeLessThan(0.1);
   });
   it('does nothing on a bike with nothing to toggle', async () => {
     const g = setup('ninja');

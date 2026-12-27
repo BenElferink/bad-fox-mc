@@ -2,7 +2,8 @@
 // tells the bike's view, the fox and the camera where to be. Everything it touches is behind a small interface, so the
 // rules run in tests without three.js, Rapier or the animation runtime.
 import type { CountyWorld } from '../engine/county/world';
-import type { BodySpec, Impact, Pose, Probe, ProbeHit, Vec3, VehicleInput, VehicleSpec, VehicleState, WheelState } from '../engine/physics/protocol';
+import type { Body as FreeBody, Physics, Vehicle } from '../engine/physics/client';
+import type { Impact, Pose, Vec3, VehicleSpec, VehicleState, WheelState } from '../engine/physics/protocol';
 import { otherVariant, RIDER_KG, variantOf, vehicleSpec, type GuestBike, type VariantName } from './bikes';
 import { CAMERA_RADIUS, ChaseCamera, type ChaseFrame } from './camera';
 import { CrashJudge, throwOff } from './crash';
@@ -15,23 +16,8 @@ import { driving, ON_FOOT, stepRider, type Face, type RiderEffect, type RiderSta
 
 // ---- what it drives ----------------------------------------------------------------------------------------------------
 
-/** physics/client.ts's handles (docs/game/engine.md), as far as the ride uses them */
-export interface VehicleHandle {
-  readonly id: number;
-  input(i: VehicleInput): void;
-  pose(): Pose;
-  state(): VehicleState;
-  wheels(): WheelState[];
-  teleport(at: Pose, velocity?: Vec3): void;
-}
-export interface BodyHandle { readonly id: number; pose(): Pose; atRest(): boolean }
-export interface PhysicsHandle {
-  addVehicle(spec: VehicleSpec, at: Pose): VehicleHandle;
-  addBody(spec: BodySpec): BodyHandle;
-  remove(id: number): void;
-  probe(p: Omit<Probe, 'id'>): Promise<ProbeHit>;
-  on(e: 'impact', fn: (i: Impact) => void): () => void;
-}
+/** what the ride uses of the physics client (docs/game/engine.md) */
+export type PhysicsHandle = Pick<Physics, 'addVehicle' | 'addBody' | 'remove' | 'probe' | 'on'>;
 
 /** the bike you see (view.ts) */
 export interface BikeView {
@@ -78,13 +64,15 @@ const REACH = 2.6, STILL = 1;
 /** how far over a dropped bike lies */
 const ON_ITS_SIDE = 1.32;
 const REMEMBER = 0.15;
+/** the physics' answer to a new vehicle or a teleport is about this many seconds away, and never this many */
+const ROUND_TRIP = 2 / 60, LOST_TRIP = 0.15;
 
 export class RideSession {
   readonly bike: GuestBike;
   readonly camera: ChaseCamera;
   variant: VariantName;
   rider: RiderState = ON_FOOT;
-  vehicle: VehicleHandle;
+  vehicle: Vehicle;
   spec: VehicleSpec;
   /** the last frame's numbers, for dust, sound and the HUD */
   frame: FeelFrame | null = null;
@@ -96,8 +84,12 @@ export class RideSession {
   private impacts: Impact[] = [];
   private off: () => void;
   private approach: Approach | null = null;
-  private flyer: BodyHandle | null = null;
+  private flyer: FreeBody | null = null;
   private landing: { yaw: number; from: Pose['q']; t: number } | null = null;
+  /** the bike this frame. `held` stands in for the physics until its answer to a swap or a teleport is back */
+  private pose: Pose;
+  private state: VehicleState = { speed: 0, steer: 0, lean: 0, airborne: false, rough: 0 };
+  private held: { from: Pose; velocity: Vec3; state: VehicleState; t: number; swap: boolean } | null = null;
   private last: Vec3;
   private velocity: Vec3 = [0, 0, 0];
   /** recent velocities, so a throw uses the speed from before the hit */
@@ -125,6 +117,7 @@ export class RideSession {
     this.feel = new BikeFeel(feelOf(o.bike.id, ride.class), this.spec, o.world.surfaces.surfaces);
     this.vehicle = o.physics.addVehicle(this.spec, o.at);
     this.last = o.at.p;
+    this.pose = o.at;
     this.safe = [o.at, o.at];
     this.off = o.physics.on('impact', (i) => { if (i.id === this.vehicle.id) this.impacts.push(i); });
     const spot = standSpot(o.at, o.bike.rig);
@@ -163,13 +156,16 @@ export class RideSession {
   toggle(): VariantName {
     const to = otherVariant(this.bike, this.variant);
     if (!to) return this.variant;
-    const at = this.vehicle.pose(), ride = variantOf(this.bike, to).ride, { physics } = this.o;
+    const at = this.pose, ride = variantOf(this.bike, to).ride, { physics } = this.o;
+    // the new vehicle starts where this one will be by the time it answers, and the bike rolls on there meanwhile
+    const there: Pose = { p: add(at.p, this.velocity, ROUND_TRIP), q: at.q };
     this.variant = to;
     this.spec = vehicleSpec(this.bike, ride);
     this.feel.spec = this.spec; // the same bike underneath: its lean, slide and springs carry on
     physics.remove(this.vehicle.id);
-    this.vehicle = physics.addVehicle(this.spec, at);
-    this.vehicle.teleport(at, this.velocity);
+    this.vehicle = physics.addVehicle(this.spec, there);
+    this.vehicle.teleport(there, this.velocity);
+    this.held = { from: at, velocity: this.velocity, state: this.state, t: 0, swap: true };
     this.impacts = [];
     this.judge.reset();
     this.o.view.use(to);
@@ -181,8 +177,9 @@ export class RideSession {
   /** Once a frame, after the physics client has picked this frame's poses. */
   update(i: RideIntent, dt: number): ChaseFrame {
     this.t += dt;
+    this.look(dt);
     if (i.variant) this.toggle();
-    const pose = this.vehicle.pose(), state = this.vehicle.state(), wheels = this.vehicle.wheels(), yaw = yawOf(pose.q);
+    const { pose, state } = this, wheels = this.vehicle.wheels(), yaw = yawOf(pose.q);
     this.track(pose, dt);
 
     // the bike
@@ -219,10 +216,28 @@ export class RideSession {
     this.rider = next.state;
     for (const e of next.effects) this.apply(e, yaw);
     this.fall(dt);
-    this.o.view.show(this.vehicle.pose(), f.body, f.bars, state.speed * dt, this.fallen);
+    this.o.view.show(this.pose, f.body, f.bars, state.speed * dt, this.fallen);
     this.moveFox(i, f, dt);
     this.o.actor.update(dt);
     return this.shoot(i, f, verdict !== 'none' ? clamp01(this.judge.severity) : 0, dt);
+  }
+
+  /** where the bike is this frame, and how it moves */
+  private look(dt: number) {
+    const pose = this.vehicle.pose(), state = this.vehicle.state(), h = this.held;
+    if (h) {
+      h.t += dt;
+      // a swapped bike answers when it reports its speed; a teleport is simply given the time to arrive
+      const answered = h.swap && (Math.abs(state.speed) > 0.01 || length(h.velocity) < 0.5) && h.t > ROUND_TRIP;
+      if (!answered && h.t < LOST_TRIP) {
+        this.pose = { p: add(h.from.p, h.velocity, h.t), q: h.from.q };
+        this.state = h.state;
+        return;
+      }
+      this.held = null;
+    }
+    this.pose = pose;
+    this.state = state;
   }
 
   /** the bike's velocity, from where it has been: the physics reports only its speed along its own nose */
@@ -305,6 +320,8 @@ export class RideSession {
         this.velocity = [0, 0, 0];
         this.past = [];
         this.last = at.p;
+        this.pose = at;
+        this.held = { from: at, velocity: [0, 0, 0], state: { speed: 0, steer: 0, lean: 0, airborne: false, rough: 0 }, t: 0, swap: false };
         this.judge.reset();
         this.fallen = this.fallTo = this.fallV = 0;
         this.settle = 0.5;
@@ -369,7 +386,7 @@ export class RideSession {
 
   private shoot(i: RideIntent, f: FeelFrame, hit: number, dt: number): ChaseFrame {
     const m = this.rider.mode, on = m === 'riding' || m === 'stopping' || m === 'mounting' || m === 'dismounting';
-    const pose = this.vehicle.pose(), b = this.flyer?.pose();
+    const { pose } = this, b = this.flyer?.pose();
     const foot = ahead(this.walker.yaw), speed = this.walker.speed;
     const out = this.camera.step({
       at: b ? add(b.p, [0, -FOX.middle, 0]) : on ? pose.p : this.walker.p,
