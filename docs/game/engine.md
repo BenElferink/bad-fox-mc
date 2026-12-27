@@ -6,11 +6,12 @@ its data, and later gives it physics, streaming, quality tiers and input.
 
 It lands in three PRs:
 
-1. **Look and route** (this one): the Sunlit look shared with `/lab/art`, the county built from data, and `/play`.
-2. **Physics and streaming**: Rapier, a bike whose grip comes from the surface table, ground chunks built in a worker with
-   colliders.
-3. **Tiers and input**: desktop and phone quality tiers that adjust themselves, keyboard, gamepad and touch, and the frame-rate
-   budget check.
+1. **Look and route**: the Sunlit look shared with `/lab/art`, the county built from data, and `/play`.
+2. **Physics and streaming** (planned below, in [Physics and streaming](#physics-and-streaming)): Rapier and ground chunks
+   in workers, colliders from the same ground the renderer draws, instancing, and dense ground cover.
+3. **Light, tiers and input**: HDR with auto exposure, screen-space GI and reflections, wet surfaces, living water and
+   volumetric clouds; desktop and phone tiers that adjust themselves; keyboard, gamepad and touch; the frame-rate budget
+   check and a look-dev loop.
 
 ## Files
 
@@ -115,3 +116,118 @@ variant in the file name. `LOOKS=<file.json>` adds close-ups after the views, fo
 `[{ "name", "x", "z", "h", "ax", "az", "ah", "fov" }]` puts the camera `h` metres above the land at (`x`, `z`), looking at `ah`
 metres above it at (`ax`, `az`). The page's `window.__play.look(pos, at, fov)` and `window.__play.ground(x, z)` do the same
 by hand.
+
+## Physics and streaming
+
+PR 2. What it builds, where each piece lives, and the interfaces the bikes ([#22](https://github.com/BenElferink/bad-fox-mc/issues/22))
+and the districts ([#23](https://github.com/BenElferink/bad-fox-mc/issues/23) Saltmarsh first) build on. The look stays
+Sunlit, never paler or sparser than `/lab/art`.
+
+### Threads
+
+| Thread | Owns | Never does |
+|---|---|---|
+| Main | three.js scene, materials, input, camera, the render loop, the streamer's bookkeeping | Builds geometry or steps physics |
+| Chunk worker | `buildWorld` (its own copy), chunk geometry, collider heights, scatter placement | Touches three.js objects other than plain arrays |
+| Physics worker | Rapier, a fixed 60 Hz step, colliders, bodies, vehicles, surface lookups | Renders, or reads the scene |
+
+The ground function (`county/world.ts`) has no three.js in it, so both workers import it as is and agree with the renderer to
+the millimetre. Messages carry plain objects and transferred typed arrays; nothing needs `SharedArrayBuffer` (so no
+cross-origin isolation headers).
+
+### Modules
+
+| Path | What | Depends on |
+|---|---|---|
+| `src/engine/stream/chunks.ts` | Which chunks to hold around a focus, at what detail, and each one's coarser neighbours: a pure function, tested | nothing |
+| `src/engine/stream/build.ts` | A chunk's arrays: ground tile (`county/mesh.ts`'s `groundTile`, as arrays), collider heights, cover density | `county/` |
+| `src/engine/stream/worker.ts` | The chunk worker: takes requests, posts `ChunkData` back with its buffers transferred | `build.ts` |
+| `src/engine/stream/streamer.ts` | Main thread: requests what `chunks.ts` asks for, keeps an LRU of built chunks, swaps meshes in a frame budget, tells listeners | `chunks.ts`, three |
+| `src/engine/physics/protocol.ts` | The physics worker's messages, shared by both sides | nothing |
+| `src/engine/physics/worker.ts` | Rapier world: heightfield per chunk, road decks and bridges as trimeshes, bodies, the vehicle primitive, wheel surface lookups | Rapier, `county/world.ts` |
+| `src/engine/physics/client.ts` | Main-thread handle: sends inputs, keeps the last two snapshots, interpolates poses for the frame | `protocol.ts` |
+| `src/engine/instance/` | Instanced sets that add and drop per chunk, culled by distance, within a tier budget | three |
+| `src/engine/cover/` | Ground cover: grass blades drawn on the GPU around the camera | three (TSL) |
+
+`county/scene.ts`'s one-shot build stays for tests and the overview; `/play` moves to the streamer.
+
+### Interfaces
+
+The shapes below are the contract; field names may still change before PR 2 merges, never after without the issues that use them.
+
+```ts
+// stream/chunks.ts
+type ChunkKey = string; // `${ix},${iz}` on the 256 m tile grid
+interface ChunkPlan { key: ChunkKey; ix: number; iz: number; cells: 16 | 32 | 64; coarser: Coarser }
+function planChunks(world: CountyWorld, focus: [number, number], detail?: Detail[]): ChunkPlan[];
+
+// stream/streamer.ts
+interface Chunk { plan: ChunkPlan; ground: THREE.Mesh; heights?: Float32Array /* finest chunks: (cells+1)^2 */ }
+interface Streamer {
+  setFocus(x: number, z: number): void;               // the rider, or the camera's target
+  update(budgetMs: number): void;                     // once a frame: swaps in at most budgetMs of built chunks
+  on(e: 'load' | 'unload', fn: (c: Chunk) => void): () => void; // districts attach props and colliders per chunk
+  ready(): Promise<void>;                             // everything around the focus is built
+}
+
+// physics/client.ts
+interface Physics {
+  addVehicle(spec: VehicleSpec): Vehicle;
+  addStatic(shape: StaticShape, at: Pose): number;    // props and buildings from #23-#25
+  remove(id: number): void;
+  step(alpha?: number): void;                         // main thread: interpolate poses for this frame
+}
+interface VehicleSpec {                               // #22 fills this from each bike's ride profile
+  mass: number; wheelbase: number; wheelRadius: number;
+  suspension: { travel: number; stiffness: number; damping: number };
+  engine: { power: number; topSpeed: number }; brake: number; steerMax: number;
+  lean?: boolean; hover?: { height: number };        // the Champ hover toggle
+}
+interface Vehicle {
+  id: number;
+  input(i: { throttle: number; brake: number; steer: number; lean?: number; hop?: boolean }): void;
+  pose(): Pose;                                       // interpolated, for the frame
+  wheels(): { contact: boolean; surface: string; slip: number }[]; // surface: a key into data/surfaces.json
+  teleport(at: Pose): void;
+}
+type Pose = { p: [number, number, number]; q: [number, number, number, number] };
+```
+
+- **Grip is data.** Each wheel's contact asks `world.ground(x, z).surface` in the physics worker; its `grip`, `rolling`,
+  `bumps` and `speed` scale the tyre model. A surface edit changes the ride with no code change. #22 owns the ride feel on
+  top: the engine gives a raycast vehicle with those numbers, #22 tunes it per bike.
+- **Colliders match the picture.** A finest chunk's collider is a Rapier heightfield over the same heights its mesh uses;
+  road decks, verges and bridges are trimeshes from the same strips. Coarser chunks have no collider: the rider is always
+  inside the finest ring.
+- **Districts attach per chunk.** #23 listens to `load`/`unload` to place its props (instanced, `instance/`) and their
+  colliders (`addStatic`), from data, so leaving a chunk frees both.
+
+### Ground cover
+
+Grass blades, drawn by the GPU around the camera, never by CPU loops per blade:
+
+- One blade mesh (a few triangles, bent), instanced. Each instance finds its own spot from its index: a grid snapped to the
+  camera, jittered by a hash, so blades don't swim as the camera moves.
+- Height and cover come from a small texture the chunk worker writes for the finest ring: ground height, and how dense, tall
+  and what colour the cover is there, from the surface (new optional `cover` fields in `data/surfaces.json`: `density`,
+  `height`, `color`). Roads, tracks, water and rock have none.
+- Density falls off with distance and the blades fade into the ground's own colour, so there is no visible edge; past it
+  the ground textures carry the look, as now. Wind sways them in the vertex shader.
+- Budgets: about **150,000 blades on desktop, 25,000 on phones**, set per tier.
+
+### Budgets per tier
+
+| | Desktop | Phone |
+|---|---|---|
+| Finest ring (4 m cells) | 420 m | 300 m |
+| Grass blades | 150k | 25k |
+| Chunk swaps per frame | 2 ms | 1 ms |
+| Physics step | 60 Hz, at most 4 ms in the worker | 60 Hz, at most 4 ms |
+
+They are starting points: PR 3's budget check measures them, on a quiet machine, and adjusts.
+
+### Tests
+
+`planChunks` (rings, mesa tiles, coarser neighbours), chunk arrays against `groundTile`, collider heights against
+`world.height`, the cover texture against the surface table, and the protocol's round trip. Physics feel is proven by
+video, in #22.
