@@ -4,10 +4,7 @@
   "type": "module",
   "description": "Proof screenshots of /play from one muted headless Chromium (and, later, its frame-budget check).",
   "scripts": {
-    "capture": "node src/capture.mjs"
-  },
-  "engines": {
-    "node": ">=22"
+    "capture": "bun src/capture.mjs"
   },
   "devDependencies": {
     "playwright-core": "^1.66.0"

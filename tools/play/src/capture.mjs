@@ -1,6 +1,6 @@
 // Proof screenshots of /play: the county views, at desktop and phone size, from one muted headless Chromium
 // (playwright-core with its cached browser). Needs a running dev server or preview (BASE).
-// Usage: BASE=http://localhost:5199 OUT=/scratch/shots node src/capture.mjs [desktop|phone ...] [view ...]
+// Usage: BASE=http://localhost:5199 OUT=/scratch/shots bun src/capture.mjs [desktop|phone ...] [view ...]
 // VARIANTS='ao=0|shadows=0|verges=mark' also shoots each view once per variant (its query added to the URL, its name
 // added to the file's), in the same browser run; '' in the list is the plain page.
 // Stills only: no frame-rate measurement.

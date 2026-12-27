@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it } from 'bun:test';
 import countyJson from '../../../data/county/county.json';
 import rulesJson from '../../../data/county/rules.json';
 import surfacesJson from '../../../data/surfaces.json';
