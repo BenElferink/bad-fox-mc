@@ -25,7 +25,7 @@ or signed. The fork is staged on the slice's single road until the road graph ex
 It needs the world-slice assets (not in git). Build them once as `mockups/world-slice/README.md` describes, then:
 
 ```bash
-ASSETS=/path/to/scratch PORT=5174 node mockups/hud/tools/serve.mjs
+ASSETS=/path/to/scratch PORT=5174 bun mockups/hud/tools/serve.mjs
 ```
 
 Open <http://localhost:5174/>. The bar at the top picks the direction, screen, district, device and input; **Hide**

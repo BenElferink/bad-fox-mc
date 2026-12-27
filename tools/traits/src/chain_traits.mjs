@@ -1,6 +1,6 @@
 // Compact the on-chain metadata of all 6,000 foxes into data/traits/traits.json.
 // Input: a JSON map { "BadFox0001": { "a": { Gender, Skin, ... } }, ... } (a snapshot of the on-chain CIP-25 attributes).
-// usage: node src/chain_traits.mjs <fox_meta.json>
+// usage: bun src/chain_traits.mjs <fox_meta.json>
 // Output shape: { cats, values: { cat: [value...] }, foxes: [[valueIndex per cat, -1 = none], ...] }, foxes[n - 1] is fox #n.
 import path from 'node:path';
 import { DATA, readJSON, writeJSON } from './config.mjs';

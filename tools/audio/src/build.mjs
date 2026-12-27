@@ -1,7 +1,7 @@
 // Encode the picked masters to AAC (.m4a), measure the encoder delay, hash, optionally upload to Vercel Blob,
 // and write data/audio/manifest.json.
-//   BFMC_MUSIC_DIR=<masters folder> node src/build.mjs            encode + manifest (URLs need BLOB_BASE_URL or the old manifest)
-//   ... node --env-file-if-exists=.env.local src/build.mjs --upload   also upload the files the store lacks
+//   BFMC_MUSIC_DIR=<masters folder> bun src/build.mjs            encode + manifest (URLs need BLOB_BASE_URL or the old manifest)
+//   ... bun src/build.mjs --upload   also upload the files the store lacks
 // Auth: as tools/traits (vercel link, then `vercel env pull .env.local --yes` in this folder; or BLOB_READ_WRITE_TOKEN).
 import fs from 'node:fs';
 import path from 'node:path';

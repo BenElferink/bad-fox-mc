@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it, mock } from 'bun:test';
 import { FOX_POLICY, HANDLE_POLICY } from '../../src/chain/assets.js';
 import { bech32Encode } from '../../src/chain/bech32.js';
 import { clientKey, createHoldingsHandler } from './holdings.js';
@@ -47,7 +47,7 @@ function port(answers: Answer[]) {
 const make = (answers: Answer[], extra: Partial<Parameters<typeof createHoldingsHandler>[0]> = {}) => {
   const p = port(answers);
   const logs: string[] = [];
-  const sleep = vi.fn(async () => {});
+  const sleep = mock(async () => {});
   const handler = createHoldingsHandler({ reader: createChainReader(p.search, CALL_TIMEOUT_MS, () => 0), sleep, log: (m) => logs.push(m), now: () => 1_700_000_000_000, ...extra });
   return { handler, calls: p.calls, logs, sleep };
 };

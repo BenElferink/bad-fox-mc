@@ -1,5 +1,5 @@
 // Local server for the greybox: serves mockups/county-greybox/ at /, data/county/ at /data/, and saves PNG/WebM captures
-// POSTed to /__capture into $CAPTURES. Usage: CAPTURES=/path/to/scratch PORT=5180 node mockups/county-greybox/tools/serve.mjs
+// POSTed to /__capture into $CAPTURES. Usage: CAPTURES=/path/to/scratch PORT=5180 bun mockups/county-greybox/tools/serve.mjs
 import http from 'node:http';
 import { readFile, writeFile, mkdir } from 'node:fs/promises';
 import { join, extname, normalize } from 'node:path';

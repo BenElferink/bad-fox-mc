@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it } from 'bun:test';
 import { FOX_POLICY, HANDLE_POLICY, foxIdOfAssetName, foxesInValue, foxesOfUnits, handleOfUnits, unitsOfValue } from './assets';
 import { bech32Decode, bech32Encode } from './bech32';
 import { CborError, bytesToHex, decodeCbor } from './cbor';

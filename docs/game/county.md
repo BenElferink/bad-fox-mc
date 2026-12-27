@@ -210,15 +210,15 @@ sooner. It's preview-only and not part of the site build.
 | `tools/serve.mjs` | Serves the greybox locally with the data |
 
 ```bash
-node mockups/county-greybox/tools/check.mjs
+bun mockups/county-greybox/tools/check.mjs
 ```
 
 ```bash
-node mockups/county-greybox/tools/simulate.mjs 30
+bun mockups/county-greybox/tools/simulate.mjs 30
 ```
 
 ```bash
-node mockups/county-greybox/tools/serve.mjs
+bun mockups/county-greybox/tools/serve.mjs
 ```
 
 Then open <http://localhost:5180/> (or `#demo` for the autopilot with pressure ×3, `#map` for the map).

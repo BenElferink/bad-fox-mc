@@ -1,5 +1,5 @@
 // Draws the county design map from data/county/*.json into docs/game/county-map.svg.
-// Usage: node mockups/county-greybox/tools/map-svg.mjs
+// Usage: bun mockups/county-greybox/tools/map-svg.mjs
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 import { buildCounty } from '../js/graph.js';
 

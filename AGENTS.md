@@ -17,15 +17,15 @@ Today it serves a coming-soon page built around the animated 3D Chrome badge.
 ## Commands
 
 ```bash
-npm ci            # install
-npm run dev       # local dev server
-npm run lint      # oxlint
-npm run build     # typecheck (tsc -b) + production build into dist/
-npm test          # vitest: chain parsing and /api/holdings (mocked provider)
-npm run preview   # serve dist/ locally
+bun install --frozen-lockfile            # install
+bun run dev       # local dev server
+bun run lint      # oxlint
+bun run build     # typecheck (tsc -b) + production build into dist/
+bun test          # bun test: chain parsing and /api/holdings (mocked provider)
+bun run preview   # serve dist/ locally
 ```
 
-Before opening or updating a PR: `npm run lint`, `npm run build` and `npm test` must pass.
+Before opening or updating a PR: `bun run lint`, `bun run build` and `bun test` must pass.
 
 ## Layout
 

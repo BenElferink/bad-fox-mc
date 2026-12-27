@@ -3,7 +3,7 @@
 // right before uploading: it writes VERCEL_OIDC_TOKEN (valid about 12 h) and BLOB_STORE_ID to the gitignored .env.local.
 // A static BLOB_READ_WRITE_TOKEN also works. Uploads only files the store lacks.
 // --dry: write the manifest from local files without uploading (URLs need BLOB_BASE_URL).
-// Parts come from build/out (npm run build), guest bikes from build/bikes (npm run bikes); whichever was not built
+// Parts come from build/out (bun run build), guest bikes from build/bikes (bun run bikes); whichever was not built
 // stays as in the current manifest.
 import fs from 'node:fs';
 import path from 'node:path';

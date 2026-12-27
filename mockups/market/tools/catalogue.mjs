@@ -1,6 +1,6 @@
 // Build the mock market catalogue from the seed traits: rarity rank for every fox, a curated set of
 // listed foxes with sample (mock) prices, sellers and sales, and the trait counts for the filter rail.
-// Usage: node mockups/market/tools/catalogue.mjs   (SEED=/path/to/.seed to override)
+// Usage: bun mockups/market/tools/catalogue.mjs   (SEED=/path/to/.seed to override)
 import fs from 'node:fs';
 import path from 'node:path';
 import { execSync } from 'node:child_process';

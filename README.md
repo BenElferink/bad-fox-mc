@@ -8,11 +8,11 @@ Live at [badfoxmc.com](https://badfoxmc.com): a coming-soon page with the animat
 ## Develop
 
 ```bash
-npm ci
-npm run dev
+bun install --frozen-lockfile
+bun run dev
 ```
 
-`npm run lint` and `npm run build` are the checks. Add `?static` to the URL to see the no-WebGL / reduced-motion fallback.
+`bun run lint` and `bun run build` are the checks. Add `?static` to the URL to see the no-WebGL / reduced-motion fallback.
 See [AGENTS.md](AGENTS.md) for the repo rules.
 
 ## Deploy

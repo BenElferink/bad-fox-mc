@@ -61,6 +61,6 @@ included, has no `/lab`. `/api/holdings` is deployed wherever the code is.
 
 ## Local development
 
-`npm run dev` serves `/lab` and `/api/holdings` (the same function). Without the Demeter env in your shell the
+`bun run dev` serves `/lab` and `/api/holdings` (the same function). Without the Demeter env in your shell the
 function answers `503` and the lab falls back to the wallet's balance; the demo wallet needs no extension and no key.
-`npm test` runs the CBOR, stake key and holdings tests against a mocked port, plus one over a local gRPC server.
+`bun test` runs the CBOR, stake key and holdings tests against a mocked port, plus one over a local gRPC server.

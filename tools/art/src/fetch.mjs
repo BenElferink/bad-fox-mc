@@ -1,5 +1,5 @@
 // Step 1: download the CC0 assets in list.mjs from Poly Haven into $ASSETS/raw (outside git). Skips what is there.
-// Usage: ASSETS=/some/scratch/dir npm run fetch
+// Usage: ASSETS=/some/scratch/dir bun run fetch
 import { mkdir, writeFile, stat, rename } from 'node:fs/promises';
 import path from 'node:path';
 import { HDRI, MODELS, RAW, TEXTURES, UA } from './list.mjs';

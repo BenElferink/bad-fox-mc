@@ -21,19 +21,19 @@ URLs pick the view: `#harbor-lobby`, `#mill-garage`, `#desert-game`, and so on.
 The assets are not in git. Fetch the CC0 assets, prepare them with the project's own fox and bike files, then serve:
 
 ```bash
-cd mockups/world-slice/tools && npm ci
+cd mockups/world-slice/tools && bun install --frozen-lockfile
 ```
 
 ```bash
-ASSETS=/path/to/scratch node fetch-assets.mjs
+ASSETS=/path/to/scratch bun fetch-assets.mjs
 ```
 
 ```bash
-ASSETS=/path/to/scratch SEED=/path/to/.seed/prototype node build-assets.mjs
+ASSETS=/path/to/scratch SEED=/path/to/.seed/prototype bun build-assets.mjs
 ```
 
 ```bash
-ASSETS=/path/to/scratch PORT=5173 node serve.mjs
+ASSETS=/path/to/scratch PORT=5173 bun serve.mjs
 ```
 
 Then open <http://localhost:5173/#harbor-lobby>. On localhost the page also exposes `window.__cap.shot(name)` and `window.__cap.record(seconds, name)`, which save PNG screenshots and WebM clips into `$ASSETS/captures`.
