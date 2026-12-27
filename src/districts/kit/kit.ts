@@ -32,6 +32,10 @@ export interface Kit {
   overhead?: boolean;
   /** small enough that it may stand among others without a footprint check (grass, litter) */
   ghost?: boolean;
+  /** laid on the ground: every vertex follows the land under it (paving) */
+  drape?: boolean;
+  /** and this much above it: what small things standing on it are lifted by */
+  lift?: number;
   /** share one mesh per variant and draw it instanced, instead of merging it into its chunk */
   instanced?: boolean;
   /** metres at which it steps down to LOD 1, to LOD 2, and stops being drawn */

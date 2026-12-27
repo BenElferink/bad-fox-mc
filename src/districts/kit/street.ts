@@ -157,7 +157,7 @@ export const signpost: Kit = {
         const pts: [number, number][] = [[0.05, 0], [L - 0.22, 0], [L, h / 2], [L - 0.22, h], [0.05, h]];
         m.extrude('timber', pts, 0.11, 0.155, { tint: '#e9e1cd' });
         if (lod === 2) return;
-        const say = { text: b.to.toUpperCase(), sub: `${b.road.toUpperCase()}  ${b.km} KM`, aspect: 5, bg: '#22413f', fg: '#f2ead6', style: 'road' as const, px: 96 };
+        const say = { text: b.to.toUpperCase(), sub: `${b.road.toUpperCase()}  ${b.km} KM`, aspect: 5, bg: '#22413f', fg: '#f2ead6', style: 'road' as const, px: 64 };
         m.sign({ ...say, arrow: 1 }, L - 0.34, 0.35, 0.07 + (L - 0.3) / 2, h / 2, 0.16);
         m.at([0.07 + (L - 0.3) / 2, h / 2, 0.106], { ry: Math.PI }, () => m.sign({ ...say, arrow: 3 }, L - 0.34, 0.35, 0, 0, 0));
       });
@@ -286,4 +286,33 @@ export const prop: Kit = {
   },
 };
 
-export const STREET: Kit[] = [pole, wires, lamp, fence, guardrail, guidepost, signpost, roadsign, billboard, prop];
+/** paving laid over open ground, w × d: `mat` paving | concrete | asphalt | rock (packed gravel) */
+export const apron: Kit = {
+  id: 'apron',
+  on: 'land', clear: 0.1, ghost: true, drape: true, lift: 0.05, range: [90, 260, 1800],
+  size: (p) => ({ w: num(p, 'w', 20), d: num(p, 'd', 20), h: 0.1 }),
+  build(m, p, lod) {
+    const w = num(p, 'w', 20), d = num(p, 'd', 20), mat = str(p, 'mat', 'paving') as 'paving' | 'concrete' | 'asphalt' | 'rock', y = [0.05, 0.09, 0.2][lod];
+    m.weather({ patch: 0.8, toward: '#6d6353' }, num(p, 'seed', 1));
+    m.quad(mat, [-w / 2, y, d / 2], [w / 2, y, d / 2], [w / 2, y, -d / 2], [-w / 2, y, -d / 2], { tint: str(p, 'tint', '#ded5c6'), cell: [2, 4, 8][lod] });
+    // its edge turns down into the ground
+    for (const [L, ry, out] of [[w, 0, d], [w, Math.PI, d], [d, Math.PI / 2, w], [d, -Math.PI / 2, w]]) m.at([0, 0, 0], { ry }, () => m.quad(mat, [-L / 2, y - 0.4, out / 2], [L / 2, y - 0.4, out / 2], [L / 2, y, out / 2], [-L / 2, y, out / 2], { tint: '#a89f90', cell: [2, 4, 8][lod] }));
+  },
+};
+
+/** a length of raised sidewalk along x, its kerb toward the road (+z) */
+export const sidewalk: Kit = {
+  id: 'sidewalk',
+  on: 'land', clear: -0.35, ghost: true, drape: true, lift: 0.2, range: [80, 220, 900],
+  size: (p) => ({ w: num(p, 'w', 6), d: num(p, 'd', 2.4), h: 0.2 }),
+  build(m, p, lod) {
+    const w = num(p, 'w', 6) + 0.12, d = num(p, 'd', 2.4), y = 0.2, k = d / 2 - 0.18;
+    m.weather({ patch: 0.7, foot: 0, toward: '#6d6353' }, num(p, 'seed', 1));
+    m.quad('paving', [-w / 2, y, k], [w / 2, y, k], [w / 2, y, -d / 2], [-w / 2, y, -d / 2], { tint: '#d6cdbf', cell: lod ? 6 : 1.5 });
+    m.quad('concrete', [-w / 2, y, d / 2 - 0.02], [w / 2, y, d / 2 - 0.02], [w / 2, y, k], [-w / 2, y, k], { tint: '#cfc8ba', cell: lod ? 6 : 1.5 });
+    m.quad('concrete', [-w / 2, -0.15, d / 2], [w / 2, -0.15, d / 2], [w / 2, y, d / 2 - 0.02], [-w / 2, y, d / 2 - 0.02], { tint: '#b7afa1', cell: lod ? 6 : 1.5 });
+    m.quad('paving', [w / 2, -0.2, -d / 2], [-w / 2, -0.2, -d / 2], [-w / 2, y, -d / 2], [w / 2, y, -d / 2], { tint: '#b7afa1', cell: lod ? 6 : 1.5 });
+  },
+};
+
+export const STREET: Kit[] = [apron, sidewalk, pole, wires, lamp, fence, guardrail, guidepost, signpost, roadsign, billboard, prop];

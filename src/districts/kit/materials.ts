@@ -163,7 +163,7 @@ export class SignPainter {
   private k: number;
 
   /** `scale` < 1 paints a smaller sheet (phones): the UVs are shares of it, so they stay true */
-  constructor(scale = 1, width = 4096, height = 2048) {
+  constructor(scale = 1, width = 4096, height = 4096) {
     const { c, g } = canvas(width * scale, height * scale);
     this.g = g;
     this.k = scale;

@@ -28,7 +28,7 @@ export class SignSheet {
   private shelves: { y: number; h: number; x: number }[] = [];
   private bottom = 0;
 
-  constructor(width = 4096, height = 2048) {
+  constructor(width = 4096, height = 4096) {
     this.width = width;
     this.height = height;
   }

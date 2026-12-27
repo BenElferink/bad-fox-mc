@@ -468,6 +468,21 @@ export const wagon: Kit = {
   },
 };
 
+/** a length of siding along z: rails on sleepers in a low bank of ballast; the rail heads at y = 0 */
+export const track: Kit = {
+  id: 'track',
+  on: 'land', foundation: 1.2, clear: 1.2, ghost: true, instanced: true, range: [60, 180, 900],
+  size: (p) => ({ w: 3, d: num(p, 'd', 15.4), h: 0.1 }),
+  build(m, p, lod) {
+    const d = num(p, 'd', 15.4), rnd = seedP(p, 'track');
+    m.weather({ patch: 0.6, toward: '#5a4a3a' }, num(p, 'seed', 1));
+    m.quad('rock', [-1.35, -0.17, d / 2], [1.35, -0.17, d / 2], [1.35, -0.17, -d / 2], [-1.35, -0.17, -d / 2], { tint: '#b9ab98', cell: lod ? 0 : 1.4 });
+    for (const s of [1, -1]) m.at([0, 0, 0], { ry: s > 0 ? 0 : Math.PI }, () => m.quad('rock', [1.35, -0.17, d / 2], [2.3, -1.3, d / 2], [2.3, -1.3, -d / 2], [1.35, -0.17, -d / 2], { tint: '#a89a87', cell: lod ? 0 : 1.4 }));
+    if (lod < 2) for (let z = -d / 2 + 0.35; z < d / 2; z += 0.7) m.box('timber', 2.5, 0.15, 0.24, rnd.range(-0.03, 0.03), -0.27, z, { tint: '#6d5c4a', ry: rnd.range(-0.02, 0.02), skip: lod ? 'YxX' : 'Y' });
+    for (const s of [-1, 1]) { m.box('rust', 0.07, 0.15, d, s * 0.75, -0.15, 0, { tint: '#8d6a55' }); if (lod === 0) m.box('steel', 0.055, 0.006, d, s * 0.75, 0, 0, { tint: '#b9b2aa', skip: 'YxXzZ' }); }
+  },
+};
+
 /** Saltmarsh Light: a tapered masonry tower with painted bands, its gallery, the lantern room and its dome */
 export const lighthouse: Kit = {
   id: 'lighthouse',
@@ -581,4 +596,4 @@ export const bollard: Kit = {
   },
 };
 
-export const HARBOUR: Kit[] = [deck, seawall, containers, stscrane, ship, boat, cradled, travellift, wagon, lighthouse, boathouse, fortwall, bollard];
+export const HARBOUR: Kit[] = [deck, seawall, containers, stscrane, ship, boat, cradled, travellift, wagon, track, lighthouse, boathouse, fortwall, bollard];

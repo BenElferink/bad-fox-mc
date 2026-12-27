@@ -292,7 +292,7 @@ export const shop: Kit = {
         ? { kind: 'flat', mat: 'asphalt', tint: '#b8b3aa' }
         : { kind: rnd.chance(0.5) ? 'gable' : 'gable-z', mat: rnd.pick(['rooftile', 'slate'] as MatId[]), tint: '#ffffff', pitch: rnd.range(0.55, 0.8) },
     }, lod, rnd);
-    const z = d / 2, sign: SignSpec = { text: str(p, 'name', 'HARBOR STORES'), sub: typeof p.sub === 'string' ? p.sub : undefined, aspect: Math.round(((w - 1.6) / 0.72) * 4) / 4, bg: look.door, fg: '#f4ead2', border: '#f4ead2', style: 'board' };
+    const z = d / 2, sign: SignSpec = { text: str(p, 'name', 'HARBOR STORES'), sub: typeof p.sub === 'string' ? p.sub : undefined, aspect: Math.round(((w - 1.6) / 0.72) * 4) / 4, bg: look.door, fg: '#f4ead2', border: '#f4ead2', style: 'board', px: 64 };
     if (lod < 2) m.box('paint', w - 1.3, 0.8, 0.12, 0, 3.02, z + 0.06, { tint: look.door, skip: 'Z' });
     m.sign(sign, w - 1.6, 0.72, 0, 3.42, z + 0.13);
     if (flag(p, 'awning', rnd.chance(0.65))) awning(m, w - 1.4, 0, 2.98, z + 0.05, rnd.pick(['#b8443a', '#2e6e72', '#d9a94a', '#3b5f86']), lod);
@@ -375,7 +375,7 @@ export const shed: Kit = {
     if (typeof p.name === 'string') {
       const sw = Math.min(w * 0.7, 9);
       const y = pitch === 'gable-z' ? h + 0.35 : h - 0.35;
-      m.sign({ text: p.name, sub: typeof p.sub === 'string' ? p.sub : undefined, aspect: Math.round((sw / 1.1) * 4) / 4, bg: '#efe8d6', fg: look.door, style: 'board' }, sw, 1.1, 0, y, d / 2 + 0.08);
+      m.sign({ text: p.name, sub: typeof p.sub === 'string' ? p.sub : undefined, aspect: Math.round((sw / 1.1) * 4) / 4, bg: '#efe8d6', fg: look.door, style: 'board', px: 64 }, sw, 1.1, 0, y, d / 2 + 0.08);
     }
     if (lod) return;
     for (const o of doors) lantern(m, o.x, dh + 0.75, d / 2);

@@ -1,0 +1,247 @@
+// Turns a district's layout into placements on the county's ground: pure, seeded, the same on every thread. What the
+// rules of place.ts refuse is never placed: rows and lines move on to the next spot, clutter is left out, and a site's
+// own item that doesn't fit is listed in `dropped` (a mistake in the data; the district's test expects none).
+import { fbm } from '../../engine/noise';
+import { polySigned } from '../../engine/county/geom';
+import type { CountyWorld, Roadway } from '../../engine/county/world';
+import type { XZ } from '../../engine/county/types';
+import { chunkKey, TILE, type ChunkKey } from '../../engine/stream/chunks';
+import { kitOf } from '../kit';
+import type { Params } from '../kit/kit';
+import { hash, Random, seedOf } from '../kit/shape';
+import type { BoardSpec } from '../kit/street';
+import { local, Occupancy, roadEdge, stand, type Foot, type Placement } from './place';
+import type { Choice, Item, Layout, Line, Row, Scatter } from './types';
+
+export interface Resolved {
+  placements: Placement[];
+  byChunk: Map<ChunkKey, Placement[]>;
+  dropped: { id: string; why: string }[];
+  occupied: Occupancy;
+  /** paving: things stand on it, nothing grows through it */
+  paved: Occupancy;
+}
+
+const RAD = Math.PI / 180;
+const at = (p: Placement): ChunkKey => chunkKey(Math.floor(p.x / TILE), Math.floor(p.z / TILE));
+
+/** a point `s` metres along a road, with its direction */
+export function along(r: { pts: XZ[]; cum: number[]; length: number }, s: number) {
+  let i = 0;
+  while (i < r.pts.length - 2 && r.cum[i + 1] < s) i++;
+  const [a, b] = [r.pts[i], r.pts[i + 1]], L = r.cum[i + 1] - r.cum[i] || 1, u = (s - r.cum[i]) / L;
+  return { x: a[0] + (b[0] - a[0]) * u, z: a[1] + (b[1] - a[1]) * u, tx: (b[0] - a[0]) / L, tz: (b[1] - a[1]) / L };
+}
+const span = (L: number, from = 0, to = L): [number, number] => [from < 0 ? L + from : from, Math.min(L, to <= 0 ? L + to : to)];
+
+class Resolver {
+  world: CountyWorld;
+  layout: Layout;
+  out: Placement[] = [];
+  byId = new Map<string, Placement>();
+  occupied = new Occupancy();
+  paved = new Occupancy();
+  dropped: Resolved['dropped'] = [];
+  private names: string[];
+
+  constructor(world: CountyWorld, layout: Layout) {
+    this.world = world;
+    this.layout = layout;
+    this.names = [...(layout.names ?? [])];
+  }
+
+  /** places a kit, or says why it won't go there */
+  put(id: string, kitId: string, p: Params, x: number, z: number, yaw: number, o: { deck?: string; minY?: number; y?: number } = {}): Placement | string {
+    const kit = kitOf(kitId), { w, d, h } = kit.size(p), f: Foot = { x, z, yaw, w, d };
+    if (this.byId.has(id)) return `the id "${id}" is taken`;
+    let y: number, low: number;
+    if (o.deck) {
+      const deck = this.byId.get(o.deck);
+      if (!deck) return `no deck "${o.deck}" before it`;
+      const c = Math.abs(Math.cos(yaw - deck.yaw)), s = Math.abs(Math.sin(yaw - deck.yaw)), [lx, lz] = [x - deck.x, z - deck.z];
+      const ax = lx * Math.cos(deck.yaw) - lz * Math.sin(deck.yaw), az = lx * Math.sin(deck.yaw) + lz * Math.cos(deck.yaw);
+      if (Math.abs(ax) + (w * c + d * s) / 2 > deck.w / 2 || Math.abs(az) + (w * s + d * c) / 2 > deck.d / 2) return `hangs over the edge of ${o.deck}`;
+      y = low = deck.y;
+    } else {
+      const g = stand(this.world, kit, f, o.minY);
+      if (typeof g === 'string') return g;
+      ({ y, low } = g);
+      const under = !kit.drape && Math.max(w, d) <= 4 ? this.paved.over(x, z) : undefined;
+      if (under) y += kitOf(under.kit).lift ?? 0; // on the sidewalk, not in it
+      if (o.y !== undefined) y = Math.max(y, o.y);
+    }
+    if (!kit.ghost && !kit.overhead) {
+      const hit = this.occupied.hit({ ...f, id, kit: kitId, deck: o.deck });
+      if (hit) return `stands in ${hit.id}`;
+    }
+    // a deck's piles, walls and fenders reach its lowest ground
+    const q = kitId === 'deck' ? { ...p, drop: Math.min(9, Math.ceil((y - low + 0.6) * 2) / 2) } : p;
+    const made: Placement = { id, kit: kitId, p: q, x, y, z, yaw, w, d, h, ...(o.deck ? { deck: o.deck } : {}) };
+    this.out.push(made);
+    this.byId.set(id, made);
+    if (kit.drape) this.paved.add(made);
+    if (!kit.ghost && !kit.overhead) this.occupied.add(made);
+    return made;
+  }
+
+  /** a site's (or a row house's) items, in its frame */
+  items(owner: string, frame: { x: number; z: number; yaw: number }, items: Item[], loose = false) {
+    items.forEach((it, n) => {
+      const id = `${owner}/${it.id ?? `${it.kit}${n}`}`, [ax, az] = it.at ?? [0, 0], yaw = frame.yaw + (it.yaw ?? 0) * RAD;
+      const g = it.grid, [nx, nz] = g?.n ?? [1, 1];
+      for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) {
+        const k = j * nx + i, seed = seedOf(id) + k;
+        if (g?.skip && hash(seed, 7) < g.skip) continue;
+        const [x, z] = local(frame, ax + (i - (nx - 1) / 2) * (g?.step[0] ?? 0), az + (j - (nz - 1) / 2) * (g?.step[1] ?? 0));
+        const r = this.put(g ? `${id}.${k}` : id, it.kit, { seed: 1 + Math.floor(hash(seed, 3) * (it.vary ?? 6)), ...it.p }, x, z, yaw, { deck: it.deck, minY: Math.max(it.y ?? -Infinity, (it.level && this.byId.get(it.level)?.y) || -Infinity) });
+        if (typeof r === 'string' && !loose && !it.loose && !g) this.dropped.push({ id, why: r });
+      }
+    });
+  }
+
+  road(id: string): Roadway {
+    const r = this.world.roads.find((q) => q.id === id);
+    if (!r) throw new Error(`layout ${this.layout.district}: no road "${id}"`);
+    return r;
+  }
+
+  row(row: Row) {
+    const r = this.road(row.road), rnd = new Random(seedOf(row.id) + (row.seed ?? 0)), [s0, s1] = span(r.length, row.from, row.to), sgn = row.side === 'r' ? 1 : -1;
+    const names = [...(row.names ?? [])], total = row.kits.reduce((a, k) => a + (k.weight ?? 1), 0);
+    const pick = (): Choice => { let u = rnd.next() * total; return row.kits.find((k) => (u -= k.weight ?? 1) < 0) ?? row.kits[0]; };
+    let n = 0;
+    for (let s = s0; s < s1;) {
+      const c = pick(), p: Params = { seed: rnd.int(1, c.vary ?? 40), ...c.p }, set = rnd.range(...row.setback);
+      const from = names.length ? names : this.names, named = p.name === undefined && (c.kit === 'shop' || (c.kit === 'shed' && names.length > 0));
+      if (named) p.name = from[0];
+      const { w, d } = kitOf(c.kit).size(p);
+      if (s + w > s1) break;
+      // tries the spot, then two metres on and two more, until it fits or the road runs out
+      let done: Placement | null = null;
+      for (; s + w <= s1 && !done; s += done ? 0 : 2) {
+        const q = along(r, s + w / 2), nx = -q.tz * sgn, nz = q.tx * sgn, off = r.width / 2 + set + d / 2;
+        const got = this.put(`${row.id}/${n}`, c.kit, p, q.x + nx * off, q.z + nz * off, Math.atan2(-nx, -nz) + (row.turn ?? 0) * RAD);
+        if (typeof got !== 'string') done = got;
+      }
+      if (!done) break;
+      if (named) from.shift();
+      if (c.with) this.items(done.id, done, c.with, true);
+      n++;
+      s += w + rnd.range(...row.gap);
+    }
+  }
+
+  line(l: Line) {
+    const road = 'road' in l.along ? this.road(l.along.road) : null, a = l.along;
+    // the line as points `step` apart, each with its direction
+    const spots: { x: number; z: number; yaw: number; w: number }[] = [];
+    const face = (tx: number, tz: number, side: number) => {
+      const f = l.face ?? (road ? 'road' : 'r');
+      if (f === 'along') return Math.atan2(tx, tz);
+      const k = f === 'r' ? 1 : f === 'l' ? -1 : f === 'road' ? -side : side;
+      return Math.atan2(-tz * k, tx * k);
+    };
+    if ('road' in a && road) {
+      const [s0, s1] = span(road.length, a.from, a.to), sgn = a.side === 'r' ? 1 : -1, n = Math.max(1, Math.floor((s1 - s0) / l.step));
+      const offs = (s: number): XZ => { const q = along(road, s); return [q.x - q.tz * sgn * (road.width / 2 + a.off), q.z + q.tx * sgn * (road.width / 2 + a.off)]; };
+      for (let i = 0; i < n; i++) {
+        // a length of fence spans its own chord of the curve
+        const s = s0 + ((s1 - s0) * (i + 0.5)) / n, h = (s1 - s0) / n / 2, A = offs(s - h), B = offs(s + h), L = Math.hypot(B[0] - A[0], B[1] - A[1]) || 1;
+        spots.push({ x: (A[0] + B[0]) / 2, z: (A[1] + B[1]) / 2, yaw: face((B[0] - A[0]) / L, (B[1] - A[1]) / L, sgn), w: L });
+      }
+    } else if ('path' in a) for (let k = 0; k < a.path.length - 1; k++) {
+      const [A, B] = [a.path[k], a.path[k + 1]], L = Math.hypot(B[0] - A[0], B[1] - A[1]) || 1, n = Math.max(1, Math.round(L / l.step)), tx = (B[0] - A[0]) / L, tz = (B[1] - A[1]) / L;
+      for (let i = 0; i < n; i++) spots.push({ x: A[0] + (tx * L * (i + 0.5)) / n, z: A[1] + (tz * L * (i + 0.5)) / n, yaw: face(tx, tz, 1), w: L / n });
+    }
+    const kit = kitOf(l.kit), params = (i: number, w: number): Params => ({ seed: 1 + Math.floor(hash(seedOf(l.id), i) * (l.vary ?? 4)), ...l.p, ...(l.every && i % l.every.n === 0 ? l.every.p : {}), ...(l.fit ? { w: Math.round(w * 20) / 20 } : {}) });
+    // a wall keeps one height past small dips: the highest ground over three bays each way, in steps of 10 cm
+    const tops = l.level ? spots.map((s, i) => { const g = stand(this.world, kit, { ...s, ...kit.size(params(i, s.w)) }); return typeof g === 'string' ? -Infinity : g.y; }) : null;
+    let last: Placement | null = null, wire = 0;
+    spots.forEach((s, i) => {
+      const y = tops ? Math.ceil(Math.max(...tops.slice(Math.max(0, i - 3), i + 4)) * 10) / 10 : undefined;
+      const got = this.put(`${l.id}/${i}`, l.kit, params(i, s.w), s.x, s.z, s.yaw, { y });
+      if (typeof got === 'string') return;
+      if (l.wires && last && Math.hypot(got.x - last.x, got.z - last.z) < l.step * 1.6) {
+        const dx = got.x - last.x, dz = got.z - last.z, c = Math.cos(last.yaw), sn = Math.sin(last.yaw);
+        const to = [dx * c - dz * sn, got.y - last.y, dx * sn + dz * c].map((v) => Math.round(v * 100) / 100);
+        this.put(`${l.id}/wire${wire++}`, 'wires', { to, turn: Math.round((got.yaw - last.yaw) * 1000) / 1000 }, last.x, last.z, last.yaw, { y: last.y });
+        const w = this.byId.get(`${l.id}/wire${wire - 1}`);
+        if (w) w.y = last.y; // (hung from the poles, whatever the ground does between)
+      }
+      last = got;
+    });
+  }
+
+  /** a signpost at each junction, a board per road, and stop signs where smaller roads meet bigger ones */
+  junctions() {
+    const { county, roads, rules } = this.world, D = county.districts.find((d) => d.id === this.layout.district)!, rank = ['rail', 'dirt', 'back', 'street', 'main', 'highway'];
+    const o = this.layout.signposts ?? {}, names = new Map(county.nodes.map((n) => [n.id, n.name ?? n.id]));
+    for (const node of county.nodes) {
+      if (o.skip?.includes(node.id) || !(o.nodes ? o.nodes.includes(node.id) : polySigned(node.x, node.z, D.polygon) >= 0)) continue;
+      const out = roads.filter((r) => r.class !== 'rail' && (r.from === node.id || r.to === node.id)).map((r) => {
+        const fwd = r.from === node.id, q = along(r, fwd ? Math.min(40, r.length / 2) : r.length - Math.min(40, r.length / 2));
+        return { r, fwd, a: Math.atan2(q.x - node.x, q.z - node.z), to: names.get(fwd ? r.to : r.from)! };
+      }).sort((p, q) => p.a - q.a);
+      if (out.length < 3) continue;
+      const boards: BoardSpec[] = out.map((e) => ({ road: e.r.name, to: e.to, km: (e.r.length / 1000).toFixed(1), yaw: Math.round(e.a * 1000) / 1000 }));
+      // the widest corners first: the first clear spot out along the middle of one
+      const corners = out.map((e, i) => { const b = out[(i + 1) % out.length].a + (i === out.length - 1 ? Math.PI * 2 : 0); return { mid: (e.a + b) / 2, wide: b - e.a }; }).sort((p, q) => q.wide - p.wide);
+      let why: Placement | string = 'no clear corner';
+      search: for (const c of corners) for (let d = 6; d <= 36; d += 1.5) {
+        const x = node.x + Math.sin(c.mid) * d, z = node.z + Math.cos(c.mid) * d;
+        // near enough to the road to be read, far enough not to be hit
+        if (roadEdge(this.world, x, z) > 7) break;
+        why = this.put(`signpost/${node.id}`, 'signpost', { seed: 1, boards: JSON.stringify(boards) }, x, z, 0);
+        if (typeof why !== 'string') break search;
+      }
+      if (typeof why === 'string') this.dropped.push({ id: `signpost/${node.id}`, why });
+      const top = Math.max(...out.map((e) => rank.indexOf(e.r.class)));
+      for (const e of out) {
+        if (rank.indexOf(e.r.class) >= top || !rules.roadClasses[e.r.class]) continue;
+        for (let s = 9; s < 34; s += 1.5) {
+          const q = along(e.r, e.fwd ? s : e.r.length - s), k = e.fwd ? -1 : 1, tx = q.tx * k, tz = q.tz * k; // the way traffic arrives
+          const off = e.r.width / 2 + 1, x = q.x - tz * off, z = q.z + tx * off;
+          if (typeof this.put(`stop/${node.id}-${e.r.id}`, 'roadsign', { seed: 1, kind: 'stop' }, x, z, Math.atan2(-tx, -tz)) !== 'string') break;
+        }
+      }
+    }
+  }
+}
+
+export function resolve(world: CountyWorld, layout: Layout): Resolved {
+  const r = new Resolver(world, layout);
+  // what is placed by hand first, then the junctions, the lines along the roads, and the rows behind them
+  for (const s of layout.sites) r.items(s.id, { x: s.at[0], z: s.at[1], yaw: s.yaw * RAD }, s.items);
+  r.junctions();
+  for (const l of layout.lines) r.line(l);
+  for (const row of layout.rows) r.row(row);
+  const byChunk = new Map<ChunkKey, Placement[]>();
+  for (const p of r.out) { const k = at(p), c = byChunk.get(k); if (c) c.push(p); else byChunk.set(k, [p]); }
+  return { placements: r.out, byChunk, dropped: r.dropped, occupied: r.occupied, paved: r.paved };
+}
+
+export interface Sown { kit: string; p: Params; x: number; y: number; z: number; yaw: number; scale: number }
+
+/** the scattered plants and litter of one chunk: each grid cell of a scatter decides for itself, so chunks agree */
+export function scatterChunk(world: CountyWorld, layout: Layout, done: Resolved, ix: number, iz: number): Sown[] {
+  const out: Sown[] = [], [x0, z0, x1, z1] = [ix * TILE, iz * TILE, (ix + 1) * TILE, (iz + 1) * TILE];
+  for (const s of layout.scatters) if (nearBox(s, x0, z0, x1, z1)) {
+    const step = Math.sqrt(10000 / s.perHa), seed = seedOf(s.id) + (s.seed ?? 0), clear = s.clear ?? 0.6, clump = s.clump ?? 0, size = s.clumpSize ?? 14, on = new Set(s.on);
+    const total = s.kits.reduce((a, k) => a + (k.weight ?? 1), 0);
+    for (let j = Math.floor(z0 / step) - 1; j * step < z1; j++) for (let i = Math.floor(x0 / step) - 1; i * step < x1; i++) {
+      const h = (k: number) => hash(i * 7919 + k * 131 + seed, j * 6101 - k * 17 + (seed >> 5));
+      const x = (i + h(1)) * step, z = (j + h(2)) * step;
+      if (x < x0 || x >= x1 || z < z0 || z >= z1 || polySigned(x, z, s.poly) < 0) continue;
+      if (clump && fbm(x / size + seed % 97, z / size - seed % 89, 3) * 0.9 + 0.5 < clump * (0.55 + 0.45 * h(3))) continue;
+      const g = world.ground(x, z);
+      if (g.road || g.water || !on.has(g.surface) || (s.y && (g.y < s.y[0] || g.y > s.y[1]))) continue;
+      if (roadEdge(world, x, z, clear + 1) < clear || done.occupied.covered(x, z, 0.4) || done.paved.covered(x, z)) continue;
+      let u = h(4) * total;
+      const c = s.kits.find((k) => (u -= k.weight ?? 1) < 0) ?? s.kits[0], [lo, hi] = s.scale ?? [0.8, 1.25];
+      out.push({ kit: c.kit, p: { seed: 1 + Math.floor(h(5) * (c.vary ?? 3)), ...c.p }, x, y: g.y - 0.03, z, yaw: h(6) * Math.PI * 2, scale: lo + (hi - lo) * h(7) });
+    }
+  }
+  return out;
+}
+const nearBox = (s: Scatter, x0: number, z0: number, x1: number, z1: number) =>
+  s.poly.some((p) => p[0] >= x0) && s.poly.some((p) => p[0] < x1) && s.poly.some((p) => p[1] >= z0) && s.poly.some((p) => p[1] < z1);

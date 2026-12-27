@@ -1,0 +1,148 @@
+// The whole of Saltmarsh Point, checked on the county's real ground: nothing on a road, in the water, aground, floating,
+// buried or standing in something else, and every model sound at every level of detail.
+// @ts-ignore: Bun's own test module; its types come with the Bun migration (#47)
+import { describe, expect, it } from 'bun:test';
+import { redtail } from '../../engine/county/redtail';
+import { polySigned } from '../../engine/county/geom';
+import { TILE } from '../../engine/stream/chunks';
+import { KITS, kitOf } from '../kit';
+import { buildKit, LODS, modelKey, rangeOf } from '../kit/kit';
+import { MATERIALS, type MatSpec } from '../kit/palette';
+import { bounds, triangles, type Part } from '../kit/shape';
+import { SignSheet } from '../kit/signs';
+import { DistrictBuilder } from '../layout/build';
+import { checkPlacements, checkSown, deckSteps } from '../layout/check';
+import { resolve, scatterChunk } from '../layout/resolve';
+import { layout } from './layout';
+
+const world = redtail(), done = resolve(world, layout), all = done.placements;
+const of = (kit: string) => all.filter((p) => p.kit === kit);
+const D = world.county.districts.find((d) => d.id === 'saltmarsh')!;
+
+describe('Saltmarsh Point: the layout', () => {
+  it('names only kits and roads that exist', () => {
+    const used = [...layout.sites.flatMap((s) => s.items.map((i) => i.kit)), ...layout.lines.map((l) => l.kit), ...[...layout.rows, ...layout.scatters].flatMap((r) => r.kits.map((k) => k.kit))];
+    for (const k of new Set(used)) expect(KITS.has(k)).toBe(true);
+    const roads = new Set(world.roads.map((r) => r.id));
+    for (const l of layout.lines) if ('road' in l.along) expect(roads.has(l.along.road)).toBe(true);
+    for (const r of layout.rows) expect(roads.has(r.road)).toBe(true);
+  });
+  it('finds a place for everything set down by hand', () => {
+    expect(done.dropped.map((d) => `${d.id}: ${d.why}`)).toEqual([]);
+  });
+  it('puts nothing on a road, in water, afloat on land, floating, buried or in something else', () => {
+    expect(checkPlacements(world, done)).toEqual([]);
+  });
+  it('steps up onto every quay and pier from the land by no more than a kerb or two', () => {
+    expect(deckSteps(world, done).filter((d) => d.step > 0.6)).toEqual([]);
+  });
+  it('comes out the same every time', () => {
+    expect(resolve(world, layout).placements).toEqual(all);
+  });
+  it('holds the places the county names', () => {
+    for (const [kit, least] of [['stscrane', 3], ['ship', 1], ['markethall', 1], ['boathouse', 1], ['lighthouse', 1], ['canopy', 1], ['travellift', 1], ['shop', 60], ['cottage', 30], ['shed', 10], ['containers', 80], ['boat', 12], ['cradled', 6], ['fortwall', 7], ['seawall', 40], ['pole', 60], ['wires', 45], ['lamp', 40], ['palm', 20], ['wagon', 6]] as const)
+      expect(`${kit}: ${of(kit).length >= least ? 'enough' : `${of(kit).length} of ${least}`}`).toBe(`${kit}: enough`);
+    for (const l of world.county.landmarks.filter((q) => polySigned(q.x, q.z, D.polygon) >= 0)) expect(all.some((p) => Math.hypot(p.x - l.x, p.z - l.z) < 40)).toBe(true);
+  });
+  it('gives every shop a name of its own', () => {
+    const names = [...of('shop'), ...of('shed')].map((p) => p.p.name).filter((n) => n !== 'MARSH BAIT & FUEL');
+    expect(of('shop').every((p) => typeof p.p.name === 'string')).toBe(true);
+    const given = names.filter(Boolean);
+    expect(given.length - new Set(given).size).toBe(0);
+  });
+});
+
+describe('Saltmarsh Point: its junctions', () => {
+  const nodes = world.county.nodes.filter((n) => polySigned(n.x, n.z, D.polygon) >= 0).map((n) => ({ n, roads: world.roads.filter((r) => r.class !== 'rail' && (r.from === n.id || r.to === n.id)) })).filter((q) => q.roads.length > 2);
+  it('have a signpost each, with one board per road, pointing down it', () => {
+    expect(nodes.length).toBeGreaterThan(5);
+    for (const { n, roads } of nodes) {
+      const post = all.find((p) => p.id === `signpost/${n.id}`)!, boards = JSON.parse(post.p.boards as string) as { road: string; to: string; yaw: number }[];
+      expect(boards.map((b) => b.road).sort()).toEqual(roads.map((r) => r.name).sort());
+      for (const r of roads) {
+        const p = r.from === n.id ? r.pts : [...r.pts].reverse(), k = Math.min(p.length - 1, Math.ceil(30 / (r.length / (r.pts.length - 1)))), a = Math.atan2(p[k][0] - n.x, p[k][1] - n.z);
+        expect(boards.some((b) => b.road === r.name && Math.cos(b.yaw - a) > 0.9)).toBe(true);
+      }
+    }
+  });
+});
+
+describe('Saltmarsh Point: what grows', () => {
+  it('grows only where it can, the same whichever chunk is asked first', () => {
+    let n = 0;
+    const kinds = new Set<string>();
+    for (let iz = -7; iz < 7; iz += 2) for (let ix = -11; ix < -4; ix++) {
+      const sown = scatterChunk(world, layout, done, ix, iz);
+      expect(checkSown(world, done, sown)).toEqual([]);
+      for (const s of sown) { kinds.add(s.kit); expect(Math.floor(s.x / TILE) === ix && Math.floor(s.z / TILE) === iz).toBe(true); }
+      n += sown.length;
+    }
+    expect(n).toBeGreaterThan(3000);
+    for (const k of ['dunegrass', 'reeds', 'shrub', 'pine', 'rock']) expect(kinds.has(k)).toBe(true);
+  });
+});
+
+/** every distinct model the district uses, once */
+const models = () => {
+  const m = new Map(all.map((p) => [modelKey(p.kit, p.p), { kit: p.kit, p: p.p }]));
+  for (const s of layout.scatters) for (const c of s.kits) for (let seed = 1; seed <= (c.vary ?? 3); seed++) m.set(modelKey(c.kit, { seed, ...c.p }), { kit: c.kit, p: { seed, ...c.p } });
+  return [...m.values()];
+};
+const sound = (parts: Part[]) => parts.every((q) => q.mat in MATERIALS && q.position.every(Number.isFinite) && q.normal.every(Number.isFinite) && q.uv.every(Number.isFinite) && q.color.every((c) => c >= 0 && c <= 1.01) && q.index.every((i) => i < q.position.length / 3));
+
+describe('Saltmarsh Point: its models', () => {
+  const sheet = new SignSheet(), list = models().map((m) => ({ ...m, lods: LODS.map((l) => buildKit(kitOf(m.kit), m.p, l, sheet)) }));
+  it('are sound, get lighter with distance, and stay within budget', () => {
+    const most: Record<string, number> = { ship: 60000, stscrane: 40000, markethall: 40000, boathouse: 40000, lighthouse: 30000, containers: 16000, shop: 16000 };
+    for (const m of list) {
+      const [a, b, c] = m.lods.map(triangles), name = modelKey(m.kit, m.p);
+      expect(m.lods.every(sound) ? 'sound' : name).toBe('sound');
+      expect(a > 0 && a >= b && b >= c ? 'lighter' : `${name}: ${a}, ${b}, ${c}`).toBe('lighter');
+      expect(a <= (most[m.kit] ?? 14000) ? 'in budget' : `${name}: ${a} triangles`).toBe('in budget');
+      const [r1, r2, r3] = rangeOf(kitOf(m.kit), m.p);
+      expect(r1 < r2 && r2 < r3).toBe(true);
+    }
+  });
+  it('keep to their footprints, down to their foundations', () => {
+    const wide: Record<string, number> = { stscrane: 60, wires: 99, palm: 6, pine: 6, pole: 3, signpost: 3, lamp: 1.5, roadsign: 1, travellift: 2, ship: 6 };
+    for (const m of list) {
+      const kit = kitOf(m.kit), s = kit.size(m.p), [lo, hi] = bounds(m.lods[0]), over = Math.max(-lo[0] - s.w / 2, hi[0] - s.w / 2, -lo[2] - s.d / 2, hi[2] - s.d / 2);
+      expect(over <= (wide[m.kit] ?? 1.4) ? 'inside' : `${modelKey(m.kit, m.p)}: ${over.toFixed(1)} m outside`).toBe('inside');
+      expect(kit.on === 'land' && !kit.overhead && lo[1] > 0.06 ? `${modelKey(m.kit, m.p)} hangs ${lo[1].toFixed(2)} m up` : 'down').toBe('down');
+    }
+  });
+  it('face outward: closed shapes hold a positive volume', () => {
+    // six times the signed volume of all triangles; a kit built inside out comes out negative
+    for (const m of list.filter((q) => ['containers', 'shed', 'shop', 'cottage', 'rock', 'boat', 'lighthouse'].includes(q.kit))) {
+      const v = m.lods[0].filter((p) => !(MATERIALS as Record<string, MatSpec>)[p.mat].cut).reduce((a, p) => {
+        const P = p.position;
+        for (let i = 0; i < p.index.length; i += 3) {
+          const [x, y, z] = [p.index[i] * 3, p.index[i + 1] * 3, p.index[i + 2] * 3];
+          a += P[x] * (P[y + 1] * P[z + 2] - P[y + 2] * P[z + 1]) + P[x + 1] * (P[y + 2] * P[z] - P[y] * P[z + 2]) + P[x + 2] * (P[y] * P[z + 1] - P[y + 1] * P[z]);
+        }
+        return a;
+      }, 0);
+      expect(v > 0 ? 'outward' : modelKey(m.kit, m.p)).toBe('outward');
+    }
+  });
+  it('fit all their signs on one sheet', () => {
+    expect(sheet.used).toBeLessThanOrEqual(sheet.height);
+  });
+});
+
+describe('Saltmarsh Point: as it is streamed', () => {
+  it('hands out every placement once, in a cell or in a chunk, at every level', () => {
+    const b = new DistrictBuilder(world, layout), cells = b.cellList();
+    expect(cells.length).toBeGreaterThan(20);
+    const c = cells.reduce((p, q) => (Math.hypot(q.x + 1900, q.z - 400) < Math.hypot(p.x + 1900, p.z - 400) ? q : p));
+    const sizes = ([0, 1, 2, 3] as const).map((l) => triangles(b.cell(c.key, l).parts));
+    expect(sizes[0]).toBeGreaterThan(sizes[1]);
+    expect(sizes[1]).toBeGreaterThan(sizes[2]);
+    expect(sizes[2]).toBeGreaterThanOrEqual(sizes[3]);
+    const one = b.chunk(Math.floor(-2237 / TILE), Math.floor(-56 / TILE));
+    expect(one.solids.some((s) => s.surface === 'concrete')).toBe(true);
+    expect(one.models.every((m) => m.lods.length === 3)).toBe(true);
+    expect(b.newSigns().length).toBeGreaterThan(0);
+    expect(b.newSigns()).toEqual([]);
+  });
+});
