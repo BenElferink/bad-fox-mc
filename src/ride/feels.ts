@@ -63,11 +63,11 @@ export const FEELS: Record<RideClass, Feel> = {
     springHz: 3.2, damping: 0.8, travel: 0.05, absorb: 0.15, squat: 0.02, dive: 0.05, rumble: 0, rumbleHz: 0,
     wheelieAt: NEVER, wheelie: 0.5, stoppie: 0, brakeSlide: 0.7, powerSlide: 0.05, slideAngle: rad(22), wander: 0.5, tough: 0.8,
   },
-  // the long fork: slow to tip, runs wide, squats and shakes, and never hurries
+  // the long fork: slow to tip, runs wide, squats and shakes, rolls on for ever, and its raked front never dips
   chopper: {
-    spool: 0.3, spoolDown: 0.35, coast: 1.8, brake: 6.2, steerLag: 0.22,
+    spool: 0.3, spoolDown: 0.35, coast: 0.9, brake: 6.2, steerLag: 0.22,
     maxLean: rad(31), leanLag: 0.34, leanLook: 1,
-    springHz: 2, damping: 0.45, travel: 0.1, absorb: 0.4, squat: 0.13, dive: 0.05, rumble: 0.0035, rumbleHz: 13,
+    springHz: 2, damping: 0.45, travel: 0.1, absorb: 0.4, squat: 0.13, dive: 0.02, rumble: 0.0035, rumbleHz: 13,
     wheelieAt: NEVER, wheelie: 0, stoppie: 0, brakeSlide: 0.45, powerSlide: 0.35, slideAngle: rad(14), wander: 0.35, tough: 1,
   },
   // tall, light and loose: long soft travel, the front up at every chance, happiest sideways in the dirt
@@ -77,11 +77,11 @@ export const FEELS: Record<RideClass, Feel> = {
     springHz: 1.55, damping: 0.55, travel: 0.2, absorb: 0.9, squat: 0.16, dive: 0.15, rumble: 0.0015, rumbleHz: 24,
     wheelieAt: 0.5, wheelie: 0.75, stoppie: 0.12, brakeSlide: 0.8, powerSlide: 1, slideAngle: rad(34), wander: 0.15, tough: 1.4,
   },
-  // the freight train: a shove of torque, heavy engine braking, planted and hard to knock over
+  // the freight train: a shove of torque, heavy engine braking, all its weight on the nose when you stop, hard to knock over
   cruiser: {
-    spool: 0.2, spoolDown: 0.25, coast: 2.8, brake: 7, steerLag: 0.15,
+    spool: 0.2, spoolDown: 0.25, coast: 3.4, brake: 7, steerLag: 0.15,
     maxLean: rad(33), leanLag: 0.27, leanLook: 1,
-    springHz: 1.9, damping: 0.7, travel: 0.11, absorb: 0.6, squat: 0.09, dive: 0.08, rumble: 0.005, rumbleHz: 11,
+    springHz: 1.9, damping: 0.7, travel: 0.11, absorb: 0.6, squat: 0.09, dive: 0.15, rumble: 0.005, rumbleHz: 11,
     wheelieAt: NEVER, wheelie: 0, stoppie: 0, brakeSlide: 0.35, powerSlide: 0.4, slideAngle: rad(12), wander: 0.2, tough: 1.35,
   },
   // no tyres: glides on after you turn, coasts for ever, and the ground does not reach it

@@ -48,10 +48,10 @@ dust and sound.
 | Bike | Class | How it rides |
 |---|---|---|
 | Champ | bicycle | Flicks over at once, power comes in pedal strokes, weak brakes, rolls for ever; wheelies only if you pull it up |
-| Chopper | chopper | Slow to tip in, runs wide, squats and shakes. No bars to turn: it steers by its lean and the rider |
+| Chopper | chopper | Slow to tip in, runs wide, squats and shakes, rolls on. No bars to turn: it steers by its lean and the rider |
 | Lowrider | chopper | A boat: soft, bouncing, floating, and it scrapes before it leans far |
 | Dirt Bike | offroad | Tall and loose, front up at every chance, best sideways on dirt |
-| Hog | cruiser | A shove of torque, heavy engine braking, planted, hard to knock you off |
+| Hog | cruiser | A shove of torque, heavy engine braking, dives hard on its nose, hard to knock you off |
 | Hover Bike | hover | Glides on after you turn, coasts for ever, and the ground never reaches it |
 | Ninja | sport | Instant, leans furthest, stands on its nose under brakes; loose ground pushes it about |
 | Scrambler | scrambler | Backs into corners on tarmac, slides on dirt, a small wheelie off the line |

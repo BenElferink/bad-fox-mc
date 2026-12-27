@@ -4,7 +4,7 @@
 import type { SurfaceSpec } from '../engine/county/types';
 import type { VehicleInput, VehicleSpec, VehicleState, WheelState } from '../engine/physics/protocol';
 import type { Feel } from './feels';
-import { clamp, clamp01, damp, G, lerp, rad, smoothstep, TAU, wave } from './math';
+import { clamp, clamp01, damp, G, lerp, smoothstep, TAU, wave } from './math';
 
 /** what the rider asks for, from any input device (input.ts) */
 export interface RideControls {
@@ -60,6 +60,8 @@ export class BikeFeel {
   /** changes when the Champ's traits go on or off */
   spec: VehicleSpec;
   private surfaces: Surfaces;
+  /** the wheelbase, metres (0: it hovers) */
+  private base: number;
   private throttle = 0;
   private steer = 0;
   /** 0..1: eases the bars back when the bike is past its lean, so it runs wide instead of leaning further */
@@ -83,6 +85,8 @@ export class BikeFeel {
     this.feel = feel;
     this.spec = spec;
     this.surfaces = surfaces;
+    const z = spec.wheels.map((w) => w.center[2]);
+    this.base = z.length > 1 ? Math.max(...z) - Math.min(...z) : 0;
   }
 
   /** a knock that did not throw the rider: the bars flap and settle. strength 0..1 */
@@ -140,14 +144,16 @@ export class BikeFeel {
 
     // ---- the bars
     this.steer = damp(this.steer, c.steer, 1 / f.steerLag, dt);
-    const over = Math.abs(s.lean) - f.maxLean;
-    if (over > 0) this.guard = Math.max(0.2, this.guard - over * 14 * dt);
-    else if (over < -rad(4)) this.guard = Math.min(1, this.guard + 1.6 * dt);
+    // the lean the bars ask for at this speed, which comes before the lean itself: judged by that, the limit settles
+    // instead of hunting. The hover bike's roll is limited in the physics
+    const over = this.base ? Math.atan((v * v * Math.tan(Math.abs(s.steer))) / (this.base * G)) - f.maxLean : -1;
+    this.guard = clamp(this.guard - over * 3 * dt, 0.2, 1);
+    const held = Math.max(0.2, this.guard - 0.6 * Math.max(0, over));
     this.wobble = damp(this.wobble, 0, 2.2, dt);
     const flap = Math.sin(this.t * 31) * this.wobble * 0.35;
     const wander = wave(this.rolled * 0.55, 1) * upset * f.wander * 0.3 * smoothstep(3, 14, v);
     // with the front wheel up there is little left to steer with; with the back out it comes round faster
-    const steer = clamp(this.steer * this.guard * (1 - 0.75 * clamp01(this.body.lift / 0.5)) * (1 + 0.3 * this.slide) + wander + flap, -1, 1);
+    const steer = clamp(this.steer * held * (1 - 0.75 * clamp01(this.body.lift / 0.5)) * (1 + 0.3 * this.slide) + wander + flap, -1, 1);
 
     // ---- the lean. The hover bike's own body already rolls in the physics
     const lean = hover ? 0 : clamp(s.lean, -f.maxLean, f.maxLean) * f.leanLook * (1 - 0.2 * this.slide) + flap * 0.15;

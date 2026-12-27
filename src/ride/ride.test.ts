@@ -134,11 +134,14 @@ describe('the feel', () => {
     for (const s of ['sand', 'grass', 'marsh_mud', 'ballast']) expect(looseness(surfaces[s])).toBe(1);
     expect(looseness(surfaces.gravel)).toBeGreaterThan(looseness(surfaces.cobbles));
   });
-  it('runs wide instead of leaning past its limit', () => {
+  it('runs wide instead of leaning past its limit, without hunting', () => {
     for (const b of bikes.filter((b) => !b.ride.hover)) {
       const p = new Plain(b, b.ride, surfaces, 'asphalt', Math.min(20, b.ride.topSpeedKmh / 4));
-      p.run(4, { steer: 1, throttle: 0.6 });
-      expect(Math.abs(p.lean)).toBeLessThan(feelOf(b.id, b.ride.class).maxLean + rad(4));
+      const leans: number[] = [];
+      p.run(5, { steer: 1, throttle: 0.6 }, (_f, t) => { if (t > 2.5) leans.push(Math.abs(p.lean)); });
+      expect(Math.max(...leans)).toBeLessThan(feelOf(b.id, b.ride.class).maxLean + rad(4));
+      // and it settles there: no hunting in and out of a long corner
+      expect(Math.max(...leans) - Math.min(...leans)).toBeLessThan(rad(4));
     }
   });
   it('mirrors left and right', () => {
