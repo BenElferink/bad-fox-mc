@@ -37,6 +37,12 @@ export const yawOf = (q: Pose['q']) => {
   return Math.atan2(f[0], f[2]);
 };
 export const yawQuat = (yaw: number): Pose['q'] => [0, Math.sin(yaw / 2), 0, Math.cos(yaw / 2)];
+/** a turn `t` of the way from `a` to `b`, the short way round; for small gaps, where a slerp looks the same */
+export const blend = (a: Pose['q'], b: Pose['q'], t: number): Pose['q'] => {
+  const s = a[0] * b[0] + a[1] * b[1] + a[2] * b[2] + a[3] * b[3] < 0 ? -1 : 1;
+  const [x, y, z, w] = a.map((v, n) => lerp(v, b[n] * s, t)), n = Math.hypot(x, y, z, w) || 1;
+  return [x / n, y / n, z / n, w / n];
+};
 /** unit vectors on the ground for a yaw: ahead, and to the left */
 export const ahead = (yaw: number): Vec3 => [Math.sin(yaw), 0, Math.cos(yaw)];
 export const leftOf = (yaw: number): Vec3 => [Math.cos(yaw), 0, -Math.sin(yaw)];

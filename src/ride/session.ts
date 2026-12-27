@@ -11,7 +11,7 @@ import { BikeFeel, HANDS_OFF, type Body, type FeelFrame, type RiderPose } from '
 import { feelOf } from './feels';
 import { Approach, standSpot, walk, type WalkGround, type Walker } from './foot';
 import type { RideIntent } from './input';
-import { add, ahead, clamp01, damp, leftOf, length, rotate, sub, toward, yawOf, yawQuat } from './math';
+import { add, ahead, blend, clamp01, damp, leftOf, length, rotate, sub, toward, yawOf, yawQuat } from './math';
 import { driving, ON_FOOT, stepRider, type Face, type RiderEffect, type RiderState } from './rider';
 
 // ---- what it drives ----------------------------------------------------------------------------------------------------
@@ -66,6 +66,8 @@ const ON_ITS_SIDE = 1.32;
 const REMEMBER = 0.15;
 /** the physics' answer to a new vehicle or a teleport is about this many seconds away, and never this many */
 const ROUND_TRIP = 2 / 60, LOST_TRIP = 0.15;
+/** what is left between the two when it lands somewhere else is eased out at this rate, unless it is this far, metres */
+const MEND = 10, TOO_FAR = 4;
 
 export class RideSession {
   readonly bike: GuestBike;
@@ -90,6 +92,8 @@ export class RideSession {
   private pose: Pose;
   private state: VehicleState = { speed: 0, steer: 0, lean: 0, airborne: false, rough: 0 };
   private held: { from: Pose; velocity: Vec3; state: VehicleState; t: number; swap: boolean } | null = null;
+  /** how far the bike you see still is from the physics' bike, and the way it faced when the physics took over again */
+  private mend: { p: Vec3; q: Pose['q']; k: number } | null = null;
   private last: Vec3;
   private velocity: Vec3 = [0, 0, 0];
   /** recent velocities, so a throw uses the speed from before the hit */
@@ -235,8 +239,14 @@ export class RideSession {
         return;
       }
       this.held = null;
+      const gap = sub(add(h.from.p, h.velocity, h.t), pose.p);
+      this.mend = length(gap) < TOO_FAR ? { p: gap, q: h.from.q, k: 1 } : null;
+    } else if (this.mend) {
+      this.mend.k = damp(this.mend.k, 0, MEND, dt);
+      if (this.mend.k < 0.01) this.mend = null;
     }
-    this.pose = pose;
+    const m = this.mend;
+    this.pose = m ? { p: add(pose.p, m.p, m.k), q: blend(pose.q, m.q, m.k) } : pose;
     this.state = state;
   }
 
@@ -371,10 +381,8 @@ export class RideSession {
         // from the tumble's angle to standing on the ground, where the knockdown clip takes over
         this.landing.t += dt;
         const k = clamp01(this.landing.t / 0.16), to = yawQuat(this.landing.yaw), a = this.landing.from;
-        const s = a[0] * to[0] + a[1] * to[1] + a[2] * to[2] + a[3] * to[3] < 0 ? -1 : 1;
-        const q = a.map((x, n) => x + (to[n] * s - x) * k) as Pose['q'], len = Math.hypot(...q) || 1;
         const feet = sub(b.p, rotate(b.q, [0, FOX.middle, 0])), y = this.floor(b.p);
-        actor.place([feet[0] + (b.p[0] - feet[0]) * k, feet[1] + (y - feet[1]) * k, feet[2] + (b.p[2] - feet[2]) * k], q.map((x) => x / len) as Pose['q']);
+        actor.place([feet[0] + (b.p[0] - feet[0]) * k, feet[1] + (y - feet[1]) * k, feet[2] + (b.p[2] - feet[2]) * k], blend(a, to, k));
       }
     }
   }

@@ -16,22 +16,23 @@ const DT = 1 / 60;
 const IDLE: RideIntent = { throttle: 0, brake: 0, steer: 0, pull: 0, boost: false, hop: false, hopHeld: 0, variant: false, recover: false, look: [0, 0], lookBack: false };
 
 /** a flat plain with a lake past x = 100, physics that only roll forward, and a fox whose animations end at once */
-function setup(id = 'hog') {
+function setup(id = 'hog', lag = 2) {
   const listeners = new Set<(i: Impact) => void>();
-  // like the worker, a new vehicle moves at once but is only seen two frames later
-  const vehicles: { id: number; spec: VehicleSpec; p: Vec3; speed: number; input: VehicleInput; removed: boolean; age: number }[] = [];
+  // like the worker's, everything about a vehicle is seen `lag` frames late, and a new one not at all until then
+  const vehicles: { id: number; spec: VehicleSpec; p: Vec3; speed: number; input: VehicleInput; removed: boolean; past: { p: Vec3; speed: number }[] }[] = [];
   const bodies: { spec: BodySpec; p: Vec3; rest: boolean; removed: boolean }[] = [];
   const log: string[] = [];
   let ids = 0;
   const physics = {
     addVehicle(spec: VehicleSpec, at: Pose) {
-      const v = { id: ++ids, spec, p: [...at.p] as Vec3, speed: 0, input: { throttle: 0, brake: 0, steer: 0 } as VehicleInput, removed: false, age: 0 };
+      const v = { id: ++ids, spec, p: [...at.p] as Vec3, speed: 0, input: { throttle: 0, brake: 0, steer: 0 } as VehicleInput, removed: false, past: [] as { p: Vec3; speed: number }[] };
+      const seen = () => v.past[v.past.length - 1 - lag];
       vehicles.push(v);
       return {
         id: v.id,
         input(i: VehicleInput) { v.input = i; },
-        pose: (): Pose => (v.age < 2 ? at : { p: [...v.p] as Vec3, q: yawQuat(0) }),
-        state: () => ({ speed: v.age < 2 ? 0 : v.speed, steer: 0, lean: 0, airborne: false, rough: 0 }),
+        pose: (): Pose => ({ p: seen()?.p ?? at.p, q: yawQuat(0) }),
+        state: () => ({ speed: seen()?.speed ?? 0, steer: 0, lean: 0, airborne: false, rough: 0 }),
         wheels: () => spec.wheels.map(() => ({ contact: true, slip: 0, surface: 'asphalt' })),
         teleport(to: Pose, velocity?: Vec3) { v.p = [...to.p]; if (velocity) v.speed = velocity[2]; },
       };
@@ -63,9 +64,9 @@ function setup(id = 'hog') {
   const step = async (i: Partial<RideIntent> = {}, seconds = DT) => {
     for (let t = 0; t < seconds - 1e-9; t += DT) {
       const v = bike();
-      v.age++;
       v.speed = Math.max(0, v.speed + (v.input.throttle * 8 - v.input.brake * 9) * DT);
       v.p[2] += v.speed * DT;
+      v.past.push({ p: [...v.p], speed: v.speed });
       for (const b of bodies) if (!b.removed) b.p = [b.p[0], Math.max(0.3, b.p[1] - 4 * DT), b.p[2]];
       s.update({ ...IDLE, ...i }, DT);
       await Promise.resolve(); await Promise.resolve();
@@ -159,8 +160,9 @@ describe('the Champ toggle', () => {
     await g.step({ variant: true });
     expect(g.s.variant).toBe('base');
   });
-  it('does not stall or jump on screen while the physics catches up', async () => {
-    const g = setup('champ');
+  // the ride plans for an answer two frames away; a faster or slower one must not show either
+  it.each([0, 1, 2, 3, 5])('does not stall or jump on screen when the physics answers %i frames late', async (lag) => {
+    const g = setup('champ', lag);
     await g.mount();
     await g.step({ throttle: 1 }, 2);
     const from = g.shown.length - 1, each = g.bike().speed * DT;
