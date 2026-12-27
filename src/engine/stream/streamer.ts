@@ -8,6 +8,7 @@ import { chunkGeometry, type ChunkData } from './build';
 import { DETAIL, planChunks, TILE, type ChunkKey, type ChunkPlan, type Detail } from './chunks';
 import type { FromChunkWorker, ToChunkWorker } from './worker';
 import type { CoverMap } from '../cover/map';
+import type { Footprint } from '../cover/mask';
 
 export interface Chunk {
   plan: ChunkPlan;
@@ -100,6 +101,11 @@ export class Streamer {
       for (const fn of this.listeners.load) fn(c);
     }
     this.settle();
+  }
+
+  /** where no ground cover grows in a chunk (decks, buildings, paving), from the district that places them; [] clears */
+  setCoverMask(key: ChunkKey, shapes: Footprint[]) {
+    this.o.worker.postMessage({ type: 'mask', key, shapes } satisfies ToChunkWorker);
   }
 
   on(e: 'load' | 'unload', fn: Listener) {
