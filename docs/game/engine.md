@@ -164,17 +164,26 @@ function planChunks(world: CountyWorld, focus: [number, number], detail?: Detail
 // stream/streamer.ts
 interface Chunk { plan: ChunkPlan; ground: THREE.Mesh; heights?: Float32Array /* finest chunks: (cells+1)^2 */ }
 interface Streamer {
-  setFocus(x: number, z: number): void;               // the rider, or the camera's target
+  setFocus(x: number, z: number): boolean;            // the rider, or the camera's target; true when it planned again
   update(budgetMs: number): void;                     // once a frame: swaps in at most budgetMs of built chunks
   on(e: 'load' | 'unload', fn: (c: Chunk) => void): () => void; // districts attach props and colliders per chunk
   ready(): Promise<void>;                             // everything around the focus is built
+  setCoverMask(key: ChunkKey, shapes: Footprint[]): void; // where no grass grows in a chunk; [] clears it
+  chunks(): Chunk[];
 }
+
+// cover/mask.ts
+type Footprint =
+  | { kind: 'rect'; x: number; z: number; halfW: number; halfD: number; yaw: number } // yaw turns it as three.js turns about +Y
+  | { kind: 'circle'; x: number; z: number; r: number }
+  | { kind: 'poly'; pts: [number, number][] };
 
 // physics/client.ts (types in physics/protocol.ts)
 interface Physics {
   ready: Promise<void>;
   addVehicle(spec: VehicleSpec, at: Pose): Vehicle;
   addBody(spec: BodySpec): Body;                      // a fox thrown off its bike
+  addWalker(spec: WalkerSpec): Walker;                // the fox on foot
   addStatic(shape: StaticShape, at: Pose): number;    // props and buildings from #23-#25
   remove(id: number): void;
   probe(p: Omit<Probe, 'id'>): Promise<ProbeHit>;     // the chase camera's sphere cast, answered with the next step
@@ -185,29 +194,41 @@ interface VehicleSpec {                               // #22 fills this from eac
   mass: number;                                       // kg, bike and rider
   body: BodyShape;                                    // box or capsule in bike space, from rig.bounds
   wheels: { center: Vec3; radius: number; width: number; steered: boolean; driven: boolean }[]; // [] when hovering
-  suspension: { travel: number; stiffness: number; damping: number };
+  suspension: { travel: number; stiffness: number; damping: number }; // per wheel, Rapier's per-kilogram values
   engine: { accel: number; topSpeed: number };        // ride.accel m/s², top speed m/s
   brake: number;                                      // m/s²
   steerMax: number;                                   // radians at walking pace, narrowing with speed
   handling: number;                                   // ride.handling 1..10
   offroadGrip: number;                                // ride.offroadGrip 0..1, scales grip off roads
   lean?: boolean;                                     // two wheels
-  hover?: { height: number; bob: number; bobHz: number; maxRoll: number; maxPitch: number }; // ride.hover, radians
+  hover?: { height: number; bob: number; bobHz: number; maxRoll: number; maxPitch: number }; // ride.hover, radians:
+                                                      // the origin at ground level, the collider (body.at) above it
 }
 interface Vehicle {
   id: number;
-  input(i: { throttle: number; brake: number; steer: number; lean?: number; hop?: boolean }): void;
+  input(i: { throttle: number; brake: number; steer: number; boost?: boolean }): void; // boost: throttle × BOOST (1.6)
   pose(): Pose;                                       // interpolated, for the frame
   state(): { speed: number; steer: number; lean: number; airborne: boolean; rough: number }; // interpolated: RideController.set
   wheels(): { contact: boolean; slip: number; surface: string }[]; // surface: a key into data/surfaces.json
   teleport(at: Pose, velocity?: Vec3): void;
 }
 interface Body { id: number; pose(): Pose; atRest(): boolean }
-interface BodySpec { shape: { kind: 'capsule'; radius: number; halfHeight: number }; mass: number; at: Pose; velocity: Vec3; spin?: Vec3 }
+interface BodySpec {
+  shape: { kind: 'capsule'; radius: number; halfHeight: number }; mass: number; at: Pose; velocity: Vec3; spin?: Vec3;
+  ignore?: number[];                                  // what it passes through: the bike it came off
+}
+interface Walker { id: number; move(i: WalkInput): void; pose(): Pose; grounded(): boolean; teleport(feet: Vec3): void } // pose().p: the feet
+interface WalkerSpec {
+  radius: number; halfHeight: number;                 // a capsule standing radius * 2 + halfHeight * 2 tall
+  maxSlope: number; stepHeight: number;               // radians; metres it steps up without jumping
+  at: Vec3;                                           // its feet
+  ignore?: number[];                                  // the bike it is getting on or off
+}
+interface WalkInput { vx: number; vz: number; jump?: boolean } // world velocity on the ground, m/s
 interface Impact {                                    // #22 decides whether it is a crash
   id: number; impulse: number;                        // N·s over the step; under IMPACT_MIN is not reported
   point: Vec3; normal: Vec3;                          // world; the normal points away from what was hit
-  hit: { kind: 'ground'; surface: string } | { kind: 'static' | 'vehicle' | 'body'; id: number } | { kind: 'deck'; key: string };
+  hit: { kind: 'ground'; surface: string } | { kind: 'static' | 'vehicle' | 'body' | 'walker'; id: number } | { kind: 'deck'; key: string };
 }
 interface Probe { from: Vec3; to: Vec3; radius: number; ignore?: number[] }
 interface ProbeHit { id: number; hit: boolean; t: number; point?: Vec3; normal?: Vec3 } // t: 0..1 along from → to, 1 if clear
@@ -219,6 +240,7 @@ interface InstanceSetSpec {
   lods: { geometry: THREE.BufferGeometry; material: THREE.Material; until: number }[]; // nearest first; the last's until culls
   budget: number;                                     // most instances drawn, for this tier
   castShadow?: boolean; shadowUntil?: number;         // shadows only for the nearest
+  radius?: number;                                    // the largest item's radius: how far behind the camera it still draws
 }
 interface InstanceSet {
   add(chunk: ChunkKey, items: Float32Array): void;    // ITEM_STRIDE floats each: x y z yaw scale tint
@@ -227,7 +249,7 @@ interface InstanceSet {
 }
 interface Instances {
   define(spec: InstanceSetSpec): InstanceSet;
-  update(camera: THREE.Camera): void;                 // once a frame: re-sorts only after the camera moves a few metres
+  update(camera: THREE.Camera): void;                 // once a frame: picks again only after the camera moves 4 m or turns 20°
   dispose(): void;
 }
 ```
@@ -245,6 +267,10 @@ it as is (with `topSpeed`, `throttle` and `brake` from the input).
   inside the finest ring.
 - **Districts attach per chunk.** #23 listens to `load`/`unload` to place its props (instanced, `instance/`) and their
   colliders (`addStatic`), from data, so leaving a chunk frees both.
+- **Instanced sets cost what they draw.** Each level of detail starts sized by the share of the budget its ring can hold
+  and grows only on overflow, never past the budget. A pick allocates nothing: a histogram by distance finds the nearest
+  within budget without sorting. Items more than 10 m (plus `radius`) behind the camera are not drawn; nearer ones are,
+  since their shadows can fall in view.
 - **Snapshots, not calls.** The worker steps at 60 Hz and posts a snapshot each step: every moving body's pose, each
   vehicle's state and wheels, the step's impacts and the answers to that step's probes. The client keeps the last two and
   blends them for the frame, so the render rate and the physics rate are free of each other. Inputs and probes go the
@@ -255,7 +281,46 @@ it as is (with `topSpeed`, `throttle` and `brake` from the input).
   in its state is worked out from speed and turn rate (and the rider's `lean` input), so it looks right without the bike
   having to balance. `pose()` is the upright chassis; draw the bike rolled by `state().lean` about its +Z. A hover vehicle rides on four springs to the ground at `hover.height`, rolls and pitches within its
   limits and bobs.
+- **Suspension** values go to Rapier's raycast vehicle as they are: stiffness and damping per wheel and per kilogram of
+  the vehicle (the solver multiplies them by its mass), `travel` the spring's rest length and its most travel.
+- **Origins at the ground.** A vehicle's origin sits at ground level, wheels or not. A hover vehicle's springs hold its
+  origin there (plus the bob) and its collider rides above it, placed by `body.at` at `hover.height`.
+- **The fox on foot** is a kinematic capsule moved by Rapier's character controller: it slides along walls, climbs steps
+  up to `stepHeight`, stops at slopes past `maxSlope`, falls and jumps. #22 swaps between it and the bike.
 - **The chase camera** asks `probe()` each frame from the bike to where it wants to be, and pulls in to `t` on a hit.
+
+### Plugging into `/play`
+
+`src/play/main.ts` stays #21's. A district (#23-#25), a HUD (#30) and a ride session (#22) each plug in with one small file
+of their own in `src/play/plugins/`, which `/play` loads by itself, so no issue edits `main.ts` and none conflicts with
+another. The file only registers, and loads its real code when asked:
+
+```ts
+// src/play/plugins/saltmarsh.ts
+import { registerDistrict } from '../plug';
+registerDistrict({ id: 'saltmarsh', views: (w) => saltmarshViews(w), attach: async (ctx) => (await import('../../districts/saltmarsh')).attachSaltmarsh(ctx) });
+
+// src/play/plug.ts
+interface PlayContext {
+  world: CountyWorld; scene: THREE.Scene; camera: THREE.PerspectiveCamera; renderer: THREE.WebGPURenderer;
+  controls: OrbitControls;                            // off while a ride session runs
+  tier: 'desktop' | 'phone'; params: URLSearchParams;
+  streamer: Streamer; instances: Instances;
+  physics(): Physics;                                 // started on first call, with the finest chunks' ground
+  hud: HTMLElement;                                   // over the canvas; pointer events off until a HUD turns them on
+}
+registerDistrict(p: { id: string; views?(world): Record<string, View>; attach(ctx): Promise<DistrictHandle> }): void;
+registerHud(p: { id: string; mount(layer: HTMLElement, ctx): HudHandle }): void;
+registerRide(p: { id: string; start(ctx): Promise<RideSession> }): void;
+interface DistrictHandle { update(camera): void; ready(): Promise<void>; stats?(): Record<string, unknown>; dispose?(): void }
+interface HudHandle { update?(dt: number): void; dispose?(): void }
+interface RideSession { focus(): [number, number]; update(dt: number): void; ready?(): Promise<void>; dispose?(): void }
+interface View { name: string; pos: Vec3; look: Vec3; fov: number }
+```
+
+The URL picks them: `?district=<id>[,<id>…]` or `all`, `?ride=<id>`, and `&hud=0` leaves the HUDs out (`ui=0` only hides
+the preview's own bar and card). Any of them streams the ground. While a ride session runs it owns the camera, and the
+ground streams around its `focus()`. Captures wait for every district's and the ride's `ready()`.
 
 ### Ground cover
 
@@ -265,7 +330,9 @@ Grass blades, drawn by the GPU around the camera, never by CPU loops per blade:
   camera, jittered by a hash, so blades don't swim as the camera moves.
 - Height and cover come from a small texture the chunk worker writes for the finest ring: ground height, and how dense, tall
   and what colour the cover is there, from the surface (new optional `cover` fields in `data/surfaces.json`: `density`,
-  `height`, `color`). Roads, tracks, water and rock have none.
+  `height`, `color`). Roads, tracks, water and rock have none, and neither does anything under a district's footprints:
+  #23-#25 hand them per chunk to `Streamer.setCoverMask` (rectangles, circles, polygons) and the chunk worker clears them
+  from the map, 0.3 m wide of the edge, and builds it again when they change.
 - Density falls off with distance and the blades fade into the ground's own colour, so there is no visible edge; past it
   the ground textures carry the look, as now. Wind sways them in the vertex shader.
 - Budgets: about **150,000 blades on desktop, 25,000 on phones**, set per tier.
