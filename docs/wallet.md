@@ -61,6 +61,8 @@ included, has no `/lab`. `/api/holdings` is deployed wherever the code is.
 
 ## Local development
 
+On Vercel the function runs on Bun (`bunVersion` in `vercel.json`). The Bun runtime does not trace its npm dependencies into the function on its own, so `functions."api/holdings.ts".includeFiles` lists the closure of `@utxorpc/sdk`; add a package there when that closure changes.
+
 `bun run dev` serves `/lab` and `/api/holdings` (the same function). Without the Demeter env in your shell the
 function answers `503` and the lab falls back to the wallet's balance; the demo wallet needs no extension and no key.
 `bun test` runs the CBOR, stake key and holdings tests against a mocked port, plus one over a local gRPC server.
