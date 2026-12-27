@@ -3,7 +3,7 @@
 import {
   decodeState, POSE_STRIDE, STEP, WHEEL_STRIDE,
   type BodySpec, type FromPhysics, type Impact, type Pose, type Probe, type ProbeHit, type Snapshot, type StaticShape,
-  type ToPhysics, type VehicleInput, type VehicleSpec, type VehicleState, type Vec3, type WheelState,
+  type ToPhysics, type VehicleInput, type VehicleSpec, type VehicleState, type Vec3, type WalkerSpec, type WalkInput, type WheelState,
 } from './protocol';
 
 export interface Vehicle {
@@ -15,6 +15,14 @@ export interface Vehicle {
   teleport(at: Pose, velocity?: Vec3): void;
 }
 export interface Body { id: number; pose(): Pose; atRest(): boolean }
+export interface Walker {
+  id: number;
+  move(i: WalkInput): void;
+  /** interpolated; p is the feet */
+  pose(): Pose;
+  grounded(): boolean;
+  teleport(feet: Vec3): void;
+}
 
 const IDLE: VehicleState = { speed: 0, steer: 0, lean: 0, airborne: false, rough: 0 };
 
@@ -80,6 +88,18 @@ export class Physics {
     const id = this.nextId++;
     this.send({ type: 'body', id, spec });
     return { id, pose: () => this.pose(id) ?? spec.at, atRest: () => this.atRest(id) };
+  }
+
+  addWalker(spec: WalkerSpec): Walker {
+    const id = this.nextId++, start: Pose = { p: spec.at, q: [0, 0, 0, 1] };
+    this.send({ type: 'walker', id, spec });
+    return {
+      id,
+      move: (input) => this.send({ type: 'walk', id, input }),
+      pose: () => this.pose(id) ?? start,
+      grounded: () => { const b = this.last, k = b ? b.walkers.indexOf(id) : -1; return !!b && k >= 0 && b.grounded[k] === 1; },
+      teleport: (feet) => this.send({ type: 'teleport', id, at: { p: feet, q: [0, 0, 0, 1] } }),
+    };
   }
 
   addStatic(shape: StaticShape, at: Pose): number {

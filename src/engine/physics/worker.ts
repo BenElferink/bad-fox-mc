@@ -6,9 +6,9 @@
 import RAPIER from '@dimforge/rapier3d-compat';
 import { redtail } from '../county/redtail';
 import {
-  IMPACT_MIN, POSE_STRIDE, STATE_STRIDE, STEP, WHEEL_STRIDE,
+  BOOST, IMPACT_MIN, POSE_STRIDE, STATE_STRIDE, STEP, WHEEL_STRIDE,
   type BodyShape, type FromPhysics, type Impact, type Pose, type ProbeHit, type Snapshot, type ToPhysics, type Vec3,
-  type VehicleInput, type VehicleSpec,
+  type VehicleInput, type VehicleSpec, type WalkerSpec, type WalkInput,
 } from './protocol';
 
 const county = redtail(), S = county.surfaces.surfaces;
@@ -17,7 +17,7 @@ const G = 9.81;
 type Owner =
   | { kind: 'ground' }
   | { kind: 'deck'; key: string; surface: string }
-  | { kind: 'static' | 'vehicle' | 'body'; id: number };
+  | { kind: 'static' | 'vehicle' | 'body' | 'walker'; id: number };
 
 interface Car {
   id: number;
@@ -32,9 +32,18 @@ interface Car {
   wheel: { contact: boolean; slip: number; surface: string }[];
   airborne: boolean;
   rough: number;
-  hopped: number;
 }
 interface Free { id: number; body: RAPIER.RigidBody; still: number }
+interface Foot {
+  id: number;
+  spec: WalkerSpec;
+  body: RAPIER.RigidBody;
+  collider: RAPIER.Collider;
+  ctrl: RAPIER.KinematicCharacterController;
+  input: WalkInput;
+  vy: number;
+  grounded: boolean;
+}
 
 let world: RAPIER.World;
 let events: RAPIER.EventQueue;
@@ -44,6 +53,18 @@ const decks = new Map<string, RAPIER.Collider>();
 const statics = new Map<number, RAPIER.RigidBody>();
 const cars = new Map<number, Car>();
 const frees = new Map<number, Free>();
+const feet = new Map<number, Foot>();
+/** body pairs that pass through each other (a thrown fox and its bike), by rigid-body handle */
+const pairs = new Set<string>();
+const pk = (a: number, b: number) => (a < b ? `${a},${b}` : `${b},${a}`);
+const hooks = {
+  filterContactPair: (_c1: number, _c2: number, b1: number, b2: number) => (pairs.has(pk(b1, b2)) ? null : RAPIER.SolverFlags.COMPUTE_IMPULSES),
+  filterIntersectionPair: () => true,
+};
+const bodyOf = (id: number) => cars.get(id)?.body ?? frees.get(id)?.body ?? feet.get(id)?.body ?? statics.get(id);
+function passThrough(body: RAPIER.RigidBody, ids: number[] | undefined) {
+  for (const id of ids ?? []) { const o = bodyOf(id); if (o) pairs.add(pk(body.handle, o.handle)); }
+}
 let probes: { id: number; from: Vec3; to: Vec3; radius: number; ignore?: number[] }[] = [];
 let impacts: Impact[] = [];
 let t = 0, frame = 0;
@@ -112,7 +133,7 @@ function addVehicle(id: number, spec: VehicleSpec, at: Pose) {
   }
   cars.set(id, {
     id, spec, body, collider, ctrl, input: { throttle: 0, brake: 0, steer: 0 }, steer: 0, lean: 0,
-    wheel: spec.wheels.map(() => ({ contact: false, slip: 0, surface: '' })), airborne: true, rough: 0, hopped: 0,
+    wheel: spec.wheels.map(() => ({ contact: false, slip: 0, surface: '' })), airborne: true, rough: 0,
   });
 }
 const v3q = (q: Pose['q']) => ({ x: q[0], y: q[1], z: q[2], w: q[3] });
@@ -138,13 +159,13 @@ function stepCar(car: Car) {
   let contact = 0, roughSum = 0;
   if (car.ctrl) {
     const c = car.ctrl, n = spec.wheels.length, driven = spec.wheels.filter((w) => w.driven).length || 1;
-    const top = spec.engine.topSpeed;
+    const drive = input.throttle * (input.boost ? BOOST : 1), top = spec.engine.topSpeed * Math.max(1, drive);
     spec.wheels.forEach((w, k) => {
       const p = body.translation(), at = rot(q, w.center), g = gripAt(car, p.x + at[0], p.z + at[2]);
       c.setWheelSteering(k, w.steered ? car.steer : 0);
       c.setWheelFrictionSlip(k, 2 * g.grip);
       c.setWheelSideFrictionStiffness(k, g.grip);
-      const push = w.driven && speed < top * g.speed ? (m * spec.engine.accel * input.throttle) / driven : 0;
+      const push = w.driven && speed < top * g.speed ? (m * spec.engine.accel * drive) / driven : 0;
       c.setWheelEngineForce(k, push);
       c.setWheelBrake(k, (m * spec.brake * input.brake) / n / 30);
       car.wheel[k].surface = g.surface;
@@ -173,39 +194,35 @@ function stepCar(car: Car) {
 
   // two wheels: the solver holds the roll, the lean is worked out from speed and turn rate
   if (spec.lean) {
-    const yaw = body.angvel().y, want2 = Math.max(-0.8, Math.min(0.8, Math.atan2(speed * yaw, G) + (input.lean ?? 0) * 0.15));
+    const yaw = body.angvel().y, want2 = Math.max(-0.8, Math.min(0.8, Math.atan2(speed * yaw, G)));
     car.lean += (want2 - car.lean) * Math.min(1, STEP * (2 + spec.handling * 0.6));
   }
   upright(car, fwd, left, !!spec.lean || !!spec.hover);
-
-  if (input.hop && !car.airborne && t - car.hopped > 0.5) {
-    body.applyImpulse({ x: 0, y: m * 3.2, z: 0 }, true);
-    car.hopped = t;
-  }
 }
 
-/** four springs to the ground at hover.height, bobbing; returns how many reach it */
+/** four springs holding the origin at the ground (plus the bob), the collider riding above it; returns how many reach */
 function hover(car: Car, fwd: Vec3, left: Vec3, speed: number, side: number) {
   const { spec, body, input } = car, h = spec.hover!, m = spec.mass, p = body.translation(), q = body.rotation();
   const b = (spec.body.kind === 'box' ? spec.body.half : [spec.body.radius, 0, spec.body.halfHeight + spec.body.radius]) as Vec3;
-  const target = h.height + h.bob * Math.sin(t * h.bobHz * Math.PI * 2);
+  const target = h.bob * Math.sin(t * h.bobHz * Math.PI * 2), reach = Math.max(0.1, h.height);
   let on = 0, grip = 0;
   for (const [sx, sz] of [[1, 1], [-1, 1], [1, -1], [-1, -1]]) {
     const local: Vec3 = [sx * b[0] * 0.8, 0, sz * b[2] * 0.8], o = rot(q, local);
-    const from = { x: p.x + o[0], y: p.y + o[1] + 0.2, z: p.z + o[2] };
-    const hit = world.castRay(new RAPIER.Ray(from, { x: 0, y: -1, z: 0 }), target * 3 + 0.2, true, undefined, undefined, car.collider, body);
+    // cast from the collider's underside, so the ray starts above the ground; d is how high the origin is above it
+    const from = { x: p.x + o[0], y: p.y + o[1] + reach, z: p.z + o[2] };
+    const hit = world.castRay(new RAPIER.Ray(from, { x: 0, y: -1, z: 0 }), reach * 3, true, undefined, undefined, car.collider, body);
     if (!hit) continue;
-    const d = hit.timeOfImpact - 0.2, pv = body.velocityAtPoint(from);
-    if (d > target * 2) continue;
+    const d = hit.timeOfImpact - reach, pv = body.velocityAtPoint(from);
+    if (d > reach) continue;
     on++;
     grip += gripAt(car, from.x, from.z).grip;
-    const k = (m * G) / 4 / Math.max(0.05, target) * 2.2, c = 2 * Math.sqrt(k * m / 4) * 0.7;
+    const k = (m * G) / 4 / reach * 2.2, c = 2 * Math.sqrt(k * m / 4) * 0.7;
     const f = Math.max(0, k * (target - d) - c * pv.y + (m * G) / 4);
     body.addForceAtPoint({ x: 0, y: f, z: 0 }, from, true);
   }
   if (on) {
-    const g = grip / on, top = spec.engine.topSpeed;
-    const push = speed < top ? m * spec.engine.accel * input.throttle : 0, brake = -Math.sign(speed) * m * spec.brake * input.brake;
+    const g = grip / on, drive = input.throttle * (input.boost ? BOOST : 1), top = spec.engine.topSpeed * Math.max(1, drive);
+    const push = speed < top ? m * spec.engine.accel * drive : 0, brake = -Math.sign(speed) * m * spec.brake * input.brake;
     const f = push + brake;
     body.addForce({ x: fwd[0] * f, y: 0, z: fwd[2] * f }, true);
     // sideways it bites by the ground's grip, so it skates on ice-like surfaces and holds on asphalt
@@ -237,9 +254,47 @@ function addBody(id: number, spec: Extract<ToPhysics, { type: 'body' }>['spec'])
     RAPIER.RigidBodyDesc.dynamic().setTranslation(...spec.at.p).setRotation(v3q(spec.at.q)).setLinvel(...spec.velocity)
       .setAngvel(v3(spec.spin ?? [0, 0, 0])).setCcdEnabled(true).setAngularDamping(0.4),
   );
-  const c = world.createCollider(watched(shapeDesc(spec.shape)).setMass(spec.mass).setFriction(0.8).setRestitution(0.1), body);
+  const c = world.createCollider(
+    watched(shapeDesc(spec.shape)).setMass(spec.mass).setFriction(0.8).setRestitution(0.1).setActiveHooks(RAPIER.ActiveHooks.FILTER_CONTACT_PAIRS), body,
+  );
   owners.set(c.handle, { kind: 'body', id });
   frees.set(id, { id, body, still: 0 });
+  passThrough(body, spec.ignore);
+}
+
+// ---- the fox on foot: a kinematic capsule moved by Rapier's character controller
+const centreOf = (s: WalkerSpec) => s.radius + s.halfHeight;
+function addWalker(id: number, spec: WalkerSpec) {
+  const body = world.createRigidBody(RAPIER.RigidBodyDesc.kinematicPositionBased().setTranslation(spec.at[0], spec.at[1] + centreOf(spec), spec.at[2]));
+  const collider = world.createCollider(RAPIER.ColliderDesc.capsule(spec.halfHeight, spec.radius).setActiveHooks(RAPIER.ActiveHooks.FILTER_CONTACT_PAIRS), body);
+  owners.set(collider.handle, { kind: 'walker', id });
+  const ctrl = world.createCharacterController(0.02);
+  ctrl.setUp({ x: 0, y: 1, z: 0 });
+  ctrl.setMaxSlopeClimbAngle(spec.maxSlope);
+  ctrl.setMinSlopeSlideAngle(spec.maxSlope + 0.05);
+  ctrl.enableAutostep(spec.stepHeight, spec.radius * 0.5, false);
+  ctrl.enableSnapToGround(spec.stepHeight);
+  ctrl.setApplyImpulsesToDynamicBodies(true);
+  feet.set(id, { id, spec, body, collider, ctrl, input: { vx: 0, vz: 0 }, vy: 0, grounded: false });
+  passThrough(body, spec.ignore);
+}
+
+function stepWalker(f: Foot) {
+  if (f.grounded) f.vy = f.input.jump ? 4.2 : -0.5; // a little down keeps it on the ground over crests
+  else f.vy -= G * STEP;
+  f.input = { ...f.input, jump: false };
+  const skip = new Set<number>();
+  for (const key of pairs) {
+    const [a, b] = key.split(',').map(Number), other = a === f.body.handle ? b : b === f.body.handle ? a : -1;
+    if (other < 0) continue;
+    const o = world.getRigidBody(other);
+    if (o) for (let k = 0; k < o.numColliders(); k++) skip.add(o.collider(k).handle);
+  }
+  f.ctrl.computeColliderMovement(f.collider, { x: f.input.vx * STEP, y: f.vy * STEP, z: f.input.vz * STEP }, undefined, undefined, (c) => !skip.has(c.handle));
+  const mv = f.ctrl.computedMovement(), p = f.body.translation();
+  f.body.setNextKinematicTranslation({ x: p.x + mv.x, y: p.y + mv.y, z: p.z + mv.z });
+  f.grounded = f.ctrl.computedGrounded();
+  if (f.grounded && f.vy < 0) f.vy = 0;
 }
 
 function addStatic(id: number, m: Extract<ToPhysics, { type: 'static' }>) {
@@ -268,14 +323,16 @@ function removeDeck(key: string) {
 }
 
 function remove(id: number) {
-  const car = cars.get(id), free = frees.get(id), fixed = statics.get(id);
-  const body = car?.body ?? free?.body ?? fixed;
+  const car = cars.get(id), foot = feet.get(id), body = bodyOf(id);
   if (!body) return;
+  for (const key of [...pairs]) if (key.split(',').map(Number).includes(body.handle)) pairs.delete(key);
+  if (foot) world.removeCharacterController(foot.ctrl);
   for (let k = 0; k < body.numColliders(); k++) owners.delete(body.collider(k).handle);
   if (car?.ctrl) world.removeVehicleController(car.ctrl);
   world.removeRigidBody(body);
   cars.delete(id);
   frees.delete(id);
+  feet.delete(id);
   statics.delete(id);
 }
 
@@ -311,7 +368,7 @@ function runProbes(): ProbeHit[] {
     const dir: Vec3 = [p.to[0] - p.from[0], p.to[1] - p.from[1], p.to[2] - p.from[2]];
     const skip = new Set<number>();
     for (const id of p.ignore ?? []) {
-      const b = cars.get(id)?.body ?? frees.get(id)?.body ?? statics.get(id);
+      const b = bodyOf(id);
       if (b) for (let k = 0; k < b.numColliders(); k++) skip.add(b.collider(k).handle);
     }
     const hit = world.castShape(v3(p.from), { x: 0, y: 0, z: 0, w: 1 }, v3(dir), new RAPIER.Ball(p.radius), 0, 1, true,
@@ -327,7 +384,8 @@ function runProbes(): ProbeHit[] {
 // ---- the step and its snapshot
 function step() {
   for (const car of cars.values()) stepCar(car);
-  world.step(events);
+  for (const f of feet.values()) stepWalker(f);
+  world.step(events, hooks);
   t += STEP;
   frame++;
   collectImpacts();
@@ -338,14 +396,17 @@ function step() {
 }
 
 function snapshot(): Snapshot {
-  const movers = [...cars.values(), ...frees.values()], ids = new Int32Array(movers.length);
+  const walking = [...feet.values()], movers = [...cars.values(), ...frees.values(), ...walking], ids = new Int32Array(movers.length);
   const poses = new Float32Array(movers.length * POSE_STRIDE), rest = new Uint8Array(movers.length);
   movers.forEach((m, k) => {
     const p = m.body.translation(), q = m.body.rotation();
     ids[k] = m.id;
-    poses.set([p.x, p.y, p.z, q.x, q.y, q.z, q.w], k * POSE_STRIDE);
+    const foot = feet.get(m.id);
+    if (foot) poses.set([p.x, p.y - centreOf(foot.spec), p.z, 0, 0, 0, 1], k * POSE_STRIDE); // a walker: its feet
+    else poses.set([p.x, p.y, p.z, q.x, q.y, q.z, q.w], k * POSE_STRIDE);
     rest[k] = 'still' in m && (m.still > 30 || m.body.isSleeping()) ? 1 : 0;
   });
+  const walkers = Int32Array.from(walking, (f) => f.id), grounded = Uint8Array.from(walking, (f) => (f.grounded ? 1 : 0));
   const list = [...cars.values()], vehicles = new Int32Array(list.length), state = new Float32Array(list.length * STATE_STRIDE);
   const wheelAt = new Int32Array(list.length), wheelCount = new Int32Array(list.length);
   const total = list.reduce((a, c) => a + c.wheel.length, 0), wheels = new Float32Array(total * WHEEL_STRIDE);
@@ -364,7 +425,7 @@ function snapshot(): Snapshot {
       w++;
     }
   });
-  const s: Snapshot = { type: 'step', t, frame, ids, poses, rest, vehicles, state, wheelAt, wheelCount, wheels, surfaces, impacts, probes: runProbes() };
+  const s: Snapshot = { type: 'step', t, frame, ids, poses, rest, walkers, grounded, vehicles, state, wheelAt, wheelCount, wheels, surfaces, impacts, probes: runProbes() };
   impacts = [];
   return s;
 }
@@ -378,7 +439,7 @@ function tick() {
   if (due < now) due = now; // dropped the backlog
   if (n) {
     const s = snapshot();
-    post(s, [s.ids.buffer, s.poses.buffer, s.rest.buffer, s.vehicles.buffer, s.state.buffer, s.wheelAt.buffer, s.wheelCount.buffer, s.wheels.buffer] as ArrayBuffer[]);
+    post(s, [s.ids.buffer, s.poses.buffer, s.rest.buffer, s.walkers.buffer, s.grounded.buffer, s.vehicles.buffer, s.state.buffer, s.wheelAt.buffer, s.wheelCount.buffer, s.wheels.buffer] as ArrayBuffer[]);
   }
   setTimeout(tick, Math.max(0, due - performance.now()));
 }
@@ -396,10 +457,14 @@ function handle(m: ToPhysics) {
     case 'undeck': return removeDeck(m.key);
     case 'vehicle': return addVehicle(m.id, m.spec, m.at);
     case 'body': return addBody(m.id, m.spec);
+    case 'walker': return addWalker(m.id, m.spec);
+    case 'walk': { const f = feet.get(m.id); if (f) f.input = { ...m.input, jump: m.input.jump || f.input.jump }; return; }
     case 'static': return addStatic(m.id, m);
     case 'remove': return remove(m.id);
     case 'input': { const car = cars.get(m.id); if (car) car.input = m.input; return; }
     case 'teleport': {
+      const f = feet.get(m.id);
+      if (f) { f.body.setTranslation({ x: m.at.p[0], y: m.at.p[1] + centreOf(f.spec), z: m.at.p[2] }, true); f.vy = 0; return; }
       const body = cars.get(m.id)?.body ?? frees.get(m.id)?.body;
       if (!body) return;
       body.setTranslation(v3(m.at.p), true);

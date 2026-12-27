@@ -31,6 +31,8 @@ export interface VehicleSpec {
   body: BodyShape;
   /** each with its own radius and hub; empty for a hover vehicle */
   wheels: WheelSpec[];
+  /** per wheel, Rapier's raycast-vehicle values as they are: stiffness and damping are per kilogram of the vehicle (the
+   *  solver multiplies by its mass), travel is the spring's rest length and its most travel, metres */
   suspension: { travel: number; stiffness: number; damping: number };
   /** ride.accel (m/s²) and top speed (m/s) */
   engine: { accel: number; topSpeed: number };
@@ -44,11 +46,15 @@ export interface VehicleSpec {
   offroadGrip: number;
   /** two wheels: leans into turns (the lean comes back in the state) */
   lean?: boolean;
-  /** hovers instead of rolling (the Hover Bike, the Champ toggle): ride.hover with its angles in radians */
+  /** hovers instead of rolling (the Hover Bike, the Champ toggle): ride.hover with its angles in radians. As with
+   *  wheels, the origin sits at ground level; the springs hold it there (plus the bob) and the body collider, placed above
+   *  it by `body.at`, rides at hover.height */
   hover?: { height: number; bob: number; bobHz: number; maxRoll: number; maxPitch: number };
 }
 
-export interface VehicleInput { throttle: number; brake: number; steer: number; lean?: number; hop?: boolean }
+/** throttle and brake 0..1, steer -1..1 (+ left); boost (Shift, LB) multiplies the throttle by BOOST */
+export interface VehicleInput { throttle: number; brake: number; steer: number; boost?: boolean }
+export const BOOST = 1.6;
 
 /** per vehicle, every step, interpolated like the pose: what #19's RideController.set takes */
 export interface VehicleState {
@@ -80,7 +86,26 @@ export interface BodySpec {
   velocity: Vec3;
   /** rad/s, world */
   spin?: Vec3;
+  /** vehicles or bodies it passes through: the bike it came off */
+  ignore?: number[];
 }
+
+/** the fox on foot: a kinematic capsule that slides along walls, climbs steps and stops at steep slopes */
+export interface WalkerSpec {
+  radius: number;
+  /** half the straight part of the capsule; the fox stands radius * 2 + halfHeight * 2 tall */
+  halfHeight: number;
+  /** steepest slope it walks up, radians */
+  maxSlope: number;
+  /** tallest step it climbs without jumping, metres */
+  stepHeight: number;
+  /** where its feet are, world */
+  at: Vec3;
+  /** vehicles or bodies it passes through (the bike it is getting on or off) */
+  ignore?: number[];
+}
+/** the walker's wish for the next step: world velocity on the ground, m/s, and a jump */
+export interface WalkInput { vx: number; vz: number; jump?: boolean }
 
 /** what a vehicle or body struck hard enough to report; #22 decides whether it is a crash */
 export interface Impact {
@@ -92,7 +117,7 @@ export interface Impact {
   point: Vec3;
   /** world, pointing away from what was hit */
   normal: Vec3;
-  hit: { kind: 'ground'; surface: string } | { kind: 'static' | 'vehicle' | 'body'; id: number } | { kind: 'deck'; key: string };
+  hit: { kind: 'ground'; surface: string } | { kind: 'static' | 'vehicle' | 'body' | 'walker'; id: number } | { kind: 'deck'; key: string };
 }
 
 /** a sphere swept from `from` to `to`, for the chase camera: resolved in the worker, answered with the next step */
@@ -107,13 +132,15 @@ export type ToPhysics =
   | { type: 'undeck'; key: string }
   | { type: 'vehicle'; id: number; spec: VehicleSpec; at: Pose }
   | { type: 'body'; id: number; spec: BodySpec }
+  | { type: 'walker'; id: number; spec: WalkerSpec }
+  | { type: 'walk'; id: number; input: WalkInput }
   | { type: 'static'; id: number; shape: StaticShape; at: Pose }
   | { type: 'remove'; id: number }
   | { type: 'input'; id: number; input: VehicleInput }
   | { type: 'teleport'; id: number; at: Pose; velocity?: Vec3 }
   | { type: 'probe'; probe: Probe };
 
-/** per moving body in `poses`: x y z qx qy qz qw */
+/** per moving body in `poses`: x y z qx qy qz qw (a walker's position is its feet, its rotation identity) */
 export const POSE_STRIDE = 7;
 /** per vehicle in `state`: speed steer lean airborne(0/1) rough */
 export const STATE_STRIDE = 5;
@@ -129,6 +156,9 @@ export interface Snapshot {
   ids: Int32Array;
   poses: Float32Array;
   rest: Uint8Array;
+  /** the walkers among them, and 1 where a walker stands on something */
+  walkers: Int32Array;
+  grounded: Uint8Array;
   /** the vehicles among them, their state and their wheels; wheel surfaces index `surfaces` */
   vehicles: Int32Array;
   state: Float32Array;
