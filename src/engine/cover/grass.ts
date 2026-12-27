@@ -50,7 +50,7 @@ export function grassField(o: GrassOptions) {
 
   // the cover map there: height, density and blade height bilinear, colour from the nearest texel
   const t = spot.sub(origin).div(texel).sub(0.5), t0 = floor(t), f = fract(t);
-  const load = (dx: number, dz: number) => textureLoad(tex, ivec2(t0.x.add(dx).clamp(0, size.sub(1)), t0.y.add(dz).clamp(0, size.sub(1))));
+  const load = (dx: number, dz: number) => textureLoad(tex, ivec2(t0.x.add(dx).clamp(0, size.sub(1)).toInt(), t0.y.add(dz).clamp(0, size.sub(1)).toInt()));
   const s00 = load(0, 0), s10 = load(1, 0), s01 = load(0, 1), s11 = load(1, 1);
   const s = mix(mix(s00, s10, f.x), mix(s01, s11, f.x), f.y);
   const packed = mix(mix(s00.w, s10.w, step(0.5, f.x)), mix(s01.w, s11.w, step(0.5, f.x)), step(0.5, f.y));
