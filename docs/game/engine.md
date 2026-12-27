@@ -253,7 +253,7 @@ it as is (with `topSpeed`, `throttle` and `brake` from the input).
   what is a crash, takes the fox off (`addBody` with the bike's velocity) and puts it back once `atRest()`.
 - **Bikes don't fall over by themselves.** A two-wheeled vehicle is a raycast vehicle whose roll the solver holds; the lean
   in its state is worked out from speed and turn rate (and the rider's `lean` input), so it looks right without the bike
-  having to balance. A hover vehicle rides on four springs to the ground at `hover.height`, rolls and pitches within its
+  having to balance. `pose()` is the upright chassis; draw the bike rolled by `state().lean` about its +Z. A hover vehicle rides on four springs to the ground at `hover.height`, rolls and pitches within its
   limits and bobs.
 - **The chase camera** asks `probe()` each frame from the bike to where it wants to be, and pulls in to `t` on a hit.
 
