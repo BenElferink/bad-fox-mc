@@ -1,0 +1,3 @@
+# Run package scripts (vite, tsc, oxlint) on Bun's runtime, not on Node.
+[run]
+bun = true

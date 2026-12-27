@@ -32,7 +32,7 @@ are opaque), but the minted images show the lenses see-through.
 
 ## Rebuilding
 
-Needs Node 22+, Python 3.12+ and Blender 5.3 (`BLENDER` overrides the default macOS path). The raw folder
+Needs Bun 1.4+, Python 3.12+ and Blender 5.3 (`BLENDER` overrides the default macOS path). The raw folder
 (`Female.fbx`, `Male.fbx`, `Textures/`) is not in git; point `BFMC_TRAITS_DIR` at it.
 
 ```bash
@@ -55,7 +55,7 @@ bun run check                                     # every fox resolves and all 6
 7. `squeeze`: `full` (pruned, deduplicated, quantized) and `lod` (welded, simplified, textures ÷ 4).
 
 `upload` names each file by its content hash (`traits/<slug>.<hash>.glb`, `traits/lod/…`, `bikes/<id>.<hash>.glb`,
-`bikes/lod/…`), uploads only what the store lacks (cached for a year, immutable) and rewrites the manifest. `upload -- --dry`
+`bikes/lod/…`), uploads only what the store lacks (cached for a year, immutable) and rewrites the manifest. `bun run upload --dry`
 writes the manifest without uploading. Parts come from `build/out` and bikes from `build/bikes`; whichever was not built
 stays as in the current manifest, so the bikes can be rebuilt and published without the 30-minute fox build.
 `traits.json` is regenerated from a snapshot of the on-chain metadata with `bun src/chain_traits.mjs <fox_meta.json>`.

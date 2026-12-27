@@ -31,7 +31,7 @@ delegation part as the full reward-address bytes (header + credential hash), so 
 CBOR is decoded with `src/chain/` and kept only if its address really carries the stake key. The request asks only for each output's raw CBOR (`field_mask: native_bytes`) and follows `next_token` if a port ever pages (up to 10 pages, all within one 10 s deadline; past that the read fails rather than shows a partial list).
 
 Why UTxO RPC: it is Demeter's native, typed interface; Dolos answers "everything delegating to this stake key" as one indexed query,
-with no paging; and the SDK's gRPC client (HTTP/2) runs in a Vercel Node function. Kupo
+with no paging; and the SDK's gRPC client (HTTP/2) runs in a Vercel function (on Bun). Kupo
 would also work (`/matches/*/<stake key hash>?unspent&policy_id=…`) and is the fallback if the UTxO RPC port ever can't
 serve us. The Blockfrost-compatible port is only a migration path and pages through every asset an account holds.
 
