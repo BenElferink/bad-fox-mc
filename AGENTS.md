@@ -42,6 +42,8 @@ Before opening or updating a PR: `bun run lint`, `bun run build` and `bun test` 
   shared with `/lab/art`, `county/` builds the county from `data/county/` and `data/surfaces.json`, `assets.json` is the Blob
   art manifest. `tools/play/`: headless proof screenshots of `/play`, its frame-rate budget check (`budget.json`)
   and where a desktop frame's time goes (`cost.mjs`).
+- `src/districts/`: what stands on the county (`docs/game/districts.md`). `kit/` is the models as code, `layout/` places, checks and
+  streams them, `<id>/` is one district; its data is `data/county/<id>/layout.json`. `/play?district=saltmarsh` shows the first.
 - `tools/art/`: fetches, compresses and uploads the CC0 art (Poly Haven) to Vercel Blob; takes the proof screenshots.
 - `src/assets/fonts/`: the Anton subset (content-hashed by Vite, so it can be cached forever); its licence is
   `public/fonts/OFL.txt` (SIL OFL).

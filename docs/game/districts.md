@@ -1,0 +1,73 @@
+# Districts
+
+How a district of Redtail County is built: what is shared code, what is data, and how to make the next one. Saltmarsh Point
+([#23](https://github.com/BenElferink/bad-fox-mc/issues/23)) is the first; its places and art list are in [saltmarsh.md](saltmarsh.md).
+
+The county ([county.md](county.md)) already gives the land, water and roads. A district adds what stands on them.
+
+## What is shared, what is a district's own
+
+| | Path | For Millrace and Dry Wash |
+|---|---|---|
+| **District data** | `data/county/<id>/layout.json` | New file. Nearly all of a district's work |
+| **Entry points** | `src/districts/<id>/`: `layout.ts` (loads the data), `worker.ts` and `index.ts` (a few lines each), `views.ts` (cameras), `<id>.test.ts` | Copy Saltmarsh's and change the names |
+| **Kits** | `src/districts/kit/`: models as code | Reuse; add what the district lacks (a mill, a mesa motel) |
+| **Layout engine** | `src/districts/layout/` | Reuse as is |
+| **Engine** | `src/engine/` | Not touched by districts |
+
+## The layout file
+
+Coordinates are county metres: x east, z south. A model's front is its +z. `yaw` is in degrees: 0 faces south, 90 faces east.
+The types, with a comment on each field, are in `src/districts/layout/types.ts`.
+
+| Part | What it places | Where it doesn't fit |
+|---|---|---|
+| `sites` | Things set by hand in a local frame (a market, a quay): `at` is [right, out]. `deck` stands an item on a deck, `grid` repeats it | Reported in `dropped`, and the test fails. Grids and `loose` clutter are left out |
+| `lines` | One thing after another along a road's edge or a path: poles and wires, lamps, sidewalks, fences, seawalls | That one is skipped |
+| `rows` | Buildings side by side along a road, facing it, picked by weight, with clutter (`with`) round each | It moves on 2 m and tries again |
+| `scatters` | Plants and litter over a polygon, by surface, height and clumping | Left out |
+
+Placed in this order: sites, signposts and stop signs at every junction of three or more roads, lines, rows. Earlier things win
+their ground. Signposts take their road names, places and distances from `county.json`, so they can't disagree with the map.
+Scatters are worked out last, per chunk.
+
+## The rules of standing
+
+`place.ts` holds them once. The resolver places by them and `check.ts` reads the finished district back and measures it again:
+
+- no footprint nearer a road's edge than its kit's `clear`;
+- land kits not in water, and with the ground under every corner within reach of their foundation;
+- boats and ships wholly over water deep enough for their `draft`;
+- things on a deck wholly on it, at its height;
+- no two footprints in each other, except lengths of one wall or fence meeting at a bend;
+- no plant on a road, in water, under a building or through paving.
+
+The result depends only on the data and its seeds, so the page, the worker and the test get the same district.
+
+## Kits
+
+A kit is a function from parameters to a mesh at three levels of detail, with no three.js in it (it runs in the worker and in
+tests). It declares its footprint, solids for the physics, where it may stand, and the distances its detail steps down at.
+
+- `shape.ts` builds the mesh. `weather()` paints wear into vertex colours: dirt at the foot, sun-bleached tops, patches, and
+  a tint per seed. Vary by `seed`, not by copying a kit.
+- `palette.ts` names every material and its texture on Blob. A new texture goes there and in `tools/art/src/list.mjs`.
+- `signs.ts` packs every sign of a district onto one sheet, so lettering costs one texture and one material.
+- Names on signs are invented. No real brands, and nothing recreated from another game.
+
+## How it reaches the screen
+
+The district's worker resolves the layout once. As the streamer loads a chunk, `attach.ts` asks the worker for it and adds:
+
+- **cells** of 128 m, merged into one mesh per material, at four levels by distance (0, 110, 320 and 900 m);
+- **repeats** (any model used six times or more, and all scatters) through the engine's `Instances`;
+- **solids** on the finest chunks: boxes for walls, and decks with their surface so grip and sound follow.
+
+Leaving a chunk frees all of it. `DISTRICT_TIERS` sets the desktop and phone budgets.
+
+## Making the next one
+
+1. Write `layout.json`: sites for the landmarks in `county.json`, then lines and rows per street, then scatters.
+2. Copy `src/districts/saltmarsh/` and its test. The test lists every placement the rules refuse, with the reason.
+3. Add the kits it lacks. The test builds every model at every level and checks its size, winding and triangle count.
+4. Add views, open `/play?district=<id>`, and look at every place near and far, on desktop and phone.
