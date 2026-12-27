@@ -117,7 +117,7 @@ export type ToPhysics =
 export const POSE_STRIDE = 7;
 /** per vehicle in `state`: speed steer lean airborne(0/1) rough */
 export const STATE_STRIDE = 5;
-/** per wheel in `wheels` (vehicles in `vehicles` order, each with its spec's wheel count): contact(0/1) slip surface-index */
+/** per wheel in `wheels`: contact(0/1) slip surface-index */
 export const WHEEL_STRIDE = 3;
 
 export interface Snapshot {
@@ -132,6 +132,9 @@ export interface Snapshot {
   /** the vehicles among them, their state and their wheels; wheel surfaces index `surfaces` */
   vehicles: Int32Array;
   state: Float32Array;
+  /** per vehicle, the index of its first wheel in `wheels` (in wheels, not floats), and its wheel count */
+  wheelAt: Int32Array;
+  wheelCount: Int32Array;
   wheels: Float32Array;
   surfaces: string[];
   impacts: Impact[];
