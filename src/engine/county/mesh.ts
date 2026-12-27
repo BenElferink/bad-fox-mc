@@ -105,13 +105,13 @@ function tileHeight(world: CountyWorld, x: number, z: number, step: number) {
   // a tile's straight edges would cut across a road's graded bed and poke over the deck's edge in teeth: near a
   // road it stays under the deck, for every road that close (at a junction the land must stay under the narrower
   // road's deck too, or it pokes through it in a step). A coarse tile drops every corner within 1.5 cells; a fine
-  // one only those under the verge, a few centimetres, since its bed is flat a little past that anyway (dropping
-  // corners further out dug a trough along every road that the ambient occlusion drew as a dark crease)
+  // one only holds its corners to the bed (already a few centimetres under the deck) a little past the verge, since
+  // its bed is flat there anyway. (A ditch under the verge left the verge's outer edge standing proud of the land,
+  // and the ambient occlusion drew that lip as a dark crease along every road.)
   for (const r of world.roadsNear(x, z, step * 1.5 + 12)) {
     if (r.road.bridge[r.i]) continue;
     const half = r.road.width / 2;
     if (step > 4) { if (r.d < half + step * 1.5) y = Math.min(y, r.y - 0.3); }
-    else if (r.d < half + VERGE_W + 0.5) y = Math.min(y, r.y - BED - 0.06);
     else if (r.d < half + VERGE + 1.5) y = Math.min(y, r.y - BED);
   }
   return y;
@@ -536,11 +536,11 @@ export function roadMeshes(world: CountyWorld, keep?: (r: Roadway) => boolean) {
     const on = (i: number) => r.bridge[i] || r.bridge[Math.max(0, i - 1)] || r.bridge[Math.min(r.bridge.length - 1, i + 1)];
     // (each starts a little under the deck's edge, so the two never meet edge to edge, and stops where it would run
     // onto another road)
-    // (its outer edge lies on the graded ground itself, a hair under it, so the two surfaces meet without crossing:
-    // where they crossed, the ambient occlusion drew a dark crease along every road)
+    // (its outer edge tucks 5 cm under the graded ground, so the verge runs into the land: an edge left standing proud
+    // of it, even by centimetres, was drawn by the ambient occlusion as a dark crease along every road)
     const low = (side: number) => (i: number) => {
       const o = (half + VERGE_W) * side, x = f[i].x + f[i].nx * o, z = f[i].z + f[i].nz * o;
-      return Math.min(lift - 0.04, world.height(x, z) - r.y[i] - 0.015);
+      return Math.min(lift - 0.04, world.height(x, z) - r.y[i] - 0.05);
     };
     const under = () => lift - 0.02;
     const others = [...new Set([...meeting.get(road.from)!, ...meeting.get(road.to)!])].filter((o) => o !== road);
