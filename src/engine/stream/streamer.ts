@@ -1,0 +1,122 @@
+// The main thread's side of ground streaming: asks the chunk worker for what the plan around the focus needs, nearest
+// first, swaps built chunks into the scene within a per-frame budget, and tells listeners (districts attach their props
+// and colliders per chunk, #23). It never builds geometry itself.
+import * as THREE from 'three/webgpu';
+import type { Surface } from '../look/surface';
+import type { CountyWorld } from '../county/world';
+import { chunkGeometry, type ChunkData } from './build';
+import { DETAIL, planChunks, TILE, type ChunkKey, type ChunkPlan, type Detail } from './chunks';
+import type { FromChunkWorker, ToChunkWorker } from './worker';
+
+export interface Chunk {
+  plan: ChunkPlan;
+  ground: THREE.Mesh;
+  /** finest chunks only: the collider's heights (stream/build.ts) */
+  heights?: Float32Array;
+}
+type Listener = (c: Chunk) => void;
+
+/** the focus moves this far before the plan is made again, metres */
+const REPLAN = 64;
+const same = (a: ChunkPlan, b: ChunkPlan) =>
+  a.cells === b.cells && a.coarser.n === b.coarser.n && a.coarser.s === b.coarser.s && a.coarser.w === b.coarser.w && a.coarser.e === b.coarser.e;
+
+export interface StreamerOptions {
+  /** the ground's Surface and the material the look gives it */
+  surface: Surface;
+  material: THREE.Material;
+  parent: THREE.Object3D;
+  detail?: Detail[];
+  /** made by the page, so the bundler sees the worker's URL: new Worker(new URL('…/worker.ts', import.meta.url), { type: 'module' }) */
+  worker: Worker;
+}
+
+export class Streamer {
+  private held = new Map<ChunkKey, Chunk>();
+  private wanted = new Map<ChunkKey, ChunkPlan>();
+  private built: ChunkData[] = [];
+  private focus: [number, number] | null = null;
+  private listeners = { load: new Set<Listener>(), unload: new Set<Listener>() };
+  private waiters: (() => void)[] = [];
+
+  private world: CountyWorld;
+  private o: StreamerOptions;
+
+  constructor(world: CountyWorld, o: StreamerOptions) {
+    this.world = world;
+    this.o = o;
+    o.worker.onmessage = (e: MessageEvent<FromChunkWorker>) => {
+      const m = e.data;
+      if (m.type === 'error') return console.error(`chunk ${m.key}: ${m.message}`);
+      const want = this.wanted.get(m.data.plan.key);
+      // a chunk the plan has moved on from is dropped
+      if (want && same(want, m.data.plan)) this.built.push(m.data);
+    };
+  }
+
+  /** the rider, or the camera's target */
+  setFocus(x: number, z: number) {
+    if (this.focus && Math.hypot(x - this.focus[0], z - this.focus[1]) < REPLAN) return;
+    this.focus = [x, z];
+    this.wanted.clear();
+    const d = (p: ChunkPlan) => Math.hypot((p.ix + 0.5) * TILE - x, (p.iz + 0.5) * TILE - z);
+    const plans = planChunks(this.world, [x, z], this.o.detail ?? DETAIL).filter((p) => {
+      const h = this.held.get(p.key);
+      return !h || !same(h.plan, p);
+    });
+    plans.sort((a, b) => d(a) - d(b));
+    for (const p of plans) this.wanted.set(p.key, p);
+    this.built = this.built.filter((b) => { const w = this.wanted.get(b.plan.key); return w && same(w, b.plan); });
+    this.o.worker.postMessage({ type: 'want', plans } satisfies ToChunkWorker);
+    this.settle();
+  }
+
+  /** once a frame: swaps in built chunks for at most `budgetMs` */
+  update(budgetMs: number) {
+    const t0 = performance.now();
+    while (this.built.length && performance.now() - t0 < budgetMs) {
+      const d = this.built.shift()!, key = d.plan.key;
+      const mesh = new THREE.Mesh(chunkGeometry(d), this.o.material);
+      mesh.userData.surface = this.o.surface;
+      mesh.receiveShadow = true;
+      mesh.castShadow = d.plan.cells >= 32;
+      mesh.name = `ground ${d.plan.ix * TILE},${d.plan.iz * TILE}`;
+      const old = this.held.get(key);
+      this.o.parent.add(mesh);
+      if (old) {
+        this.o.parent.remove(old.ground);
+        old.ground.geometry.dispose();
+        for (const fn of this.listeners.unload) fn(old);
+      }
+      const c: Chunk = { plan: d.plan, ground: mesh, heights: d.heights };
+      this.held.set(key, c);
+      this.wanted.delete(key);
+      for (const fn of this.listeners.load) fn(c);
+    }
+    this.settle();
+  }
+
+  on(e: 'load' | 'unload', fn: Listener) {
+    this.listeners[e].add(fn);
+    return () => void this.listeners[e].delete(fn);
+  }
+
+  /** resolves once every chunk the plan wants is in the scene */
+  ready() {
+    return new Promise<void>((r) => { this.waiters.push(r); this.settle(); });
+  }
+
+  chunks() {
+    return [...this.held.values()];
+  }
+
+  dispose() {
+    this.o.worker.terminate();
+    for (const c of this.held.values()) { this.o.parent.remove(c.ground); c.ground.geometry.dispose(); }
+    this.held.clear();
+  }
+
+  private settle() {
+    if (this.focus && !this.wanted.size && !this.built.length) for (const r of this.waiters.splice(0)) r();
+  }
+}
