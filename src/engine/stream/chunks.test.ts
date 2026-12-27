@@ -33,6 +33,7 @@ describe('chunk plan', () => {
     for (const c of plan)
       for (const [side, dx, dz] of [['n', 0, -1], ['s', 0, 1], ['w', -1, 0], ['e', 1, 0]] as const) {
         const o = at.get(`${c.ix + dx},${c.iz + dz}`);
+        if (!o) continue; // past the grid's edge: the horizon mesh, not a chunk
         expect(c.coarser[side]).toBe(o && o.cells < c.cells ? TILE / o.cells : undefined);
       }
   });
