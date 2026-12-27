@@ -21,6 +21,18 @@ export interface Rider {
   set(input: Partial<RiderPose>): void;
 }
 
+/** moves a fox about in the world, taking it off whatever carried it */
+export function placeFox(fox: THREE.Object3D, scene: THREE.Object3D, p: Vec3, q: Pose['q']) {
+  if (fox.parent !== scene) scene.attach(fox);
+  fox.position.set(...p);
+  fox.quaternion.set(...q);
+}
+export function whereFox(fox: THREE.Object3D): { p: Vec3; yaw: number } {
+  const p = fox.getWorldPosition(new THREE.Vector3());
+  const f = new THREE.Vector3(0, 0, 1).applyQuaternion(fox.getWorldQuaternion(new THREE.Quaternion()));
+  return { p: [p.x, p.y, p.z], yaw: Math.atan2(f.x, f.z) };
+}
+
 export class FoxActor implements Actor {
   private anim: Animator;
   private rider: Rider;
@@ -36,21 +48,11 @@ export class FoxActor implements Actor {
   dismount() { return this.rider.dismount(); }
   ride(pose: RiderPose) { this.rider.set(pose); }
   bail() { this.rider.bail(); }
+  fall() { void this.anim.play('airborne', { fade: 0.06 }).catch(() => {}); }
   walk(speed: number) { this.anim.locomote(speed); }
   knockdown(face: Face) { void this.anim.play(`knockdown_${face}`, { hold: true }).catch(() => {}); }
   getUp(face: Face) { return this.anim.play(`getup_${face}`); }
   update(dt: number) { this.anim.update(dt); }
-
-  place(p: Vec3, q: Pose['q']) {
-    const { fox } = this.anim;
-    if (fox.parent !== this.scene) this.scene.attach(fox);
-    fox.position.set(...p);
-    fox.quaternion.set(...q);
-  }
-
-  where() {
-    const { fox } = this.anim, p = fox.getWorldPosition(new THREE.Vector3());
-    const f = new THREE.Vector3(0, 0, 1).applyQuaternion(fox.getWorldQuaternion(new THREE.Quaternion()));
-    return { p: [p.x, p.y, p.z] as Vec3, yaw: Math.atan2(f.x, f.z) };
-  }
+  place(p: Vec3, q: Pose['q']) { placeFox(this.anim.fox, this.scene, p, q); }
+  where() { return whereFox(this.anim.fox); }
 }

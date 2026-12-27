@@ -1,12 +1,13 @@
-// A bike on an empty flat plain, without Rapier: the feel (feel.ts) over the simplest vehicle that obeys the same spec.
+// A bike on an empty flat plain, without Rapier: the feel (feel.ts) over the simplest vehicle that obeys the same spec, with the
+// worker's own laws for the engine, the bars and the lean (physics/worker.ts, stepCar).
 // For the tests and for comparing bikes while tuning. It is not the game's physics: the numbers rank the bikes against
 // each other, and the real ones come from riding them in /play.
 import type { SurfaceSpec } from '../engine/county/types';
-import type { VehicleState, WheelState } from '../engine/physics/protocol';
+import { BOOST, type VehicleState, type WheelState } from '../engine/physics/protocol';
 import { vehicleSpec, type GuestBike, type RideProfile } from './bikes';
-import { BikeFeel, HANDS_OFF, type FeelFrame, type RideControls } from './feel';
+import { BikeFeel, HANDS_OFF, lockAt, type FeelFrame, type RideControls } from './feel';
 import { feelOf } from './feels';
-import { clamp, damp, G } from './math';
+import { clamp, damp, G, toward } from './math';
 
 const DT = 1 / 60;
 
@@ -38,13 +39,13 @@ export class Plain {
     const wheels: WheelState[] = spec.wheels.map(() => ({ contact: !this.airborne, slip: 0, surface: this.airborne ? '' : this.surface }));
     const f = (this.frame = this.feel.step({ ...HANDS_OFF, ...c }, state, wheels, DT));
     if (!this.airborne) {
-      const a = f.input.throttle * spec.engine.accel * (1 - (v / spec.engine.topSpeed) ** 2) - f.input.brake * spec.brake * Math.sign(v) - this.ground.rolling * G * Math.sign(v);
+      const drive = f.input.throttle * (f.input.boost ? BOOST : 1), top = spec.engine.topSpeed * Math.max(1, drive) * this.ground.speed;
+      const push = v < top ? drive * spec.engine.accel : 0, rolling = spec.hover ? 0 : this.ground.rolling * G;
+      const a = push - (f.input.brake * spec.brake + rolling) * Math.sign(v) - 0.05 * v;
       this.speed = v > 0 && v + a * DT < 0 ? 0 : v + a * DT;
-      // the steering narrows with speed, to what tyres could hold
-      const lock = Math.min(spec.steerMax, Math.atan((base * 1.6 * G) / Math.max(1, v * v)));
-      this.steer = damp(this.steer, f.input.steer * lock, 2 + spec.handling, DT);
+      this.steer = toward(this.steer, f.input.steer * lockAt(spec, Math.abs(v)), (0.5 + spec.handling * 0.35) * DT);
       const turn = (v * Math.tan(this.steer)) / base;
-      this.lean = damp(this.lean, Math.atan((v * turn) / G), 1 + spec.handling * 0.8, DT);
+      this.lean = damp(this.lean, clamp(Math.atan((v * turn) / G), -0.8, 0.8), 2 + spec.handling * 0.6, DT);
       this.yaw += turn * DT;
     }
     this.x += Math.sin(this.yaw) * this.speed * DT;
@@ -81,6 +82,8 @@ export interface Measure {
   wander: number;
   /** how unevenly the power arrives, 0..1 */
   pulse: number;
+  /** the speed boost adds in two seconds from a steady cruise, over full throttle alone, m/s */
+  boost: number;
 }
 
 export function measure(bike: Pick<GuestBike, 'id' | 'rig'>, ride: RideProfile, surfaces: Record<string, SurfaceSpec>): Measure {
@@ -115,8 +118,15 @@ export function measure(bike: Pick<GuestBike, 'id' | 'rig'>, ride: RideProfile, 
     shake = Math.max(shake, Math.abs(f.body.heave));
     wander = Math.max(wander, Math.abs(f.input.steer));
   });
-  b = at('asphalt', cruise);
-  b.run(5, { throttle: 1 }, (f, t) => { if (t > 4) { lo = Math.min(lo, f.input.throttle); hi = Math.max(hi, f.input.throttle); } });
+  // held at one speed: the engine's breath going as it speeds up is not a pulse
+  b = at('asphalt', cruise / 2);
+  b.run(5, { throttle: 1 }, (f, t) => {
+    b.speed = cruise / 2;
+    if (t > 4) { lo = Math.min(lo, f.input.throttle); hi = Math.max(hi, f.input.throttle); }
+  });
 
-  return { launch, stop, roll, tip, lean, wheelie, dive, slideRoad, slideDirt, shake, wander, pulse: clamp(hi - lo, 0, 1) };
+  const gain = (boost: boolean) => { b = at('asphalt', cruise); b.run(2, { throttle: 1, boost }); return b.speed; };
+  const boost = gain(true) - gain(false);
+
+  return { launch, stop, roll, tip, lean, wheelie, dive, slideRoad, slideDirt, shake, wander, pulse: clamp(hi - lo, 0, 1), boost };
 }

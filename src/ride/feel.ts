@@ -2,7 +2,7 @@
 // hands into its inputs the way each bike answers them, and works out what the body does that the physics leaves out:
 // the lean, the squat and dive, wheelies, slides, shakes and landings. Pure numbers in and out, once a frame.
 import type { SurfaceSpec } from '../engine/county/types';
-import type { VehicleInput, VehicleSpec, VehicleState, WheelState } from '../engine/physics/protocol';
+import { BOOST, type VehicleInput, type VehicleSpec, type VehicleState, type WheelState } from '../engine/physics/protocol';
 import type { Feel } from './feels';
 import { clamp, clamp01, damp, G, lerp, smoothstep, TAU, wave } from './math';
 
@@ -14,8 +14,9 @@ export interface RideControls {
   steer: number;
   /** -1..1: + pulls back on the bars (front wheel up), - leans over them */
   pull: number;
+  boost: boolean;
 }
-export const HANDS_OFF: RideControls = { throttle: 0, brake: 0, steer: 0, pull: 0 };
+export const HANDS_OFF: RideControls = { throttle: 0, brake: 0, steer: 0, pull: 0, boost: false };
 
 export interface Body {
   /** radians: + nose up, + leans left, + points left of where it is going (the back out to the right) */
@@ -40,6 +41,7 @@ export interface FeelFrame {
   /** 0..1 each, for the camera, dust and sound */
   slide: number;
   loose: number;
+  boost: number;
   /** m/s² along the bike */
   accel: number;
   /** a landing this frame: how fast it came down, m/s (0: none) */
@@ -49,6 +51,13 @@ export interface FeelFrame {
 type Surfaces = Record<string, Pick<SurfaceSpec, 'rolling' | 'grip'>>;
 /** 0..1: how loose a surface is under a tyre. Tarmac, planks and steel are firm; sand, grass and mud give way. */
 export const looseness = (s: Pick<SurfaceSpec, 'rolling'> | undefined) => (s ? smoothstep(0.02, 0.04, s.rolling) : 0);
+
+/** the bars at full lock at a speed, radians: how the physics narrows them (physics/worker.ts, stepCar) */
+export const lockAt = (spec: Pick<VehicleSpec, 'steerMax'>, v: number) => spec.steerMax / (1 + v / 12);
+/** how fast a hover bike comes round, radians a second per radian of bars (physics/worker.ts, hover) */
+const HOVER_TURN = 2;
+/** how much of its pull an engine loses by its top speed, so it runs out of breath instead of hitting a wall */
+const BREATH = 0.4;
 
 /** the longest step the springs are solved in */
 const SUB = 1 / 120;
@@ -64,8 +73,7 @@ export class BikeFeel {
   private base: number;
   private throttle = 0;
   private steer = 0;
-  /** 0..1: eases the bars back when the bike is past its lean, so it runs wide instead of leaning further */
-  private guard = 1;
+  private boost = 0;
   private lastSpeed: number | null = null;
   private accel = 0;
   private body: Body = { pitch: 0, lean: 0, yaw: 0, lift: 0, heave: 0 };
@@ -95,7 +103,7 @@ export class BikeFeel {
   step(c: RideControls, s: VehicleState, wheels: WheelState[], dt: number): FeelFrame {
     const f = this.feel, v = Math.abs(s.speed), top = this.spec.engine.topSpeed, fast = clamp01(v / top);
     const hover = !!this.spec.hover, down = !s.airborne;
-    if (dt <= 0) return this.frame({ throttle: 0, brake: 0, steer: 0 }, s, 0, 0, c);
+    if (dt <= 0) return this.frame({ throttle: 0, brake: 0, steer: 0, boost: false }, s, 0, 0, c);
     this.t += dt;
     this.rolled += v * dt;
 
@@ -116,6 +124,11 @@ export class BikeFeel {
       this.pulse = (this.pulse + (f.surge.base + f.surge.perMetre * v) * dt) % TAU;
       throttle *= 1 - f.surge.depth * (1 - 0.7 * fast) * (0.5 + 0.5 * Math.cos(this.pulse));
     }
+    const boosting = c.boost && c.throttle > 0.1 && c.brake < 0.1;
+    this.boost = damp(this.boost, boosting ? 1 : 0, 1 / (boosting ? f.boost.ramp : 0.15), dt);
+    if (!boosting && this.boost < 0.01) this.boost = 0;
+    // boost gives an engine its breath back. The physics knows one boost, times BOOST: over full throttle is that, turned down
+    const drive = throttle * (1 - BREATH * fast * fast * (1 - this.boost)) * (1 + (f.boost.push - 1) * this.boost);
     // a shut throttle slows it, less and less as it rolls to a stop
     const coast = s.speed > 0.3 ? (f.coast / this.spec.brake) * clamp01(v / 6) * clamp01(1 - this.throttle * 5) : 0;
     const brake = Math.max(c.brake, coast);
@@ -123,11 +136,11 @@ export class BikeFeel {
     // ---- wheelies and stoppies
     let lift = 0;
     if (down && !hover) {
-      const drive = c.brake < 0.1 && s.speed > 1 ? this.throttle : 0;
+      const pull = c.brake < 0.1 && s.speed > 1 ? this.throttle : 0;
       // by itself off the line, and never while you are turning: the front has to be down to steer
       const own = clamp01((g - f.wheelieAt * (1 - 0.5 * clamp01(c.pull))) * 4) * (1 - smoothstep(0.2, 0.4, fast)) * (1 - smoothstep(0.15, 0.5, Math.abs(c.steer)));
       const pulled = clamp01(c.pull) * smoothstep(1.5, 4, s.speed) * (1 - smoothstep(0.55, 0.85, fast));
-      lift = f.wheelie * drive * Math.max(c.pull < -0.3 ? 0 : own, pulled);
+      lift = f.wheelie * pull * Math.max(c.pull < -0.3 ? 0 : own, pulled);
       if (c.brake > 0.75 && s.speed > 3) lift = -f.stoppie * clamp01((-g - 0.65) * 4);
       this.body.lift = damp(this.body.lift, lift, Math.abs(lift) > Math.abs(this.body.lift) ? 5 : 7, dt);
     } else this.body.lift = damp(this.body.lift, 0, 1.5, dt);
@@ -144,19 +157,19 @@ export class BikeFeel {
 
     // ---- the bars
     this.steer = damp(this.steer, c.steer, 1 / f.steerLag, dt);
-    // the lean the bars ask for at this speed, which comes before the lean itself: judged by that, the limit settles
-    // instead of hunting. The hover bike's roll is limited in the physics
-    const over = this.base ? Math.atan((v * v * Math.tan(Math.abs(s.steer))) / (this.base * G)) - f.maxLean : -1;
-    this.guard = clamp(this.guard - over * 3 * dt, 0.2, 1);
-    const held = Math.max(0.2, this.guard - 0.6 * Math.max(0, over));
+    // full lock is the angle that leans it as far as it goes at this speed, never more: a thumb at its end is the limit of
+    // the bike at any speed, and past it the bike runs wide
+    const most = this.base ? Math.min(1, Math.atan((Math.tan(f.maxLean) * this.base * G) / Math.max(1, v * v)) / lockAt(this.spec, v)) : 1;
     this.wobble = damp(this.wobble, 0, 2.2, dt);
     const flap = Math.sin(this.t * 31) * this.wobble * 0.35;
     const wander = wave(this.rolled * 0.55, 1) * upset * f.wander * 0.3 * smoothstep(3, 14, v);
     // with the front wheel up there is little left to steer with; with the back out it comes round faster
-    const steer = clamp(this.steer * held * (1 - 0.75 * clamp01(this.body.lift / 0.5)) * (1 + 0.3 * this.slide) + wander + flap, -1, 1);
+    const steer = clamp((this.steer * (1 - 0.75 * clamp01(this.body.lift / 0.5)) * (1 + 0.3 * this.slide) + wander + flap) * most, -1, 1);
 
-    // ---- the lean. The hover bike's own body already rolls in the physics
-    const lean = hover ? 0 : clamp(s.lean, -f.maxLean, f.maxLean) * f.leanLook * (1 - 0.2 * this.slide) + flap * 0.15;
+    // ---- the lean. The physics reports none for a hover bike, which stays level: it banks by how hard it comes round
+    const lim = this.spec.hover?.maxRoll ?? f.maxLean;
+    const bank = hover ? Math.atan((v * s.steer * HOVER_TURN * clamp01(v / 4)) / G) : s.lean;
+    const lean = clamp(bank, -lim, lim) * f.leanLook * (1 - 0.2 * this.slide) + flap * 0.15;
     this.body.lean = damp(this.body.lean, lean, 1 / f.leanLag, dt);
 
     // ---- the springs: squat, dive, bumps and landings
@@ -180,10 +193,11 @@ export class BikeFeel {
       this.body.heave += this.heaveV * h;
     }
     // it bottoms out rather than sinking through its own wheels
-    if (this.body.heave < -f.travel * 0.6) { this.body.heave = -f.travel * 0.6; this.heaveV = Math.max(0, this.heaveV); }
+    const bottom = -this.spec.suspension.travel * 0.6;
+    if (this.body.heave < bottom) { this.body.heave = bottom; this.heaveV = Math.max(0, this.heaveV); }
     this.shake = (this.shake + (f.rumbleHz + v * 0.4) * TAU * dt) % TAU;
 
-    return this.frame({ throttle: clamp01(throttle), brake: clamp01(brake), steer }, s, loose, landed, c);
+    return this.frame({ throttle: clamp01(drive > 1 ? drive / BOOST : drive), brake: clamp01(brake), steer, boost: drive > 1 }, s, loose, landed, c);
   }
 
   private frame(input: VehicleInput, s: VehicleState, loose: number, landed: number, c: RideControls): FeelFrame {
@@ -191,7 +205,7 @@ export class BikeFeel {
     const body = { ...this.body, heave: this.body.heave + Math.sin(this.shake) * f.rumble * lerp(1, 0.25, fast) };
     const bars = clamp(s.steer - body.yaw * 0.9 + Math.sin(this.t * 31) * this.wobble * 0.2, -this.spec.steerMax, this.spec.steerMax);
     return {
-      input, body, bars, loose, landed, slide: this.slide, accel: this.accel,
+      input, body, bars, loose, landed, slide: this.slide, boost: this.boost, accel: this.accel,
       rider: {
         speed: s.speed, topSpeed: this.spec.engine.topSpeed, lean: body.lean, steer: bars,
         throttle: this.throttle, brake: c.brake, rough: s.rough, airborne: s.airborne,

@@ -1,31 +1,30 @@
-// The fox on foot, as far as the bikes need it: walking about, and walking round to a bike's left side to get on.
+// The fox on foot, as far as the bikes need it: walking about, and walking round to a bike's left side to get on. The
+// physics moves it (a capsule that slides along walls and climbs steps); this says which way it wants to go.
+import type { Physics, Walker as Capsule } from '../engine/physics/client';
 import type { Pose, Vec3 } from '../engine/physics/protocol';
-import { ahead, damp, dampAngle, leftOf, toward, wrap, yawOf } from './math';
+import { add, ahead, damp, dampAngle, leftOf, rad, toward, wrap, yawOf } from './math';
 import type { BikeRig } from './bikes';
 
-export interface Walker { p: Vec3; yaw: number; speed: number }
+/** where it is, which way it faces, and how fast it means to go, m/s */
+export interface Walker { p: Vec3; yaw: number; pace: number }
+/** what it wants next: a velocity over the ground, m/s */
+export interface Stride { vx: number; vz: number; yaw: number; pace: number }
+
 export const WALK = 1.7, RUN = 5;
 /** how far beside the bike the fox stands to hop on: the same as #19's STAND_OFF */
 const STAND_OFF = 0.32;
+/** the capsule it walks as: as tall as a fox (1.72 m) */
+export const CAPSULE = { radius: 0.26, halfHeight: 0.6, maxSlope: rad(48), stepHeight: 0.35 } as const;
 
-export interface WalkGround {
-  /** the height to stand at near (x, y, z) */
-  floor(p: Vec3): number;
-  /** open water: no walking in */
-  water(p: Vec3): boolean;
-}
-
-/** One frame on foot. `forward` and `left` (-1..1) are from where the camera looks. */
-export function walk(w: Walker, i: { forward: number; left: number; run: boolean }, cameraYaw: number, ground: WalkGround, dt: number): Walker {
+/** One frame on foot. `forward` and `left` (-1..1) are from where the camera looks. `water`: open water, no walking in. */
+export function walk(w: Walker, i: { forward: number; left: number; run: boolean }, cameraYaw: number, water: (p: Vec3) => boolean, dt: number): Stride {
   const push = Math.min(1, Math.hypot(i.forward, i.left));
-  const speed = damp(w.speed, push > 0.05 ? push * (i.run ? RUN : WALK) : 0, push > 0.05 ? 7 : 12, dt);
+  const pace = damp(w.pace, push > 0.05 ? push * (i.run ? RUN : WALK) : 0, push > 0.05 ? 7 : 12, dt);
   const yaw = push > 0.05 ? dampAngle(w.yaw, wrap(cameraYaw + Math.atan2(i.left, i.forward)), 11, dt) : w.yaw;
-  const f = ahead(yaw), p: Vec3 = [w.p[0] + f[0] * speed * dt, w.p[1], w.p[2] + f[2] * speed * dt];
-  if (ground.water(p)) return { p: w.p, yaw, speed: 0 };
-  const y = ground.floor(p);
-  // steps down ease, steps up are at once, so the feet never sink in
-  p[1] = Math.max(y, damp(w.p[1], y, 14, dt));
-  return { p, yaw, speed };
+  const f = ahead(yaw);
+  // looks a step ahead: the physics answers a couple of frames later
+  if (water(add(w.p, f, 0.2 + pace * 0.08))) return { vx: 0, vz: 0, yaw, pace: 0 };
+  return { vx: f[0] * pace, vz: f[2] * pace, yaw, pace };
 }
 
 /** the spot beside a bike the hop on starts from, and which way to face */
@@ -37,8 +36,9 @@ export function standSpot(bike: Pose, rig: Pick<BikeRig, 'width' | 'anchors'>): 
 /** Walks to a bike's side, round its tail when coming from the right. */
 export class Approach {
   private rear: boolean | null = null;
+  private there = false;
 
-  step(w: Walker, bike: Pose, rig: BikeRig, ground: WalkGround, dt: number): { walker: Walker; arrived: boolean } {
+  step(w: Walker, bike: Pose, rig: BikeRig, dt: number): Stride & { arrived: boolean } {
     const spot = standSpot(bike, rig), yaw = spot.yaw, l = leftOf(yaw), f = ahead(yaw);
     const dx = w.p[0] - bike.p[0], dz = w.p[2] - bike.p[2], x = dx * l[0] + dz * l[2], z = dx * f[0] + dz * f[2];
     const tail = -rig.length / 2 - 0.35;
@@ -51,14 +51,54 @@ export class Approach {
       to = [bike.p[0] + l[0] * side + f[0] * (tail - 0.2), bike.p[1], bike.p[2] + l[2] * side + f[2] * (tail - 0.2)];
     }
     const tx = to[0] - w.p[0], tz = to[2] - w.p[2], d = Math.hypot(tx, tz);
-    if (!this.rear && d < 0.06) {
-      const turned = dampAngle(w.yaw, yaw, 14, dt), p: Vec3 = [spot.p[0], ground.floor(w.p), spot.p[2]];
-      return { walker: { p, yaw: turned, speed: 0 }, arrived: Math.abs(wrap(turned - yaw)) < 0.08 };
+    if (!this.rear && d < (this.there ? 0.25 : 0.1)) {
+      // creeps the last few centimetres while it turns to face the way the bike does
+      this.there = true;
+      const turned = dampAngle(w.yaw, yaw, 14, dt);
+      return { vx: tx * 6, vz: tz * 6, yaw: turned, pace: 0, arrived: d < 0.05 && Math.abs(wrap(turned - yaw)) < 0.08 };
     }
+    this.there = false;
     // slows into the spot instead of stopping dead
-    const speed = Math.min(toward(w.speed, 2.6, 9 * dt), 0.5 + d * 5), step = Math.min(d, speed * dt), k = d > 0 ? step / d : 0;
-    const p: Vec3 = [w.p[0] + tx * k, w.p[1], w.p[2] + tz * k];
-    p[1] = ground.floor(p);
-    return { walker: { p, yaw: dampAngle(w.yaw, d < 0.35 && !this.rear ? yaw : Math.atan2(tx, tz), 12, dt), speed }, arrived: false };
+    const pace = Math.min(toward(w.pace, 2.6, 9 * dt), 0.5 + d * 5), k = d > 0 ? pace / d : 0;
+    return { vx: tx * k, vz: tz * k, yaw: dampAngle(w.yaw, d < 0.35 && !this.rear ? yaw : Math.atan2(tx, tz), 12, dt), pace, arrived: false };
   }
+}
+
+/** The fox's own legs in the world: its capsule in the physics, seen with steps smoothed out of its height. */
+export class OnFoot implements Walker {
+  p: Vec3;
+  yaw: number;
+  pace = 0;
+  /** how fast it really goes, m/s: nothing when it walks into a wall */
+  speed = 0;
+  private physics: Pick<Physics, 'addWalker' | 'remove'>;
+  private body: Capsule;
+  private at: Vec3;
+  /** what is left of the last step up or down, metres */
+  private step = 0;
+
+  constructor(physics: Pick<Physics, 'addWalker' | 'remove'>, at: Vec3, yaw: number, ignore?: number[]) {
+    this.physics = physics;
+    this.p = this.at = at;
+    this.yaw = yaw;
+    this.body = physics.addWalker({ ...CAPSULE, at, ignore });
+  }
+  get id() { return this.body.id; }
+
+  /** once a frame, before anything asks where it is */
+  look(dt: number) {
+    const at = this.body.pose().p, flat = Math.hypot(at[0] - this.at[0], at[2] - this.at[2]), up = at[1] - this.at[1];
+    // a kerb is climbed in one physics step: more than any slope it can walk up. The body follows over a moment
+    if (this.body.grounded() && Math.abs(up) > flat * 1.2 + 0.02 && Math.abs(up) < 0.6) this.step -= up;
+    this.step = damp(this.step, 0, 14, dt);
+    if (dt > 0) this.speed = damp(this.speed, Math.min(flat / dt, RUN * 1.5), 15, dt);
+    this.at = at;
+    this.p = [at[0], at[1] + this.step, at[2]];
+  }
+  take(s: Stride) {
+    this.yaw = s.yaw;
+    this.pace = s.pace;
+    this.body.move({ vx: s.vx, vz: s.vz });
+  }
+  remove() { this.physics.remove(this.body.id); }
 }

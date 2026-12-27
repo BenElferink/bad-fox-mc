@@ -2,14 +2,15 @@ import { describe, expect, it } from 'bun:test';
 import manifestJson from '../../data/traits/manifest.json';
 import surfacesJson from '../../data/surfaces.json';
 import type { SurfaceSpec } from '../engine/county/types';
-import type { Impact, Vec3 } from '../engine/physics/protocol';
+import { BOOST, type Impact, type Vec3 } from '../engine/physics/protocol';
+import { RIDES } from '../play/plugins/ride';
 import { measure, Plain, type Measure } from './bench';
 import { guestBikes, otherVariant, variantOf, vehicleSpec, type BikeEntry, type GuestBike } from './bikes';
 import { ChaseCamera, type ChaseInput, type ChaseWorld } from './camera';
-import { CrashJudge, throwOff } from './crash';
-import { looseness } from './feel';
+import { CrashJudge, foxShare, struckBy, throwOff } from './crash';
+import { BikeFeel, HANDS_OFF, looseness } from './feel';
 import { FEELS, feelOf } from './feels';
-import { Approach, standSpot, walk, type Walker } from './foot';
+import { Approach, OnFoot, standSpot, walk, type Stride, type Walker } from './foot';
 import { RideInput, stick, type PadLike } from './input';
 import { ahead, G, rad, rotate, yawOf, yawQuat } from './math';
 import { ON_FOOT, stepRider, type RiderSense, type RiderState } from './rider';
@@ -25,6 +26,7 @@ describe('ride profile to vehicle', () => {
   it('covers the 11 guest bikes, and every class has a feel', () => {
     expect(bikes.length).toBe(11);
     for (const b of bikes) expect(FEELS[b.ride.class]).toBeDefined();
+    expect([...RIDES].sort()).toEqual(bikes.map((b) => b.id).sort()); // what /play offers
   });
   it('keeps the profile: accel, top speed in m/s, handling, off-road grip, and the rider aboard', () => {
     const s = vehicleSpec(bike('ninja'), bike('ninja').ride);
@@ -51,14 +53,14 @@ describe('ride profile to vehicle', () => {
     expect(s.hover!.height).toBe(0.45);
     expect(s.hover!.maxRoll).toBeCloseTo(rad(35), 6);
   });
-  it('the body clears the ground, and every bike sits in its travel without bottoming out', () => {
+  it('the body clears the ground, and every bike rests at half its travel, where the physics hangs its hubs', () => {
     for (const b of bikes) {
       const s = vehicleSpec(b, b.ride), box = s.body;
       if (box.kind !== 'box') throw new Error('expected a box');
       expect(box.at![1] - box.half[1]).toBeGreaterThan(0.1);
       if (s.hover) continue;
       const sag = G / (s.suspension.stiffness * 2); // two wheels share the weight
-      expect(sag).toBeLessThan(s.suspension.travel * 0.7);
+      expect(sag).toBeCloseTo(s.suspension.travel / 2, 6);
     }
   });
 });
@@ -144,6 +146,33 @@ describe('the feel', () => {
       expect(Math.max(...leans) - Math.min(...leans)).toBeLessThan(rad(4));
     }
   });
+  it('boost pushes every bike past its full throttle, by its own measure, and never past what the physics knows', () => {
+    for (const b of bikes) {
+      const f = feelOf(b.id, b.ride.class), p = new Plain(b, b.ride, surfaces, 'asphalt', 3);
+      expect(f.boost.push).toBeGreaterThan(1);
+      expect(f.boost.push).toBeLessThanOrEqual(BOOST);
+      let most = 0;
+      p.run(3, { throttle: 1, boost: true }, ({ input }) => {
+        expect(input.throttle).toBeLessThanOrEqual(1);
+        most = Math.max(most, input.throttle * (input.boost ? BOOST : 1));
+      });
+      expect(most).toBeGreaterThan(1);
+      expect(most).toBeLessThanOrEqual(f.boost.push + 1e-9);
+      expect(m(b.id).boost).toBeGreaterThan(0.3);
+      // it needs the throttle, and the brake ends it
+      p.run(1, { boost: true });
+      expect(p.frame.input.boost).toBe(false);
+      p.run(1, { throttle: 1, boost: true, brake: 1 });
+      expect(p.frame.input.boost).toBe(false);
+    }
+  });
+  it('the Hover Bike banks into its turns, by itself: the physics keeps it level', () => {
+    const b = bike('hover_bike'), spec = vehicleSpec(b, b.ride), feel = new BikeFeel(feelOf(b.id, b.ride.class), spec, surfaces);
+    let lean = 0;
+    for (let i = 0; i < 120; i++) lean = feel.step({ ...HANDS_OFF, throttle: 0.5 }, { speed: 15, steer: 0.2, lean: 0, airborne: false, rough: 0 }, [], DT).body.lean;
+    expect(lean).toBeGreaterThan(0.2);
+    expect(lean).toBeLessThanOrEqual(spec.hover!.maxRoll);
+  });
   it('mirrors left and right', () => {
     const l = new Plain(bike('scrambler'), bike('scrambler').ride, surfaces, 'asphalt', 12), r = new Plain(bike('scrambler'), bike('scrambler').ride, surfaces, 'asphalt', 12);
     l.run(1.5, { steer: 1, throttle: 0.5 });
@@ -175,8 +204,8 @@ describe('the feel', () => {
     const run = (hz: number) => {
       const p = new Plain(bike('hog'), bike('hog').ride, surfaces);
       const s = { speed: 15, steer: 0.1, lean: 0.4, airborne: false, rough: 0 }, w = [{ contact: true, slip: 0, surface: 'asphalt' }];
-      let f = p.feel.step({ throttle: 1, brake: 0, steer: 1, pull: 0 }, s, w, 1 / hz);
-      for (let i = 1; i < hz / 2; i++) f = p.feel.step({ throttle: 1, brake: 0, steer: 1, pull: 0 }, s, w, 1 / hz);
+      let f = p.feel.step({ throttle: 1, brake: 0, steer: 1, pull: 0, boost: false }, s, w, 1 / hz);
+      for (let i = 1; i < hz / 2; i++) f = p.feel.step({ throttle: 1, brake: 0, steer: 1, pull: 0, boost: false }, s, w, 1 / hz);
       return f;
     };
     const a = run(30), b = run(60), c = run(144);
@@ -222,9 +251,24 @@ describe('crashes', () => {
   });
 });
 
+describe('a fox on foot in the way', () => {
+  const fox = (impulse: number, normal: Vec3): Impact => ({ ...hit(impulse, normal), hit: { kind: 'walker', id: 9 } });
+  it('costs the bike no more speed than a fox weighs, and does not throw its rider', () => {
+    expect(foxShare(240)).toBeCloseTo(0.2, 6);
+    expect(new CrashJudge().judge([fox(240 * 15, [0, 0, -1])], 240, 0, 1, DT)).not.toBe('thrown');
+    expect(new CrashJudge().judge([hit(240 * 15, [0, 0, -1])], 240, 0, 1, DT)).toBe('thrown');
+  });
+  it('is sent away from what struck it, faster the harder the hit', () => {
+    const slow = struckBy(fox(1200, [0, 0, -1])), quick = struckBy(fox(3000, [0, 0, -1]));
+    expect(slow[2]).toBeGreaterThan(0);
+    expect(quick[2]).toBeGreaterThan(slow[2]);
+    expect(struckBy(fox(500, [0, 1, 0])).every(Number.isFinite)).toBe(true);
+  });
+});
+
 const calm: RiderSense = {
   hop: false, hopHeld: 0, throttle: 0, speed: 0, near: true, arrived: false, blocked: false, done: false, failed: false,
-  verdict: 'none', grounded: false, faceDown: false, atRest: false, lost: false,
+  verdict: 'none', struck: false, grounded: false, faceDown: false, atRest: false, lost: false,
 };
 /** runs the states through a list of moments; returns the modes it went through and what it asked for */
 function play(from: Partial<RiderState>, moments: [Partial<RiderSense>, number?][]) {
@@ -260,13 +304,20 @@ describe('the rider', () => {
     expect(r.s.face).toBe('front');
     expect(r.asked).toEqual(['throw', 'knockdown', 'getup', 'foot']);
   });
+  it('is knocked off its feet by a hit, walking about or on the way to a bike, and gets up', () => {
+    for (const mode of ['foot', 'approach'] as const) {
+      const r = play({ mode }, [[{ struck: true }], [{}, 0.4], [{ grounded: true }], [{ atRest: true }, 1], [{ done: true }]]);
+      expect(r.modes).toEqual(['thrown', 'down', 'rising', 'foot']);
+      expect(r.asked).toEqual(['struck', 'knockdown', 'getup', 'foot']);
+    }
+  });
   it('a knock in the first moment on the bike does not throw it', () => {
     expect(play({ mode: 'riding', seated: 0 }, [[{ verdict: 'thrown' }]]).s.mode).toBe('riding');
   });
   it('never gets stuck: in the air, on the ground, or walking to a bike it cannot reach', () => {
     expect(play({ mode: 'thrown' }, [[{}, 5]]).s.mode).toBe('down');
     expect(play({ mode: 'down' }, [[{}, 5]]).s.mode).toBe('rising');
-    expect(play({ mode: 'approach' }, [[{}, 4]]).s.mode).toBe('foot');
+    expect(play({ mode: 'approach' }, [[{}, 6]]).s.mode).toBe('foot');
     expect(play({ mode: 'mounting' }, [[{ failed: true }]]).s.mode).toBe('foot');
   });
   it('put back on the road, it is still riding, or standing by the bike; never in the middle of a hop', () => {
@@ -277,24 +328,39 @@ describe('the rider', () => {
 });
 
 describe('on foot', () => {
-  const flat = { floor: () => 0, water: () => false };
+  const dry = () => false;
+  /** the physics on an empty plain: it goes where it wants to */
+  const moved = (w: Walker, s: Stride): Walker => ({ p: [w.p[0] + s.vx * DT, w.p[1], w.p[2] + s.vz * DT], yaw: s.yaw, pace: s.pace });
   it('walks where the camera looks, and stops at the water', () => {
-    let w: Walker = { p: [0, 0, 0], yaw: 0, speed: 0 };
-    for (let i = 0; i < 120; i++) w = walk(w, { forward: 1, left: 0, run: false }, Math.PI / 2, flat, DT);
+    let w: Walker = { p: [0, 0, 0], yaw: 0, pace: 0 };
+    for (let i = 0; i < 120; i++) w = moved(w, walk(w, { forward: 1, left: 0, run: false }, Math.PI / 2, dry, DT));
     expect(w.p[0]).toBeGreaterThan(2);
     expect(Math.abs(w.p[2])).toBeLessThan(0.5);
-    const wet = walk(w, { forward: 1, left: 0, run: true }, 0, { ...flat, water: () => true }, DT);
-    expect(wet.p).toEqual(w.p);
+    expect(walk(w, { forward: 1, left: 0, run: true }, 0, () => true, DT)).toMatchObject({ vx: 0, vz: 0, pace: 0 });
   });
   it('gets to the left side of every bike from anywhere round it, facing the way the bike does', () => {
     const at = { p: [10, 0, -4] as Vec3, q: yawQuat(2.2) };
     for (const b of bikes) for (let a = 0; a < 8; a++) {
       const dir = ahead((a * Math.PI) / 4), go = new Approach(), spot = standSpot(at, b.rig);
-      let w: Walker = { p: [at.p[0] + dir[0] * 2, 0, at.p[2] + dir[2] * 2], yaw: a, speed: 0 }, arrived = false, t = 0;
-      for (; t < 3 && !arrived; t += DT) ({ walker: w, arrived } = go.step(w, at, b.rig, flat, DT));
+      let w: Walker = { p: [at.p[0] + dir[0] * 2, 0, at.p[2] + dir[2] * 2], yaw: a, pace: 0 }, arrived = false;
+      for (let t = 0; t < 4 && !arrived; t += DT) { const s = go.step(w, at, b.rig, DT); arrived = s.arrived; w = moved(w, s); }
       expect(arrived).toBe(true);
-      expect(Math.hypot(w.p[0] - spot.p[0], w.p[2] - spot.p[2])).toBeLessThan(0.01);
+      expect(Math.hypot(w.p[0] - spot.p[0], w.p[2] - spot.p[2])).toBeLessThan(0.05);
     }
+  });
+  it('climbs a kerb smoothly, and does not walk on the spot against a wall', () => {
+    let p: Vec3 = [0, 0, 0];
+    const f = new OnFoot({
+      addWalker: () => ({ id: 1, move() {}, pose: () => ({ p, q: [0, 0, 0, 1] }), grounded: () => true, teleport() {} }), remove() {},
+    }, p, 0);
+    f.take({ vx: 0, vz: 1.7, yaw: 0, pace: 1.7 });
+    f.look(DT);
+    expect(f.speed).toBe(0);
+    p = [0, 0.2, 0.02];
+    f.look(DT);
+    expect(f.p[1]).toBeLessThan(0.1);
+    for (let i = 0; i < 60; i++) f.look(DT);
+    expect(f.p[1]).toBeCloseTo(0.2, 3);
   });
 });
 
@@ -377,6 +443,10 @@ describe('input', () => {
     i.touch({ control: 'gas', down: true });
     i.touch({ control: 'l', down: true });
     expect(hold(i, 0.5)).toMatchObject({ throttle: 1, steer: 1 });
+    i.touch({ control: 'boost', down: true });
+    expect(i.read(DT).boost).toBe(true);
+    i.touch({ control: 'boost', down: false });
+    expect(i.read(DT).boost).toBe(false);
     i.touch({ control: 'gas', down: false });
     expect(hold(i, 0.5).throttle).toBe(0);
     i.touch({ tap: 'swing' });

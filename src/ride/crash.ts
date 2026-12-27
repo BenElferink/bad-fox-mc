@@ -1,6 +1,7 @@
 // When a knock is a crash. The physics reports impacts (docs/game/engine.md); one crash is several of them over a few
 // steps, so they are added up over a moment and judged by how much of the bike's speed they took and from which side.
 import type { Impact, Vec3 } from '../engine/physics/protocol';
+import { RIDER_KG } from './bikes';
 import { add, ahead, clamp, clamp01, dot, length, scale } from './math';
 
 export type Verdict = 'none' | 'wobble' | 'thrown';
@@ -14,6 +15,20 @@ const MEMORY = 0.08;
 /** fastest a thrown fox leaves the bike, m/s: enough to be a stunt, short enough to stay near it */
 const MAX_THROW = 15;
 
+/** the part of its speed a bike of `mass` loses by knocking down a fox on foot */
+export const foxShare = (mass: number) => RIDER_KG / (mass + RIDER_KG);
+/** a bike closing on a fox on foot this fast knocks it down and rides on, m/s; slower, it just stops against it */
+export const RUN_OVER = 4;
+/** a hit on a fox on foot this hard knocks it down, N·s: the lightest bike at RUN_OVER is just past it */
+export const KNOCKDOWN = 250;
+/** a hit's impulse as the speed of what struck: about a bike and its rider, kg (the physics does not say what it weighs) */
+const STRIKER_KG = 300;
+/** how fast a fox on foot is struck, from the impact's report on whatever hit it */
+export function struckBy(i: Impact): Vec3 {
+  const flat = Math.hypot(i.normal[0], i.normal[2]) || 1, v = clamp(i.impulse / STRIKER_KG, 3, MAX_THROW / 0.75);
+  return [(-i.normal[0] / flat) * v, 0, (-i.normal[2] / flat) * v]; // the normal points from the fox to the bike
+}
+
 export class CrashJudge {
   private hit: Vec3 = [0, 0, 0];
   /** what the last call worked out, 0..1 of a throw */
@@ -26,7 +41,9 @@ export class CrashJudge {
   judge(impacts: Impact[], mass: number, yaw: number, tough: number, dt: number, armed = true): Verdict {
     this.hit = scale(this.hit, Math.exp(-dt / MEMORY));
     if (!impacts.length) { this.severity = 0; return 'none'; } // it was judged when it landed
-    for (const i of impacts) this.hit = add(this.hit, i.normal, i.impulse / mass);
+    // a fox on foot stands in the physics like a post, but it only weighs what a fox weighs
+    const fox = foxShare(mass);
+    for (const i of impacts) this.hit = add(this.hit, i.normal, (i.impulse / mass) * (i.hit.kind === 'walker' ? fox : 1));
     const taken = length(this.hit);
     if (taken < 1e-3) return 'none';
     const n = scale(this.hit, 1 / taken), front = Math.abs(dot(n, ahead(yaw))), under = clamp01(n[1]);

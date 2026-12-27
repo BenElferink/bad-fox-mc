@@ -2,7 +2,7 @@
 // one's rig and ride profile become in the physics (VehicleSpec, docs/game/engine.md).
 import type { VehicleSpec, Vec3, WheelSpec } from '../engine/physics/protocol';
 import { feelOf } from './feels';
-import { rad, TAU } from './math';
+import { G, rad, TAU } from './math';
 
 export type RideClass =
   | 'bicycle' | 'chopper' | 'offroad' | 'cruiser' | 'hover' | 'sport' | 'scrambler' | 'retro' | 'lightcycle' | 'scooter';
@@ -72,7 +72,8 @@ const wheel = (w: Wheel, steered: boolean): WheelSpec => ({ center: w.center, ra
 /**
  * A bike's physics from its rig and ride profile. Suspension is per kilogram of the whole vehicle and per wheel, as
  * Rapier's raycast vehicle takes it (stiffness 1/s², damping 1/s), so it does not change with a bike's weight: two
- * wheels each carry half, at the class's own bounce rate and damping.
+ * wheels each carry half, at the class's own bounce rate and damping. The physics hangs the hubs so that a spring at half
+ * its travel puts the wheels where the model has them, so the travel is twice what the bike sinks under its own weight.
  */
 export function vehicleSpec(bike: Pick<GuestBike, 'id' | 'rig'>, ride: RideProfile): VehicleSpec {
   const { rig } = bike, f = feelOf(bike.id, ride.class), { front, rear } = rig.wheels, [min, max] = [rig.bounds.min, rig.bounds.max];
@@ -88,7 +89,7 @@ export function vehicleSpec(bike: Pick<GuestBike, 'id' | 'rig'>, ride: RideProfi
       at: [0, (top + belly) / 2, (max[2] + min[2]) / 2],
     },
     wheels: front && rear ? [wheel(front, true), wheel(rear, false)] : [],
-    suspension: { travel: f.travel, stiffness: (w * w) / 2, damping: f.damping * w },
+    suspension: { travel: (2 * G) / (w * w), stiffness: (w * w) / 2, damping: f.damping * w },
     engine: { accel: ride.accel, topSpeed: ride.topSpeedKmh / 3.6 },
     brake: f.brake,
     steerMax: rad(14 + 3 * ride.handling),

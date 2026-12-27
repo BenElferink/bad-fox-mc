@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import manifestJson from '../../data/traits/manifest.json';
 import surfacesJson from '../../data/surfaces.json';
 import type { CountyWorld } from '../engine/county/world';
-import type { BodySpec, Impact, Pose, Vec3, VehicleInput, VehicleSpec } from '../engine/physics/protocol';
+import type { BodySpec, Impact, Pose, Vec3, VehicleInput, VehicleSpec, WalkerSpec, WalkInput } from '../engine/physics/protocol';
 import { guestBikes, type BikeEntry } from './bikes';
 import type { Body } from './feel';
 import type { RideIntent } from './input';
@@ -20,7 +20,8 @@ function setup(id = 'hog', lag = 2) {
   const listeners = new Set<(i: Impact) => void>();
   // like the worker's, everything about a vehicle is seen `lag` frames late, and a new one not at all until then
   const vehicles: { id: number; spec: VehicleSpec; p: Vec3; speed: number; input: VehicleInput; removed: boolean; past: { p: Vec3; speed: number }[] }[] = [];
-  const bodies: { spec: BodySpec; p: Vec3; rest: boolean; removed: boolean }[] = [];
+  const bodies: { id: number; spec: BodySpec; p: Vec3; rest: boolean; removed: boolean }[] = [];
+  const walkers: { id: number; spec: WalkerSpec; p: Vec3; input: WalkInput; removed: boolean; past: Vec3[] }[] = [];
   const log: string[] = [];
   let ids = 0;
   const physics = {
@@ -38,18 +39,26 @@ function setup(id = 'hog', lag = 2) {
       };
     },
     addBody(spec: BodySpec) {
-      const b = { spec, p: [...spec.at.p] as Vec3, rest: false, removed: false };
+      const b = { id: ++ids, spec, p: [...spec.at.p] as Vec3, rest: false, removed: false };
       bodies.push(b);
-      return { id: ++ids, pose: (): Pose => ({ p: b.p, q: spec.at.q }), atRest: () => b.rest };
+      return { id: b.id, pose: (): Pose => ({ p: b.p, q: spec.at.q }), atRest: () => b.rest };
     },
-    remove(n: number) { const v = vehicles.find((x) => x.id === n); if (v) v.removed = true; else bodies[bodies.length - 1].removed = true; },
+    addWalker(spec: WalkerSpec) {
+      const w = { id: ++ids, spec, p: [...spec.at] as Vec3, input: { vx: 0, vz: 0 } as WalkInput, removed: false, past: [] as Vec3[] };
+      walkers.push(w);
+      return {
+        id: w.id, move(i: WalkInput) { w.input = i; }, pose: (): Pose => ({ p: w.past[w.past.length - 1 - lag] ?? spec.at, q: [0, 0, 0, 1] }),
+        grounded: () => true, teleport(p: Vec3) { w.p = [...p]; },
+      };
+    },
+    remove(n: number) { for (const x of [...vehicles, ...bodies, ...walkers]) if (x.id === n) x.removed = true; },
     probe: async () => ({ id: 0, hit: false, t: 1 }),
     on(_: 'impact', fn: (i: Impact) => void) { listeners.add(fn); return () => void listeners.delete(fn); },
   };
   const fox = { p: [0, 0, 0] as Vec3 };
   const actor: Actor = {
     mount: async () => { log.push('mount'); }, dismount: async () => { log.push('dismount'); },
-    ride() {}, bail() { log.push('bail'); }, place(p) { fox.p = p; }, where: () => ({ p: fox.p, yaw: 0 }), walk() {},
+    ride() {}, bail() { log.push('bail'); }, fall() { log.push('fall'); }, place(p) { fox.p = p; }, where: () => ({ p: fox.p, yaw: 0 }), walk() {},
     knockdown(f) { log.push(`down ${f}`); }, getUp: async (f) => { log.push(`up ${f}`); }, update() {},
   };
   const shown: { p: Vec3; fallen: number; body: Body }[] = [];
@@ -68,13 +77,17 @@ function setup(id = 'hog', lag = 2) {
       v.p[2] += v.speed * DT;
       v.past.push({ p: [...v.p], speed: v.speed });
       for (const b of bodies) if (!b.removed) b.p = [b.p[0], Math.max(0.3, b.p[1] - 4 * DT), b.p[2]];
+      for (const w of walkers) { w.p = [w.p[0] + w.input.vx * DT, w.p[1], w.p[2] + w.input.vz * DT]; w.past.push([...w.p]); }
       s.update({ ...IDLE, ...i }, DT);
       await Promise.resolve(); await Promise.resolve();
     }
   };
   const mount = async () => { await step({ hop: true }); await step({}, 2); };
   const crash = () => listeners.forEach((fn) => fn({ id: bike().id, impulse: bike().spec.mass * 14, normal: [0, 0, -1], point: [0, 0, 0], hit: { kind: 'static', id: 3 } }));
-  return { s, step, mount, crash, log, vehicles, bodies, bike, shown, fox, listeners };
+  const report = (i: Omit<Impact, 'point'>) => listeners.forEach((fn) => fn({ ...i, point: [0, 0, 0] }));
+  /** the walkers still in the physics */
+  const afoot = () => walkers.filter((w) => !w.removed);
+  return { s, step, mount, crash, report, log, vehicles, bodies, afoot, bike, shown, fox, listeners };
 }
 
 describe('a ride, start to finish', () => {
@@ -103,6 +116,7 @@ describe('a ride, start to finish', () => {
     await g.step();
     expect(g.s.rider.mode).toBe('thrown');
     expect(g.bodies[0].spec.velocity[2]).toBeGreaterThan(5);
+    expect(g.bodies[0].spec.ignore).toEqual([g.bike().id]); // it starts inside its own bike
     await g.step({}, 1.5);
     expect(g.s.rider.mode).toBe('down');
     expect(Math.abs(g.shown[g.shown.length - 1].fallen)).toBeGreaterThan(1.2);
@@ -135,9 +149,58 @@ describe('a ride, start to finish', () => {
     expect(g.s.rider.mode).toBe('riding');
     expect(g.bike().p[0]).toBe(0);
   });
+  it('has its own body on foot, none on the bike, and one again when it gets off', async () => {
+    const g = setup();
+    expect(g.afoot().length).toBe(1);
+    await g.step({ throttle: 1 }, 1);
+    expect(Math.hypot(g.fox.p[0], g.fox.p[2])).toBeGreaterThan(1);
+    const h = setup();
+    await h.mount();
+    expect(h.afoot().length).toBe(0);
+    await h.step({ hop: true });
+    await h.step({}, 0.5);
+    expect(h.s.rider.mode).toBe('foot');
+    expect(h.afoot().length).toBe(1);
+  });
+  it('rides on over a fox on foot, a little slower', async () => {
+    const g = setup();
+    await g.mount();
+    await g.step({ throttle: 1 }, 3);
+    const { speed } = g.bike();
+    g.bike().speed = 0; // the physics stops it dead, as a post would
+    g.report({ id: g.bike().id, impulse: g.bike().spec.mass * speed, normal: [0, 0, -1], hit: { kind: 'walker', id: 99 } });
+    await g.step({ throttle: 1 });
+    expect(g.s.rider.mode).toBe('riding');
+    expect(g.bike().speed).toBeGreaterThan(speed * 0.7);
+    expect(g.bike().speed).toBeLessThan(speed);
+  });
+  it('is knocked down by a bike that hits it on foot, and its own bike stays up', async () => {
+    const g = setup();
+    await g.step({}, 0.2);
+    g.report({ id: 77, impulse: 3000, normal: [-1, 0, 0], hit: { kind: 'walker', id: g.afoot()[0].id } });
+    await g.step();
+    expect(g.s.rider.mode).toBe('thrown');
+    expect(g.log).toContain('fall');
+    expect(g.bodies[0].spec.velocity[0]).toBeGreaterThan(3);
+    expect(g.bodies[0].spec.ignore).toEqual([77]);
+    expect(g.afoot().length).toBe(0);
+    await g.step({}, 1.5);
+    g.bodies[0].rest = true;
+    await g.step({}, 0.3);
+    expect(g.s.rider.mode).toBe('foot');
+    expect(g.afoot().length).toBe(1);
+    expect(g.shown.every((x) => x.fallen === 0)).toBe(true);
+  });
+  it('can lean on its own parked bike', async () => {
+    const g = setup();
+    g.report({ id: g.bike().id, impulse: 3000, normal: [-1, 0, 0], hit: { kind: 'walker', id: g.afoot()[0].id } });
+    await g.step();
+    expect(g.s.rider.mode).toBe('foot');
+  });
   it('stops listening and clears up when it ends', () => {
     const g = setup();
     g.s.dispose();
+    expect(g.afoot().length).toBe(0);
     expect(g.listeners.size).toBe(0);
     expect(g.vehicles[0].removed).toBe(true);
   });
@@ -174,6 +237,17 @@ describe('the Champ toggle', () => {
       expect(m).toBeLessThan(each * 2);
     }
     expect(Math.abs(g.shown[g.shown.length - 1].body.pitch)).toBeLessThan(0.1);
+  });
+  it('waits while the fox is in the air: it passes through this very bike', async () => {
+    const g = setup('champ');
+    await g.mount();
+    await g.step({ throttle: 1 }, 2);
+    g.crash();
+    await g.step();
+    expect(g.s.rider.mode).toBe('thrown');
+    await g.step({ variant: true });
+    expect(g.s.variant).toBe('base');
+    expect(g.vehicles.length).toBe(1);
   });
   it('does nothing on a bike with nothing to toggle', async () => {
     const g = setup('ninja');

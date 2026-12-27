@@ -1,0 +1,88 @@
+// A fox with no animations, so the bikes can be ridden before #19's clips are in: it stands, glides on and off the bike,
+// and sits still on it, in the lab's static mount. FoxActor (fox.ts) takes its place as soon as the clips load.
+import * as THREE from 'three';
+import type { Pose, Vec3 } from '../engine/physics/protocol';
+import type { Fox } from '../fox/compose';
+import { pose } from '../fox/pose';
+import { mountFox } from '../lab/art/ride';
+import type { BikeRig } from './bikes';
+import { placeFox, whereFox } from './fox';
+import { smoothstep } from './math';
+import type { Actor } from './session';
+import { standSpot } from './foot';
+
+/** every bone's turn, and where the fox is on its bike */
+interface Still { at: THREE.Vector3; bones: Record<string, THREE.Quaternion> }
+/** seconds to get on or off, and to straighten up */
+const HOP = 0.55, RISE = 0.5;
+
+export class StillFox implements Actor {
+  private fox: Fox;
+  private bike: THREE.Object3D;
+  private scene: THREE.Object3D;
+  private seated: Still;
+  private stood: Still;
+  private move: { from: Still; to: Still; t: number; length: number; arc: number; done: () => void } | null = null;
+
+  /** `fox`: just composed, in no scene yet. `bike`: BikeModel.chassis */
+  constructor(fox: Fox, bike: THREE.Object3D, rig: BikeRig, scene: THREE.Object3D) {
+    this.fox = fox;
+    this.bike = bike;
+    this.scene = scene;
+    pose(fox);
+    this.stood = this.now();
+    this.stood.at.set(...standSpot({ p: [0, 0, 0], q: [0, 0, 0, 1] }, rig).p);
+    // the mount works from the rest pose, as compose() leaves it
+    for (const k in fox.userData.rest) fox.userData.bones[k].quaternion.copy(fox.userData.rest[k]);
+    mountFox(fox, rig as Parameters<typeof mountFox>[1]);
+    this.seated = this.now();
+    this.show(this.stood);
+    scene.add(fox);
+  }
+
+  private now(): Still {
+    const { bones, rest } = this.fox.userData, out: Still['bones'] = {};
+    for (const k in rest) out[k] = bones[k].quaternion.clone();
+    return { at: this.fox.position.clone(), bones: out };
+  }
+  private show(s: Still) { for (const k in s.bones) this.fox.userData.bones[k].quaternion.copy(s.bones[k]); }
+  private go(from: Still, to: Still, length: number, arc: number) {
+    return new Promise<void>((done) => { this.move = { from, to, t: 0, length, arc, done }; });
+  }
+
+  mount() {
+    this.bike.add(this.fox);
+    this.fox.quaternion.identity();
+    this.fox.position.copy(this.stood.at);
+    return this.go(this.stood, this.seated, HOP, 0.3);
+  }
+  async dismount() {
+    await this.go(this.seated, this.stood, HOP, 0.3);
+    this.scene.attach(this.fox);
+  }
+  bail() { this.move = null; this.scene.attach(this.fox); }
+  getUp() { return this.go(this.now(), this.stood, RISE, 0); }
+  ride() {}
+  walk() {}
+  fall() {}
+  knockdown() {}
+
+  place(p: Vec3, q: Pose['q']) { placeFox(this.fox, this.scene, p, q); }
+  where() { return whereFox(this.fox); }
+
+  update(dt: number) {
+    const m = this.move;
+    if (!m) return;
+    m.t += dt;
+    const k = smoothstep(0, m.length, m.t), { bones } = this.fox.userData;
+    for (const b in m.to.bones) bones[b].quaternion.slerpQuaternions(m.from.bones[b], m.to.bones[b], k);
+    // on the bike it moves in the bike's own space; on the ground the session moves it
+    if (this.fox.parent === this.bike) {
+      this.fox.position.lerpVectors(m.from.at, m.to.at, k);
+      this.fox.position.y += Math.sin(k * Math.PI) * m.arc;
+    }
+    if (m.t < m.length) return;
+    this.move = null;
+    m.done();
+  }
+}

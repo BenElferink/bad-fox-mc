@@ -27,14 +27,13 @@ export const KEYS: Record<string, RideAction> = {
 export const PAD: Record<number, RideAction> = { 3: 'hop', 4: 'boost', 10: 'variant', 11: 'lookBack' };
 const PAD_GAS = 7, PAD_BRAKE = 6;
 
-/** the HUD's onControl messages (src/hud/mount.ts, HudControl) */
-export type TouchControl = { control: 'l' | 'r' | 'gas' | 'brake'; down: boolean } | { tap: 'swing' | 'hop' };
-const TOUCH = { l: 'left', r: 'right', gas: 'gas', brake: 'brake' } as const;
+/** the HUD's onControl messages (src/hud/mount.ts, HudControl). Its boost stays down until the next tap */
+export type TouchControl = { control: 'l' | 'r' | 'gas' | 'brake' | 'boost'; down: boolean } | { tap: 'swing' | 'hop' };
+const TOUCH = { l: 'left', r: 'right', gas: 'gas', brake: 'brake', boost: 'boost' } as const;
 
 export interface PadLike { connected: boolean; axes: readonly number[]; buttons: readonly { pressed: boolean; value: number }[] }
 
 export interface RideIntent extends RideControls {
-  boost: boolean;
   /** hop on or off: pressed since the last read, and seconds held so far */
   hop: boolean;
   hopHeld: number;

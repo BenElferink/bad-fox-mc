@@ -13,14 +13,27 @@ how it feels: what each bike does with your hands, how its body moves, when the 
 | `feel.ts` | Applies it every frame: hands to physics inputs, and the lean, squat, dive, wheelies, slides, bumps and landings |
 | `crash.ts` | Which impacts are crashes, and how the fox flies |
 | `rider.ts` | The rider's states: on foot, walking up, hopping on, riding, stopping, hopping off, thrown, down, getting up |
-| `foot.ts` | Walking, and walking round to a bike's left side |
+| `foot.ts` | Walking, and walking round to a bike's left side. The physics' walker does the moving, so walls and kerbs count |
 | `camera.ts` | The chase camera |
 | `input.ts` | Keyboard, gamepad and touch as one action map |
 | `session.ts` | One fox and one bike, tied together. Everything it drives is behind an interface (physics, view, fox) |
 | `view.ts`, `fox.ts` | Those interfaces over three.js and over #19's `FoxAnimator` and `RideController` |
+| `still.ts` | A fox with no animations, until #19's clips are in the build |
+| `play.ts` | The ride in `/play`; `src/play/plugins/ride.ts` registers it |
 | `bench.ts` | A bike on a flat plain without Rapier, to compare bikes in tests |
 
-Only `view.ts` and `fox.ts` use three.js. Angles are radians; + is to the left, for bars, lean and yaw.
+Only `view.ts`, `fox.ts`, `still.ts` and `play.ts` use three.js. Angles are radians; + is to the left, for bars, lean and yaw.
+
+## In `/play`
+
+`/play?ride=<bike>`: `champ`, `chopper`, `dirt_bike`, `hog`, `hover_bike`, `lowrider`, `ninja`, `scrambler`, `steampunk`, `tron` or
+`vespa`; `&fox=<n>` picks the rider. The bike waits in the right lane of the road nearest the view (`&view=`), the fox beside it: `E`
+gets on. The fox stands and sits still until the build has #19's runtime (`src/anim/`) and its baked clips (`data/anim/manifest.json`);
+then it uses them, with nothing to change here. A HUD's touch controls reach the ride as events on `/play`'s HUD layer:
+
+```ts
+ctx.hud.dispatchEvent(new CustomEvent('ride-control', { detail: control })); // the HUD's onControl message, as it is
+```
 
 ## Using it
 
@@ -62,6 +75,16 @@ dust and sound.
 `ride.test.ts` measures every bike on ten things that are not speed (roll, tip-in, lean, wheelie, dive, slides, shake, wander, pulse)
 and fails if any two come out close.
 
+**Boost** is full throttle and more: `boost.push` in `feels.ts`, from 1.25 (Ninja, Vespa) to the physics' limit of 1.6 (Steampunk), after
+`boost.ramp` seconds, from the Tron's at once to the Steampunk's 1.2 s. The top speed goes up as much. It needs the throttle, and the brake
+ends it. Without it an engine loses up to 40% of its pull on the way to its top speed; boost gives that back too.
+
+**Suspension.** `springHz` and `damping` set how a bike bounces. The travel follows from the bounce: the physics hangs the hubs half way down
+the travel, so half of it has to be what the bike sinks under its own weight, or it rides too high or too low.
+
+**Full lock** is the lean limit at any speed: past walking pace the bars turn only as far as leans the bike to its `maxLean`. The physics
+reports 46° at most, so the Ninja's `leanLook` stretches that to its 56°. The physics keeps the Hover Bike level; its bank is drawn here.
+
 **Ground.** How loose a surface is comes from its `rolling` in `data/surfaces.json`: up to 0.02 it is firm, from 0.04 it gives way.
 Loose ground lets the back slide on the throttle and pushes the bars about, less on a bike with more `offroadGrip`. Grip, rolling
 resistance and top speed on a surface are the physics' part.
@@ -78,6 +101,7 @@ the plain bike and #0001's traits mid-ride: new model and new physics at the sam
 | Front up, front down | `F` `V` | Left stick back, forward | |
 | Hop on or off | `E` | Top button | Hop |
 | Look, look back | `B` (back) | Right stick, its click | |
+| Boost | `Shift` | Left bumper | Boost (tap on, tap off) |
 | Champ's traits | `T` | Left stick click | |
 | Back on the road | `R` | | |
 
@@ -89,7 +113,11 @@ throttle cancels it; holding it above 4 m/s jumps off. Slides need no button: br
 Impacts add up over about a tenth of a second and count as the speed they took from the bike: 7.5 m/s head on, 5.5 from the side
 or 9 from below throws the rider, scaled by how tough the class is. A third of that shakes the bars. The fox flies on with the speed
 it had before the hit (15 m/s at most), lands, slides, and gets up; the bike drops on its side and is stood up again when the fox
-walks back to it. Deep water puts bike and rider back on the last firm ground they rode over.
+walks back to it. It passes through its own bike on the way off. Deep water puts bike and rider back on the last firm ground they rode over.
+
+**Foxes on foot** stand in the physics like posts. A bike that hits one at 4 m/s or more gets its speed back, less the share a fox weighs
+(13% on the Hog, 43% on the Champ), and shakes its bars at most; slower, it stops. The fox it hit is thrown the way the bike was going
+and gets up again. That is for whoever runs that fox: a `RideSession` does it for its own. A fox walking into its own parked bike just stops.
 
 ## The camera
 

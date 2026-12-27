@@ -12,7 +12,7 @@ export type RiderMode =
   /** asked to get off while rolling: the bike brakes first */
   | 'stopping'
   | 'dismounting'
-  /** in the air, off the bike */
+  /** in the air: off the bike, or knocked off its feet */
   | 'thrown'
   /** on the ground: the knockdown plays while the fox slides to a stop */
   | 'down'
@@ -46,6 +46,8 @@ export interface RiderSense {
   done: boolean;
   failed: boolean;
   verdict: Verdict;
+  /** something hit the fox on foot hard enough to knock it down */
+  struck: boolean;
   /** the thrown fox has touched the ground, which side is up, and that it has stopped */
   grounded: boolean;
   faceDown: boolean;
@@ -60,6 +62,8 @@ export type RiderEffect =
   | { type: 'dismount' }
   /** off the bike, thrown by a hit or jumping by choice */
   | { type: 'throw'; chosen: boolean }
+  /** knocked off its feet */
+  | { type: 'struck' }
   | { type: 'knockdown'; face: Face }
   | { type: 'getup'; face: Face }
   | { type: 'foot' }
@@ -70,7 +74,7 @@ export type RiderEffect =
 export const STEP_OFF = 1.2;
 /** faster than this, holding the hop button jumps off */
 export const JUMP_OFF = 4;
-const HOLD = 0.45, GRACE = 0.6, GIVE_UP_WALK = 3, LONGEST_FLIGHT = 5, SHORTEST_DOWN = 0.9, LONGEST_DOWN = 4;
+const HOLD = 0.45, GRACE = 0.6, GIVE_UP_WALK = 5, LONGEST_FLIGHT = 5, SHORTEST_DOWN = 0.9, LONGEST_DOWN = 4;
 
 export function stepRider(s: RiderState, i: RiderSense, dt: number): { state: RiderState; effects: RiderEffect[] } {
   const t = s.t + dt, stay = { state: { ...s, t }, effects: [] as RiderEffect[] };
@@ -82,8 +86,10 @@ export function stepRider(s: RiderState, i: RiderSense, dt: number): { state: Ri
 
   switch (s.mode) {
     case 'foot':
+      if (i.struck) return go('thrown', { type: 'struck' });
       return i.hop && i.near ? go('approach', { type: 'approach' }) : stay;
     case 'approach':
+      if (i.struck) return go('thrown', { type: 'struck' });
       if (i.arrived) return go('mounting', { type: 'mount' });
       return i.blocked || i.hop || t > GIVE_UP_WALK ? go('foot', { type: 'foot' }) : stay;
     case 'mounting':
