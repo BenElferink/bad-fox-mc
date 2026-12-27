@@ -1,5 +1,6 @@
 // /play (preview deployments only, #21): Redtail County built from its data and lit in Sunlit, the game's look.
-// URL: ?view=forks|overview|harbor|ironbridge|drywash  &tier=desktop|phone  &backend=webgl  &ui=0
+// URL: ?view=forks|rider|overview|harbor|ironbridge|drywash  &tier=desktop|phone  &backend=webgl  &ui=0
+//      look-dev: &ao=0  &shadows=0  &verges=mark
 import * as THREE from 'three/webgpu';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import './play.css';
@@ -16,7 +17,10 @@ const QUALITY: Record<Tier, LookQuality & { pixelRatio: number; shadowExtent: nu
   desktop: { shadowSize: 2048, aoScale: 0.75, bloom: true, pixelRatio: 2, shadowExtent: 70 },
   phone: { shadowSize: 1024, aoScale: 0.5, bloom: true, pixelRatio: 1.5, shadowExtent: 45 },
 };
-const quality = QUALITY[tier];
+const quality = { ...QUALITY[tier] };
+// look-dev switches, for telling apart what draws a defect: &ao=0 turns the ambient occlusion off, &shadows=0 the sun's
+// shadows, and &verges=mark paints the road verges flat magenta so their edges show
+if (q.get('ao') === '0') quality.aoScale = 0;
 if (q.get('ui') === '0') document.documentElement.classList.add('noui');
 
 const el = <K extends keyof HTMLElementTagNameMap>(tag: K, props: Partial<HTMLElementTagNameMap[K]> = {}, ...kids: (Node | string)[]) => {
@@ -160,6 +164,10 @@ const ready = (async () => {
   const built = countyScene(world, [controls.target.x, controls.target.z]);
   await prepareSunlit(built.surfaces);
   skin(built.group, sunlitMaterial);
+  if (q.get('verges') === 'mark') {
+    const v = built.group.getObjectByName('verges') as THREE.Mesh | undefined;
+    if (v) v.material = new THREE.MeshBasicNodeMaterial({ color: '#ff00ff' });
+  }
   scene.add(built.group);
   const look = await sunlitStage({
     renderer, scene, camera, light: C.light, lights, points: [], quality,
@@ -168,6 +176,7 @@ const ready = (async () => {
   });
   pipeline = look.pipeline;
   sun = look.sun;
+  if (q.get('shadows') === '0') sun.castShadow = false;
   await renderer.compileAsync(scene, camera);
   info.tiles = built.tiles;
   info.buildMs = performance.now() - t;

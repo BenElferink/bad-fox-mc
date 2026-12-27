@@ -490,7 +490,9 @@ export function buildWorld(county: County, rules: Rules, surfaces: SurfaceTable)
       const half = r.width / 2, s = smooth(half + VERGE, half + SHOULDER, d), w = 1 - s;
       W += w;
       pull += w * bed;
-      cap = Math.min(cap, bed + (h - bed) * s + 0.5 * Math.max(0, d - half - VERGE));
+      // (rising past the verge at up to 1 in 2, eased in over 2 m: a sudden change of slope is a fold in the land)
+      const u = Math.max(0, d - half - VERGE);
+      cap = Math.min(cap, bed + (h - bed) * s + (u < 2 ? (u * u) / 8 : u / 2 - 0.5));
     }
     if (W === 0) return h;
     return Math.min(W <= 1 ? h + pull - W * h : pull / W, cap);

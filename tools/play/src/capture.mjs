@@ -1,6 +1,8 @@
 // Proof screenshots of /play: the county views, at desktop and phone size, from one muted headless Chromium
 // (playwright-core with its cached browser). Needs a running dev server or preview (BASE).
 // Usage: BASE=http://localhost:5199 OUT=/scratch/shots node src/capture.mjs [desktop|phone ...] [view ...]
+// VARIANTS='ao=0|shadows=0|verges=mark' also shoots each view once per variant (its query added to the URL, its name
+// added to the file's), in the same browser run; '' in the list is the plain page.
 // Stills only: no frame-rate measurement.
 import { createHash } from 'node:crypto';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
@@ -17,6 +19,7 @@ const VIEW = {
   phone: { viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, tier: 'phone', isMobile: true, hasTouch: true },
 };
 const backend = process.env.BACKEND ? `&backend=${process.env.BACKEND}` : '';
+const variants = process.env.VARIANTS !== undefined ? process.env.VARIANTS.split('|') : [''];
 // Blob files come from a disk cache that keeps every file one run downloaded (shared with tools/art's captures)
 const CACHE = process.env.CACHE || path.join(OUT, '..', 'blob-cache');
 await mkdir(CACHE, { recursive: true });
@@ -60,15 +63,17 @@ try {
     page.on('console', (m) => { if (m.type() === 'error' || m.type() === 'warning') errors.push(`[${size}] ${m.type()}: ${m.text().slice(0, 300)}`); });
     page.on('pageerror', (e) => errors.push(`[${size}] pageerror: ${e.message}`));
     const list = views.length ? views : ['forks'];
-    const t0 = Date.now();
-    await page.goto(`${BASE}/play?view=${list[0]}&tier=${v.tier}&ui=0${backend}`, { waitUntil: 'load' });
-    await page.waitForFunction(() => window.__play, null, { timeout: 20000 });
-    await page.evaluate(() => window.__play.ready);
-    console.log(size, 'ready in', Date.now() - t0, 'ms');
-    for (const id of list) {
-      await page.evaluate((id) => window.__play.view(id), id);
-      await page.screenshot({ path: path.join(OUT, `play-${id}-${size}.png`) });
-      console.log(size, id, JSON.stringify(await page.evaluate(() => window.__play.info())));
+    for (const variant of variants) {
+      const t0 = Date.now(), tag = variant ? `-${variant.replace(/[=&]/g, '-')}` : '';
+      await page.goto(`${BASE}/play?view=${list[0]}&tier=${v.tier}&ui=0${backend}${variant ? `&${variant}` : ''}`, { waitUntil: 'load' });
+      await page.waitForFunction(() => window.__play, null, { timeout: 20000 });
+      await page.evaluate(() => window.__play.ready);
+      console.log(size, variant || 'plain', 'ready in', Date.now() - t0, 'ms');
+      for (const id of list) {
+        await page.evaluate((id) => window.__play.view(id), id);
+        await page.screenshot({ path: path.join(OUT, `play-${id}-${size}${tag}.png`) });
+        console.log(size, id, JSON.stringify(await page.evaluate(() => window.__play.info())));
+      }
     }
     await page.evaluate(() => document.documentElement.classList.remove('noui'));
     await page.waitForTimeout(1200);

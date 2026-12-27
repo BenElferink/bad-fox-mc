@@ -117,6 +117,34 @@ function tileHeight(world: CountyWorld, x: number, z: number, step: number) {
   return y;
 }
 
+/** the cell size of the finest ground tiles, those near the view (scene.ts DETAIL[0]); their grid is the world's */
+const FINE = 4;
+/**
+ * The finest ground tile's own surface at (x, z): the height its triangles draw there, and (into `n`) its shading
+ * normal, interpolated the way the tile's are. `memo` keeps the grid corners' heights between calls.
+ */
+function fineGround(world: CountyWorld, memo: Map<number, number>, x: number, z: number, n?: THREE.Vector3) {
+  const H = (i: number, j: number) => {
+    const k = (i + 8192) * 16384 + (j + 8192);
+    let y = memo.get(k);
+    if (y === undefined) memo.set(k, (y = tileHeight(world, i * FINE, j * FINE, FINE)));
+    return y;
+  };
+  const i = Math.floor(x / FINE), j = Math.floor(z / FINE), fx = x / FINE - i, fz = z / FINE - j;
+  // the tile splits each cell along the diagonal from (i+1, j) to (i, j+1) (groundTile's index order)
+  const w: [number, number, number][] = fx + fz <= 1
+    ? [[i, j, 1 - fx - fz], [i + 1, j, fx], [i, j + 1, fz]]
+    : [[i + 1, j + 1, fx + fz - 1], [i, j + 1, 1 - fx], [i + 1, j, 1 - fz]];
+  let y = 0;
+  if (n) n.set(0, 0, 0);
+  for (const [a, b, t] of w) {
+    y += H(a, b) * t;
+    if (n) n.add(new THREE.Vector3((H(a - 1, b) - H(a + 1, b)) * t, 2 * FINE * t, (H(a, b - 1) - H(a, b + 1)) * t));
+  }
+  n?.normalize();
+  return y;
+}
+
 /**
  * A square ground tile: (x0, z0) its north-west corner, `size` metres a side, `cells` quads a side. Normals come from
  * the height function itself (one cell past the edge), so neighbouring tiles of any detail shade without seams; a
@@ -458,8 +486,8 @@ export function roadMeshes(world: CountyWorld, keep?: (r: Roadway) => boolean) {
   const trimAt = (node: string) => (meeting.get(node)!.length >= 3 ? widest.get(node)!.width / 2 + 0.8 : 0.5);
   const marks = new Map<Surface, THREE.BufferGeometry[]>(), verges: THREE.BufferGeometry[] = [];
   // a verge is ground: painted like the ground round it, in the ground's own material, so the road's edge meets the land
-  const groundAt = groundPaint(world), gc = new THREE.Color(), gw = [0, 0, 0, 0];
-  const painted = (g: THREE.BufferGeometry, track?: { half: number; surface: string }) => {
+  const groundAt = groundPaint(world), gc = new THREE.Color(), gw = [0, 0, 0, 0], fineMemo = new Map<number, number>(), fn = new THREE.Vector3();
+  const painted = (g: THREE.BufferGeometry, track?: { half: number; surface: string }, fine = false) => {
     const p = g.getAttribute('position'), uvs = g.getAttribute('uv'), col = new Float32Array(p.count * 4), sp = new Float32Array(p.count * 4), nrm = new Float32Array(p.count * 3);
     for (let i = 0; i < p.count; i++) {
       const st = groundAt(p.getX(i), p.getZ(i), 1, gc, gw);
@@ -467,7 +495,13 @@ export function roadMeshes(world: CountyWorld, keep?: (r: Roadway) => boolean) {
       col.set([gc.r, gc.g, gc.b, st], i * 4);
       sp.set(gw, i * 4);
       // and shaded like it: the ground's own normal there, so where the land's mesh cuts through the verge no seam shows
+      // (a verge takes the fine tile's own interpolated normal, the very one the land beside it is shaded with)
       const x = p.getX(i), z = p.getZ(i), e = 1.5;
+      if (fine) {
+        fineGround(world, fineMemo, x, z, fn);
+        nrm.set([fn.x, fn.y, fn.z], i * 3);
+        continue;
+      }
       const nx = world.height(x - e, z) - world.height(x + e, z), nz = world.height(x, z - e) - world.height(x, z + e), L = Math.hypot(nx, 2 * e, nz);
       nrm.set([nx / L, (2 * e) / L, nz / L], i * 3);
     }
@@ -536,17 +570,25 @@ export function roadMeshes(world: CountyWorld, keep?: (r: Roadway) => boolean) {
     const on = (i: number) => r.bridge[i] || r.bridge[Math.max(0, i - 1)] || r.bridge[Math.min(r.bridge.length - 1, i + 1)];
     // (each starts a little under the deck's edge, so the two never meet edge to edge, and stops where it would run
     // onto another road)
-    // (its outer edge tucks 5 cm under the graded ground, so the verge runs into the land: an edge left standing proud
-    // of it, even by centimetres, was drawn by the ambient occlusion as a dark crease along every road)
-    const low = (side: number) => (i: number) => {
-      const o = (half + VERGE_W) * side, x = f[i].x + f[i].nx * o, z = f[i].z + f[i].nz * o;
-      return Math.min(lift - 0.04, world.height(x, z) - r.y[i] - 0.05);
+    // Across, a verge eases from just under the deck's edge down onto the land and arrives lying along it: its last
+    // columns follow the fine tile's own triangles 12 mm under them, so where the land covers it the two surfaces are
+    // parallel, with no fold. (A verge that met the land at an angle, crossing it along a sharp line, showed a dark
+    // crease there; and it is shaded with the land's own normal, so no step in the light shows either.)
+    const cols = [half - 0.15, half + 0.35, half + 0.95, half + 1.6, half + 2.3, half + VERGE_W + 1.2];
+    const top = lift - 0.02, ease = (o: number) => 1 - smooth(cols[0], cols[cols.length - 1], o);
+    const heights = (side: number) => {
+      const land = (k: number, i: number) => fineGround(world, fineMemo, f[i].x + f[i].nx * cols[k] * side, f[i].z + f[i].nz * cols[k] * side) - r.y[i] - 0.012;
+      const Y = cols.map(() => new Float32Array(f.length));
+      for (let i = 0; i < f.length; i++) {
+        const rise = Math.max(0, top - land(0, i));
+        for (let k = 0; k < cols.length; k++) Y[k][i] = Math.min(top, land(k, i) + rise * ease(cols[k]));
+      }
+      return Y;
     };
-    const under = () => lift - 0.02;
     const others = [...new Set([...meeting.get(road.from)!, ...meeting.get(road.to)!])].filter((o) => o !== road);
     const clear = (side: number) => (i: number) => {
       if (r.bridge[i]) return false;
-      for (const o of [half - 0.15, half + VERGE_W]) {
+      for (const o of [cols[0], cols[cols.length - 1]]) {
         const x = f[i].x + f[i].nx * o * side, z = f[i].z + f[i].nz * o * side;
         if (r.cum[i] < 40 || r.cum[i] > r.length - 40)
           for (const q of others) if (polylineNearest(x, z, q.pts, q.cum).d < q.width / 2 + 0.7) return false;
@@ -555,7 +597,16 @@ export function roadMeshes(world: CountyWorld, keep?: (r: Roadway) => boolean) {
       }
       return true;
     };
-    verges.push(painted(strip(r, f, half - 0.15, half + VERGE_W, under, low(1), clear(1))), painted(strip(r, f, -half - VERGE_W, -half + 0.15, low(-1), under, clear(-1))));
+    for (const side of [1, -1]) {
+      const Y = heights(side), keepSide = clear(side);
+      for (let k = 0; k < cols.length - 1; k++) {
+        // (faces up: the strip runs from the smaller offset to the larger)
+        const g = side > 0
+          ? strip(r, f, cols[k], cols[k + 1], (i) => Y[k][i], (i) => Y[k + 1][i], keepSide)
+          : strip(r, f, -cols[k + 1], -cols[k], (i) => Y[k + 1][i], (i) => Y[k][i], keepSide);
+        verges.push(painted(g, undefined, true));
+      }
+    }
     lines(r, road.cls.markings, half, lift + 0.012, trimAt(road.from), r.length - trimAt(road.to));
     if (r.surface === 'ballast') {
       const c = cut(r, trimAt(road.from), r.length - trimAt(road.to));
