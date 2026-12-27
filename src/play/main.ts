@@ -183,13 +183,13 @@ let pipeline: THREE.RenderPipeline | null = null;
 const streaming = q.get('stream') === '1';
 let streamer: Streamer | null = null, coverAt = 0;
 const grass = streaming ? grassField(tier === 'desktop' ? { count: 150_000, radius: 32 } : { count: 25_000, radius: 20 }) : null;
-/** swaps in streamed chunks until everything around the focus is in, and a cover map newer than the call has come */
-async function settle() {
+/** swaps in streamed chunks until everything around the focus is in, and, when the plan moved, a newer cover map */
+async function settle(moved: boolean) {
   if (!streamer) return;
   const t0 = performance.now();
   let done = false;
   void streamer.ready().then(() => (done = true));
-  while ((!done || (grass && coverAt < t0)) && performance.now() - t0 < 20000) {
+  while ((!done || (moved && grass && coverAt < t0)) && performance.now() - t0 < 20000) {
     streamer.update(30);
     await new Promise((r) => setTimeout(r, 16));
   }
@@ -215,8 +215,7 @@ const ready = (async () => {
       onCover: (map) => { grass!.setMap(map); coverAt = performance.now(); },
     });
     scene.add(grass!.mesh);
-    streamer.setFocus(controls.target.x, controls.target.z);
-    await settle();
+    await settle(streamer.setFocus(controls.target.x, controls.target.z));
   }
   if (q.get('verges') === 'mark') {
     const v = built.group.getObjectByName('verges') as THREE.Mesh | undefined;
@@ -283,10 +282,7 @@ window.__play = {
   async view(id) {
     if (!(id in VIEWS)) throw new Error(`unknown view ${id}: ${Object.keys(VIEWS).join(', ')}`);
     go(id);
-    if (streamer) {
-      streamer.setFocus(controls.target.x, controls.target.z);
-      await settle();
-    }
+    if (streamer) await settle(streamer.setFocus(controls.target.x, controls.target.z));
     await new Promise((r) => setTimeout(r, 600)); // shadows, AO and bloom settle
   },
   info: () => ({ ...info, view, tier, artMB: loadedBytes() / 1e6 }),

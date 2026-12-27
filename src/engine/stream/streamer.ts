@@ -58,9 +58,9 @@ export class Streamer {
     };
   }
 
-  /** the rider, or the camera's target */
-  setFocus(x: number, z: number) {
-    if (this.focus && Math.hypot(x - this.focus[0], z - this.focus[1]) < REPLAN) return;
+  /** the rider, or the camera's target; says whether the plan was made again (and a new cover map asked for) */
+  setFocus(x: number, z: number): boolean {
+    if (this.focus && Math.hypot(x - this.focus[0], z - this.focus[1]) < REPLAN) return false;
     this.focus = [x, z];
     this.wanted.clear();
     const d = (p: ChunkPlan) => Math.hypot((p.ix + 0.5) * TILE - x, (p.iz + 0.5) * TILE - z);
@@ -74,6 +74,7 @@ export class Streamer {
     this.o.worker.postMessage({ type: 'want', plans } satisfies ToChunkWorker);
     if (this.o.onCover) this.o.worker.postMessage({ type: 'cover', x, z } satisfies ToChunkWorker);
     this.settle();
+    return true;
   }
 
   /** once a frame: swaps in built chunks for at most `budgetMs` */
