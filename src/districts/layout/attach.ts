@@ -7,7 +7,7 @@ import type { Physics } from '../../engine/physics/client';
 import type { Chunk, Streamer } from '../../engine/stream/streamer';
 import type { ChunkKey } from '../../engine/stream/chunks';
 import { kitMaterials, SignPainter } from '../kit/materials';
-import { MATERIALS, type MatId } from '../kit/palette';
+import { MATERIALS, type MatSpec } from '../kit/palette';
 import type { Part } from '../kit/shape';
 import { LEVELS, type BuiltChunk, type CellInfo, type Level, type Model, type SolidBox } from './build';
 import type { FromDistrict, ToDistrict } from './protocol';
@@ -26,6 +26,8 @@ export const DISTRICT_TIERS: Record<'desktop' | 'phone', DistrictTier> = {
   desktop: { scatter: 2500, reach: 1, signs: 1, shadowUntil: 70 },
   phone: { scatter: 900, reach: 0.55, signs: 0.5, shadowUntil: 35 },
 };
+
+const spec = (mat: string) => (MATERIALS as Record<string, MatSpec>)[mat];
 
 export interface DistrictOptions {
   streamer: Streamer;
@@ -158,7 +160,7 @@ export class District {
         for (const p of m.cell.parts) {
           const mesh = new THREE.Mesh(geometry(p), this.materials.get(p.mat)!);
           mesh.name = p.mat;
-          mesh.castShadow = m.cell.level < 2 && !MATERIALS[p.mat as MatId].flat;
+          mesh.castShadow = m.cell.level < 2 && !spec(p.mat).flat;
           mesh.receiveShadow = true;
           g.add(mesh);
         }
@@ -229,7 +231,7 @@ export class District {
       return this.o.instances.define({
         key: `${d.key} ${mat}`, budget,
         lods: parts.slice(0, last + 1).map((p, i) => ({ geometry: p ? geometry(p) : nothing(mat), material: this.materials.get(mat)!, until: until[i] })),
-        castShadow: !MATERIALS[mat as MatId].flat, shadowUntil: this.o.tier.shadowUntil,
+        castShadow: !spec(mat).flat, shadowUntil: this.o.tier.shadowUntil,
       });
     }));
   }

@@ -2286,7 +2286,7 @@
     {
       "id": "reeds",
       "poly": [[-2220, -680], [-1700, -680], [-1440, -480], [-1600, -280], [-2050, -280], [-2230, -400]],
-      "kits": [{"kit": "reeds", "weight": 3, "vary": 3}, {"kit": "reeds", "weight": 2, "vary": 3, "p": {"kind": "cord"}}],
+      "kits": [{"kit": "reeds", "weight": 3, "vary": 3}, {"kit": "reeds", "weight": 2, "vary": 3, "p": {"kind": "cordgrass"}}],
       "perHa": 1500,
       "on": ["marsh_mud"],
       "clump": 0.75,
@@ -2298,7 +2298,7 @@
       "id": "marshedge",
       "poly": [[-2220, -680], [-1700, -680], [-1440, -480], [-1600, -280], [-2050, -280], [-2230, -400]],
       "kits": [
-        {"kit": "reeds", "weight": 2, "vary": 3, "p": {"kind": "cord"}},
+        {"kit": "reeds", "weight": 2, "vary": 3, "p": {"kind": "cordgrass"}},
         {"kit": "shrub", "weight": 0.4, "vary": 3, "p": {"kind": "scrub", "r": 0.9}},
         {"kit": "dunegrass", "weight": 2, "vary": 3}
       ],
