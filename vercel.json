@@ -4,6 +4,12 @@
   "bunVersion": "1.4.x",
   "buildCommand": "bun run build",
   "outputDirectory": "dist",
+  "git": {
+    "deploymentEnabled": {
+      "**": false,
+      "release": true
+    }
+  },
   "headers": [
     {
       "source": "/assets/(.*)",

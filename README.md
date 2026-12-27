@@ -17,8 +17,8 @@ See [AGENTS.md](AGENTS.md) for the repo rules.
 
 ## Deploy
 
-badfoxmc.com is deployed from the `release` branch on Vercel. Merges to `main` and pull requests only get preview
-deployments, so the live site stays on the coming-soon page until a release is approved.
+badfoxmc.com is deployed from the `release` branch on Vercel. Merges to `main` and pull requests do not deploy
+(`git.deploymentEnabled` in `vercel.json`), so the live site stays on the coming-soon page until a release is approved.
 
 ## Credits
 

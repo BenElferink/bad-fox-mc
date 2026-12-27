@@ -11,7 +11,7 @@ Today it serves a coming-soon page built around the animated 3D Chrome badge.
 
 - Vite + React + TypeScript, three.js through React Three Fiber.
 - Hosting: Vercel project `bad-fox-mc` (team YuleGent), production on `badfoxmc.com`; `www` redirects to the apex.
-  **Production deploys from the `release` branch only.** Merges to `main` and every PR get preview deployments,
+  **Production deploys from the `release` branch only.** Merges to `main` and PRs do not deploy (`git.deploymentEnabled` in `vercel.json`),
   so badfoxmc.com stays on the coming-soon page while the game is built on `main`.
 
 ## Commands
@@ -53,6 +53,8 @@ Before opening or updating a PR: `bun run lint`, `bun run build` and `bun test` 
 - The 3D chunk loads lazily; keep the first page load under about 1.5 MB transferred.
 - Reduced motion and no-WebGL show the static badge image; keep both paths working.
 - Branches `<type>/<issue>-<slug>`, PR titles `<type>(#<issue>): <subject>`. Never push to `main` directly.
-- **`release` is production.** Never push to, reset or fast-forward `release`, and never promote a preview
-  deployment to production, without Ben's explicit yes for that release. Don't turn off Git deployments for
-  `main` either: its previews are how changes get reviewed.
+- **`release` is production.** Never push to, reset or fast-forward `release`, and never promote a deployment
+  to production, without Ben's explicit yes for that release.
+- **Nothing but `release` deploys to Vercel until the game is done** (the lab and play must not go live; badfoxmc.com
+  stays coming-soon). Review changes from local screenshots, videos and test output. Don't make temporary branches to
+  run checks on Vercel. The deploys go back on at the very end, with Ben's yes.
