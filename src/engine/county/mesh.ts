@@ -119,7 +119,7 @@ export function tileHeight(world: CountyWorld, x: number, z: number, step: numbe
   return y;
 }
 
-/** the cell size of the finest ground tiles, those near the view (scene.ts DETAIL[0]); their grid is the world's */
+/** the cell size of the finest ground tiles, those near the view (stream/chunks.ts DETAIL[0]); their grid is the world's */
 const FINE = 4;
 /**
  * The finest ground tile's own surface at (x, z): the height its triangles draw there, and (into `n`) its shading
