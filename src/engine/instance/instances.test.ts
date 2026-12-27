@@ -34,4 +34,18 @@ describe('instanced sets', () => {
     inst.update(cam);
     expect([count(0), count(1)]).toEqual([2, 1]);
   });
+
+  it('skips what is well behind the camera, and keeps what is just behind it (its shadow may show)', () => {
+    const { inst, cam, set } = setup(100); // the camera looks down -Z
+    set.add('a', items([[0, -20], [0, 5], [0, 30]]));
+    inst.update(cam);
+    expect(set.drawn).toBe(2);
+  });
+
+  it('grows a level past its first size, never past the budget', () => {
+    const { inst, cam, set } = setup(40);
+    set.add('a', items(Array.from({ length: 60 }, (_, k): [number, number] => [Math.cos(k) * 5, -Math.abs(Math.sin(k) * 5)])));
+    inst.update(cam);
+    expect(set.drawn).toBe(40);
+  });
 });
