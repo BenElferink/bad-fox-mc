@@ -1,0 +1,74 @@
+// What a kit is: a named, parametric model that the layout places. A kit is a pure function of its parameters and the
+// level of detail, so the same placement always comes out the same, on any thread.
+import { Shape, type Part, type V3 } from './shape';
+import type { MatId } from './palette';
+import type { SignSheet } from './signs';
+
+/** a placement's parameters, straight from the layout data */
+export type Params = Record<string, number | string | boolean | number[] | undefined>;
+export const num = (p: Params, k: string, d: number) => (typeof p[k] === 'number' ? (p[k] as number) : d);
+export const str = (p: Params, k: string, d: string) => (typeof p[k] === 'string' ? (p[k] as string) : d);
+export const flag = (p: Params, k: string, d = false) => (typeof p[k] === 'boolean' ? (p[k] as boolean) : d);
+
+export type Lod = 0 | 1 | 2;
+export const LODS: Lod[] = [0, 1, 2];
+
+/** a solid the physics gets, in the model's own frame; `half` sizes, its centre at `at` */
+export interface Solid { half: V3; at: V3; ry?: number; /** what tyres feel on top of it (data/surfaces.json) */ surface?: string }
+
+export interface Kit {
+  id: string;
+  /** the ground it covers: width along its x, depth along its z, and its height, metres */
+  size(p: Params): { w: number; d: number; h: number };
+  /** where it may stand: on the land, floating on open water, or (either way) on a deck another placement gives */
+  on: 'land' | 'water';
+  /** how far its foundations reach below its base: the ground under its footprint may fall away by this much */
+  foundation?: number;
+  /** water at least this deep under it (kits on water) */
+  draft?: number;
+  /** metres to keep between its footprint and any road's edge (default 0.4; negative lets it stand on the verge) */
+  clear?: number;
+  /** it spans over things (wires, canopies): it blocks nothing under it and nothing blocks it */
+  overhead?: boolean;
+  /** small enough that it may stand among others without a footprint check (grass, litter) */
+  ghost?: boolean;
+  /** share one mesh per variant and draw it instanced, instead of merging it into its chunk */
+  instanced?: boolean;
+  /** metres at which it steps down to LOD 1, to LOD 2, and stops being drawn */
+  range: [number, number, number];
+  /** the range where it depends on the parameters (a beach hut is seen from farther off than a coil of rope) */
+  rangeOf?(p: Params): [number, number, number];
+  build(m: Kitting, p: Params, lod: Lod): void;
+  solids?(p: Params): Solid[];
+}
+
+/** the shape a kit draws on, with the district's sign sheet */
+export class Kitting extends Shape {
+  readonly signs: SignSheet;
+  constructor(signs: SignSheet) {
+    super();
+    this.signs = signs;
+  }
+  /** an upright sign face w × h centred on (x, y, z), facing +z */
+  sign(spec: Parameters<SignSheet['uvs']>[0], w: number, h: number, x: number, y: number, z: number, both = false) {
+    const uvs = this.signs.uvs(spec);
+    this.quad('signs' satisfies MatId, [x - w / 2, y - h / 2, z], [x + w / 2, y - h / 2, z], [x + w / 2, y + h / 2, z], [x - w / 2, y + h / 2, z], { uvs });
+    if (both) this.quad('signs' satisfies MatId, [x + w / 2, y - h / 2, z - 0.03], [x - w / 2, y - h / 2, z - 0.03], [x - w / 2, y + h / 2, z - 0.03], [x + w / 2, y + h / 2, z - 0.03], { uvs });
+  }
+}
+
+/** the parts of a kit's model at one level of detail */
+export function buildKit(kit: Kit, p: Params, lod: Lod, signs: SignSheet): Part[] {
+  const m = new Kitting(signs);
+  kit.build(m, p, lod);
+  return m.parts();
+}
+
+/** a key that is the same for placements that share a model */
+export const modelKey = (kit: string, p: Params) => `${kit}|${Object.keys(p).sort().filter((k) => p[k] !== undefined).map((k) => `${k}=${JSON.stringify(p[k])}`).join(',')}`;
+
+/** one solid box over the whole footprint: what most kits need */
+export const solidBox = (w: number, h: number, d: number, surface?: string): Solid[] => [{ half: [w / 2, h / 2, d / 2], at: [0, h / 2, 0], ...(surface ? { surface } : {}) }];
+
+/** the distances a placement's model steps down and drops out at */
+export const rangeOf = (kit: Kit, p: Params) => kit.rangeOf?.(p) ?? kit.range;

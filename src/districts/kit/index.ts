@@ -1,0 +1,13 @@
+// Every kit there is, by id: what a layout's `kit` names. A district adds its own by registering them here.
+import { BUILDINGS } from './buildings';
+import { HARBOUR } from './harbour';
+import type { Kit } from './kit';
+import { PLANTS } from './plants';
+import { STREET } from './street';
+
+export const KITS: ReadonlyMap<string, Kit> = new Map([...BUILDINGS, ...HARBOUR, ...STREET, ...PLANTS].map((k) => [k.id, k]));
+export function kitOf(id: string): Kit {
+  const k = KITS.get(id);
+  if (!k) throw new Error(`no kit "${id}": ${[...KITS.keys()].join(', ')}`);
+  return k;
+}
