@@ -763,7 +763,11 @@ export function roadMeshes(world: CountyWorld, keep?: (r: Roadway) => boolean) {
     m.name = `roads-${id}`;
     out.add(m);
   }
-  if (bridge.length) out.add(tag(new THREE.Mesh(merge(bridge)), BRIDGE));
+  if (bridge.length) {
+    const b = tag(new THREE.Mesh(merge(bridge)), BRIDGE);
+    b.name = 'bridge';
+    out.add(b);
+  }
   if (verges.length) {
     const v = tag(new THREE.Mesh(merge(verges, ['color', 'splat'])), groundSurface(world), false);
     v.name = 'verges';

@@ -4,7 +4,7 @@
 import * as THREE from 'three/webgpu';
 import type { Surface } from '../look/surface';
 import type { CountyWorld } from '../county/world';
-import { chunkGeometry, type ChunkData } from './build';
+import { chunkGeometry, type ChunkData, type DeckData } from './build';
 import { DETAIL, planChunks, TILE, type ChunkKey, type ChunkPlan, type Detail } from './chunks';
 import type { FromChunkWorker, ToChunkWorker } from './worker';
 import type { CoverMap } from '../cover/map';
@@ -15,6 +15,8 @@ export interface Chunk {
   ground: THREE.Mesh;
   /** finest chunks only: the collider's heights (stream/build.ts) */
   heights?: Float32Array;
+  /** finest chunks only: the road decks, verges and bridges to collide with (stream/build.ts) */
+  decks?: DeckData[];
 }
 type Listener = (c: Chunk) => void;
 
@@ -95,7 +97,7 @@ export class Streamer {
         old.ground.geometry.dispose();
         for (const fn of this.listeners.unload) fn(old);
       }
-      const c: Chunk = { plan: d.plan, ground: mesh, heights: d.heights };
+      const c: Chunk = { plan: d.plan, ground: mesh, heights: d.heights, decks: d.decks };
       this.held.set(key, c);
       this.wanted.delete(key);
       for (const fn of this.listeners.load) fn(c);

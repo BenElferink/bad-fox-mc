@@ -202,13 +202,25 @@ let districts: { id: string; h: DistrictHandle }[] = [], huds: HudHandle[] = [],
 const focus = (): [number, number] => (ride ? ride.focus() : [controls.target.x, controls.target.z]);
 function startPhysics(s: Streamer) {
   const p = new Physics(new Worker(new URL('../engine/physics/worker.ts', import.meta.url), { type: 'module' }));
-  // a chunk swapped for another detail unloads first, then loads; only the finest have heights
+  // a chunk swapped for another detail unloads first, then loads; only the finest have heights and decks. The decks'
+  // keys start 'road:' so they never meet a district's own
+  const decks = new Map<string, string[]>();
   const put = (c: ReturnType<Streamer['chunks']>[number]) => {
     if (c.heights) p.addChunk(c.plan.key, c.plan.ix * TILE, c.plan.iz * TILE, TILE, c.plan.cells, c.heights);
+    const keys = (c.decks ?? []).map((d) => {
+      const key = `road:${c.plan.key}:${d.surface}`;
+      p.addDeck(key, d.vertices.slice(), d.indices.slice(), d.surface);
+      return key;
+    });
+    if (keys.length) decks.set(c.plan.key, keys);
   };
   s.chunks().forEach(put);
   s.on('load', put);
-  s.on('unload', (c) => p.removeChunk(c.plan.key));
+  s.on('unload', (c) => {
+    p.removeChunk(c.plan.key);
+    for (const key of decks.get(c.plan.key) ?? []) p.removeDeck(key);
+    decks.delete(c.plan.key);
+  });
   return p;
 }
 /** waits for what the districts and the ride show from here */
