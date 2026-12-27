@@ -1,0 +1,99 @@
+# Riding the bikes
+
+How the 11 guest bikes ride ([#22](https://github.com/BenElferink/bad-fox-mc/issues/22)). It lives in `src/ride/`, on top of the engine's
+physics ([engine.md](engine.md), "Physics and streaming") and the fox animations ([#19](https://github.com/BenElferink/bad-fox-mc/issues/19)).
+
+The physics worker owns where a bike is: engine, tyres, suspension, collisions. It holds a two-wheeled bike upright. `src/ride/` owns
+how it feels: what each bike does with your hands, how its body moves, when the rider comes off, and the camera.
+
+| File | What |
+|---|---|
+| `bikes.ts` | The bikes from `data/traits/manifest.json`, and `vehicleSpec()`: a rig and ride profile as the physics' `VehicleSpec` |
+| `feels.ts` | The feel of each class, as data. **Tune here** |
+| `feel.ts` | Applies it every frame: hands to physics inputs, and the lean, squat, dive, wheelies, slides, bumps and landings |
+| `crash.ts` | Which impacts are crashes, and how the fox flies |
+| `rider.ts` | The rider's states: on foot, walking up, hopping on, riding, stopping, hopping off, thrown, down, getting up |
+| `foot.ts` | Walking, and walking round to a bike's left side |
+| `camera.ts` | The chase camera |
+| `input.ts` | Keyboard, gamepad and touch as one action map |
+| `session.ts` | One fox and one bike, tied together. Everything it drives is behind an interface (physics, view, fox) |
+| `view.ts`, `fox.ts` | Those interfaces over three.js and over #19's `FoxAnimator` and `RideController` |
+| `bench.ts` | A bike on a flat plain without Rapier, to compare bikes in tests |
+
+Only `view.ts` and `fox.ts` use three.js. Angles are radians; + is to the left, for bars, lean and yaw.
+
+## Using it
+
+```ts
+import { BikeModel, FoxActor, guestBikes, listen, RideInput, RideSession } from '../ride';
+
+const model = new BikeModel(bike.rig);
+model.add('base', gltf.scene);                    // and 'traited' for the Champ
+scene.add(model.chassis);                         // straight into the scene: the fox leaves the bike into its parent
+await anim.ready(['core', 'ride']);
+const rider = new RideController(anim, model.chassis, bike.rig, bike.ride.class);
+const ride = new RideSession({ bike, physics, world, view: model, actor: new FoxActor(anim, rider, scene), at, calm: reducedMotion });
+const input = new RideInput();
+const stop = listen(input);                       // and mountHud(..., { onControl: (c) => input.touch(c) })
+// every frame, after physics.frame():
+const cam = ride.update(input.read(dt, navigator.getGamepads()), dt);
+camera.position.set(...cam.pos); camera.lookAt(...cam.look); camera.rotateZ(-cam.roll); camera.fov = cam.fov; // then updateProjectionMatrix()
+```
+
+`input.enabled = false` while a menu is open. `ride.frame` has the slide, the loose ground, the acceleration and the landing for
+dust and sound.
+
+## The bikes
+
+| Bike | Class | How it rides |
+|---|---|---|
+| Champ | bicycle | Flicks over at once, power comes in pedal strokes, weak brakes, rolls for ever; wheelies only if you pull it up |
+| Chopper | chopper | Slow to tip in, runs wide, squats and shakes. No bars to turn: it steers by its lean and the rider |
+| Lowrider | chopper | A boat: soft, bouncing, floating, and it scrapes before it leans far |
+| Dirt Bike | offroad | Tall and loose, front up at every chance, best sideways on dirt |
+| Hog | cruiser | A shove of torque, heavy engine braking, planted, hard to knock you off |
+| Hover Bike | hover | Glides on after you turn, coasts for ever, and the ground never reaches it |
+| Ninja | sport | Instant, leans furthest, stands on its nose under brakes; loose ground pushes it about |
+| Scrambler | scrambler | Backs into corners on tarmac, slides on dirt, a small wheelie off the line |
+| Steampunk | retro | Slow to build, comes in piston strokes, and the flywheel keeps pushing after you let go |
+| Tron | lightcycle | Full power at once, corners nearly flat, never slides, stops dead when you shut off |
+| Vespa | scooter | A gentle pull, darts through gaps, and its tiny wheels find every hole |
+
+`ride.test.ts` measures every bike on ten things that are not speed (roll, tip-in, lean, wheelie, dive, slides, shake, wander, pulse)
+and fails if any two come out close.
+
+**Ground.** How loose a surface is comes from its `rolling` in `data/surfaces.json`: up to 0.02 it is firm, from 0.04 it gives way.
+Loose ground lets the back slide on the throttle and pushes the bars about, less on a bike with more `offroadGrip`. Grip, rolling
+resistance and top speed on a surface are the physics' part.
+
+**The Champ's toggle** ([#14](https://github.com/BenElferink/bad-fox-mc/issues/14)). `T`, the left stick's click, or `ride.toggle()` swaps it between
+the plain bike and #0001's traits mid-ride: new model and new physics at the same place and speed.
+
+## Controls
+
+| | Keyboard | Gamepad | Touch (HUD) |
+|---|---|---|---|
+| Throttle, brake | `W` `S` or arrows | Right, left trigger | Right thumb |
+| Steer | `A` `D` or arrows | Left stick | Left thumb |
+| Front up, front down | `F` `V` | Left stick back, forward | |
+| Hop on or off | `E` | Top button | Hop |
+| Look, look back | `B` (back) | Right stick, its click | |
+| Champ's traits | `T` | Left stick click | |
+| Back on the road | `R` | | |
+
+On foot the same controls walk, and boost (`Shift`, left bumper) runs. A tap of hop while rolling brakes to a stop first and the
+throttle cancels it; holding it above 4 m/s jumps off. Slides need no button: brake while turning.
+
+## Coming off
+
+Impacts add up over about a tenth of a second and count as the speed they took from the bike: 7.5 m/s head on, 5.5 from the side
+or 9 from below throws the rider, scaled by how tough the class is. A third of that shakes the bars. The fox flies on with the speed
+it had before the hit (15 m/s at most), lands, slides, and gets up; the bike drops on its side and is stood up again when the fox
+walks back to it. Deep water puts bike and rider back on the last firm ground they rode over.
+
+## The camera
+
+Behind and above, 3.6 m back at rest to 5.4 m at 45 m/s, with the lens opening from 58° to 80°. It follows where the bike is going rather
+than where it points, so a slide shows the bike side on. It looks into turns, smooths bumps out of the view, and shakes a little on
+rough ground. It sweeps a ball from the bike to where it wants to be (`physics.probe`) and comes in at once when something is in the way.
+With reduced motion there is no shake or roll and the lens barely opens.

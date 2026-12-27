@@ -1,0 +1,397 @@
+// One fox and one bike, from hands to camera: reads the player's intent, feeds the physics, runs the rider's states, and
+// tells the bike's view, the fox and the camera where to be. Everything it touches is behind a small interface, so the
+// rules run in tests without three.js, Rapier or the animation runtime.
+import type { CountyWorld } from '../engine/county/world';
+import type { BodySpec, Impact, Pose, Probe, ProbeHit, Vec3, VehicleInput, VehicleSpec, VehicleState, WheelState } from '../engine/physics/protocol';
+import { otherVariant, RIDER_KG, variantOf, vehicleSpec, type GuestBike, type VariantName } from './bikes';
+import { CAMERA_RADIUS, ChaseCamera, type ChaseFrame } from './camera';
+import { CrashJudge, throwOff } from './crash';
+import { BikeFeel, HANDS_OFF, type Body, type FeelFrame, type RiderPose } from './feel';
+import { feelOf } from './feels';
+import { Approach, standSpot, walk, type WalkGround, type Walker } from './foot';
+import type { RideIntent } from './input';
+import { add, ahead, clamp01, damp, leftOf, length, rotate, sub, toward, yawOf, yawQuat } from './math';
+import { driving, ON_FOOT, stepRider, type Face, type RiderEffect, type RiderState } from './rider';
+
+// ---- what it drives ----------------------------------------------------------------------------------------------------
+
+/** physics/client.ts's handles (docs/game/engine.md), as far as the ride uses them */
+export interface VehicleHandle {
+  readonly id: number;
+  input(i: VehicleInput): void;
+  pose(): Pose;
+  state(): VehicleState;
+  wheels(): WheelState[];
+  teleport(at: Pose, velocity?: Vec3): void;
+}
+export interface BodyHandle { readonly id: number; pose(): Pose; atRest(): boolean }
+export interface PhysicsHandle {
+  addVehicle(spec: VehicleSpec, at: Pose): VehicleHandle;
+  addBody(spec: BodySpec): BodyHandle;
+  remove(id: number): void;
+  probe(p: Omit<Probe, 'id'>): Promise<ProbeHit>;
+  on(e: 'impact', fn: (i: Impact) => void): () => void;
+}
+
+/** the bike you see (view.ts) */
+export interface BikeView {
+  /** `rolled`: metres since the last frame, to turn the wheels. `fallen`: radians it lies over on its side, + left */
+  show(pose: Pose, body: Body, bars: number, rolled: number, fallen: number): void;
+  use(variant: VariantName): void;
+}
+/** the fox (fox.ts). Its origin is between its feet. */
+export interface Actor {
+  mount(): Promise<void>;
+  dismount(): Promise<void>;
+  ride(pose: RiderPose): void;
+  /** leaves the bike, thrown */
+  bail(): void;
+  place(p: Vec3, q: Pose['q']): void;
+  /** where it is now, wherever an animation has carried it */
+  where(): { p: Vec3; yaw: number };
+  walk(speed: number): void;
+  knockdown(face: Face): void;
+  getUp(face: Face): Promise<void>;
+  update(dt: number): void;
+}
+
+export interface RideOptions {
+  bike: GuestBike;
+  variant?: VariantName;
+  physics: PhysicsHandle;
+  world: Pick<CountyWorld, 'height' | 'ground' | 'surfaces'>;
+  view: BikeView;
+  /** with its `core` clips loaded (anim.ready(['core'])) */
+  actor: Actor;
+  /** where the bike stands: its origin on the ground */
+  at: Pose;
+  /** prefers-reduced-motion */
+  calm?: boolean;
+}
+
+// ---- tuning ------------------------------------------------------------------------------------------------------------
+
+/** the thrown fox: a capsule this big, its middle this far above the feet */
+const FOX = { radius: 0.26, halfHeight: 0.4, middle: 0.66 };
+/** how close to a bike you can get on it, metres, and how fast it may still be rolling */
+const REACH = 2.6, STILL = 1;
+/** how far over a dropped bike lies */
+const ON_ITS_SIDE = 1.32;
+const REMEMBER = 0.15;
+
+export class RideSession {
+  readonly bike: GuestBike;
+  readonly camera: ChaseCamera;
+  variant: VariantName;
+  rider: RiderState = ON_FOOT;
+  vehicle: VehicleHandle;
+  spec: VehicleSpec;
+  /** the last frame's numbers, for dust, sound and the HUD */
+  frame: FeelFrame | null = null;
+  walker: Walker;
+
+  private o: RideOptions;
+  private feel: BikeFeel;
+  private judge = new CrashJudge();
+  private impacts: Impact[] = [];
+  private off: () => void;
+  private approach: Approach | null = null;
+  private flyer: BodyHandle | null = null;
+  private landing: { yaw: number; from: Pose['q']; t: number } | null = null;
+  private last: Vec3;
+  private velocity: Vec3 = [0, 0, 0];
+  /** recent velocities, so a throw uses the speed from before the hit */
+  private past: { t: number; v: Vec3 }[] = [];
+  private t = 0;
+  private fallen = 0;
+  private fallTo = 0;
+  private fallV = 0;
+  private waiting = 0;
+  private done = false;
+  private failed = false;
+  private clear = 1;
+  private probing = false;
+  private safe: [Pose, Pose];
+  private safeAt = 0;
+  private settle = 0;
+
+  constructor(o: RideOptions) {
+    this.o = o;
+    this.bike = o.bike;
+    this.variant = o.variant ?? 'base';
+    this.camera = new ChaseCamera(o.calm);
+    const ride = variantOf(o.bike, this.variant).ride;
+    this.spec = vehicleSpec(o.bike, ride);
+    this.feel = new BikeFeel(feelOf(o.bike.id, ride.class), this.spec, o.world.surfaces.surfaces);
+    this.vehicle = o.physics.addVehicle(this.spec, o.at);
+    this.last = o.at.p;
+    this.safe = [o.at, o.at];
+    this.off = o.physics.on('impact', (i) => { if (i.id === this.vehicle.id) this.impacts.push(i); });
+    const spot = standSpot(o.at, o.bike.rig);
+    this.walker = { p: [spot.p[0], this.floor(spot.p), spot.p[2]], yaw: spot.yaw, speed: 0 };
+    o.view.use(this.variant);
+  }
+
+  dispose() {
+    this.off();
+    this.o.physics.remove(this.vehicle.id);
+    if (this.flyer) this.o.physics.remove(this.flyer.id);
+    this.flyer = null;
+    this.waiting++;
+  }
+
+  // ---- the ground --------------------------------------------------------------------------------------------------------
+
+  /** what to stand on near a point: a bridge's deck when on it, the ground when under it */
+  private floor = (p: Vec3) => {
+    const land = this.o.world.height(p[0], p[2]), deck = this.o.world.ground(p[0], p[2]).y;
+    return deck > land && deck <= p[1] + 1 ? deck : land;
+  };
+  private water = (p: Vec3) => {
+    const w = this.o.world.ground(p[0], p[2]).water;
+    return !!w && p[1] < w.level - 0.5;
+  };
+  private walking: WalkGround = {
+    floor: this.floor,
+    // wading stops at the knees
+    water: (p) => { const w = this.o.world.ground(p[0], p[2]).water; return !!w && this.floor(p) < w.level - 0.3; },
+  };
+
+  // ---- the Champ's toggle ------------------------------------------------------------------------------------------------
+
+  /** Swaps between the bike with and without its traits, mid-ride, keeping where it is and how fast it goes. */
+  toggle(): VariantName {
+    const to = otherVariant(this.bike, this.variant);
+    if (!to) return this.variant;
+    const at = this.vehicle.pose(), ride = variantOf(this.bike, to).ride, { physics } = this.o;
+    this.variant = to;
+    this.spec = vehicleSpec(this.bike, ride);
+    this.feel.spec = this.spec; // the same bike underneath: its lean, slide and springs carry on
+    physics.remove(this.vehicle.id);
+    this.vehicle = physics.addVehicle(this.spec, at);
+    this.vehicle.teleport(at, this.velocity);
+    this.impacts = [];
+    this.judge.reset();
+    this.o.view.use(to);
+    return to;
+  }
+
+  // ---- each frame --------------------------------------------------------------------------------------------------------
+
+  /** Once a frame, after the physics client has picked this frame's poses. */
+  update(i: RideIntent, dt: number): ChaseFrame {
+    this.t += dt;
+    if (i.variant) this.toggle();
+    const pose = this.vehicle.pose(), state = this.vehicle.state(), wheels = this.vehicle.wheels(), yaw = yawOf(pose.q);
+    this.track(pose, dt);
+
+    // the bike
+    const on = driving(this.rider.mode), stopping = this.rider.mode === 'stopping';
+    const hands = !on ? HANDS_OFF : stopping ? { ...HANDS_OFF, brake: 0.85, steer: i.steer } : i;
+    const f = this.feel.step(hands, state, wheels, dt);
+    this.frame = f;
+    // nobody on it: a dropped bike scrapes to a stop, a parked one stays put
+    this.vehicle.input(on ? f.input : { throttle: 0, brake: this.fallTo ? 0.5 : 1, steer: 0 });
+
+    const verdict = this.judge.judge(this.impacts, this.spec.mass, yaw, this.feel.feel.tough, dt, on);
+    this.impacts = [];
+    if (verdict === 'wobble') this.feel.knock(this.judge.severity);
+    if (on) this.remember(pose, wheels, f, dt);
+
+    // the rider
+    let arrived = false;
+    if (this.rider.mode === 'approach' && this.approach) {
+      const a = this.approach.step(this.walker, pose, this.bike.rig, this.walking, dt);
+      this.walker = a.walker;
+      arrived = a.arrived && Math.abs(this.fallen) < 0.02;
+    }
+    const flyer = this.flyer?.pose() ?? null, away = length(sub(this.walker.p, pose.p));
+    this.settle = Math.max(0, this.settle - dt);
+    const next = stepRider(this.rider, {
+      hop: i.hop, hopHeld: i.hopHeld, throttle: i.throttle, speed: state.speed,
+      near: away < REACH && Math.abs(state.speed) < STILL,
+      arrived, blocked: away > REACH * 2, done: this.done, failed: this.failed, verdict,
+      grounded: !!flyer && this.rider.t > 0.12 && flyer.p[1] - this.floor(flyer.p) < FOX.middle + 0.12,
+      faceDown: !!flyer && rotate(flyer.q, [0, 0, 1])[1] < 0,
+      atRest: this.flyer?.atRest() ?? true,
+      lost: i.recover || (this.settle === 0 && this.water(flyer ? flyer.p : on ? pose.p : this.walker.p)),
+    }, dt);
+    this.rider = next.state;
+    for (const e of next.effects) this.apply(e, pose, yaw);
+    this.fall(dt);
+    this.o.view.show(this.vehicle.pose(), f.body, f.bars, state.speed * dt, this.fallen);
+    this.moveFox(i, f, dt);
+    this.o.actor.update(dt);
+    return this.shoot(i, f, verdict !== 'none' ? clamp01(this.judge.severity) : 0, dt);
+  }
+
+  /** the bike's velocity, from where it has been: the physics reports only its speed along its own nose */
+  private track(pose: Pose, dt: number) {
+    if (dt > 0) {
+      const v = sub(pose.p, this.last).map((d) => d / dt) as Vec3;
+      // a teleport is not speed
+      if (length(v) < 150) this.velocity = this.velocity.map((x, k) => damp(x, v[k], 30, dt)) as Vec3;
+    }
+    this.last = pose.p;
+    this.past.push({ t: this.t, v: this.velocity });
+    while (this.past.length > 1 && this.t - this.past[0].t > REMEMBER) this.past.shift();
+  }
+
+  /** keeps the last good spot on firm ground, half a second or more old */
+  private remember(pose: Pose, wheels: WheelState[], f: FeelFrame, dt: number) {
+    this.safeAt += dt;
+    if (this.safeAt < 0.5 || f.rider.airborne || wheels.some((w) => !w.contact) || this.o.world.ground(pose.p[0], pose.p[2]).water) return;
+    this.safeAt = 0;
+    this.safe = [this.safe[1], { p: pose.p, q: yawQuat(yawOf(pose.q)) }];
+  }
+
+  /** waits for an animation; a newer wait makes this one stale */
+  private wait(p: Promise<void>) {
+    const n = ++this.waiting;
+    this.done = this.failed = false;
+    p.then(() => { if (n === this.waiting) this.done = true; }, () => { if (n === this.waiting) this.failed = true; });
+  }
+
+  private apply(e: RiderEffect, pose: Pose, yaw: number) {
+    const { actor, physics } = this.o;
+    switch (e.type) {
+      case 'approach':
+        this.approach = new Approach();
+        this.fallTo = 0;
+        break;
+      case 'mount':
+        this.approach = null;
+        this.wait(actor.mount());
+        break;
+      case 'dismount':
+        this.wait(actor.dismount());
+        break;
+      case 'throw': {
+        const before = this.past[0]?.v ?? this.velocity, at = actor.where().p, l = leftOf(yaw);
+        // jumping off by choice goes up and to the left; a crash goes on the way the bike was going
+        const go = e.chosen ? { velocity: add(add([before[0] * 0.8, 0, before[2] * 0.8], l, 1.8), [0, 2.2, 0]), spin: [0, 0, 0] as Vec3 } : throwOff(before);
+        this.heading = Math.hypot(before[0], before[2]) > 1 ? Math.atan2(before[0], before[2]) : yaw;
+        actor.bail();
+        this.flyer = physics.addBody({
+          shape: { kind: 'capsule', radius: FOX.radius, halfHeight: FOX.halfHeight }, mass: RIDER_KG,
+          at: { p: add(at, [0, FOX.middle + 0.3, 0]), q: yawQuat(yaw) }, ...go,
+        });
+        this.judge.reset();
+        // it goes down on the side it was leaning to; a hover bike just sinks and waits
+        this.fallTo = this.spec.hover ? 0 : ON_ITS_SIDE * (this.frame && this.frame.body.lean < 0 ? -1 : 1);
+        break;
+      }
+      case 'knockdown': {
+        const b = this.flyer!.pose(), head = rotate(b.q, [0, 1, 0]), flat = Math.hypot(head[0], head[2]);
+        // lying on its front its head is where it faces; on its back, behind it
+        const side = e.face === 'front' ? 1 : -1;
+        this.landing = { from: b.q, t: 0, yaw: flat > 0.35 ? Math.atan2(head[0] * side, head[2] * side) : yawOf(b.q) };
+        actor.knockdown(e.face);
+        break;
+      }
+      case 'getup':
+        this.landed();
+        this.wait(actor.getUp(e.face));
+        break;
+      case 'foot': {
+        this.approach = null;
+        const at = actor.where();
+        this.walker = { p: [at.p[0], this.floor(at.p), at.p[2]], yaw: at.yaw, speed: 0 };
+        break;
+      }
+      case 'recover': {
+        const at = this.safe[0];
+        this.vehicle.teleport(at, [0, 0, 0]);
+        this.velocity = [0, 0, 0];
+        this.past = [];
+        this.last = at.p;
+        this.judge.reset();
+        this.fallen = this.fallTo = this.fallV = 0;
+        this.settle = 0.5;
+        this.landed();
+        this.approach = null;
+        const spot = standSpot(at, this.bike.rig);
+        this.walker = { p: [spot.p[0], this.floor(spot.p), spot.p[2]], yaw: spot.yaw, speed: 0 };
+        this.camera.cut();
+        break;
+      }
+    }
+  }
+
+  /** the thrown fox has come to rest: it stands on its own feet again */
+  private landed() {
+    if (this.flyer) {
+      const b = this.flyer.pose();
+      this.walker = { p: [b.p[0], this.floor(b.p), b.p[2]], yaw: this.landing?.yaw ?? yawOf(b.q), speed: 0 };
+      this.o.physics.remove(this.flyer.id);
+    }
+    this.flyer = null;
+    this.landing = null;
+  }
+
+  /** the bike tips over like something heavy, and is stood up again while the fox walks to it */
+  private fall(dt: number) {
+    if (this.fallTo) {
+      this.fallV += 9 * dt;
+      this.fallen = toward(this.fallen, this.fallTo, this.fallV * dt);
+    } else {
+      this.fallV = 0;
+      this.fallen = toward(this.fallen, 0, 1.9 * dt);
+    }
+  }
+
+  private moveFox(i: RideIntent, f: FeelFrame, dt: number) {
+    const { actor } = this.o, m = this.rider.mode;
+    if (driving(m)) actor.ride(f.rider);
+    else if (m === 'foot' || m === 'approach' || m === 'rising') {
+      if (m === 'foot') this.walker = walk(this.walker, { forward: i.throttle - i.brake, left: i.steer, run: i.boost }, this.lookYaw, this.walking, dt);
+      actor.place(this.walker.p, yawQuat(this.walker.yaw));
+      if (m !== 'rising') actor.walk(this.walker.speed);
+    } else if (this.flyer) {
+      const b = this.flyer.pose();
+      if (m === 'thrown' || !this.landing) actor.place(sub(b.p, rotate(b.q, [0, FOX.middle, 0])), b.q);
+      else {
+        // from the tumble's angle to standing on the ground, where the knockdown clip takes over
+        this.landing.t += dt;
+        const k = clamp01(this.landing.t / 0.16), to = yawQuat(this.landing.yaw), a = this.landing.from;
+        const s = a[0] * to[0] + a[1] * to[1] + a[2] * to[2] + a[3] * to[3] < 0 ? -1 : 1;
+        const q = a.map((x, n) => x + (to[n] * s - x) * k) as Pose['q'], len = Math.hypot(...q) || 1;
+        const feet = sub(b.p, rotate(b.q, [0, FOX.middle, 0])), y = this.floor(b.p);
+        actor.place([feet[0] + (b.p[0] - feet[0]) * k, feet[1] + (y - feet[1]) * k, feet[2] + (b.p[2] - feet[2]) * k], q.map((x) => x / len) as Pose['q']);
+      }
+    }
+  }
+
+  /** where the camera looked last frame: which way is forward on foot */
+  private lookYaw = 0;
+  /** which way the bike was going when the fox came off: the camera holds it through the fall */
+  private heading = 0;
+
+  private shoot(i: RideIntent, f: FeelFrame, hit: number, dt: number): ChaseFrame {
+    const m = this.rider.mode, on = m === 'riding' || m === 'stopping' || m === 'mounting' || m === 'dismounting';
+    const pose = this.vehicle.pose(), b = this.flyer?.pose();
+    const foot = ahead(this.walker.yaw), speed = this.walker.speed;
+    const out = this.camera.step({
+      at: b ? add(b.p, [0, -FOX.middle, 0]) : on ? pose.p : this.walker.p,
+      yaw: b ? this.heading : on ? yawOf(pose.q) : this.walker.yaw,
+      velocity: b ? [0, 0, 0] : on ? this.velocity : [foot[0] * speed, 0, foot[2] * speed],
+      fast: on ? clamp01(Math.abs(f.rider.speed) / 45) : 0,
+      lean: on ? f.body.lean : 0,
+      rough: on ? f.rider.rough : 0,
+      slide: on ? f.slide : 0,
+      jolt: Math.max(hit, on ? clamp01(f.landed / 9) : 0),
+      look: i.look, lookBack: i.lookBack && on,
+      near: m === 'foot' || m === 'approach' || m === 'rising',
+    }, { height: (x, z) => this.o.world.height(x, z), clear: this.clear }, dt);
+    this.lookYaw = Math.atan2(out.look[0] - out.pos[0], out.look[2] - out.pos[2]);
+    if (!this.probing) {
+      this.probing = true;
+      const ignore = b ? [this.vehicle.id, this.flyer!.id] : [this.vehicle.id];
+      this.o.physics.probe({ from: this.camera.focus, to: this.camera.wish, radius: CAMERA_RADIUS, ignore }).then(
+        (h) => { this.clear = h.hit ? h.t : 1; this.probing = false; },
+        () => { this.clear = 1; this.probing = false; },
+      );
+    }
+    return out;
+  }
+}
