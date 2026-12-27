@@ -76,8 +76,10 @@ the wash, `water` in open water, the district's `shore` surface along the sea, a
   line's ballast keep the surface table's colour, with the scan adding only its grain; the freight line carries its
   sleepers and rails as a mipmapped texture, like the lane markings.
 - **The horizon**: one coarse mesh from the tiles' edge out to 32 km. Past 15 km the haze turns into the sky's own pale horizon colour and closes in by 31 km, so the land fades into the distance and its edge never shows.
-- **Roads**: strips along each smoothed road sitting just above a bed graded flat 2.5 m past each edge, with a verge, painted and
-  shaded like the ground round it, sloping down into the land, and the class's `markings` (edge lines, a double yellow or a dashed
+- **Roads**: strips along each smoothed road sitting just above a bed graded flat 2.5 m past each edge, with a verge, painted
+  like the ground round it, that eases down from just under the deck's edge and ends lying 12 mm under the fine ground
+  tile's own triangles, shaded with that tile's interpolated normal, so where the land covers it there is no fold and no
+  step in the light; and the class's `markings` (edge lines, a double yellow or a dashed
   centre) as one mipmapped texture over the deck, so far lines fade out instead of breaking up. Narrower
   roads stop square far enough into a junction that both their corners are under the wider road; where just two roads join they share a mitred end. Bridges get a deck, parapets,
   a soffit, and piers every 28 m on footings where they stand in water.
@@ -90,10 +92,11 @@ the wash, `water` in open water, the district's `shore` surface along the sea, a
 
 | Option | Values |
 |---|---|
-| `view` | `forks` (default), `harbor`, `ironbridge`, `drywash`, `overview` |
+| `view` | `forks` (default), `rider` (eye height beside the Fort Trail), `harbor`, `ironbridge`, `drywash`, `overview` |
 | `tier` | `desktop`, `phone` (default: picked from the device) |
 | `backend` | `webgl` forces the WebGL 2 fallback instead of WebGPU |
 | `ui` | `0` hides the bar and card, for screenshots |
+| `ao`, `shadows`, `verges` | Look-dev switches for telling apart what draws a defect: `ao=0` turns off the ambient occlusion, `shadows=0` the sun's shadows, `verges=mark` paints the road verges flat magenta |
 
 ```bash
 npm run dev
@@ -106,3 +109,6 @@ Screenshots for a PR (one muted headless Chromium; the dev server must be runnin
 ```bash
 cd tools/play && npm ci && BASE=http://localhost:5173 OUT=/tmp/play-shots node src/capture.mjs desktop phone
 ```
+
+`VARIANTS='|ao=0|verges=mark'` shoots each view once per variant in the same browser run (`''` is the plain page), with the
+variant in the file name.
