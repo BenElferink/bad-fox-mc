@@ -1,0 +1,187 @@
+// The #19 animation viewer (preview only, mock data: real foxes and bikes from the trait library, no wallet).
+// Plays the hand-keyed clips live on each fox's own bones (src/anim/live.ts), so a key edited in src/anim/clips shows
+// on reload with no bake; once data/anim/manifest.json exists (after the bake and upload) ?baked=1 plays the published
+// sets instead, with the retargeted idle, walk, run, hits and knockdowns.
+// ?foxes=12,345  pick foxes · ?tour=1  the proof tour (every clip on a sample of foxes, then every bike), for the video
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import { loadLibrary } from '../../src/lab/library';
+import { traitsOf, slugOf, disposeFox, type Fox, type TraitsFile } from '../../src/fox/compose';
+import traitsUrl from '../../data/traits/traits.json?url';
+import { FoxAnimator, RideController, WeaponRig, CLASS_OF_BACK, createAnimLibrary, createLiveLibrary, type AnimLibrary, type AnimManifest, type BikeRig } from '../../src/anim';
+import { KEYED_CLIPS } from '../../src/anim/clips';
+
+const params = new URLSearchParams(location.search);
+const TOUR = params.has('tour');
+if (TOUR) document.body.classList.add('tour');
+const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
+
+// optional: the published library (absent until the first upload)
+const baked = Object.values(import.meta.glob<AnimManifest>('../../data/anim/manifest.json', { eager: true, import: 'default' }))[0];
+const useBaked = params.get('baked') === '1' && !!baked;
+// the measured weapons (data/anim/weapons.json, committed by tools/anim before any upload)
+const weapons = Object.values(import.meta.glob<AnimManifest['weapons']>('../../data/anim/weapons.json', { eager: true, import: 'default' }))[0];
+
+// ---- scene ------------------------------------------------------------------------------------------------------------
+const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.shadowMap.enabled = true;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+document.body.prepend(renderer.domElement);
+const scene = new THREE.Scene();
+scene.background = new THREE.Color('#1c1714');
+scene.environment = new THREE.PMREMGenerator(renderer).fromScene(new RoomEnvironment(), 0.04).texture;
+const sun = new THREE.DirectionalLight('#fff4e0', 2.2);
+sun.position.set(4, 8, 5);
+sun.castShadow = true;
+sun.shadow.mapSize.set(2048, 2048);
+Object.assign(sun.shadow.camera, { left: -8, right: 8, top: 8, bottom: -8 });
+scene.add(sun);
+const floor = new THREE.Mesh(new THREE.CircleGeometry(30, 64).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ color: '#2a2420', roughness: 0.9 }));
+floor.receiveShadow = true;
+scene.add(floor, new THREE.GridHelper(30, 30, '#3a322c', '#2e2823'));
+const camera = new THREE.PerspectiveCamera(40, 1, 0.05, 200);
+camera.position.set(0, 2.2, 7.5);
+const controls = new OrbitControls(camera, renderer.domElement);
+controls.target.set(0, 1, 0);
+function resize() {
+  renderer.setSize(innerWidth, innerHeight, false);
+  camera.aspect = innerWidth / innerHeight;
+  camera.updateProjectionMatrix();
+}
+addEventListener('resize', resize);
+resize();
+
+// ---- library ----------------------------------------------------------------------------------------------------------
+const { composer, manifest } = await loadLibrary();
+const traits = (await (await fetch(traitsUrl)).json()) as TraitsFile;
+const lib: AnimLibrary & { attach?: (f: Fox) => void } = useBaked ? createAnimLibrary(baked) : createLiveLibrary({ weapons: weapons ?? baked?.weapons });
+const gltf = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
+type BikeEntry = { name: string; full: string; rig: BikeRig; ride: { class: string } };
+const bikes = (manifest as unknown as { bikes: Record<string, BikeEntry> }).bikes;
+
+/** The first fox of each gender for every weapon class: the default sample (both rigs, every swing). */
+function sampleFoxes(): number[] {
+  const seen = new Set<string>(), out: number[] = [];
+  for (let n = 1; n <= traits.foxes.length; n++) {
+    const t = traitsOf(traits, n);
+    const back = t.values.Back ? t.values.Back.replace(/^\(\w\)\s*/, '') : '';
+    const key = `${t.gender}|${CLASS_OF_BACK[back] ?? 'unarmed'}`;
+    if (!seen.has(key)) { seen.add(key); out.push(n); }
+  }
+  return out;
+}
+
+interface Actor { fox: Fox; anim: FoxAnimator; weapon: WeaponRig; ride: RideController | null; bike: THREE.Object3D | null; home: THREE.Vector3; label: string }
+let actors: Actor[] = [];
+
+async function spawn(ids: number[]) {
+  for (const a of actors) { a.ride?.dispose(); a.weapon.dispose(); a.anim.dispose(); if (a.bike) scene.remove(a.bike); scene.remove(a.fox); disposeFox(a.fox); }
+  actors = [];
+  const cols = Math.min(ids.length, 7);
+  for (const [i, n] of ids.entries()) {
+    const fox = await composer.compose(n);
+    const t = fox.userData.traits;
+    const home = new THREE.Vector3((i % cols - (cols - 1) / 2) * 1.5, 0, -Math.floor(i / cols) * 2.2);
+    fox.position.copy(home);
+    scene.add(fox);
+    lib.attach?.(fox);
+    const anim = new FoxAnimator(fox, lib);
+    const backSlug = t.values.Back ? slugOf(t.gender, 'Back', t.values.Back) : undefined;
+    const weapon = new WeaponRig(anim, lib.weaponOf(backSlug));
+    await anim.ready(['core', 'ride', weapon.set]);
+    anim.locomote(0);
+    actors.push({ fox, anim, weapon, ride: null, bike: null, home, label: `#${n} ${t.gender} ${weapon.cls}` });
+  }
+}
+
+async function mountAll(bikeId: string) {
+  const b = bikes[bikeId];
+  const scn = (await gltf.loadAsync(b.full)).scene;
+  await Promise.all(actors.map(async (a) => {
+    if (a.ride) { await a.ride.dismount(); a.ride.dispose(); if (a.bike) scene.remove(a.bike); }
+    const bike = scn.clone(true);
+    bike.position.copy(a.home);
+    bike.traverse((o) => { o.castShadow = true; });
+    scene.add(bike);
+    a.bike = bike;
+    a.ride = new RideController(a.anim, bike, b.rig, b.ride.class);
+    await a.ride.mount();
+  }));
+}
+
+async function dismountAll() {
+  await Promise.all(actors.map(async (a) => {
+    if (!a.ride) return;
+    await a.ride.dismount();
+    a.ride.dispose();
+    a.ride = null;
+    if (a.bike) scene.remove(a.bike);
+    a.bike = null;
+    a.fox.position.copy(a.home);
+  }));
+}
+
+// ---- controls ---------------------------------------------------------------------------------------------------------
+const clipSel = $<HTMLSelectElement>('clip'), bikeSel = $<HTMLSelectElement>('bike');
+for (const n of Object.keys(lib.manifest.clips).sort()) clipSel.add(new Option(n, n));
+for (const [id, b] of Object.entries(bikes)) bikeSel.add(new Option(`${b.name} (${b.ride.class})`, id));
+$('play').onclick = () => { for (const a of actors) void a.anim.play(clipSel.value, { fade: 0.15 }); };
+$('ride').onclick = () => void (actors.some((a) => a.ride) ? dismountAll() : mountAll(bikeSel.value));
+$('draw').onclick = () => { for (const a of actors) void (a.weapon.drawn ? a.weapon.holster() : a.weapon.draw()); };
+$('light').onclick = () => { for (const a of actors) void a.weapon.attack('light'); };
+$('heavy').onclick = () => { for (const a of actors) void a.weapon.attack('heavy'); };
+const foxesIn = $<HTMLInputElement>('foxes');
+foxesIn.onchange = () => void spawn(foxesIn.value.split(/[\s,]+/).map(Number).filter((n) => n >= 1 && n <= traits.foxes.length));
+
+// ---- the proof tour ---------------------------------------------------------------------------------------------------
+const wait = (s: number) => new Promise((r) => setTimeout(r, s * 1000));
+let caption = '';
+async function tour() {
+  const all = (n: string, o = {}) => Promise.all(actors.map((a) => a.anim.play(n, { fade: 0.15, ...o })));
+  caption = 'idle'; await wait(2);
+  if (useBaked) for (const s of [1.4, 3.5, 6]) { caption = `locomotion ${s} m/s`; actors.forEach((a) => a.anim.locomote(s)); await wait(3); }
+  actors.forEach((a) => a.anim.locomote(0));
+  caption = 'draw'; await Promise.all(actors.map((a) => a.weapon.draw())); await wait(0.6);
+  for (const k of ['light', 'heavy', 'light'] as const) { caption = `${k} attack`; await Promise.all(actors.map((a) => a.weapon.attack(k))); await wait(0.4); }
+  caption = 'holster'; await Promise.all(actors.map((a) => a.weapon.holster())); await wait(0.5);
+  if (useBaked) for (const [hit, getup] of [['knockdown_back', 'getup_back'], ['knockdown_front', 'getup_front']]) { caption = hit; await all(hit, { hold: true }); caption = getup; await all(getup); }
+  else for (const g of ['getup_back', 'getup_front']) { caption = g; await all(g); }
+  await wait(0.5);
+  for (const id of Object.keys(bikes)) {
+    caption = `${bikes[id].name}: hop on`; await mountAll(id);
+    const t0 = performance.now();
+    while (performance.now() - t0 < 4000) {
+      const u = (performance.now() - t0) / 1000;
+      caption = `${bikes[id].name}: riding, leaning, steering, braking`;
+      for (const a of actors) {
+        a.ride?.set({ lean: Math.sin(u * 1.6) * 0.55, steer: Math.sin(u * 1.6 + 0.6) * 0.25, speed: 12 + 10 * Math.sin(u), topSpeed: 30, brake: u > 3.2 ? 1 : 0, throttle: 0.6 });
+        a.bike?.getObjectByName(bikes[id].rig.steer?.node ?? '')?.rotation.set(0, Math.sin(u * 1.6 + 0.6) * 0.25, 0);
+      }
+      await wait(1 / 30);
+    }
+    caption = `${bikes[id].name}: hop off`; await dismountAll();
+  }
+  caption = 'done';
+  document.title = 'tour done';
+}
+
+// ---- loop -------------------------------------------------------------------------------------------------------------
+const hud = $('hud');
+const clock = new THREE.Clock();
+renderer.setAnimationLoop(() => {
+  const dt = Math.min(clock.getDelta(), 1 / 20);
+  for (const a of actors) a.anim.update(dt);
+  controls.update();
+  renderer.render(scene, camera);
+  const miss = actors.filter((a) => a.ride).map((a) => `${a.label}: hands ${(a.ride!.miss.hands * 100).toFixed(1)} cm, feet ${(a.ride!.miss.feet * 100).toFixed(1)} cm`);
+  hud.textContent = [`${useBaked ? 'baked library' : 'live keyed clips'} · ${KEYED_CLIPS.length} keyed clips${caption ? ` · ${caption}` : ''}`, actors.map((a) => a.label).join('   '), ...miss].join('\n');
+});
+
+const ids = (params.get('foxes') ?? '').split(',').map(Number).filter((n) => n >= 1 && n <= traits.foxes.length);
+await spawn(ids.length ? ids : sampleFoxes());
+foxesIn.value = actors.map((a) => a.fox.userData.traits.id).join(',');
+if (TOUR) void tour();

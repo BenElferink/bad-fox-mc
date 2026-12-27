@@ -1,0 +1,24 @@
+{
+  "name": "@bad-fox-mc/anim",
+  "private": true,
+  "type": "module",
+  "description": "Fetches the CC0 source animations, retargets and bakes every fox clip per gender, and publishes the sets to Vercel Blob.",
+  "scripts": {
+    "fetch": "bun src/fetch_ual.mjs",
+    "rigs": "bun src/rigs.mjs",
+    "weapons": "bun src/weapons.mjs",
+    "bake": "bun src/bake.mjs",
+    "build": "bun src/build.mjs",
+    "upload": "bun --env-file=.env.local src/publish.mjs",
+    "check": "bun src/check.mjs",
+    "record": "bun src/record.mjs"
+  },
+  "dependencies": {
+    "@gltf-transform/core": "^4.5.1",
+    "@gltf-transform/extensions": "^4.5.1",
+    "@gltf-transform/functions": "^4.5.1",
+    "@vercel/blob": "^2.0.0",
+    "meshoptimizer": "^0.25.0",
+    "playwright-core": "^1.57.0"
+  }
+}

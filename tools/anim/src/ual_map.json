@@ -1,0 +1,39 @@
+{
+ "about": "Fox bone (src/anim/rig.ts) -> candidate source joint names, compared after normalising (lower case, rig prefixes such as 'mixamorig:' or 'DEF-' dropped, '.', '-', ' ' and '_' removed). The first candidate the source has wins. UE mannequin names first (UAL is expected to use them), then Mixamo, then generic. Check the printed map after the first fetch.",
+ "map": {
+  "Pelvis": ["pelvis", "hips", "hip", "root_hips"],
+  "Spine": ["spine_01", "spine", "spine1_low"],
+  "Spine1": ["spine_02", "spine1", "chest"],
+  "Spine2": ["spine_03", "spine2", "upperchest", "chest_upper"],
+  "Neck": ["neck_01", "neck"],
+  "Head": ["head"],
+  "L Clavicle": ["clavicle_l", "leftshoulder", "shoulder_l", "shoulderl"],
+  "L UpperArm": ["upperarm_l", "leftarm", "arm_l", "upper_arm_l"],
+  "L Forearm": ["lowerarm_l", "leftforearm", "forearm_l", "lower_arm_l"],
+  "L Hand": ["hand_l", "lefthand"],
+  "L Finger0": ["thumb_01_l", "lefthandthumb1"],
+  "L Finger01": ["thumb_02_l", "lefthandthumb2"],
+  "L Finger02": ["thumb_03_l", "lefthandthumb3"],
+  "L Finger1": ["index_01_l", "lefthandindex1"],
+  "L Finger11": ["index_02_l", "lefthandindex2"],
+  "L Finger12": ["index_03_l", "lefthandindex3"],
+  "L Finger2": ["middle_01_l", "lefthandmiddle1"],
+  "L Finger21": ["middle_02_l", "lefthandmiddle2"],
+  "L Finger22": ["middle_03_l", "lefthandmiddle3"],
+  "L Finger3": ["ring_01_l", "pinky_01_l", "lefthandring1", "lefthandpinky1"],
+  "L Finger31": ["ring_02_l", "pinky_02_l", "lefthandring2", "lefthandpinky2"],
+  "L Finger32": ["ring_03_l", "pinky_03_l", "lefthandring3", "lefthandpinky3"],
+  "L Thigh": ["thigh_l", "leftupleg", "upperleg_l", "upper_leg_l"],
+  "L Calf": ["calf_l", "leftleg", "lowerleg_l", "lower_leg_l", "shin_l"],
+  "L Foot": ["foot_l", "leftfoot"],
+  "L Toe0": ["ball_l", "lefttoebase", "toes_l", "toe_l"]
+ },
+ "fingerTips": {
+  "L Finger0Nub": ["thumb_04_l", "lefthandthumb4"],
+  "L Finger1Nub": ["index_04_l", "lefthandindex4"],
+  "L Finger2Nub": ["middle_04_l", "lefthandmiddle4"],
+  "L Finger3Nub": ["ring_04_l", "pinky_04_l", "lefthandring4", "lefthandpinky4"],
+  "L Toe0Nub": ["ball_l_end", "lefttoe_end", "toes_l_end"],
+  "HeadNub": ["head_end", "headtop_end"]
+ }
+}

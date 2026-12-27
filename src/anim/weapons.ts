@@ -1,0 +1,205 @@
+// A fox's back weapon in its hands. Every back trait is skinned rigidly to Spine2 (it rides on the back); drawing it
+// hides that mesh and shows rigid copies in the hand(s), placed so the weapon's handle sits in the palm and its edge
+// faces the knuckles. Holstering puts the back mesh back. Two-handed classes hold the shaft with the left hand too
+// (IK every frame, so it stays on the shaft however the swing bends the arms); dual blades split the one back mesh in
+// two, one per hand. The weapon data (handle, tip, edge per blade) is measured by tools/anim from the trait library.
+import * as THREE from 'three';
+import type { FoxAnimator } from './animator';
+import type { Blade, WeaponMeta } from './library';
+import { classClips, TWO_HANDED, type WeaponClass } from './clips';
+import { gripFrame, limbs, placeHand, type GripFrame } from './ik';
+
+/** The weapon class of a back trait value, or unarmed (no back trait, wings). tools/anim/src/weapons.json is the source. */
+export const CLASS_OF_BACK: Record<string, WeaponClass> = {
+  'Baseball Bat': 'bat', 'Nail Bat': 'bat', 'Hockey Stick': 'bat',
+  Machete: 'blade',
+  'Big Sword': 'heavy',
+  'Samurai Swords': 'dual', Lightsabers: 'dual',
+  Trident: 'polearm', Scythe: 'polearm', 'Blue Flag': 'polearm', 'White Flag': 'polearm', Gara: 'polearm',
+  Rifle: 'rifle',
+  'Angel Wings': 'unarmed', 'Devil Wings': 'unarmed',
+};
+
+/** a frame (origin, x axis, y axis) as a matrix */
+function frameMatrix(o: THREE.Vector3, x: THREE.Vector3, y: THREE.Vector3) {
+  const X = x.clone().normalize();
+  const Y = y.clone().sub(X.clone().multiplyScalar(y.dot(X))).normalize();
+  const Z = new THREE.Vector3().crossVectors(X, Y);
+  return new THREE.Matrix4().makeBasis(X, Y, Z).setPosition(o);
+}
+
+interface Held { blade: Blade; mesh: THREE.Mesh; hand: THREE.Bone }
+
+export class WeaponRig {
+  readonly cls: WeaponClass;
+  drawn = false;
+  private back: THREE.SkinnedMesh | null = null;
+  private held: Held[] = [];
+  private grip: { L: GripFrame; R: GripFrame };
+  private removePost: () => void;
+  private off: () => void;
+  private reach: { t0: number; t1: number } | null = null;
+
+  constructor(readonly anim: FoxAnimator, readonly meta: WeaponMeta | null) {
+    this.cls = meta?.class ?? 'unarmed';
+    this.grip = { L: gripFrame(anim.bones, 'L'), R: gripFrame(anim.bones, 'R') };
+    // three.js sanitises node names ('M_Gara.001' loads as 'M_Gara001'): compare without spaces, '_' and reserved characters
+    const norm = (n: string) => n.replace(/[\s_.:/[\]]/g, '');
+    if (meta) anim.fox.traverse((o) => { if (!this.back && (o as THREE.SkinnedMesh).isSkinnedMesh && norm(o.name).startsWith(norm(meta.mesh))) this.back = o as THREE.SkinnedMesh; });
+    this.removePost = anim.addPost((dt) => this.step(dt), 20);
+    this.off = anim.on((e) => {
+      if (e.clip === `${this.cls}_draw` && e.name === 'grab') this.toHands();
+      if (e.clip === `${this.cls}_holster` && e.name === 'release') this.toBack();
+    });
+  }
+
+  get clips() { return classClips(this.cls); }
+  get set() { return this.cls === 'unarmed' ? 'core' : `weapon_${this.cls}`; }
+
+  /** Draws the weapon (or raises the fists), then holds the guard on the upper body. */
+  async draw() {
+    await this.anim.ready(['core', this.set]);
+    if (this.cls !== 'unarmed' && !this.drawn) {
+      const c = this.anim.lib.meta(`${this.cls}_draw`);
+      const grab = c?.events?.find((e) => e.name === 'grab')?.t ?? 0.3;
+      this.reach = { t0: grab * 0.4, t1: grab };
+      await this.anim.play(`${this.cls}_draw`, { layer: 'upper', fade: 0.12 });
+      this.reach = null;
+    }
+    this.drawn = true;
+    void this.anim.play(this.clips.idle, { layer: 'upper', fade: 0.2 });
+  }
+
+  /** Puts the weapon back (or drops the guard). */
+  async holster() {
+    if (this.cls !== 'unarmed' && this.drawn) await this.anim.play(`${this.cls}_holster`, { layer: 'upper', fade: 0.15 });
+    this.drawn = false;
+    this.anim.stopUpper(0.25);
+  }
+
+  /**
+   * Attacks. Full body when standing (the swing steps and turns the hips), upper body while moving. Resolves when the
+   * swing is over; the animator's 'impact' event fires on the hit frame (tips() gives the weapon's points then).
+   */
+  async attack(kind: 'light' | 'heavy', opts: { moving?: boolean } = {}) {
+    if (!this.drawn) await this.draw();
+    const name = this.clips[kind];
+    if (opts.moving) await this.anim.play(name, { layer: 'upper', fade: 0.06 });
+    else await this.anim.play(name, { fade: 0.08 });
+    if (this.drawn) void this.anim.play(this.clips.idle, { layer: 'upper', fade: 0.2 });
+  }
+
+  /** World positions of each held blade's handle and tip (for hit tests and trails). Empty when holstered. */
+  tips(): { handle: THREE.Vector3; tip: THREE.Vector3 }[] {
+    return this.held.map(({ blade, mesh }) => ({
+      handle: this.backPoint(blade.handle, mesh), tip: this.backPoint(blade.tip, mesh),
+    }));
+  }
+
+  dispose() {
+    this.toBack();
+    this.removePost();
+    this.off();
+  }
+
+  // ---- moving the mesh --------------------------------------------------------------------------------------------------
+
+  /** a point of the weapon (Spine2 space, where the measurements live) in world space, through a held copy */
+  private backPoint(p: [number, number, number], mesh: THREE.Mesh) {
+    // held copies carry `fromBack`: Spine2-space -> mesh-local
+    const m = mesh.userData.fromBack as THREE.Matrix4;
+    return mesh.localToWorld(new THREE.Vector3(...p).applyMatrix4(m));
+  }
+
+  private toHands() {
+    if (!this.back || !this.meta || this.held.length) return;
+    const back = this.back;
+    const spine2 = this.anim.bones.Spine2;
+    const bi = back.skeleton.bones.indexOf(spine2);
+    // geometry -> Spine2 space: the bone's inverse bind matrix after the mesh's bind matrix (single bone, weight 1)
+    const toSpine2 = (bi >= 0 ? back.skeleton.boneInverses[bi].clone() : new THREE.Matrix4()).multiply(back.bindMatrix);
+    for (const blade of this.meta.blades) {
+      const hand = this.anim.bones[`${blade.hand} Hand`];
+      const g = this.grip[blade.hand];
+      // weapon frame (Spine2 space): handle, toward the tip, edge; hand frame (hand space): palm, fist axis, knuckles
+      const W = frameMatrix(new THREE.Vector3(...blade.handle), new THREE.Vector3(...blade.tip).sub(new THREE.Vector3(...blade.handle)), new THREE.Vector3(...blade.edge));
+      const H = frameMatrix(g.palm, g.axis, g.knuckle);
+      const local = H.clone().multiply(W.clone().invert()).multiply(toSpine2);
+      const geo = blade.split ? splitGeometry(back.geometry, blade.split, toSpine2) : back.geometry;
+      const mesh = new THREE.Mesh(geo, back.material);
+      mesh.name = `${this.meta.mesh} (${blade.hand} hand)`;
+      mesh.castShadow = true;
+      mesh.matrixAutoUpdate = false;
+      mesh.matrix.copy(local);
+      mesh.userData.fromBack = toSpine2.clone().invert();
+      hand.add(mesh);
+      this.held.push({ blade, mesh, hand });
+    }
+    back.visible = false;
+  }
+
+  private toBack() {
+    for (const h of this.held) {
+      h.mesh.removeFromParent();
+      if (h.mesh.geometry !== this.back?.geometry) h.mesh.geometry.dispose();
+    }
+    this.held = [];
+    if (this.back) this.back.visible = true;
+  }
+
+  // ---- per frame: reach for the handle on the back, hold the shaft with the support hand ------------------------------
+
+  private step(dt: number) {
+    void dt;
+    const b = this.anim.bones;
+    if (this.reach && this.back && this.meta) {
+      const t = this.anim.upperTime(`${this.cls}_draw`);
+      if (t !== null && t <= this.reach.t1) {
+        const w = THREE.MathUtils.smoothstep(t, this.reach.t0, this.reach.t1);
+        const spine2 = b.Spine2;
+        for (const blade of this.meta.blades) {
+          const handle = spine2.localToWorld(new THREE.Vector3(...blade.handle));
+          const tip = spine2.localToWorld(new THREE.Vector3(...blade.tip));
+          const edge = new THREE.Vector3(...blade.edge).transformDirection(spine2.matrixWorld);
+          const arm = limbs(b, blade.hand).arm;
+          const pole = arm.root.getWorldPosition(new THREE.Vector3()).add(new THREE.Vector3(blade.hand === 'L' ? 0.4 : -0.4, -0.2, -0.3));
+          placeHand(arm, this.grip[blade.hand], handle, tip.sub(handle), edge, pole, w);
+        }
+      }
+    }
+    const two = TWO_HANDED[this.cls];
+    if (two && this.held.length && this.meta?.support) {
+      const { blade, mesh } = this.held[0];
+      const handle = this.backPoint(blade.handle, mesh), tip = this.backPoint(blade.tip, mesh);
+      const dir = tip.clone().sub(handle).normalize();
+      const at = handle.clone().addScaledVector(dir, this.meta.support * b.Spine2.getWorldScale(new THREE.Vector3()).x);
+      const edge = this.backPoint([blade.handle[0] + blade.edge[0], blade.handle[1] + blade.edge[1], blade.handle[2] + blade.edge[2]], mesh).sub(handle);
+      const knuckle = two.knuckle ? new THREE.Vector3(...two.knuckle).transformDirection(b.Spine2.matrixWorld) : edge;
+      const arm = limbs(b, 'L').arm;
+      const pole = arm.root.getWorldPosition(new THREE.Vector3()).add(new THREE.Vector3(0.5, -0.6, 0).transformDirection(this.anim.fox.matrixWorld));
+      placeHand(arm, this.grip.L, at, dir, knuckle, pole);
+    }
+  }
+}
+
+/** The triangles of a geometry on one side of a plane (in Spine2 space): one blade of a pair that shares a mesh. */
+export function splitGeometry(geo: THREE.BufferGeometry, plane: [number, number, number, number], toSpine2: THREE.Matrix4) {
+  const pos = geo.getAttribute('position');
+  const idx = geo.getIndex();
+  const n = new THREE.Vector3(plane[0], plane[1], plane[2]);
+  const a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3();
+  const keep: number[] = [];
+  const count = idx ? idx.count : pos.count;
+  const at = (i: number) => (idx ? idx.getX(i) : i);
+  for (let i = 0; i < count; i += 3) {
+    a.fromBufferAttribute(pos, at(i)).applyMatrix4(toSpine2);
+    b.fromBufferAttribute(pos, at(i + 1)).applyMatrix4(toSpine2);
+    c.fromBufferAttribute(pos, at(i + 2)).applyMatrix4(toSpine2);
+    const centroid = a.add(b).add(c).divideScalar(3);
+    if (n.dot(centroid) > plane[3]) keep.push(at(i), at(i + 1), at(i + 2));
+  }
+  const out = new THREE.BufferGeometry();
+  for (const [k, v] of Object.entries(geo.attributes)) out.setAttribute(k, v);
+  out.setIndex(keep);
+  return out;
+}

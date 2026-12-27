@@ -1,0 +1,5 @@
+{
+ "about": "sha256 and byte size of each Universal Animation Library Standard zip, pinned by `bun run fetch --pin` on the first download. Later fetches refuse anything else.",
+ "1": null,
+ "2": null
+}
