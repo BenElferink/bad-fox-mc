@@ -33,7 +33,10 @@ export class TailSpring {
   private t = 0;
   private primed = false;
 
-  constructor(bones: Record<string, THREE.Bone>, private fox: THREE.Object3D) {
+  private fox: THREE.Object3D;
+
+  constructor(bones: Record<string, THREE.Bone>, fox: THREE.Object3D) {
+    this.fox = fox;
     this.bones = CHAIN.map((n) => bones[n]).filter(Boolean);
     const z = () => this.bones.map(() => 0);
     this.yaw = z(); this.pitch = z(); this.vy = z(); this.vp = z();

@@ -94,7 +94,14 @@ export class RideController {
   private removePost: () => void;
   private lean = 0;
 
-  constructor(readonly anim: FoxAnimator, readonly bike: THREE.Object3D, readonly rig: BikeRig, rideClass: string) {
+  readonly anim: FoxAnimator;
+  readonly bike: THREE.Object3D;
+  readonly rig: BikeRig;
+
+  constructor(anim: FoxAnimator, bike: THREE.Object3D, rig: BikeRig, rideClass: string) {
+    this.anim = anim;
+    this.bike = bike;
+    this.rig = rig;
     this.style = STYLE_OF_CLASS[rideClass] ?? 'cruiser';
     this.steerNode = (rig.steer && bike.getObjectByName(rig.steer.node)) || bike;
     this.grip = { L: gripFrame(anim.bones, 'L'), R: gripFrame(anim.bones, 'R') };

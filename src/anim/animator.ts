@@ -60,8 +60,11 @@ export class FoxAnimator {
   private phase = 0;
   private look: { target: THREE.Vector3 | null; w: number; goal: number } = { target: null, w: 0, goal: 0 };
 
-  constructor(fox: Fox, readonly lib: AnimLibrary) {
+  readonly lib: AnimLibrary;
+
+  constructor(fox: Fox, lib: AnimLibrary) {
     this.fox = fox;
+    this.lib = lib;
     this.gender = fox.userData.traits.gender;
     this.bones = canonicalBones(fox.userData.bones);
     this.mixer = new THREE.AnimationMixer(fox);
@@ -152,7 +155,7 @@ export class FoxAnimator {
       if (upperOnly && !UPPER.has(key)) continue;
       const obj = this.bones[key] ?? this.fox.getObjectByName(node);
       if (!obj || (prop !== 'quaternion' && prop !== 'position')) continue;
-      out.push({ obj, kind: prop === 'quaternion' ? 'q' : 'p', interp: t.createInterpolant() });
+      out.push({ obj, kind: prop === 'quaternion' ? 'q' : 'p', interp: (t as THREE.KeyframeTrack & { createInterpolant(): THREE.Interpolant }).createInterpolant() });
     }
     return out;
   }

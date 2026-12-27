@@ -40,7 +40,12 @@ export class WeaponRig {
   private off: () => void;
   private reach: { t0: number; t1: number } | null = null;
 
-  constructor(readonly anim: FoxAnimator, readonly meta: WeaponMeta | null) {
+  readonly anim: FoxAnimator;
+  readonly meta: WeaponMeta | null;
+
+  constructor(anim: FoxAnimator, meta: WeaponMeta | null) {
+    this.anim = anim;
+    this.meta = meta;
     this.cls = meta?.class ?? 'unarmed';
     this.grip = { L: gripFrame(anim.bones, 'L'), R: gripFrame(anim.bones, 'R') };
     // three.js sanitises node names ('M_Gara.001' loads as 'M_Gara001'): compare without spaces, '_' and reserved characters
