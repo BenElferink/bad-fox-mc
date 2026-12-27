@@ -140,11 +140,12 @@ cross-origin isolation headers).
 | Path | What | Depends on |
 |---|---|---|
 | `src/engine/stream/chunks.ts` | Which chunks to hold around a focus, at what detail, and each one's coarser neighbours: a pure function, tested | nothing |
-| `src/engine/stream/build.ts` | A chunk's arrays: ground tile (`county/mesh.ts`'s `groundTile`, as arrays), collider heights, cover density | `county/` |
+| `src/engine/stream/build.ts` | A chunk's arrays: ground tile (`county/mesh.ts`'s `groundTile`, as arrays); for the finest, collider heights and the road decks, verges and bridges as triangles | `county/` |
 | `src/engine/stream/worker.ts` | The chunk worker: takes requests, posts `ChunkData` back with its buffers transferred | `build.ts` |
 | `src/engine/stream/streamer.ts` | Main thread: requests what `chunks.ts` asks for, keeps an LRU of built chunks, swaps meshes in a frame budget, tells listeners | `chunks.ts`, three |
 | `src/engine/physics/protocol.ts` | The physics worker's messages, shared by both sides | nothing |
-| `src/engine/physics/worker.ts` | Rapier world: heightfield per chunk, road decks and bridges as trimeshes, static and free bodies, vehicles (wheeled and hover), wheel surface lookups, impacts, camera probes | Rapier, `county/world.ts` |
+| `src/engine/physics/sim.ts` | The simulation, which the worker runs and the tests drive: Rapier world: heightfield per chunk, road decks and bridges as trimeshes, static and free bodies, vehicles (wheeled and hover), wheel surface lookups, impacts, camera probes | Rapier, `county/world.ts` |
+| `src/engine/physics/worker.ts` | The physics worker: the simulation on its own 60 Hz clock, a snapshot per tick | `sim.ts` |
 | `src/engine/physics/client.ts` | Main-thread handle: sends inputs and probes, keeps the last two snapshots, interpolates poses and vehicle state for the frame, raises impacts | `protocol.ts` |
 | `src/engine/instance/instances.ts` | Instanced sets that add and drop per chunk, culled by distance, a level of detail per range, within a tier budget | three |
 | `src/engine/cover/` | Ground cover: grass blades drawn on the GPU around the camera | three (TSL) |
@@ -162,7 +163,11 @@ interface ChunkPlan { key: ChunkKey; ix: number; iz: number; cells: 16 | 32 | 64
 function planChunks(world: CountyWorld, focus: [number, number], detail?: Detail[]): ChunkPlan[];
 
 // stream/streamer.ts
-interface Chunk { plan: ChunkPlan; ground: THREE.Mesh; heights?: Float32Array /* finest chunks: (cells+1)^2 */ }
+interface Chunk {
+  plan: ChunkPlan; ground: THREE.Mesh;
+  heights?: Float32Array;                             // finest chunks: (cells+1)^2
+  decks?: { surface: string; vertices: Float32Array; indices: Uint32Array }[]; // finest chunks: road decks, verges, bridges
+}
 interface Streamer {
   setFocus(x: number, z: number): boolean;            // the rider, or the camera's target; true when it planned again
   update(budgetMs: number): void;                     // once a frame: swaps in at most budgetMs of built chunks
@@ -263,7 +268,8 @@ it as is (with `topSpeed`, `throttle` and `brake` from the input).
   `bumps` and `speed` scale the tyre model. A surface edit changes the ride with no code change. #22 owns the ride feel on
   top: the engine gives a raycast vehicle with those numbers, #22 tunes it per bike.
 - **Colliders match the picture.** A finest chunk's collider is a Rapier heightfield over the same heights its mesh uses;
-  road decks, verges and bridges are trimeshes from the same strips. Coarser chunks have no collider: the rider is always
+  road decks, verges and bridges (parapets and piers too) are trimeshes from the very triangles drawn, each in the chunk
+  its centre falls in. `/play` adds them on `load` (keys `road:<chunk>:<surface>`) and takes them out on `unload`. Coarser chunks have no collider: the rider is always
   inside the finest ring.
 - **Districts attach per chunk.** #23 listens to `load`/`unload` to place its props (instanced, `instance/`) and their
   colliders (`addStatic`), from data, so leaving a chunk frees both.
@@ -278,7 +284,7 @@ it as is (with `topSpeed`, `throttle` and `brake` from the input).
 - **Crashes are #22's call.** The engine reports impacts with their impulse, point, normal and what was hit; #22 decides
   what is a crash, takes the fox off (`addBody` with the bike's velocity) and puts it back once `atRest()`.
 - **Bikes don't fall over by themselves.** A two-wheeled vehicle is a raycast vehicle whose roll the solver holds; the lean
-  in its state is worked out from speed and turn rate (and the rider's `lean` input), so it looks right without the bike
+  in its state is worked out from speed and turn rate, so it looks right without the bike
   having to balance. `pose()` is the upright chassis; draw the bike rolled by `state().lean` about its +Z. A hover vehicle rides on four springs to the ground at `hover.height`, rolls and pitches within its
   limits and bobs.
 - **Suspension** values go to Rapier's raycast vehicle as they are: stiffness and damping per wheel and per kilogram of
@@ -316,6 +322,11 @@ interface DistrictHandle { update(camera): void; ready(): Promise<void>; stats?(
 interface HudHandle { update?(dt: number): void; dispose?(): void }
 interface RideSession { focus(): [number, number]; update(dt: number): void; ready?(): Promise<void>; dispose?(): void }
 interface View { name: string; pos: Vec3; look: Vec3; fov: number }
+
+// touch controls, HUD → ride session: a 'ride-control' CustomEvent on ctx.hud carrying the HUD's control object
+type RideControl = { control: 'l' | 'r' | 'gas' | 'brake'; down: boolean } | { tap: 'swing' | 'hop' };
+sendRideControl(from: HTMLElement, c: RideControl): void;            // #30: from ctx.hud or anything in it (it bubbles)
+onRideControl(layer: HTMLElement, fn: (c: RideControl) => void): () => void; // #22: on ctx.hud; returns the unsubscribe
 ```
 
 The URL picks them: `?district=<id>[,<id>…]` or `all`, `?ride=<id>`, and `&hud=0` leaves the HUDs out (`ui=0` only hides

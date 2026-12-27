@@ -75,6 +75,20 @@ export interface RidePlugin {
   start(ctx: PlayContext): Promise<RideSession>;
 }
 
+/** touch controls from a HUD (#30) to the ride session (#22): the HUD's own control object, sent as a 'ride-control'
+ *  CustomEvent on ctx.hud (or anything inside it: it bubbles) */
+export const RIDE_CONTROL = 'ride-control';
+export type RideControl = { control: 'l' | 'r' | 'gas' | 'brake'; down: boolean } | { tap: 'swing' | 'hop' };
+export function sendRideControl(from: HTMLElement, c: RideControl) {
+  from.dispatchEvent(new CustomEvent<RideControl>(RIDE_CONTROL, { detail: c, bubbles: true }));
+}
+/** listens on the HUD layer; returns the call that stops listening */
+export function onRideControl(layer: HTMLElement, fn: (c: RideControl) => void) {
+  const h = (e: Event) => fn((e as CustomEvent<RideControl>).detail);
+  layer.addEventListener(RIDE_CONTROL, h);
+  return () => layer.removeEventListener(RIDE_CONTROL, h);
+}
+
 const districts = new Map<string, DistrictPlugin>(), huds = new Map<string, HudPlugin>(), rides = new Map<string, RidePlugin>();
 const add = <T extends { id: string }>(m: Map<string, T>, what: string, p: T) => {
   if (m.has(p.id)) throw new Error(`/play: two ${what}s named ${p.id}`);
