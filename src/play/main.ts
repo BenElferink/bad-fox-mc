@@ -1,12 +1,17 @@
 // /play (preview deployments only, #21): Redtail County built from its data and lit in Sunlit, the game's look.
 // URL: ?view=forks|rider|overview|harbor|ironbridge|drywash  &tier=desktop|phone  &backend=webgl  &ui=0
 //      look-dev: &ao=0  &shadows=0  &verges=mark  &normals=1
+//      engine (PR 2, in progress): &stream=1 streams the ground from a worker and grows the grass
 import * as THREE from 'three/webgpu';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import './play.css';
 import { loadedBytes } from '../engine/assets';
 import { redtail } from '../engine/county/redtail';
 import { countyScene, skin } from '../engine/county/scene';
+import { groundSurface } from '../engine/county/mesh';
+import { DETAIL } from '../engine/stream/chunks';
+import { Streamer } from '../engine/stream/streamer';
+import { grassField } from '../engine/cover/grass';
 import { followSun } from '../engine/look/light';
 import { prepareSunlit, sunlitMaterial, sunlitStage, type LookQuality } from '../engine/look/sunlit';
 
@@ -175,6 +180,20 @@ function describe(err?: string) {
 
 let sun: THREE.DirectionalLight | null = null;
 let pipeline: THREE.RenderPipeline | null = null;
+const streaming = q.get('stream') === '1';
+let streamer: Streamer | null = null, coverAt = 0;
+const grass = streaming ? grassField(tier === 'desktop' ? { count: 150_000, radius: 32 } : { count: 25_000, radius: 20 }) : null;
+/** swaps in streamed chunks until everything around the focus is in, and a cover map newer than the call has come */
+async function settle() {
+  if (!streamer) return;
+  const t0 = performance.now();
+  let done = false;
+  void streamer.ready().then(() => (done = true));
+  while ((!done || (grass && coverAt < t0)) && performance.now() - t0 < 20000) {
+    streamer.update(30);
+    await new Promise((r) => setTimeout(r, 16));
+  }
+}
 const ready = (async () => {
   await renderer.init();
   resize();
@@ -183,11 +202,22 @@ const ready = (async () => {
   const t = performance.now();
   // let the loading screen paint before the (blocking) build
   await new Promise((r) => requestAnimationFrame(() => setTimeout(r, 0)));
-  const built = countyScene(world, [controls.target.x, controls.target.z]);
+  const built = countyScene(world, [controls.target.x, controls.target.z], DETAIL, { tiles: !streaming });
   await prepareSunlit(built.surfaces);
-  skin(built.group, sunlitMaterial);
+  const made = skin(built.group, sunlitMaterial);
   // &normals=1 paints the land, roads and verges with their own normals, so a fold in the geometry shows as an edge
   if (q.get('normals') === '1') built.group.traverse((o) => { if ((o as THREE.Mesh).isMesh) (o as THREE.Mesh).material = new THREE.MeshNormalNodeMaterial(); });
+  if (streaming) {
+    const surface = groundSurface(world);
+    streamer = new Streamer(world, {
+      surface, material: made.get(surface.key)!, parent: built.group,
+      worker: new Worker(new URL('../engine/stream/worker.ts', import.meta.url), { type: 'module' }),
+      onCover: (map) => { grass!.setMap(map); coverAt = performance.now(); },
+    });
+    scene.add(grass!.mesh);
+    streamer.setFocus(controls.target.x, controls.target.z);
+    await settle();
+  }
   if (q.get('verges') === 'mark') {
     const v = built.group.getObjectByName('verges') as THREE.Mesh | undefined;
     if (v) v.material = new THREE.MeshBasicNodeMaterial({ color: '#ff00ff' });
@@ -202,7 +232,7 @@ const ready = (async () => {
   sun = look.sun;
   if (q.get('shadows') === '0') sun.castShadow = false;
   await renderer.compileAsync(scene, camera);
-  info.tiles = built.tiles;
+  info.tiles = streamer ? streamer.chunks().length : built.tiles;
   info.buildMs = performance.now() - t;
   loading.hidden = true;
   describe();
@@ -224,6 +254,10 @@ renderer.setAnimationLoop(() => {
   if (camera.position.y < floor) camera.position.y = floor;
   if (!pipeline) return;
   if (sun) followSun(sun, controls.target.x, controls.target.y, controls.target.z);
+  if (streamer) {
+    streamer.setFocus(controls.target.x, controls.target.z);
+    streamer.update(tier === 'desktop' ? 2 : 1);
+  }
   renderer.info.reset();
   pipeline.render();
   if (acc > 1) {
@@ -249,6 +283,10 @@ window.__play = {
   async view(id) {
     if (!(id in VIEWS)) throw new Error(`unknown view ${id}: ${Object.keys(VIEWS).join(', ')}`);
     go(id);
+    if (streamer) {
+      streamer.setFocus(controls.target.x, controls.target.z);
+      await settle();
+    }
     await new Promise((r) => setTimeout(r, 600)); // shadows, AO and bloom settle
   },
   info: () => ({ ...info, view, tier, artMB: loadedBytes() / 1e6 }),

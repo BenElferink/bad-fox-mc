@@ -13,12 +13,13 @@ export interface CountyScene {
   ms: number;
 }
 
-export function countyScene(world: CountyWorld, focus: [number, number], detail = DETAIL): CountyScene {
+/** `tiles: false` leaves the ground tiles out, for a page that streams them (stream/streamer.ts) */
+export function countyScene(world: CountyWorld, focus: [number, number], detail = DETAIL, opts: { tiles?: boolean } = {}): CountyScene {
   const t = performance.now();
   const group = new THREE.Group(), ground = groundSurface(world);
   group.name = 'county';
   let tiles = 0;
-  for (const c of planChunks(world, focus, detail)) {
+  for (const c of opts.tiles === false ? [] : planChunks(world, focus, detail)) {
     const x = c.ix * TILE, z = c.iz * TILE;
     const m = new THREE.Mesh(groundTile(world, x, z, TILE, c.cells, c.coarser));
     m.userData.surface = ground;
