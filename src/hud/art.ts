@@ -2,7 +2,7 @@
 // county map. All plain SVG strings; every piece takes the same tokens from hud.css.
 import { esc } from './input';
 import type { HudState } from './state';
-import { HIT_R, fitBox, placeLabels, viewBoxOf } from './mapview';
+import { HIT_R, LINE, fitBox, linesOf, placeLabels, viewBoxOf } from './mapview';
 
 /** the map's geometry: where every label goes, the tight box round it all, and where the player is */
 export function mapGeometry(s: HudState) {
@@ -74,7 +74,10 @@ export function countySVG(s: HudState, { labels = true, here = true, objectives 
   const C = s.county, poly = (p: [number, number][]) => p.map((q) => q.join(',')).join(' ');
   const node = (k: string) => C.nodes[k]!;
   const hq = node('hq');
-  const G = mapGeometry(s), [hereX, hereY] = G.here, lab = (k: string, n: { x: number; y: number; name: string }) => { const p = G.places[k]!; return `<text class="tl" x="${(p.x - n.x).toFixed(1)}" y="${(p.y - n.y).toFixed(1)}" text-anchor="${p.anchor}">${esc(n.name)}</text>`; };
+  const G = mapGeometry(s), [hereX, hereY] = G.here, lab = (k: string, n: { x: number; y: number; name: string }) => {
+    const p = G.places[k]!, x = (p.x - n.x).toFixed(1), y = (p.y - n.y).toFixed(1), L = linesOf(p, n.name);
+    return `<text class="tl" x="${x}" y="${y}" text-anchor="${p.anchor}">${L.length > 1 ? L.map((t, i) => `<tspan x="${x}"${i ? ` dy="${LINE}em"` : ''}>${esc(t)}</tspan>`).join('') : esc(n.name)}</text>`;
+  };
   const label = `County map: ${Object.values(C.districts).map((d) => d.name).join(', ')}, and who holds each turf`;
   return `<svg class="county" id="${id}" viewBox="${view ?? viewBoxOf({ x: G.box.x0, y: G.box.y0, w: G.box.x1 - G.box.x0, h: G.box.y1 - G.box.y0 })}" preserveAspectRatio="xMidYMid meet" role="group" aria-label="${esc(label)}">
     <path class="sea" d="M0 0h70c-20 90 10 170-26 260s30 200-4 380H0z"/>
