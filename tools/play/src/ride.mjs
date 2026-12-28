@@ -179,6 +179,7 @@ async function check(part, size, kind, bike) {
       }
       await h.tap('hop');
       must('gets off', await until(now, 6, (n) => n.mode === 'foot'));
+      const off = await now();
       if (bike === 'champ' && kind !== 'touch') {
         await h.tap('traits');
         await sleep(300);
@@ -186,7 +187,7 @@ async function check(part, size, kind, bike) {
         await sleep(1500);
         await h.hold();
         const walked = await now();
-        must('swaps back on foot, and walks on', walked.variant === 'base' && walked.mode === 'foot' && Math.hypot(walked.fox[0] - still.fox[0], walked.fox[2] - still.fox[2]) > 0.8);
+        must('swaps back on foot, and walks on', walked.variant === 'base' && walked.mode === 'foot' && Math.hypot(walked.fox[0] - off.fox[0], walked.fox[2] - off.fox[2]) > 0.8);
       }
     }
   } catch (e) { fails.push(String(e.message ?? e).split('\n')[0]); }

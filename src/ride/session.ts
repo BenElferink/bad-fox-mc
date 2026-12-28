@@ -67,6 +67,8 @@ const lowest = (b: Pose) => b.p[1] - Math.abs(rotate(b.q, [0, 1, 0])[1]) * FOX.h
 export const FACETS = 0.12;
 /** how close to a bike you can get on it, metres, and how fast it may still be rolling */
 const REACH = 2.6, STILL = 1;
+/** the least between two spots to go back to, m */
+const APART = 4;
 /** how far over a dropped bike lies */
 const ON_ITS_SIDE = 1.32;
 const REMEMBER = 0.15;
@@ -337,8 +339,8 @@ export class RideSession {
   /** keeps the last good spot on firm ground, half a second or more old */
   private remember(pose: Pose, wheels: WheelState[], f: FeelFrame, dt: number) {
     this.safeAt += dt;
-    // where it stands still may be where it is stuck, against a wall
-    if (Math.abs(this.state.speed) < STILL) return;
+    // where it stands still, or rocks to and fro, may be where it is stuck, against a wall
+    if (Math.abs(this.state.speed) < STILL || length(sub(pose.p, this.safe[1].p)) < APART) return;
     if (this.safeAt < 0.5 || f.rider.airborne || wheels.some((w) => !w.contact) || this.o.world.ground(pose.p[0], pose.p[2]).water) return;
     this.safeAt = 0;
     this.safe = [this.safe[1], { p: pose.p, q: yawQuat(yawOf(pose.q)) }];

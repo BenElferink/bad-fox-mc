@@ -157,6 +157,13 @@ describe('a ride, start to finish', () => {
     g.bike().speed = 0;
     await g.step({ brake: 1 }, 3);
     expect(g.bike().p[2]).toBeCloseTo(wall, 1);
+    // rocking it to and fro does not make the wall a good spot
+    for (let n = 0; n < 4; n++) {
+      g.bike().speed = 1.5;
+      await g.step({}, 0.2);
+      g.bike().speed = 0;
+      await g.step({}, 0.5);
+    }
     await g.step({ recover: true });
     await g.step({}, 0.3);
     expect(g.s.rider.mode).toBe('riding');
