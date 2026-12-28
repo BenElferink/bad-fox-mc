@@ -21,8 +21,8 @@
 
 /* a scrim under the corners type sits in, so white type holds 4.5:1 even over a bright Sunlit sky */
 .hud .a-root[data-screen='ride']::before, .hud .a-root[data-screen='junction']::before, .hud .a-root[data-screen='turf']::before, .hud .a-root[data-screen='alert']::before {
-  content: ''; position: absolute; inset: auto 0 0 0; height: 38%; pointer-events: none;
-  background: linear-gradient(to top, rgba(20, 16, 17, 0.62), rgba(20, 16, 17, 0.34) 45%, transparent);
+  content: ''; position: absolute; inset: auto 0 0 0; height: 42%; pointer-events: none;
+  background: linear-gradient(to top, rgba(20, 16, 17, 0.74), rgba(20, 16, 17, 0.5) 45%, transparent);
 }
 .hud .a-root[data-screen='ride']::after, .hud .a-root[data-screen='junction']::after, .hud .a-root[data-screen='turf']::after, .hud .a-root[data-screen='alert']::after {
   content: ''; position: absolute; inset: 0 0 auto 0; height: 30%; pointer-events: none;
@@ -135,7 +135,7 @@
 .hud .a-sign .arm.r { top: -84px; left: 14px; clip-path: polygon(0 0, calc(100% - 18px) 0, 100% 50%, calc(100% - 18px) 100%, 0 100%); padding-right: 26px; }
 .hud .a-sign .arm:hover, .hud .a-sign .arm.picked, .hud .a-sign .arm:focus-visible { transform: scale(1.05); background: var(--org); color: var(--ink); }
 .hud .a-sign .arm:hover .ar, .hud .a-sign .arm.picked .ar { color: var(--ink); }
-.hud .a-tell { position: absolute; left: 50%; bottom: 126px; transform: translateX(-50%); font: 600 16px/1 var(--f-display); letter-spacing: 0.08em; text-transform: uppercase; text-shadow: var(--halo); display: flex; align-items: center; gap: 8px; white-space: nowrap; }
+.hud .a-tell { position: absolute; left: 50%; bottom: 126px; transform: translateX(-50%); font: 600 16px/1 var(--f-display); letter-spacing: 0.08em; text-transform: uppercase; text-shadow: var(--halo); display: flex; align-items: center; gap: 8px; white-space: nowrap; padding: 9px 16px; border-radius: 99px; background: rgba(20, 16, 17, 0.66); }
 .hud .a-back { display: inline-flex; align-items: center; gap: 6px; padding: 8px 6px; border: 0; background: none; font: inherit; letter-spacing: inherit; text-transform: inherit; text-shadow: inherit; min-height: var(--hit); }
 
 /* turf alert: the Burner buzzes */
@@ -174,6 +174,7 @@
   .hud .a-prompts { right: 200px; bottom: max(14px, var(--sa-b)); gap: 6px; }
   .hud .prompt { font-size: 13px; }
   .hud .a-sign { scale: 0.72; }
+  .hud .a-sign .post { height: 150px; }
   .hud .a-tell { bottom: 66px; font-size: 13px; }
   .hud .a-peek { right: max(18px, var(--sa-r)); bottom: -262px; }
   .hud .a-tphone { top: 186px; right: max(14px, var(--sa-r)); }
@@ -182,7 +183,7 @@
   .hud .a-throttle .tbtn { width: 64px; height: 54px; }
   .hud .a-acts { right: calc(max(14px, var(--sa-r)) + 80px); }
   .hud .a-acts .tbtn { width: 54px; height: 54px; }
-  .hud .a-buzz .burner.half { width: 270px; height: 430px; right: 186px; bottom: -262px; }
+  .hud .a-buzz .burner.half { width: 300px; height: 430px; right: 196px; bottom: -176px; }
   .hud .a-buzz .ph-lock > b, .hud .a-buzz .ph-lock > span { display: none; }
   .hud .a-acts-k { right: 330px; bottom: 20px; }
 }

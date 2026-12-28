@@ -68,7 +68,7 @@ export function countySVG(s: HudState, { labels = true, here = true, objectives 
   const hq = node('hq'), at = node(s.here);
   const hereX = at.x + (hq.x - at.x) * 0.22, hereY = at.y + (hq.y - at.y) * 0.22;
   const label = `County map: ${Object.values(C.districts).map((d) => d.name).join(', ')}, and who holds each turf`;
-  return `<svg class="county" id="${id}" viewBox="${view ?? `0 0 ${C.size[0]} ${C.size[1]}`}" preserveAspectRatio="xMidYMid slice" role="img" aria-label="${esc(label)}">
+  return `<svg class="county" id="${id}" viewBox="${view ?? `0 0 ${C.size[0]} ${C.size[1]}`}" preserveAspectRatio="xMidYMid meet" role="img" aria-label="${esc(label)}">
     <path class="sea" d="M0 0h70c-20 90 10 170-26 260s30 200-4 380H0z"/>
     <path class="river" d="M470 0c-20 80 40 140 10 220s-60 140-20 230 40 120 30 190"/>
     ${Object.entries(C.districts).map(([k, d]) => `<polygon class="d d-${esc(k)}${k === s.district.key ? ' here' : ''}" points="${poly(d.poly)}"/>`).join('')}
