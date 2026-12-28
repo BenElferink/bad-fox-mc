@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'bun:test';
 import { COUNTY, OBJECTIVES, sampleState, stagedState } from './fixture';
-import { HIT_R, LABEL_FIT, LABEL_PAN, MIN_LABEL_PX, MIN_TAP_PX, PAN_MIN_H_PX, PAN_UNITS_H, discHitsBox, fitBox, labelBox, onScreen, panWindow, placeLabels, segHitsBox } from './mapview';
+import { HIT_R, boxDist, labelOf, LABEL_FIT, LABEL_PAN, MIN_LABEL_PX, MIN_TAP_PX, PAN_MIN_H_PX, PAN_UNITS_H, discHitsBox, fitBox, labelBox, onScreen, panWindow, placeLabels, segHitsBox } from './mapview';
 import { ACTIONS, SCREEN_ACTIONS, accessibleName, esc, glyph, prompt } from './input';
 import type { ActionId } from './input';
 import { recoverEvents, applyIntent, isRoad, keyIntent, padIntents, stepFocus } from './nav';
@@ -234,7 +234,7 @@ describe('the ten screens', () => {
     expect(s.clock).toBe('13:20');
   });
   it('map labels sit inside the map and never under a node; a label beside its node is allowed over a road only where no near spot is free (at most five)', () => {
-    const C = sampleState().county, keys = [...C.turfs, 'hq'], places = placeLabels(C, keys), box = fitBox(C, places), boxes = keys.map((k) => labelBox(places[k]!, C.nodes[k]!.name));
+    const C = sampleState().county, keys = [...C.turfs, 'hq'], places = placeLabels(C, keys), box = fitBox(C, places), boxes = keys.map((k) => labelBox(places[k]!, labelOf(C, k)));
     let onRoad = 0;
     keys.forEach((_, i) => {
       const b = boxes[i]!;
@@ -243,6 +243,7 @@ describe('the ten screens', () => {
       for (const n of Object.values(C.nodes)) expect(discHitsBox(n, b)).toBe(false);
     });
     expect(onRoad).toBeLessThanOrEqual(5);
+    keys.forEach((k, i) => { const own = boxDist(C.nodes[k]!, boxes[i]!); for (const [j, m] of Object.entries(C.nodes)) if (j !== k) expect(boxDist(m, boxes[i]!), `${k} is nearer to ${j}`).toBeGreaterThan(own); });
     keys.forEach((k, i) => { const b = boxes[i]!, n = C.nodes[k]!; expect(Math.hypot(Math.max(b.x0 - n.x, 0, n.x - b.x1), Math.max(b.y0 - n.y, 0, n.y - b.y1))).toBeLessThanOrEqual(70); });
   });
   it('map text and node taps keep their on-screen size at the smallest map the HUD draws', () => {

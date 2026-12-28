@@ -26,6 +26,11 @@ export const labelBox = (p: Place, text: string, font = LABEL_FIT): Box => {
   return { x0, x1: x0 + w, y0: p.y - font * 0.8, y1: p.y + font * 0.25 };
 };
 
+/** the text drawn for a node: the clubhouse is labelled "Clubhouse", not its long name */
+export const labelOf = (C: County, k: string): string => (k === 'hq' ? 'Clubhouse' : C.nodes[k]!.name);
+/** distance from a node to a label box (0 inside it) */
+export const boxDist = (n: { x: number; y: number }, r: Box): number => Math.hypot(Math.max(r.x0 - n.x, 0, n.x - r.x1), Math.max(r.y0 - n.y, 0, n.y - r.y1));
+
 /** a label on the ring `r` map units from the node, at `deg` degrees (0 = right, 90 = below) */
 const at = (n: { x: number; y: number }, deg: number, r: number, font: number): Place => {
   const c = Math.cos((deg * Math.PI) / 180), sn = Math.sin((deg * Math.PI) / 180);
@@ -67,18 +72,21 @@ export function placeLabels(C: County, keys: string[], font = LABEL_FIT): Record
     for (const [deg, r] of order) {
       // a label near its node beats a clean one far away (it must stay readable as that node's name)
       const near = r > DISC + 4 ? 3 : 0;
-      const p = at(n, deg, r, font), b = labelBox(p, n.name, font);
+      const p = at(n, deg, r, font), b = labelBox(p, labelOf(C, k), font);
       let cost = near;
       for (const [x, y] of C.roads) if (segHitsBox(C.nodes[x]!, C.nodes[y]!, b)) cost += 10;
       for (const m of Object.values(C.nodes)) if (discHitsBox(m, b)) cost += 10;
       for (const o of boxes) if (boxesHit(o, b)) cost += 30;
+      // a label must be nearer to its own node than to any other
+      const own = boxDist(n, b);
+      for (const [j, m] of Object.entries(C.nodes)) if (j !== k && boxDist(m, b) <= own) { cost += 40; break; }
       // the node's own pin (attack, route, fight) hangs at its upper right
       if (b.x1 > n.x + 8 && b.x0 < n.x + 38 && b.y1 > n.y - 40 && b.y0 < n.y - 6) cost += 10;
       if (b.x0 < bounds.x0 || b.x1 > bounds.x1 || b.y0 < bounds.y0 || b.y1 > bounds.y1) cost += 50;
       if (!best || cost < best.cost) best = { p, cost };
       if (cost === 0) break;
     }
-    out[k] = best!.p; boxes.push(labelBox(best!.p, n.name, font));
+    out[k] = best!.p; boxes.push(labelBox(best!.p, labelOf(C, k), font));
   }
   return out;
 }
@@ -94,7 +102,7 @@ export function fitBox(C: County, places: Record<string, Place>, font = LABEL_FI
   const b: Box = { x0: Infinity, y0: Infinity, x1: -Infinity, y1: -Infinity };
   const grow = (r: Box): void => { b.x0 = Math.min(b.x0, r.x0); b.y0 = Math.min(b.y0, r.y0); b.x1 = Math.max(b.x1, r.x1); b.y1 = Math.max(b.y1, r.y1); };
   for (const n of Object.values(C.nodes)) grow({ x0: n.x - DISC, x1: n.x + DISC, y0: n.y - DISC, y1: n.y + DISC });
-  for (const [k, p] of Object.entries(places)) grow(labelBox(p, C.nodes[k]!.name, font));
+  for (const [k, p] of Object.entries(places)) grow(labelBox(p, labelOf(C, k), font));
   const pad = 14;
   return { x0: b.x0 - pad, y0: b.y0 - pad, x1: b.x1 + pad, y1: b.y1 + pad };
 }

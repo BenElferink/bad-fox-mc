@@ -183,7 +183,14 @@
   .hud .a-throttle .tbtn { width: 64px; height: 54px; }
   .hud .a-acts { right: calc(max(14px, var(--sa-r)) + 80px); }
   .hud .a-acts .tbtn { width: 54px; height: 54px; }
-  .hud .a-buzz .burner.half { width: 262px; height: 430px; right: 166px; bottom: -110px; }
+  /* the alert on a phone is the notification alone, sitting above the speed and gauge row, clear of the minimap and the touch buttons */
+  .hud .a-buzz .burner.half { width: 420px; height: min(250px, calc(100cqh - 150px)); right: 204px; top: auto; bottom: 68px; filter: none; }
+  .hud .a-buzz .burner.half .bz { padding: 0; border-radius: 0; background: none; box-shadow: none; }
+  .hud .a-buzz .burner.half .bz::after, .hud .a-buzz .burner.half .sb { display: none; }
+  .hud .a-buzz .burner.half .scr { height: 100%; border-radius: 0; background: none; box-shadow: none; overflow: visible; }
+  .hud .a-buzz .ph-lock { background: none; padding: 0; display: flex; flex-direction: column; justify-content: flex-end; overflow: visible; }
+  .hud .a-buzz .note { background: rgba(36, 16, 12, 0.94); margin-bottom: 0; }
+  .hud .a-buzz .note:not(.urgent) { display: none; }
   .hud .a-buzz .ph-lock > b, .hud .a-buzz .ph-lock > span { display: none; }
   .hud .a-acts-k { right: 330px; bottom: 20px; }
 }
@@ -208,5 +215,3 @@
 .hud .note .a-answer { display: block; width: 100%; min-height: var(--hit); margin-top: 10px; border: 0; border-radius: 99px; background: var(--org); color: var(--ink); font: 700 16px var(--f-display); letter-spacing: 0.1em; text-transform: uppercase; }
 .hud .a-tell { z-index: 2; }
 
-/* the Burner on the phone's alert covers the health gauge and the weapon chip, so only the speed shows */
-.hud.in-touch .a-root[data-screen='alert'] .a-hp, .hud.in-touch .a-root[data-screen='alert'] .a-meta { display: none; }
