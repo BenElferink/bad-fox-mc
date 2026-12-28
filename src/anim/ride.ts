@@ -380,10 +380,10 @@ export class RideController {
     }
     this.lean += (lean - this.lean) * (1 - Math.exp(-dt / LEAN_TAU));
     apply(this.lean * weight);
-    // eyes on the road: the neck and head take back most of a forward lean (not a lean back, where the chin would lift)
+    // eyes on the road: the head takes back most of a forward lean (not a lean back, where the chin would lift). The head
+    // only: the clavicles hang off the neck on this rig, so turning the neck would move the shoulders off their reach.
     const gaze = Math.max(0, this.lean * weight);
-    rotateWorld(b.Neck, new THREE.Quaternion().setFromAxisAngle(axis, -gaze * 0.35));
-    rotateWorld(b.Head, new THREE.Quaternion().setFromAxisAngle(axis, -gaze * 0.4));
+    rotateWorld(b.Head, new THREE.Quaternion().setFromAxisAngle(axis, -gaze * 0.7));
 
     // turn the chest toward the far grip (the bars turned, one grip went forward): Spine1 and Spine2 about the bike's
     // up axis until both shoulders sit the same fraction of an arm from their grips
