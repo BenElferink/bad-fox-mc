@@ -2,6 +2,7 @@
 // stands them on the road nearest the view, and runs the ride and its camera. src/play/plugins/ride.ts registers it.
 import * as THREE from 'three/webgpu';
 import { bikeScene } from '../engine/assets';
+import { fineGround } from '../engine/county/mesh';
 import type { CountyWorld } from '../engine/county/world';
 import type { Pose, Vec3 } from '../engine/physics/protocol';
 import { DETAIL } from '../engine/stream/chunks';
@@ -91,7 +92,8 @@ export async function startRide(ctx: PlayContext, id: string): Promise<PlayRide>
   const [x, z, heading] = (ctx.params.get('at') ?? '').split(',').map(parseFloat), { target } = ctx.controls;
   const at = Number.isFinite(x) && Number.isFinite(z) ? startPose(world, x, z, Number.isFinite(heading) ? rad(heading) : undefined) : startPose(world, target.x, target.z);
   await landAt(ctx, at.p);
-  const ride = new RideSession({ bike, physics, world, view: model, actor, at, calm: matchMedia('(prefers-reduced-motion: reduce)').matches });
+  const corners = new Map<number, number>(), solid = (x: number, z: number) => fineGround(world, corners, x, z);
+  const ride = new RideSession({ bike, physics, world, solid, view: model, actor, at, calm: matchMedia('(prefers-reduced-motion: reduce)').matches });
   const input = new RideInput(), deaf = listen(input), untouched = onRideControl(hud, (c) => input.touch(c));
   window.__ride = () => {
     const { p, q } = ride.vehicle.pose(), g = world.ground(p[0], p[2]), v = camera.getWorldDirection(new THREE.Vector3());

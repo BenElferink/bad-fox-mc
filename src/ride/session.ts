@@ -48,6 +48,8 @@ export interface RideOptions {
   variant?: VariantName;
   physics: PhysicsHandle;
   world: Pick<CountyWorld, 'height' | 'ground' | 'surfaces'>;
+  /** the ground's height as it is drawn and solid, in 4 m triangles: in a steep hollow well over the land's own, used without it */
+  solid?: (x: number, z: number) => number;
   view: BikeView;
   /** with its `core` clips loaded (anim.ready(['core'])) */
   actor: Actor;
@@ -63,8 +65,8 @@ export interface RideOptions {
 const FOX = { radius: 0.26, halfHeight: 0.4, middle: 0.66 };
 /** the lowest point of that capsule: the ground itself, once it lies there */
 const lowest = (b: Pose) => b.p[1] - Math.abs(rotate(b.q, [0, 1, 0])[1]) * FOX.halfHeight - FOX.radius;
-/** the ground is drawn and solid in 4 m triangles, so on a slope it can stand this far over the land's own height, metres */
-export const FACETS = 0.12;
+/** a fox put on its feet starts this far up, metres: on a slope the round end of its capsule would be in the ground */
+const LIFT = 0.12;
 /** how close to a bike you can get on it, metres, and how fast it may still be rolling */
 const REACH = 2.6, STILL = 1;
 /** the least between two spots to go back to, m */
@@ -166,7 +168,7 @@ export class RideSession {
 
   /** what to stand on near a point: a bridge's deck when on it, the ground when under it */
   private floor = (p: Vec3) => {
-    const land = this.o.world.height(p[0], p[2]), deck = this.o.world.ground(p[0], p[2]).y;
+    const land = this.o.solid?.(p[0], p[2]) ?? this.o.world.height(p[0], p[2]), deck = this.o.world.ground(p[0], p[2]).y;
     return deck > land && deck <= p[1] + 1 ? deck : land;
   };
   private water = (p: Vec3) => {
@@ -186,7 +188,7 @@ export class RideSession {
     const d = sub(p, this.pose.p), y = yawOf(this.pose.q), { body } = this.spec, gap = CAPSULE.radius + 0.05;
     const inside = body.kind === 'box' && Math.abs(dot(d, leftOf(y))) < body.half[0] + gap
       && Math.abs(dot(d, ahead(y)) - (body.at?.[2] ?? 0)) < body.half[2] + gap && Math.abs(d[1]) < 2;
-    this.feet = new OnFoot(this.o.physics, [p[0], Math.max(this.floor(p), p[1]), p[2]], yaw, inside ? [this.vehicle.id] : undefined, FACETS);
+    this.feet = new OnFoot(this.o.physics, [p[0], Math.max(this.floor(p), p[1]), p[2]], yaw, inside ? [this.vehicle.id] : undefined, LIFT);
   }
 
   /** the camera's probe on its way does not know to ignore a body made after it: its answer is dropped */

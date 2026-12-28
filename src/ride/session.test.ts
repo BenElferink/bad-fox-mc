@@ -16,7 +16,7 @@ const DT = 1 / 60;
 const IDLE: RideIntent = { throttle: 0, brake: 0, steer: 0, pull: 0, boost: false, hop: false, hopHeld: 0, variant: false, recover: false, look: [0, 0], lookBack: false, away: false };
 
 /** a flat plain with a lake past x = 100, physics that only roll forward, and a fox whose animations end at once */
-function setup(id = 'hog', lag = 2) {
+function setup(id = 'hog', lag = 2, solid?: () => number) {
   const listeners = new Set<(i: Impact) => void>();
   // like the worker's, everything about a vehicle is seen `lag` frames late, and a new one not at all until then
   const vehicles: { id: number; spec: VehicleSpec; p: Vec3; speed: number; input: VehicleInput; removed: boolean; past: { p: Vec3; speed: number }[] }[] = [];
@@ -68,7 +68,7 @@ function setup(id = 'hog', lag = 2) {
     ground: (x: number) => ({ y: 0, surface: 'asphalt', road: null, water: x > 100 ? { id: 'lake', level: 2 } : null }),
     surfaces: surfacesJson,
   } as unknown as Pick<CountyWorld, 'height' | 'ground' | 'surfaces'>;
-  const s = new RideSession({ bike: bikes.find((b) => b.id === id)!, physics, world, view, actor, at: { p: [0, 0, 0], q: yawQuat(0) } });
+  const s = new RideSession({ bike: bikes.find((b) => b.id === id)!, physics, world, solid, view, actor, at: { p: [0, 0, 0], q: yawQuat(0) } });
   const bike = () => vehicles[vehicles.length - 1];
   const step = async (i: Partial<RideIntent> = {}, seconds = DT) => {
     for (let t = 0; t < seconds - 1e-9; t += DT) {
@@ -191,6 +191,14 @@ describe('a ride, start to finish', () => {
     await g.step({ hop: true });
     await g.step({}, 0.1);
     expect(g.afoot()[0].spec.at[1]).toBeGreaterThanOrEqual(3);
+  });
+  it('gets off on the solid ground, not on the land under it', async () => {
+    const g = setup('hog', 2, () => 1.3);
+    await g.mount();
+    await g.step({ hop: true });
+    await g.step({}, 0.1);
+    expect(g.afoot()[0].spec.at[1]).toBeGreaterThan(1.3);
+    expect(g.s.where()[1]).toBeGreaterThanOrEqual(1.3);
   });
   it('finds its bike where it left it, though the ground under it was gone for a while', async () => {
     const g = setup();
