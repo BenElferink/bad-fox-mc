@@ -32,14 +32,15 @@ ground and the grass; roads and verges come on top, at most about 0.1 M triangle
 | `sm_gull` | 2.72 M, 836 | 1.02 M, 543 |
 | `sm_harbor` | 2.64 M, 823 | 1.10 M, 523 |
 | `sm_quay` | 2.44 M, 392 | 1.08 M, 271 |
-| `sm_boathouse` | 2.60 M, 988 | 0.87 M, 693 |
-| the other thirteen | 1.78–2.34 M, 201–867 | 0.49–0.86 M, 166–622 |
+| `sm_boathouse` | 2.60 M, 988 | 0.52 M, 693 |
+| the other thirteen, grass included | 1.78–2.34 M, 201–867 | 0.49–0.86 M, 166–622 |
 
-About 1.57 M of each desktop total and 0.35 M of each phone total is grass. The modelled vehicles add up to 85,000
+About 1.57 M of each desktop total and 0.35 M of each phone total is grass, which isn't drawn from high up: `sm_over` has
+none, and on phones `sm_docks`, `sm_boathouse` and `sm_pier` have none either. The modelled vehicles add up to 85,000
 triangles (`sm_gull`) on desktop and 16,000 on phones.
 
-`tools/play/saltmarsh.sh` holds the steps that need a machine to themselves, one command each: install, checks, test,
-shots, budget, art and vehicle.
+`tools/play/saltmarsh.sh` holds the steps that need a machine to themselves, each at most 10 minutes: install, checks, test,
+shots, budget, art, art-build and vehicle. Run it with no step to see them.
 
 ## Art list
 

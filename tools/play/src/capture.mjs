@@ -74,6 +74,8 @@ try {
       console.log(size, variant || 'plain', 'ready in', Date.now() - t0, 'ms');
       for (const id of list) {
         await page.evaluate((id) => window.__play.view(id), id);
+        // (the first view waits only for the roads round it: one far from it waits for the rest, or it is shot without)
+        await page.waitForFunction(() => { const s = window.__play.info().stages; return !s.near || s.roadsRest; }, null, { timeout: 30000, polling: 200 }).catch(() => errors.push(`[${size}] ${id}: shot without the far roads`));
         await page.screenshot({ path: path.join(OUT, `play-${id}-${size}${tag}.png`) });
         console.log(size, id, JSON.stringify(await page.evaluate(() => window.__play.info())));
       }
