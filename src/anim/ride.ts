@@ -47,6 +47,8 @@ export const SEAT_DROP = 0.1;
 export const STAND_OFF = 0.32;
 /** how far the pelvis may sink into the seat when the pegs are a stretch for the legs, metres */
 export const SEAT_SINK = 0.06;
+/** seconds: how fast the torso's lean follows the bars (a time constant) */
+const LEAN_TAU = 0.1;
 
 interface StyleTune {
   /** elbow and knee bend directions (left side, bike space) */
@@ -162,6 +164,7 @@ export class RideController {
     fox.quaternion.identity();
     fox.position.copy(this.standPelvis()).sub(this.anim.restPelvis);
     this.locks = { L: null, R: null };
+    this.lean = 0; this.yaw = 0; // standing beside the bike
     this.anim.tail.reset();
     this.state = 'mounting';
     await this.anim.play('hop_on', { hold: true, fade: 0.15 });
@@ -264,7 +267,7 @@ export class RideController {
     const st = STYLE[this.style];
 
     // 2. lean the torso until the shoulders sit at the style's reach from the grips
-    if (w.hands > 0) this.solveLean(gripW, st.reach, w.hands);
+    if (w.hands > 0) this.solveLean(gripW, st.reach, w.hands, dt);
 
     // 5 (first, so the arm solves from the lifted shoulder). A grip still out of reach lifts its shoulder
     for (const s of ['L', 'R'] as const) {
@@ -332,7 +335,7 @@ export class RideController {
    * Turns Spine1 and Spine2 about the bike's left-right axis until the mean shoulder-to-grip distance is `reach` of the
    * arm. A few secant steps; the lean is kept between frames so it eases rather than snaps.
    */
-  private solveLean(gripW: { L: THREE.Vector3; R: THREE.Vector3 }, reach: number, weight: number) {
+  private solveLean(gripW: { L: THREE.Vector3; R: THREE.Vector3 }, reach: number, weight: number, dt: number) {
     const b = this.anim.bones;
     const axis = new THREE.Vector3(1, 0, 0).applyQuaternion(this.bike.getWorldQuaternion(new THREE.Quaternion()));
     // Spine1 and Spine2: the thighs and the tail hang off Spine on this rig, so bending above it leaves the hips alone
@@ -354,7 +357,9 @@ export class RideController {
     // The reach is not monotonic in the lean: far enough forward the shoulders pass over the grips and the arms reach
     // again, which folds the rider in half. So take the most upright lean that gives the reach: walk out from upright
     // (forward when the grips are too far, back when they are too close) to the first crossing, then bisect it. With no
-    // crossing, the lean on that side that comes closest (grips too close and no lean helps: stay upright, elbows bend).
+    // crossing, the lean on that side that comes closest (grips too close: stay upright, elbows bend), at most 30 degrees
+    // while the hands are still on their way (hopping on from beside the bike: they fall short rather than the head diving).
+    // The lean then eases toward that (LEAN_TAU), so a crossing that appears or vanishes does not pop the torso.
     const lo = THREE.MathUtils.degToRad(-25), hi = THREE.MathUtils.degToRad(55), step = THREE.MathUtils.degToRad(5);
     const e0 = err(0);
     let lean = 0;
@@ -371,10 +376,14 @@ export class RideController {
         }
         pa = a; pe = e;
       }
-      if (!found) lean = e0 < 0 ? 0 : best;
+      if (!found) lean = e0 < 0 ? 0 : weight < 1 ? Math.min(best, THREE.MathUtils.degToRad(30)) : best;
     }
-    this.lean = lean;
-    apply(lean * weight);
+    this.lean += (lean - this.lean) * (1 - Math.exp(-dt / LEAN_TAU));
+    apply(this.lean * weight);
+    // eyes on the road: the neck and head take back most of a forward lean (not a lean back, where the chin would lift)
+    const gaze = Math.max(0, this.lean * weight);
+    rotateWorld(b.Neck, new THREE.Quaternion().setFromAxisAngle(axis, -gaze * 0.35));
+    rotateWorld(b.Head, new THREE.Quaternion().setFromAxisAngle(axis, -gaze * 0.4));
 
     // turn the chest toward the far grip (the bars turned, one grip went forward): Spine1 and Spine2 about the bike's
     // up axis until both shoulders sit the same fraction of an arm from their grips

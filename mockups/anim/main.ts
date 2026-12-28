@@ -266,6 +266,23 @@ Object.assign(window, { viewer: {
     }
     for (let k = 0; k < t - 1e-6; k += 1 / 30) for (const a of actors) a.anim.update(1 / 30);
   },
+  /** frozen, `t` seconds into hopping on (from standing beside the bike) or off (from riding) */
+  async hopShot(bikeId: string, t: number, dir: 'on' | 'off' = 'on') {
+    const flush = async () => { for (let i = 0; i < 4; i++) await null; };
+    const run = async (sec: number) => { for (let k = 0; k < sec - 1e-6; k += 1 / 30) { for (const a of actors) a.anim.update(1 / 30); await flush(); } };
+    if (dir === 'on') {
+      await spawn(actors.map((a) => Number(a.label.match(/#(\d+)/)![1])));
+      frozen = true;
+      void mountAll(bikeId);
+      for (let i = 0; i < 500 && !actors.every((a) => a.ride?.state === 'mounting'); i++) await new Promise((r) => setTimeout(r, 10));
+      for (const a of actors) if (a.bike) a.bike.userData.bikeId = bikeId;
+    } else {
+      await (window as any).viewer.rideShot(bikeId, {}, 0.5);
+      for (const a of actors) void a.ride!.dismount();
+      await flush();
+    }
+    await run(t);
+  },
   cam(p: [number, number, number], target: [number, number, number] = [0, 0.8, 0]) { camera.position.set(...p); controls.target.set(...target); controls.update(); },
   /** a contact sheet over the page: the clip at each time, `cols` across (viewer.sheet(null) removes it) */
   async sheet(clip: string | ((t: number) => void | Promise<void>) | null, times: number[] = [], cols = 4, speed = 0, label: string | ((t: number) => string) = '') {
