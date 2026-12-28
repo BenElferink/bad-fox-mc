@@ -53,7 +53,9 @@ try {
     page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text().slice(0, 300)); });
     if (b.cpuThrottle > 1) await (await ctx.newCDPSession(page)).send('Emulation.setCPUThrottlingRate', { rate: b.cpuThrottle });
     await page.goto(`${BASE}/play?view=${budget.views[0]}&tier=${tier}&ui=0`, { waitUntil: 'load' });
-    await page.waitForFunction(() => window.__play, null, { timeout: 30000 });
+    await page.waitForFunction(() => window.__play, null, { timeout: 30000 }).catch((e) => {
+      throw new Error(`${tier}: /play never started (${e.message}); page errors:\n  ${errors.join('\n  ') || 'none'}`);
+    });
     await page.evaluate(() => window.__play.ready);
     // the whole county streams in after the first view: wait for it (its stage says when it was in)
     await page.waitForFunction(() => window.__play.info().stages.all, null, { timeout: b.countyS * 2000, polling: 500 }).catch(() => {});

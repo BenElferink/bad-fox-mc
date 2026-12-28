@@ -9,6 +9,16 @@ import { PREVIEW_PAGES, withPreviewPages } from './vite.preview.ts'
 const withPreview = withPreviewPages(process.env)
 console.log(`[bfmc] /lab, /lab/art, /play ${withPreview ? 'included' : 'left out'} (VERCEL_ENV=${process.env.VERCEL_ENV ?? 'unset'})`)
 
+/** /lab -> lab/index.html, /lab/art -> lab/art/index.html, /play -> play/index.html, as on Vercel (vercel.json) */
+function pages(req: IncomingMessage, _res: ServerResponse, next: () => void) {
+  for (const p of Object.keys(PREVIEW_PAGES))
+    if (req.url === p || req.url?.startsWith(p + '?')) {
+      req.url = p + '/' + req.url.slice(p.length)
+      break
+    }
+  next()
+}
+
 /** `bun run dev` serves /lab and /api/holdings through the same function Vercel runs (503 without the Demeter env). */
 function devApi(): Plugin {
   let handler: ((req: Request) => Promise<Response>) | null = null
@@ -19,16 +29,12 @@ function devApi(): Plugin {
   return {
     name: 'bfmc-dev-api',
     apply: 'serve',
+    // `bun run preview` serves the built pages under the same paths (without it /play?… falls back to the home page)
+    configurePreviewServer(server) {
+      server.middlewares.use(pages)
+    },
     configureServer(server) {
-      // /lab -> lab/index.html, /lab/art -> lab/art/index.html, /play -> play/index.html, as on Vercel (vercel.json)
-      server.middlewares.use((req, _res, next) => {
-        for (const p of Object.keys(PREVIEW_PAGES))
-          if (req.url === p || req.url?.startsWith(p + '?')) {
-            req.url = p + '/' + req.url.slice(p.length)
-            break
-          }
-        next()
-      })
+      server.middlewares.use(pages)
       server.middlewares.use('/api/holdings', (req: IncomingMessage & { originalUrl?: string }, res: ServerResponse) => {
         load(server)
           .then((h) => h(new Request(new URL(req.originalUrl ?? req.url ?? '/', 'http://localhost'), { method: req.method })))
