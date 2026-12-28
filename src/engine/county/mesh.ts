@@ -492,13 +492,12 @@ export function roadMeshes(world: CountyWorld, keep?: (r: Roadway) => boolean) {
       if (gap <= 0) gap += Math.PI * 2;
       const nA: XZ = [-A.uz, A.ux], nB: XZ = [B.uz, -B.ux];
       if (gap > Math.PI * 0.94) {
-        // nearly straight on, or the outside of a bend: along A's edge to where it meets B's, then along B's
+        // nearly straight on, or the outside of a bend: along A's edge to where it meets B's, then along B's; where they
+        // don't meet just ahead of the node (a gap past straight, the back of a fan of arms, two edges near parallel),
+        // straight across from A's edge to B's at the node, so nothing juts out over the verge
         const det = -A.ux * B.uz + B.ux * A.uz, rx = nB[0] * B.h - nA[0] * A.h, rz = nB[1] * B.h - nA[1] * A.h;
-        const t = Math.abs(det) > 1e-3 ? (-rx * B.uz + B.ux * rz) / det : 0;
-        if (Math.abs(det) < 1e-3 || Math.abs(t) > 30) {
-          const mx = nA[0] + nB[0], mz = nA[1] + nB[1], L = Math.hypot(mx, mz);
-          return L > 1e-6 ? [[n.x + (mx / L) * Math.max(A.h, B.h), n.z + (mz / L) * Math.max(A.h, B.h)]] : [];
-        }
+        const t = Math.abs(det) > 1e-3 ? (-rx * B.uz + B.ux * rz) / det : NaN;
+        if (gap > Math.PI || !(t >= 0 && t <= Math.max(A.h, B.h) * 2)) return [[n.x + nA[0] * A.h, n.z + nA[1] * A.h], [n.x + nB[0] * B.h, n.z + nB[1] * B.h]];
         return [[n.x + nA[0] * A.h + A.ux * t, n.z + nA[1] * A.h + A.uz * t]];
       }
       // the arc's centre: R beyond A's left edge and R beyond B's right edge
@@ -626,7 +625,7 @@ export function roadMeshes(world: CountyWorld, keep?: (r: Roadway) => boolean) {
         const g = strip(r, f, across[k] * half, across[k + 1] * half, () => lift, () => lift, all), p = g.getAttribute('position');
         const col = new Float32Array(p.count * 4);
         for (let v = 0; v < p.count; v++) {
-          const w = wear[k + (v % 2)], o = w > 0 ? S[world.groundDistrict(p.getX(v), p.getZ(v)).offroad] : undefined, d = o?.drifts ? o.dust : undefined;
+          const w = wear[k + (v % 2)], o = w > 0 && !r.bridge[v >> 1] ? S[world.groundDistrict(p.getX(v), p.getZ(v)).offroad] : undefined, d = o?.drifts ? o.dust : undefined; // (none on a bridge)
           if (!d) continue;
           dust.set(d);
           col.set([dust.r, dust.g, dust.b, w], v * 4);

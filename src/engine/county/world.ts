@@ -371,7 +371,10 @@ export function buildWorld(county: County, rules: Rules, surfaces: SurfaceTable)
         if (bed < h) h += (bed - h) * Math.min(1, t * 1.5);
         continue;
       }
-      h = smin(h, riverProfile(lv, Math.max(0.6, half), n.d, n.s), 4);
+      // (the crease with the land is rounded over 4 m, but hardly at all at the water's edge, so the rounding never
+      // takes the bank down under the river's level there)
+      const hw = Math.max(0.6, half), k = n.d < hw ? 0.1 : 0.1 + 3.9 * smooth(0, 10, n.d - hw);
+      h = smin(h, riverProfile(lv, hw, n.d, n.s), k);
     }
     return h;
   }
