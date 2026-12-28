@@ -116,6 +116,12 @@ export function tileHeight(world: CountyWorld, x: number, z: number, step: numbe
     if (step > 4) { if (r.d < half + step * 1.5) y = Math.min(y, r.y - 0.3); }
     else if (r.d < half + VERGE) y = Math.min(y, r.y - BED);
   }
+  // a coarse tile's corner next to a river stays under its water: a cell wider than the channel, spanning it from bank to
+  // bank, drew the land over the river in ragged patches (a fine tile's cells follow the channel itself)
+  if (step > 4) {
+    const lv = world.riverNear(x, z, step);
+    if (lv !== null) y = Math.min(y, lv - 0.3);
+  }
   return y;
 }
 
@@ -149,11 +155,12 @@ export function fineGround(world: CountyWorld, memo: Map<number, number>, x: num
 
 /**
  * A square ground tile: (x0, z0) its north-west corner, `size` metres a side, `cells` quads a side. Normals come from
- * the height function itself (one cell past the edge), so neighbouring tiles of any detail shade without seams; a
- * skirt hangs from the edges to hide any crack left, and an edge whose neighbour is coarser (`coarser`, by side) takes
- * that neighbour's edge, so tiles of different detail meet without a step.
+ * the height function itself (one cell past the edge), so neighbouring tiles of any detail shade without seams; an
+ * edge whose neighbour is coarser (`coarser`, by side) takes that neighbour's edge, so tiles of different detail meet
+ * without a step, and a skirt hangs from it to hide any crack left, as from the outermost tiles' outer edges (`outer`:
+ * any of 'n', 'e', 's', 'w').
  */
-export function groundTile(world: CountyWorld, x0: number, z0: number, size: number, cells: number, coarser: Coarser = {}) {
+export function groundTile(world: CountyWorld, x0: number, z0: number, size: number, cells: number, coarser: Coarser = {}, outer = '') {
   const n = cells + 1, step = size / cells;
   // heights one cell past every edge, for normals
   const H = new Float32Array((n + 2) * (n + 2));
@@ -177,7 +184,18 @@ export function groundTile(world: CountyWorld, x0: number, z0: number, size: num
   stitch(coarser.w, (t) => [x0, z0 + t], (k, y) => put(0, k, y));
   stitch(coarser.e, (t) => [x0 + size, z0 + t], (k, y) => put(n - 1, k, y));
   const h = (i: number, j: number) => H[(j + 1) * (n + 2) + (i + 1)];
-  const skirt = 4 * (n - 1); // the ring of edge vertices, again, hung below
+  // a skirt hangs only from an edge that can show a crack: one stitched to a coarser neighbour (a T-junction there can
+  // leave pixel gaps) or the outermost tiles' outer edges (the horizon's land meets them a little lower). Between tiles
+  // of one detail the edges are the same vertices, so no skirt: a skirt there, a wall standing at the very edge, cast
+  // a thin straight shadow line along every tile edge in the sun's shadow area.
+  const sides: number[][] = [];
+  const side = (on: boolean | number | undefined, ks: number[]) => { if (on) sides.push(ks); };
+  const row = (f: (t: number) => number) => Array.from({ length: n }, (_, t) => f(t));
+  side(coarser.n || outer.includes('n'), row((i) => i));
+  side(coarser.e || outer.includes('e'), row((j) => j * n + n - 1));
+  side(coarser.s || outer.includes('s'), row((i) => (n - 1) * n + (n - 1 - i)));
+  side(coarser.w || outer.includes('w'), row((j) => (n - 1 - j) * n));
+  const skirt = sides.length * n;
   const pos = new Float32Array((n * n + skirt) * 3), nor = new Float32Array((n * n + skirt) * 3), col = new Float32Array((n * n + skirt) * 4), uv = new Float32Array((n * n + skirt) * 2);
   const splat = new Float32Array((n * n + skirt) * 4), paint = groundPaint(world), c = new THREE.Color(), sw = [0, 0, 0, 0], nv = new THREE.Vector3();
   for (let j = 0; j < n; j++)
@@ -191,29 +209,27 @@ export function groundTile(world: CountyWorld, x0: number, z0: number, size: num
       splat.set(sw, k * 4);
       col.set([c.r, c.g, c.b, st], k * 4);
     }
-  const ring: number[] = [];
-  for (let i = 0; i < n; i++) ring.push(i);
-  for (let j = 1; j < n; j++) ring.push(j * n + n - 1);
-  for (let i = n - 2; i >= 0; i--) ring.push((n - 1) * n + i);
-  for (let j = n - 2; j > 0; j--) ring.push(j * n);
-  ring.forEach((src, r) => {
-    const k = n * n + r;
-    pos.set([pos[src * 3], pos[src * 3 + 1] - Math.max(3, step * 0.75), pos[src * 3 + 2]], k * 3);
-    nor.set(nor.subarray(src * 3, src * 3 + 3), k * 3);
-    col.set(col.subarray(src * 4, src * 4 + 4), k * 4);
-    uv.set(uv.subarray(src * 2, src * 2 + 2), k * 2);
-    splat.set(splat.subarray(src * 4, src * 4 + 4), k * 4);
-  });
   const idx: number[] = [];
   for (let j = 0; j < cells; j++)
     for (let i = 0; i < cells; i++) {
       const a = j * n + i, b = a + 1, c2 = a + n, d = c2 + 1;
       idx.push(a, c2, b, b, c2, d);
     }
-  for (let r = 0; r < ring.length; r++) {
-    const a = ring[r], b = ring[(r + 1) % ring.length], A = n * n + r, B = n * n + ((r + 1) % ring.length);
-    idx.push(a, b, A, b, B, A, a, A, b, b, A, B); // both faces: skirts are seen from either side
-  }
+  // each skirt: its edge's vertices again, hung below, joined to the edge in quads seen from either side
+  sides.forEach((ks, sIdx) => {
+    ks.forEach((src, r) => {
+      const k = n * n + sIdx * n + r;
+      pos.set([pos[src * 3], pos[src * 3 + 1] - Math.max(3, step * 0.75), pos[src * 3 + 2]], k * 3);
+      nor.set(nor.subarray(src * 3, src * 3 + 3), k * 3);
+      col.set(col.subarray(src * 4, src * 4 + 4), k * 4);
+      uv.set(uv.subarray(src * 2, src * 2 + 2), k * 2);
+      splat.set(splat.subarray(src * 4, src * 4 + 4), k * 4);
+    });
+    for (let r = 0; r + 1 < n; r++) {
+      const a = ks[r], b = ks[r + 1], A = n * n + sIdx * n + r, B = A + 1;
+      idx.push(a, b, A, b, B, A, a, A, b, b, A, B);
+    }
+  });
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
   g.setAttribute('normal', new THREE.BufferAttribute(nor, 3));

@@ -96,6 +96,8 @@ export interface CountyWorld {
   /** 0..1: how much (x, z) lies on a mesa's walls or ledges, inside the foot of its talus */
   mesaWall(x: number, z: number): number;
   waterLevel(id: string, x?: number, z?: number): number;
+  /** the level of a river whose water lies within `reach` metres of (x, z) (the lowest, if several), else null */
+  riverNear(x: number, z: number, reach: number): number | null;
 }
 
 /** like smooth(), but with no jump in curvature where it starts and ends (6t⁵ - 15t⁴ + 10t³) */
@@ -398,6 +400,18 @@ export function buildWorld(county: County, rules: Rules, surfaces: SurfaceTable)
     return null;
   }
 
+  // the level of a river whose water's edge lies within `reach` of (x, z): a coarse ground tile keeps its corners under
+  // it, or its cells, wider than the channel, would draw land over the water in patches
+  function riverNear(x: number, z: number, reach: number): number | null {
+    let lv = Infinity;
+    for (const L of lines) {
+      if (L.w.kind !== 'river') continue;
+      const n = nearLine(L, x, z, L.width / 2 + reach);
+      if (n && n.d < Math.max(0.6, (L.width / 2) * lineTaper('river', n.s, L.cum[L.cum.length - 1])) + reach) lv = Math.min(lv, along(L.cum, L.level, n.s));
+    }
+    return lv < Infinity ? lv : null;
+  }
+
   // ---- 3. roads
   // Junction heights first: each starts at its ground (or bridge-deck) height, then pairs joined by a road are pulled
   // together until no road would need more than its class's grade between them.
@@ -640,7 +654,7 @@ export function buildWorld(county: County, rules: Rules, surfaces: SurfaceTable)
     throw new Error(`no water ${id}`);
   }
 
-  return { county, rules, surfaces, roads, baseHeight, height, ground, nearestRoad, roadsNear, districtAt, districtWeights, groundDistrict, shore, wetness, seaPolygons: sea.map((w) => w.polygon!), shoreline: (id) => shores.get(id), mesaCap, mesaWall, waterLevel };
+  return { county, rules, surfaces, roads, baseHeight, height, ground, nearestRoad, roadsNear, districtAt, districtWeights, groundDistrict, shore, wetness, seaPolygons: sea.map((w) => w.polygon!), shoreline: (id) => shores.get(id), mesaCap, mesaWall, waterLevel, riverNear };
 }
 
 /** the level along a river or wash at each of its smoothed points (for drawing its water) */

@@ -79,7 +79,7 @@ export function chunkDecks(world: CountyWorld, key: ChunkKey): DeckData[] {
 
 export function buildChunk(world: CountyWorld, plan: ChunkPlan): ChunkData {
   const t0 = performance.now();
-  const g = groundTile(world, plan.ix * TILE, plan.iz * TILE, TILE, plan.cells, plan.coarser);
+  const g = groundTile(world, plan.ix * TILE, plan.iz * TILE, TILE, plan.cells, plan.coarser, plan.outer);
   const a = (name: string) => g.getAttribute(name).array as Float32Array;
   const position = a('position'), n = plan.cells + 1;
   let heights: Float32Array | undefined;

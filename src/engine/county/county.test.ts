@@ -189,6 +189,32 @@ describe('the ground', () => {
       }
     expect(worst).toBeLessThanOrEqual(-BED + 0.01);
   });
+  it('draws no coarse ground over a river: at 8 m and 16 m cells the land under its water stays below its level', () => {
+    // (a coarse cell wider than the channel spans it bank to bank; its triangles drew the land over the water in patches)
+    const at = (x: number, z: number, step: number) => {
+      const x0 = Math.floor(x / step) * step, z0 = Math.floor(z / step) * step, fx = (x - x0) / step, fz = (z - z0) / step;
+      const a = tileHeight(world, x0, z0, step), b = tileHeight(world, x0 + step, z0, step);
+      const c = tileHeight(world, x0, z0 + step, step), d = tileHeight(world, x0 + step, z0 + step, step);
+      // (the tile's two triangles split the cell along its b–c diagonal, as groundTile indexes them)
+      return fx + fz <= 1 ? a + (b - a) * fx + (c - a) * fz : d + (c - d) * (1 - fx) + (b - d) * (1 - fz);
+    };
+    let over = 0, worst = 0, n = 0;
+    for (const w of county.water.filter((v) => v.kind === 'river' && v.line)) {
+      const { pts, levels } = lineLevels(world, w);
+      for (let k = 0; k < pts.length; k++)
+        for (const step of [8, 16]) {
+          const dy = at(pts[k][0], pts[k][1], step) - levels[k];
+          n++;
+          if (dy > 0) {
+            over++;
+            worst = Math.max(worst, dy);
+          }
+        }
+    }
+    expect(n).toBeGreaterThan(100);
+    expect({ over, worst: +worst.toFixed(2) }).toEqual({ over: 0, worst: 0 });
+  });
+
   it('gives the river natural banks: the water meets the ground at its level, and the sides rise gently', () => {
     const river = county.water.find((w) => w.id === 'river')!;
     let steepest = 0, edgeOff = 0;
@@ -274,6 +300,14 @@ describe('ground tiles', () => {
       expect(top, `${cells} cells`).toBe(p.count - 1); // no unused vertices
       expect(g.boundingSphere!.radius, `${cells} cells`).toBeLessThan(256);
     }
+  });
+
+  it('hangs a skirt only from an edge stitched to a coarser tile or on the outside of the grid', () => {
+    // (between tiles of one detail the edges are the same vertices; a skirt there cast a shadow line along the edge)
+    const n = 65, count = (c: Parameters<typeof groundTile>[5], outer?: string) => groundTile(world, 2048, 1280, 256, 64, c, outer).getAttribute('position').count;
+    expect(count({})).toBe(n * n);
+    expect(count({ e: 8 })).toBe(n * n + n);
+    expect(count({}, 'nesw')).toBe(n * n + 4 * n);
   });
 });
 
