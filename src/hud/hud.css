@@ -196,3 +196,11 @@
   .hud *, .hud *::before, .hud *::after { animation: none !important; transition: none !important; }
   .hud .a-peek:hover, .hud .a-peek:focus-visible { transform: none; }
 }
+
+/* review fixes: backing for hints on bright ground, a dark ring on the waypoint diamond, a tap target for the alert */
+.hud .ab-hints, .hud .a-prompts { padding: 8px 12px; border-radius: 12px; background: rgba(20, 16, 17, 0.55); }
+.hud .a-pk { padding: 4px 10px; border-radius: 99px; background: rgba(20, 16, 17, 0.6); }
+.hud .a-pin i { box-shadow: 0 0 0 2px rgba(20, 16, 17, 0.75), 0 0 14px rgba(0, 0, 0, 0.4); }
+.hud .a-pin b { text-shadow: 0 1px 2px rgba(0, 0, 0, 0.85), 0 0 10px rgba(0, 0, 0, 0.7), 0 0 2px #000; }
+.hud .a-answer { position: absolute; left: 50%; bottom: max(24px, var(--sa-b)); translate: -50% 0; min-height: var(--hit); padding: 0 22px; border: 0; border-radius: 99px; background: var(--org); color: var(--ink); font: 700 16px var(--f-display); letter-spacing: 0.1em; text-transform: uppercase; z-index: 3; }
+.hud.in-touch .a-buzz .burner.half { transform: none; animation: none; }

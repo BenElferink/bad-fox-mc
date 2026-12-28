@@ -85,7 +85,7 @@ function alert(s: HudState, c: Ctx): string {
   if (!s.attack) return ride(s, c); // nothing is hitting a turf: there is nothing to buzz about
   return `${frame(s, c, { peek: false })}<div class="a-buzz" role="alert">${phone('home', s, c, `<div class="ph-lock"><b data-hud="clock">${esc(s.clock)}</b><span>${esc(s.week.day)}, ${esc(s.week.label.toLowerCase())}</span>
       ${s.inbox.map((n) => note(n, s)).join('')}</div>`, 'half')}
-      <div class="a-acts-k no-touch">${prompt('phone', c.input, 'Answer')}${prompt('call', c.input, 'Send the crew')}</div></div>`;
+      <button class="a-answer touch" data-go="burner">Answer</button><div class="a-acts-k no-touch">${prompt('phone', c.input, 'Answer')}${prompt('call', c.input, 'Send the crew')}</div></div>`;
 }
 
 // ---------- Burner apps ----------
