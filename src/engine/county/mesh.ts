@@ -469,10 +469,6 @@ export function roadSurface(world: CountyWorld, id: string): Surface {
 const BRIDGE: Surface = { key: 'bridge-concrete', color: '#a7a299', tex: 'brushed_concrete', tile: 3, grime: 0.6 };
 
 /**
- * The road network as a few merged meshes: decks per surface, junction plates, and for bridges the deck's sides and
- * underside, parapets and piers. `keep` picks which roads to build, so the network can stream in pieces.
- */
-/**
  * The county's junctions, once per world: the widest road at each node, the roads meeting there, and the aprons. The
  * ground tiles read the aprons too (`tileHeight`), so the land stays under a junction's plate as it does under a deck.
  */
@@ -566,6 +562,10 @@ function findJunctions(world: CountyWorld) {
   return { widest, nodes, meeting, aprons, apronsNear };
 }
 
+/**
+ * The road network as a few merged meshes: decks per surface, junction plates, and for bridges the deck's sides and
+ * underside, parapets and piers. `keep` picks which roads to build, so the network can stream in pieces.
+ */
 export function roadMeshes(world: CountyWorld, keep?: (r: Roadway) => boolean) {
   const decks = new Map<string, THREE.BufferGeometry[]>(), bridge: THREE.BufferGeometry[] = [];
   const add = (id: string, g: THREE.BufferGeometry) => {
