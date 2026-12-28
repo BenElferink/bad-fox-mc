@@ -185,28 +185,35 @@ const tiled = (t: THREE.Texture, tile: number) => {
 };
 
 /**
- * A texture read in world space as two scans of it, the second turned 37° and half as large again, blended by a broad
- * noise: a road deck reads its asphalt so, so the asphalt runs on unbroken from a road onto its junction's apron with no
- * seam at the mouth, and its cracks don't repeat along the road like ladder rungs (as they did from the deck's own uv)
+ * A texture read in world space, so the asphalt runs on unbroken from a road onto its junction's apron with no seam at
+ * the mouth. A broad noise splits the ground into bands; each band reads the scan turned 37° further than the last and
+ * shifted by its own amount, and neighbouring bands blend across their border. (Two fixed scans blended by noise left
+ * wide stretches of one scan alone, whose cracks repeated every tile along x or z.) Each band's turn and shift are
+ * constants within it, so the two reads stay continuous where the band index steps over.
  */
 function worldScan(tile: number) {
-  const pw = positionWorld.xz, q = pw.div(tile);
-  const q2 = vec2(pw.x.mul(0.799).sub(pw.y.mul(0.602)), pw.x.mul(0.602).add(pw.y.mul(0.799))).div(tile * 1.6).add(vec2(0.37, 0.71));
-  const other = smoothstep(0.3, 0.7, mx_noise_float(vec3(pw.mul(0.045), 1.7)).mul(0.5).add(0.5));
-  const scan = (tx: THREE.Texture) => mix(texture(tx, q), texture(tx, q2), other);
+  const pw = positionWorld.xz;
+  const l = mx_noise_float(vec3(pw.mul(0.03), 1.7)).mul(0.5).add(0.5).mul(7), i = l.floor(), w = smoothstep(0.25, 0.75, fract(l));
+  const band = (k: THREE.Node<'float'>) => {
+    const c = k.mul(0.6435).cos(), sn = k.mul(0.6435).sin();
+    const q = vec2(pw.x.mul(c).sub(pw.y.mul(sn)), pw.x.mul(sn).add(pw.y.mul(c))).div(tile).add(vec2(k.mul(3.1).sin(), k.mul(7.3).sin()));
+    return { q, c, sn };
+  };
+  const A = band(i), B = band(i.add(1));
+  const scan = (tx: THREE.Texture) => mix(texture(tx, A.q), texture(tx, B.q), w);
   /**
-   * The normal map's relief, in world space: each scan's normal turned out of its own texture frame (the first's u along
-   * +x and v along +z; the second's turned 37° with it) about the surface's normal, then the two blended. (A normal map
-   * node takes its frame from the mesh's uv, which no longer runs with these scans: the relief was lit from the wrong
-   * side on any road not running along the uv axes.)
+   * The normal map's relief, in world space: each read's normal turned out of its own texture frame (u along its band's
+   * turned x, v along its turned z) about the surface's normal, then the two blended. (A normal map node takes its frame
+   * from the mesh's uv, which doesn't run with these reads: the relief was lit from the wrong side on any road not
+   * running along the uv axes.)
    */
   const relief = (nor: THREE.Texture) => {
     const N = normalWorld;
-    const frame = (s: THREE.Node<'vec4'>, ux: number, uz: number, vx: number, vz: number) => {
-      const d = s.xyz.mul(2).sub(1), T = vec3(ux, 0, uz), B = vec3(vx, 0, vz);
-      return T.sub(N.mul(N.dot(T))).normalize().mul(d.x).add(B.sub(N.mul(N.dot(B))).normalize().mul(d.y)).add(N.mul(d.z));
+    const frame = (b: ReturnType<typeof band>) => {
+      const d = texture(nor, b.q).xyz.mul(2).sub(1), T = vec3(b.c, 0, b.sn.negate()), Bv = vec3(b.sn, 0, b.c);
+      return T.sub(N.mul(N.dot(T))).normalize().mul(d.x).add(Bv.sub(N.mul(N.dot(Bv))).normalize().mul(d.y)).add(N.mul(d.z));
     };
-    return mix(frame(texture(nor, q), 1, 0, 0, 1), frame(texture(nor, q2), 0.799, -0.602, 0.602, 0.799), other).normalize();
+    return mix(frame(A), frame(B), w).normalize();
   };
   return { scan, relief };
 }
