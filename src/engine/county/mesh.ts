@@ -848,7 +848,8 @@ function river(world: CountyWorld, w: Water) {
   for (let i = 1; i < pts.length; i++) cum[i] = cum[i - 1] + Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]);
   pts.forEach(([x, z], i) => {
     // (as wide as its channel there: a river rises from a trickle)
-    const half = Math.max(0.6, (w.width! / 2) * lineTaper(w.kind, cum[i], cum[cum.length - 1])) + 3;
+    // (its margin over the banks narrows with it, so it ends in a point at its spring, not a square)
+    const tp = lineTaper(w.kind, cum[i], cum[cum.length - 1]), half = Math.max(0.6, (w.width! / 2) * tp) * Math.min(1, tp * 4) + 3 * Math.min(1, tp * 4);
     const a = pts[Math.max(0, i - 1)], b = pts[Math.min(pts.length - 1, i + 1)], L = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
     const nx = -(b[1] - a[1]) / L, nz = (b[0] - a[0]) / L;
     for (let k = 0; k <= across; k++) {

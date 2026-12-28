@@ -106,12 +106,12 @@ function smin(a: number, b: number, k: number) {
 
 /** interpolates a per-point array at `s` metres along a polyline */
 /**
- * How much of a river's or wash's width it has `s` metres along it (`len` long): a river rises from a trickle over its
- * first 220 m, a wash narrows and shallows into the land over 160 m at both ends, so neither starts or stops in a cut.
+ * How much of a river's or wash's width it has `s` metres along it (`len` long): a river rises from a spring over its
+ * first 260 m, a wash narrows and shallows into the land over 160 m at both ends, so neither starts or stops in a cut.
  */
 export function lineTaper(kind: Water['kind'], s: number, len: number) {
   if (kind === 'wash') return smooth(0, 160, s) * smooth(0, 160, len - s);
-  return 0.12 + 0.88 * smooth(0, 220, s);
+  return smooth(0, 260, s);
 }
 
 function along(cum: number[], v: number[], s: number) {
@@ -545,7 +545,18 @@ export function buildWorld(county: County, rules: Rules, surfaces: SurfaceTable)
       cap = Math.min(cap, bed + (h - bed) * s + (u < 2 ? (u * u) / 8 : u / 2 - 0.5));
     }
     if (W === 0) return h;
-    return Math.min(W <= 1 ? h + pull - W * h : pull / W, cap);
+    const out = Math.min(W <= 1 ? h + pull - W * h : pull / W, cap);
+    // (a road's grading never lifts a river's bed up through its water, as at a bridge's ends: islands of bank there)
+    if (out > h) {
+      for (const L of lines) {
+        if (L.w.kind !== 'river') continue;
+        const n = nearLine(L, x, z, L.width / 2);
+        if (!n || n.d > Math.max(0.6, (L.width / 2) * lineTaper('river', n.s, L.cum[L.cum.length - 1]))) continue;
+        const lv = along(L.cum, L.level, n.s);
+        if (h < lv) return Math.min(out, Math.max(h, lv - 0.3));
+      }
+    }
+    return out;
   }
 
   function ground(x: number, z: number): Ground {

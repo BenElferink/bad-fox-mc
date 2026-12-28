@@ -5,7 +5,7 @@
 import * as THREE from 'three/webgpu';
 import {
   attribute, cameraPosition, color as tslColor, dot, float, fog, fract, hash, luminance, materialColor, max, mix, mrt, mx_noise_float, normalMap, normalView, output, pass,
-  positionView, positionWorld, positionWorldDirection, renderOutput, screenCoordinate, screenUV, smoothstep, texture, time, vec2, vec3, vec4,
+  positionView, positionWorld, positionWorldDirection, renderOutput, screenCoordinate, screenUV, smoothstep, texture, time, uint, vec2, vec3, vec4,
 } from 'three/tsl';
 import { ao } from 'three/addons/tsl/display/GTAONode.js';
 import { bloom } from 'three/addons/tsl/display/BloomNode.js';
@@ -193,8 +193,10 @@ export async function sunlitStage(ctx: LookCtx): Promise<{ pipeline: THREE.Rende
     aoPass.radius.value = 0.6;
     aoPass.distanceExponent.value = 1.4;
     aoPass.thickness.value = 1.2;
-    const occ = aoPass.getTextureNode().sample(screenUV).r;
-    lit = color.rgb.mul(mix(float(1), occ, 0.6));
+    // (faded out past 60–160 m: far off, over the sea and the haze, its sparse samples left a faint dotted grid, and
+    // there is no contact shade to see at that distance anyway)
+    const occ = aoPass.getTextureNode().sample(screenUV).r, near = float(1).sub(smoothstep(60, 160, scenePass.getViewZNode().negate()));
+    lit = color.rgb.mul(mix(float(1), occ, near.mul(0.6)));
   }
   const hdr = quality.bloom ? lit.add(bloom(color, 0.06, 0.3, 1.2).rgb) : lit;
   const toned = renderOutput(vec4(hdr, 1));
@@ -206,7 +208,8 @@ export async function sunlitStage(ctx: LookCtx): Promise<{ pipeline: THREE.Rende
   const graded = sat.mul(vec3(1.04, 1.01, 0.95)).add(vec3(0.004, 0.012, 0.03).mul(shade));
   const vig = float(1).sub(smoothstep(0.45, 1.05, screenUV.sub(0.5).length().mul(1.35)).mul(0.14));
   const px0 = screenCoordinate.xy.floor();
-  const grain = hash(px0.x.add(px0.y.mul(1973)).add(fract(time).mul(7919))).sub(0.5).mul(0.02);
+  // (an integer seed: hash() on a float seed repeats in a pattern)
+  const grain = hash(uint(px0.x).add(uint(px0.y).mul(uint(1973))).add(uint(fract(time).mul(7919)))).sub(0.5).mul(0.02);
   const pipeline = new THREE.RenderPipeline(renderer);
   pipeline.outputColorTransform = false;
   pipeline.outputNode = fxaa(vec4(graded.mul(vig).add(grain), 1));
