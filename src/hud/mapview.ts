@@ -71,7 +71,7 @@ export function placeLabels(C: County, keys: string[], font = LABEL_FIT): Record
       let cost = near;
       for (const [x, y] of C.roads) if (segHitsBox(C.nodes[x]!, C.nodes[y]!, b)) cost += 10;
       for (const m of Object.values(C.nodes)) if (discHitsBox(m, b)) cost += 10;
-      for (const o of boxes) if (boxesHit(o, b)) cost += 10;
+      for (const o of boxes) if (boxesHit(o, b)) cost += 30;
       // the node's own pin (attack, route, fight) hangs at its upper right
       if (b.x1 > n.x + 8 && b.x0 < n.x + 38 && b.y1 > n.y - 40 && b.y0 < n.y - 6) cost += 10;
       if (b.x0 < bounds.x0 || b.x1 > bounds.x1 || b.y0 < bounds.y0 || b.y1 > bounds.y1) cost += 50;
