@@ -5,7 +5,8 @@
   "description": "Proof screenshots of /play and its frame-rate budget check, from one muted headless Chromium.",
   "scripts": {
     "capture": "bun src/capture.mjs",
-    "budget": "bun src/budget.mjs"
+    "budget": "bun src/budget.mjs",
+    "cost": "bun src/cost.mjs"
   },
   "devDependencies": {
     "playwright-core": "1.66.0"

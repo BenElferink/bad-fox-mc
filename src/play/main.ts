@@ -46,8 +46,14 @@ const QUALITY: Record<Tier, LookQuality & { pixelRatio: number; shadowExtent: nu
 };
 const quality = { ...QUALITY[tier] };
 // look-dev switches, for telling apart what draws a defect: &ao=0 turns the ambient occlusion off, &shadows=0 the sun's
-// shadows, and &verges=mark paints the road verges flat magenta so their edges show
+// shadows, and &verges=mark paints the road verges flat magenta so their edges show. For telling apart what a frame
+// costs (tools/play/src/cost.mjs): &bloom=0, &shadow=<texels a side>, &extent=<shadow area, metres>, &pr=<pixel ratio
+// cap>, &grass=phone (the phone's grass on any tier)
 if (q.get('ao') === '0') quality.aoScale = 0;
+if (q.get('bloom') === '0') quality.bloom = false;
+if (Number(q.get('shadow')) > 0) quality.shadowSize = Number(q.get('shadow'));
+if (Number(q.get('extent')) > 0) quality.shadowExtent = Number(q.get('extent'));
+if (Number(q.get('pr')) > 0) quality.pixelRatio = Number(q.get('pr'));
 if (q.get('ui') === '0') document.documentElement.classList.add('noui');
 
 const el = <K extends keyof HTMLElementTagNameMap>(tag: K, props: Partial<HTMLElementTagNameMap[K]> = {}, ...kids: (Node | string)[]) => {
@@ -253,7 +259,7 @@ async function settlePlugins() {
   }
   instances?.update(camera);
 }
-const grass = streaming ? grassField(tier === 'desktop' ? { count: 400_000, radius: 22, near: 7 } : { count: 64_000, radius: 9, near: 4.5 }) : null;
+const grass = streaming ? grassField(tier === 'desktop' && q.get('grass') !== 'phone' ? { count: 400_000, radius: 22, near: 7 } : { count: 64_000, radius: 9, near: 4.5 }) : null;
 /**
  * Moves the streaming focus to `at` and swaps in chunks until everything around it is in (with `within`, everything
  * that near it), and the grass reads a cover map centred there. (Waiting for any newer cover map was not enough: one
@@ -430,7 +436,10 @@ renderer.setAnimationLoop(() => {
   pipeline.render();
   // (read right after the frame's render: by the next frame's start other work may have reset the counters)
   const c = counts();
-  if (sample) sample.draws = Math.max(sample.draws, c.draws), sample.tris = Math.max(sample.tris, c.tris);
+  if (sample) {
+    sample.draws = Math.max(sample.draws, c.draws);
+    sample.tris = Math.max(sample.tris, c.tris);
+  }
   if (acc > 1) {
     info = { ...info, fps: frames / acc, drawCalls: c.draws, triangles: c.tris };
     acc = frames = 0;
