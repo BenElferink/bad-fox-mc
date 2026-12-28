@@ -47,6 +47,13 @@ export const SEAT_DROP = 0.1;
 export const STAND_OFF = 0.32;
 /** how far the pelvis may sink into the seat when the pegs are a stretch for the legs, metres */
 export const SEAT_SINK = 0.06;
+/** at a full tuck: how much shorter the shoulder-to-grip reach is (arm lengths), and the elbows' bend direction (in, down) */
+const TUCK_REACH = 0.25;
+/** at a full tuck: the forward lean (degrees, at the hips' Spine1/Spine2) the solver starts from instead of upright */
+const TUCK_LEAN = 45;
+const TUCK_ELBOW: V3 = [0.12, -1, -0.15];
+/** standing on the pegs: hip to peg as a fraction of the leg's length (1 would lock the knees) */
+const STAND_LEG = 0.9;
 /** seconds: how fast the torso's lean follows the bars (a time constant) */
 const LEAN_TAU = 0.1;
 
@@ -89,6 +96,8 @@ export class RideController {
   miss = { hands: 0, feet: 0 };
   input: RideInput = { ...RIDE_IDLE };
   private slide = 0;
+  /** the pelvis standing on the pegs, bike space (fit) */
+  private standOnPegs = new THREE.Vector3();
   /** how far the pelvis sank into the seat this frame (step 1b) */
   private sink = 0;
   private steerNode: THREE.Object3D;
@@ -147,6 +156,12 @@ export class RideController {
       const cost = Math.max(0, legR - 0.93) ** 2 * 40 + Math.max(0, 0.55 - legR) ** 2 * 10 + Math.max(0, armR - 1.15) ** 2 * 2 + 0.5 * sl * sl;
       if (cost < best) { best = cost; this.slide = sl; }
     }
+    // standing on the pegs (ride_stand): the hips straight over the pegs, on the balls of the feet (heels up: the step-4
+    // toe search) with the knees still bent (STAND_LEG of the leg from hip to ankle). The foxes' legs are short against
+    // the bikes, so the rise is that and no more: a fixed lift would pull the feet off the pegs.
+    const footLen = this.foot.L.ball.clone().multiply(limbs(b, 'L').leg.end.getWorldScale(new THREE.Vector3())).length() / s;
+    const off = Math.hypot(peg.x - hip.x, 0.03), up = Math.sqrt(Math.max(0, (STAND_LEG * leg + 0.85 * footLen) ** 2 - off * off));
+    this.standOnPegs = new THREE.Vector3(0, peg.y + up - hip.y, peg.z + 0.03 - hip.z);
     // grips in the steer node's space, so they turn with the bars
     this.bike.updateMatrixWorld(true);
     this.gripLocal.L = this.steerNode.worldToLocal(this.bike.localToWorld(this.anchor(this.rig.anchors.grip)));
@@ -234,6 +249,8 @@ export class RideController {
     // 1. pelvis: on the seat, or on the hop's path between the stand spot and the seat
     const path = clipName ? sample(c?.path, t) : 1, lift = clipName ? sample(c?.lift, t, 0) : 0;
     const pelvis = this.standPelvis().lerp(this.seatPelvis(), path).add(new THREE.Vector3(0, lift, 0));
+    // up on the pegs, by the stand layer's weight (the layer itself only bends the spine)
+    if (this.state === 'riding') pelvis.lerp(this.standOnPegs, this.anim.additiveWeight('ride_stand'));
     fox.position.copy(pelvis).sub(this.anim.restPelvis);
     fox.updateMatrixWorld(true);
     this.sink = 0;
@@ -242,7 +259,8 @@ export class RideController {
     // pegs, a bump) until the farther peg is within reach of a nearly straight leg
     if (w.footL > 0 || w.footR > 0) {
       const lift = Math.max(0, this.bike.worldToLocal(b.Pelvis.getWorldPosition(new THREE.Vector3())).y - this.seatPelvis().y);
-      const maxSink = SEAT_SINK * Math.min(1, path) + lift;
+      // (standing on the pegs sinks nothing: standOnPegs already counts the pointed toes this check leaves out)
+      const maxSink = (SEAT_SINK * Math.min(1, path) + lift) * (1 - (this.state === 'riding' ? this.anim.additiveWeight('ride_stand') : 0));
       for (let it = 0; it < 3; it++) {
         let excess = 0;
         for (const s of ['L', 'R'] as const) {
@@ -266,8 +284,10 @@ export class RideController {
     const gripW = { L: this.steerNode.localToWorld(this.gripLocal.L.clone()), R: this.steerNode.localToWorld(this.gripLocal.R.clone()) };
     const st = STYLE[this.style];
 
-    // 2. lean the torso until the shoulders sit at the style's reach from the grips
-    if (w.hands > 0) this.solveLean(gripW, st.reach, w.hands, dt);
+    // 2. lean the torso until the shoulders sit at the style's reach from the grips. The tuck brings the chest down to
+    // the tank: a shorter reach (the elbows bend and come in, step 3), or the lean would just undo the layer's curve.
+    const tuck = this.anim.additiveWeight('ride_tuck');
+    if (w.hands > 0) this.solveLean(gripW, st.reach - TUCK_REACH * tuck, w.hands, dt, THREE.MathUtils.degToRad(TUCK_LEAN) * tuck);
 
     // 5 (first, so the arm solves from the lifted shoulder). A grip still out of reach lifts its shoulder
     for (const s of ['L', 'R'] as const) {
@@ -288,7 +308,7 @@ export class RideController {
       const inward = new THREE.Vector3(-sx, 0, 0).applyQuaternion(sq);
       const knuckle = new THREE.Vector3(0, 0.65, 0.75).applyQuaternion(sq);
       const arm = limbs(b, s).arm;
-      const e = s === 'L' ? st.elbow : mirror(st.elbow);
+      const el = V(st.elbow).lerp(V(TUCK_ELBOW), tuck).toArray() as V3, e = s === 'L' ? el : mirror(el);
       const pole = arm.root.getWorldPosition(new THREE.Vector3()).add(V(e).applyQuaternion(bq));
       const m = placeHand(arm, this.grip[s], gripW[s], inward, knuckle, pole, w.hands);
       if (w.hands >= 1) handMiss = Math.max(handMiss, m); // a hand on its way to the bars is not a miss
@@ -335,7 +355,7 @@ export class RideController {
    * Turns Spine1 and Spine2 about the bike's left-right axis until the mean shoulder-to-grip distance is `reach` of the
    * arm. A few secant steps; the lean is kept between frames so it eases rather than snaps.
    */
-  private solveLean(gripW: { L: THREE.Vector3; R: THREE.Vector3 }, reach: number, weight: number, dt: number) {
+  private solveLean(gripW: { L: THREE.Vector3; R: THREE.Vector3 }, reach: number, weight: number, dt: number, from = 0) {
     const b = this.anim.bones;
     const axis = new THREE.Vector3(1, 0, 0).applyQuaternion(this.bike.getWorldQuaternion(new THREE.Quaternion()));
     // Spine1 and Spine2: the thighs and the tail hang off Spine on this rig, so bending above it leaves the hips alone
@@ -378,6 +398,8 @@ export class RideController {
       }
       if (!found) lean = e0 < 0 ? 0 : weight < 1 ? Math.min(best, THREE.MathUtils.degToRad(30)) : best;
     }
+    // at least `from` forward (the tuck: the chest stays down and the elbows bend instead)
+    lean = Math.max(lean, from);
     this.lean += (lean - this.lean) * (1 - Math.exp(-dt / LEAN_TAU));
     apply(this.lean * weight);
     // eyes on the road: the head takes back most of a forward lean (not a lean back, where the chin would lift). The head

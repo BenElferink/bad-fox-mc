@@ -61,14 +61,18 @@ export const RIDE_CLIPS: KeyedClip[] = [
   additive('ride_lean_R', 'additive: rider leans into a right turn', {
     turn: { Pelvis: [0, 0, 6], Spine1: [2, -4, 9], Spine2: [0, -4, 7], Neck: [0, -6, -9], Head: [-2, -10, -8] },
   }),
-  additive('ride_tuck', 'additive: tucked behind the bars at speed', {
-    turn: { Spine1: [12, 0, 0], Spine2: [10, 0, 0], Neck: [-12, 0, 0], Head: [-8, 0, 0] }, root: [0, -0.03, 0.03],
+  // flat out: the chest down on the tank, the head up behind the screen (RideController shortens the reach at the same
+  // weight, so the elbows bend and tuck in instead of the lean undoing this curve)
+  additive('ride_tuck', 'additive: flat out, chest down on the tank, elbows in', {
+    turn: { Spine1: [24, 0, 0], Spine2: [22, 0, 0], Neck: [-26, 0, 0], Head: [-18, 0, 0] }, root: [0, -0.04, 0.06],
   }),
   additive('ride_brace', 'additive: braced against hard braking, weight back', {
     turn: { Spine1: [-5, 0, 0], Spine2: [-3, 0, 0], Neck: [4, 0, 0], Head: [3, 0, 0] }, root: [0, -0.01, -0.025],
   }),
-  additive('ride_stand', 'additive: up on the pegs over rough ground (offroad), knees soak the bumps', {
-    turn: { Spine1: [18, 0, 0], Spine2: [8, 0, 0], Neck: [-14, 0, 0], Head: [-6, 0, 0] }, root: [0, 0.14, 0.05],
+  // up on the pegs: RideController lifts the hips over the pegs at this weight (knees still bent: a straight leg can't
+  // soak a bump); the layer leans the chest over the bars
+  additive('ride_stand', 'additive: up on the pegs over rough ground (offroad), hips off the seat, knees bent', {
+    turn: { Spine1: [20, 0, 0], Spine2: [10, 0, 0], Neck: [-16, 0, 0], Head: [-8, 0, 0] },
   }),
   additive('ride_look_back_L', 'additive: glance back over the left shoulder', {
     turn: { Spine1: [0, 10, 0], Spine2: [0, 18, 0], Neck: [0, 25, 0], Head: [-4, 30, 0] },

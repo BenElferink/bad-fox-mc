@@ -195,6 +195,11 @@ export class FoxAnimator {
     o.rate = 1 / Math.max(ease, 1e-3);
   }
 
+  /** An additive layer's current (eased) weight, 0 when it never played. */
+  additiveWeight(name: string) {
+    return this.additives.get(name)?.w ?? 0;
+  }
+
   // ---- events, post-steps, look-at -------------------------------------------------------------------------------------
 
   /** Listens to clip events (impact, grab, release, seated, step_L ...). Returns the unsubscribe. */
