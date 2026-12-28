@@ -261,11 +261,14 @@ export function pbrMaterial(s: Surface): THREE.Material {
       const scan: (tx: THREE.Texture) => THREE.Node<'vec4'> = s.dust ? worldScan(tile).scan : (tx) => texture(tx, q);
       m.colorNode = scan(t.diff).rgb.div(mean).mul(tslColor(new THREE.Color(s.color)));
       if (s.dust) {
-        // dust drifted over the deck's edges: the vertex alpha says how much lies there, fading in softly and wandering in
-        // broad drifts (no fine noise: it read as ragged teeth along the edge)
+        // a negative vertex alpha blends the deck's tone toward the vertex colour by that much, smoothly (a junction's
+        // plate taking on a narrower road's tone of the same scan, so no step shows where the plate ends)
         const v = attribute<'vec4'>('color', 'vec4'), pw = positionWorld.xz;
+        m.colorNode = scan(t.diff).rgb.div(mean).mul(mix(tslColor(new THREE.Color(s.color)), v.rgb, v.a.negate().max(0)));
+        // dust drifted over the deck's edges: a positive alpha says how much lies there, fading in softly and wandering in
+        // broad drifts (no fine noise: it read as ragged teeth along the edge)
         const drift = smoothstep(0.25, 0.95, v.a.mul(0.85).add(mx_noise_float(vec3(pw.mul(0.08), 3.3)).mul(0.3)).add(mx_noise_float(vec3(pw.mul(0.4), 5.1)).mul(0.08)));
-        m.colorNode = mix(m.colorNode, v.rgb.mul(scan(t.diff).rgb.div(mean).mul(0.25).add(0.75)), drift.mul(v.a.sign()));
+        m.colorNode = mix(m.colorNode, v.rgb.mul(scan(t.diff).rgb.div(mean).mul(0.25).add(0.75)), drift.mul(v.a.max(0).sign()));
       }
       m.color.set('#ffffff');
     } else m.map = tiled(t.diff, tile);

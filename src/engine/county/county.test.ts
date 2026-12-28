@@ -373,6 +373,23 @@ describe('road and horizon meshes', () => {
     expect(r.verts).toBeGreaterThan(1000);
     expect(r.bad).toBe(0);
   }, 30_000); // every road in the county: ~6 s
+  it('blends a narrower road\'s tone of the same scan onto a junction\'s plate, out to its mouth', () => {
+    // (worn asphalt meeting asphalt: the plate is asphalt, and a step in tone showed where it ended on the worn road)
+    const J = junctions(world), S = world.surfaces.surfaces;
+    const node = [...J.aprons.keys()].find((id) => {
+      const w = J.widest.get(id)!;
+      return J.meeting.get(id)!.some((q) => q !== w && S[q.surface].tex === S[w.surface].tex && S[q.surface].color !== S[w.surface].color);
+    });
+    expect(node).toBeDefined();
+    const w = J.widest.get(node!)!, mesh = roadMeshes(world, (q) => q === w).getObjectByName(`roads-${w.surface}`) as unknown as {
+      geometry: { getAttribute: (k: string) => { count: number; getW: (i: number) => number } };
+    };
+    const c = mesh.geometry.getAttribute('color');
+    let lo = 0;
+    for (let i = 0; i < c.count; i++) lo = Math.min(lo, c.getW(i));
+    // its mouth corners carry the narrower road's tone fully; nothing blends past it
+    expect(lo).toBe(-1);
+  });
   it('builds the horizon with finite positions, out to 32 km', () => {
     const m = horizonGround(world, { x0: -3584, z0: -2560, x1: 3584, z1: 2560 }, 256);
     expect(finite({ traverse: (f) => f(m) }).bad).toBe(0);

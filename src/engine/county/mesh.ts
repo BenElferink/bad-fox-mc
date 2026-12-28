@@ -824,14 +824,30 @@ export function roadMeshes(world: CountyWorld, keep?: (r: Roadway) => boolean) {
     const r = widest.get(id)!;
     if (keep && !keep(r)) continue;
     const n = nodes.get(id)!, yAt = (x: number, z: number) => (world.nearestRoad(x, z, 40)?.y ?? (r.from === id ? r.y[0] : r.y[r.y.length - 1])) + 0.075;
-    const pos: number[] = [n.x, yAt(n.x, n.z), n.z], uv: number[] = [n.x, n.z], idx: number[] = [];
-    for (const [x, z] of ap.poly) pos.push(x, yAt(x, z), z), uv.push(x, z);
+    const pos: number[] = [n.x, yAt(n.x, n.z), n.z], uv: number[] = [n.x, n.z], idx: number[] = [], col: number[] = [0, 0, 0, 0];
+    // A narrower road in another tone of the plate's own scan (worn asphalt into asphalt) is blended in on the plate,
+    // from the node out to its mouth: its edge and mouth vertices carry its colour, and how much (as minus the vertex
+    // alpha: the material reads a negative alpha as a surface blend, a positive one as drifted dust), so the deck's
+    // tone runs on into the junction instead of stepping where the plate ends.
+    const own = S[r.surface], tone = new THREE.Color();
+    const blends = meeting.get(id)!.filter((q) => q !== r && !UNPAVED.has(q.surface) && S[q.surface]?.tex === own?.tex && S[q.surface]?.color !== own?.color);
+    const blend = (x: number, z: number) => {
+      for (const q of blends) {
+        const near = polylineNearest(x, z, q.pts, q.cum), s = q.from === id ? near.s : q.length - near.s, m = ap.mouth.get(q)! + 0.25;
+        if (Math.abs(near.d - q.width / 2) > 0.05 || s > m + 0.05) continue;
+        tone.set(S[q.surface].color);
+        return [tone.r, tone.g, tone.b, -Math.min(1, Math.max(0, s / m))];
+      }
+      return [0, 0, 0, 0];
+    };
+    for (const [x, z] of ap.poly) pos.push(x, yAt(x, z), z), uv.push(x, z), col.push(...blend(x, z));
     const P = ap.poly.length;
     // (the outline runs anticlockwise seen from above when x is east and z south, so the fan faces up as (0, k + 1, k))
     for (let k = 0; k < P; k++) idx.push(0, ((k + 1) % P) + 1, k + 1);
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
     g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+    g.setAttribute('color', new THREE.Float32BufferAttribute(col, 4));
     g.setIndex(idx);
     g.computeVertexNormals();
     if ((g.getAttribute('normal') as THREE.BufferAttribute).getY(0) < 0) {
