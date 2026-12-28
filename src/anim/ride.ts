@@ -45,6 +45,8 @@ export const RIDE_IDLE: RideInput = { speed: 0, topSpeed: 30, lean: 0, steer: 0,
 export const SEAT_DROP = 0.1;
 /** how far beside the bike the fox stands to hop on and lands when it hops off, metres from the bike's side */
 export const STAND_OFF = 0.32;
+/** how far the pelvis may sink into the seat when the pegs are a stretch for the legs, metres */
+export const SEAT_SINK = 0.06;
 
 interface StyleTune {
   /** elbow and knee bend directions (left side, bike space) */
@@ -85,6 +87,8 @@ export class RideController {
   miss = { hands: 0, feet: 0 };
   input: RideInput = { ...RIDE_IDLE };
   private slide = 0;
+  /** how far the pelvis sank into the seat this frame (step 1b) */
+  private sink = 0;
   private steerNode: THREE.Object3D;
   private gripLocal: { L: THREE.Vector3; R: THREE.Vector3 } = { L: new THREE.Vector3(), R: new THREE.Vector3() };
   private grip: { L: GripFrame; R: GripFrame };
@@ -93,6 +97,8 @@ export class RideController {
   private crank = 0;
   private removePost: () => void;
   private lean = 0;
+  /** chest twist toward the far grip, radians, kept between frames like the lean */
+  private yaw = 0;
 
   readonly anim: FoxAnimator;
   readonly bike: THREE.Object3D;
@@ -131,11 +137,11 @@ export class RideController {
     const leg = limbLength(limbs(b, 'L').leg) / s, arm = limbLength(limbs(b, 'L').arm) / s;
     const peg = this.anchor(this.rig.anchors.peg), grip = this.anchor(this.rig.anchors.grip);
     let best = Infinity;
-    for (let sl = -0.1; sl <= 0.08 + 1e-9; sl += 0.005) {
+    for (let sl = -0.25; sl <= 0.25 + 1e-9; sl += 0.005) {
       const p = this.anchor(this.rig.anchors.seat).add(new THREE.Vector3(0, SEAT_DROP, sl));
       const legR = peg.distanceTo(p.clone().add(hip)) / leg;
       const armR = grip.distanceTo(p.clone().add(shoulder)) / arm;
-      const cost = Math.max(0, legR - 0.93) ** 2 * 40 + Math.max(0, 0.55 - legR) ** 2 * 10 + Math.max(0, armR - 1.15) ** 2 * 2 + sl * sl;
+      const cost = Math.max(0, legR - 0.93) ** 2 * 40 + Math.max(0, 0.55 - legR) ** 2 * 10 + Math.max(0, armR - 1.15) ** 2 * 2 + 0.5 * sl * sl;
       if (cost < best) { best = cost; this.slide = sl; }
     }
     // grips in the steer node's space, so they turn with the bars
@@ -226,6 +232,28 @@ export class RideController {
     const pelvis = this.standPelvis().lerp(this.seatPelvis(), path).add(new THREE.Vector3(0, lift, 0));
     fox.position.copy(pelvis).sub(this.anim.restPelvis);
     fox.updateMatrixWorld(true);
+    this.sink = 0;
+
+    // 1b. short legs, tall pegs: sink into the seat (up to SEAT_SINK) and give back what a layer lifted (standing on the
+    // pegs, a bump) until the farther peg is within reach of a nearly straight leg
+    if (w.footL > 0 || w.footR > 0) {
+      const lift = Math.max(0, this.bike.worldToLocal(b.Pelvis.getWorldPosition(new THREE.Vector3())).y - this.seatPelvis().y);
+      const maxSink = SEAT_SINK * Math.min(1, path) + lift;
+      for (let it = 0; it < 3; it++) {
+        let excess = 0;
+        for (const s of ['L', 'R'] as const) {
+          const leg = limbs(b, s).leg;
+          const peg = this.bike.localToWorld(this.anchor(s === 'L' ? this.rig.anchors.peg : mirror(this.rig.anchors.peg)));
+          if (this.style === 'bicycle') peg.y -= PEDAL_R; // the pedal at the bottom of its turn
+          excess = Math.max(excess, peg.distanceTo(leg.root.getWorldPosition(new THREE.Vector3())) - 0.985 * limbLength(leg));
+        }
+        const down = Math.min(excess, maxSink - this.sink);
+        if (down <= 1e-4) break;
+        this.sink += down;
+        fox.position.y -= down;
+        fox.updateMatrixWorld(true);
+      }
+    }
 
     // targets in world space
     this.bike.updateMatrixWorld(true);
@@ -245,7 +273,7 @@ export class RideController {
         const cl = b[`${s} Clavicle`], from = arm.root.getWorldPosition(new THREE.Vector3()).sub(cl.getWorldPosition(new THREE.Vector3()));
         const to = gripW[s].clone().sub(cl.getWorldPosition(new THREE.Vector3()));
         const q = new THREE.Quaternion().setFromUnitVectors(from.normalize(), to.normalize());
-        rotateWorld(cl, new THREE.Quaternion().slerp(q, Math.min(1, (d / len - 0.97) * 4) * 0.5 * w.hands));
+        rotateWorld(cl, new THREE.Quaternion().slerp(q, Math.min(1, (d / len - 0.97) * 6) * 0.8 * w.hands));
       }
     }
 
@@ -274,7 +302,9 @@ export class RideController {
         peg = peg.add(new THREE.Vector3(0, Math.sin(a) * PEDAL_R, Math.cos(a) * PEDAL_R));
       }
       const pegW = this.bike.localToWorld(peg);
-      const toe = new THREE.Vector3(0.1 * sx, -0.25, 1).applyQuaternion(bq);
+      // a peg at the end of the leg's reach: point the toe (the ankle rises above the ball of the foot)
+      const stretch = THREE.MathUtils.clamp((pegW.distanceTo(leg.root.getWorldPosition(new THREE.Vector3())) - 0.93 * limbLength(leg)) / 0.08, 0, 1);
+      const toe = new THREE.Vector3(0.1 * sx, THREE.MathUtils.lerp(-0.25, -1.4, stretch), 1).normalize().applyQuaternion(bq);
       const k = s === 'L' ? st.knee : mirror(st.knee);
       const pole = leg.root.getWorldPosition(new THREE.Vector3()).add(V(k).applyQuaternion(bq));
       const fw = s === 'L' ? w.footL : w.footR, pw = s === 'L' ? w.plantL : w.plantR;
@@ -315,7 +345,7 @@ export class RideController {
       const dr = gripW.R.distanceTo(b['R UpperArm'].getWorldPosition(new THREE.Vector3())) / lenR;
       return (dl + dr) / 2 - reach;
     };
-    const lo = THREE.MathUtils.degToRad(-25), hi = THREE.MathUtils.degToRad(45);
+    const lo = THREE.MathUtils.degToRad(-25), hi = THREE.MathUtils.degToRad(55);
     let a0 = this.lean, a1 = this.lean + 0.05, e0 = err(a0), e1 = err(a1);
     for (let i = 0; i < 4 && Math.abs(e1) > 0.005; i++) {
       const d = e1 - e0;
@@ -325,5 +355,27 @@ export class RideController {
     }
     this.lean = a1;
     apply(a1 * weight);
+
+    // turn the chest toward the far grip (the bars turned, one grip went forward): Spine1 and Spine2 about the bike's
+    // up axis until both shoulders sit the same fraction of an arm from their grips
+    const up = new THREE.Vector3(0, 1, 0).applyQuaternion(this.bike.getWorldQuaternion(new THREE.Quaternion()));
+    const p0 = spine.quaternion.clone(), p1 = spine1.quaternion.clone();
+    const twist = (y: number) => {
+      spine.quaternion.copy(p0); spine1.quaternion.copy(p1);
+      spine.updateMatrixWorld(true);
+      rotateWorld(spine, new THREE.Quaternion().setFromAxisAngle(up, y * 0.5));
+      rotateWorld(spine1, new THREE.Quaternion().setFromAxisAngle(up, y * 0.5));
+      return gripW.L.distanceTo(b['L UpperArm'].getWorldPosition(new THREE.Vector3())) / lenL - gripW.R.distanceTo(b['R UpperArm'].getWorldPosition(new THREE.Vector3())) / lenR;
+    };
+    const ylim = THREE.MathUtils.degToRad(30);
+    let y0 = this.yaw, y1 = this.yaw + 0.03, f0 = twist(y0), f1 = twist(y1);
+    for (let i = 0; i < 4 && Math.abs(f1) > 0.005; i++) {
+      const d = f1 - f0;
+      if (Math.abs(d) < 1e-6) break;
+      const y2 = THREE.MathUtils.clamp(y1 - (f1 * (y1 - y0)) / d, -ylim, ylim);
+      y0 = y1; f0 = f1; y1 = y2; f1 = twist(y1);
+    }
+    this.yaw = y1;
+    twist(y1 * weight);
   }
 }

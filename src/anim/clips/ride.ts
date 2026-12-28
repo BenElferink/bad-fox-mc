@@ -64,7 +64,7 @@ export const RIDE_CLIPS: KeyedClip[] = [
     turn: { Spine1: [12, 0, 0], Spine2: [10, 0, 0], Neck: [-12, 0, 0], Head: [-8, 0, 0] }, root: [0, -0.03, 0.03],
   }),
   additive('ride_brace', 'additive: braced against hard braking, weight back', {
-    turn: { Spine1: [-9, 0, 0], Spine2: [-6, 0, 0], Neck: [5, 0, 0], Head: [3, 0, 0] }, root: [0, 0, -0.04],
+    turn: { Spine1: [-5, 0, 0], Spine2: [-3, 0, 0], Neck: [4, 0, 0], Head: [3, 0, 0] }, root: [0, -0.01, -0.025],
   }),
   additive('ride_stand', 'additive: up on the pegs over rough ground (offroad), knees soak the bumps', {
     turn: { Spine1: [18, 0, 0], Spine2: [8, 0, 0], Neck: [-14, 0, 0], Head: [-6, 0, 0] }, root: [0, 0.14, 0.05],

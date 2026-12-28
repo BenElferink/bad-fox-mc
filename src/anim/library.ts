@@ -58,12 +58,18 @@ export interface AnimManifest {
   weapons: Record<string, WeaponMeta>;
 }
 
-export function createAnimLibrary(manifest: AnimManifest) {
+export interface AnimLibraryOptions {
+  /** preview only (mockups/anim): also accept a library served by this origin over http, the local bake */
+  devOrigin?: string;
+}
+
+export function createAnimLibrary(manifest: AnimManifest, opts: AnimLibraryOptions = {}) {
   const loader = new GLTFLoader();
   loader.setMeshoptDecoder(MeshoptDecoder);
-  // clips come only from our own library on Vercel Blob
+  // clips come only from our own library on Vercel Blob (or, in the preview viewer, from its own dev server)
   const base = new URL(manifest.base);
-  if (base.protocol !== 'https:') throw new Error('animation library must be served over https');
+  const local = !!opts.devOrigin && base.origin === opts.devOrigin;
+  if (base.protocol !== 'https:' && !local) throw new Error('animation library must be served over https');
   const sets = new Map<string, Promise<Map<string, THREE.AnimationClip>>>();
 
   function loadSet(set: string, gender: Gender): Promise<Map<string, THREE.AnimationClip>> {

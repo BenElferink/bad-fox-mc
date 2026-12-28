@@ -20,8 +20,14 @@ if (TOUR) document.body.classList.add('tour');
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 
 // optional: the published library (absent until the first upload)
-const baked = Object.values(import.meta.glob<AnimManifest>('../../data/anim/manifest.json', { eager: true, import: 'default' }))[0];
-const useBaked = params.get('baked') === '1' && !!baked;
+// ?baked=local: the bake on this dev server (`bun src/publish.mjs --local` in tools/anim), before anything is uploaded
+let baked = Object.values(import.meta.glob<AnimManifest>('../../data/anim/manifest.json', { eager: true, import: 'default' }))[0];
+if (params.get('baked') === 'local') {
+  const m = (await (await fetch('/tools/anim/build/manifest.local.json')).json()) as AnimManifest;
+  const abs = (u: string) => new URL(u, location.origin).href;
+  baked = { ...m, base: abs(m.base), sets: Object.fromEntries(Object.entries(m.sets).map(([k, g]) => [k, Object.fromEntries(Object.entries(g).map(([gg, f]) => [gg, { ...f!, url: abs(f!.url) }]))])) };
+}
+const useBaked = (params.get('baked') === '1' || params.get('baked') === 'local') && !!baked;
 // the measured weapons (data/anim/weapons.json, committed by tools/anim before any upload)
 const weapons = Object.values(import.meta.glob<AnimManifest['weapons']>('../../data/anim/weapons.json', { eager: true, import: 'default' }))[0];
 
@@ -58,7 +64,7 @@ resize();
 // ---- library ----------------------------------------------------------------------------------------------------------
 const { composer, manifest } = await loadLibrary();
 const traits = (await (await fetch(traitsUrl)).json()) as TraitsFile;
-const lib: AnimLibrary & { attach?: (f: Fox) => void } = useBaked ? createAnimLibrary(baked) : createLiveLibrary({ weapons: weapons ?? baked?.weapons });
+const lib: AnimLibrary & { attach?: (f: Fox) => void } = useBaked ? createAnimLibrary(baked, { devOrigin: location.origin }) : createLiveLibrary({ weapons: weapons ?? baked?.weapons });
 const gltf = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
 type BikeEntry = { name: string; full: string; rig: BikeRig; ride: { class: string } };
 const bikes = (manifest as unknown as { bikes: Record<string, BikeEntry> }).bikes;
@@ -75,7 +81,20 @@ function sampleFoxes(): number[] {
   return out;
 }
 
-interface Actor { fox: Fox; anim: FoxAnimator; weapon: WeaponRig; ride: RideController | null; bike: THREE.Object3D | null; home: THREE.Vector3; label: string }
+interface Actor { fox: Fox; anim: FoxAnimator; weapon: WeaponRig; ride: RideController | null; bike: THREE.Object3D | null; home: THREE.Vector3; label: string; travel: { clip: string; from: THREE.Vector3 } | null }
+
+/** Plays a clip; one that travels (rootX/rootZ curves: knockdowns) moves the fox along them, as the game will. */
+function play(a: Actor, name: string, o: Parameters<FoxAnimator['play']>[1] = {}) {
+  const c = lib.meta(name)?.curves;
+  a.travel = c?.rootX || c?.rootZ ? { clip: name, from: a.fox.position.clone() } : null;
+  return a.anim.play(name, o);
+}
+function sampleCurve(k: [number, number][] | undefined, t: number) {
+  if (!k?.length) return 0;
+  if (t <= k[0][0]) return k[0][1];
+  for (let i = 1; i < k.length; i++) if (t <= k[i][0]) { const [t0, v0] = k[i - 1], [t1, v1] = k[i]; return v0 + ((v1 - v0) * (t - t0)) / Math.max(t1 - t0, 1e-6); }
+  return k[k.length - 1][1];
+}
 let actors: Actor[] = [];
 
 async function spawn(ids: number[]) {
@@ -94,7 +113,7 @@ async function spawn(ids: number[]) {
     const weapon = new WeaponRig(anim, lib.weaponOf(backSlug));
     await anim.ready(['core', 'ride', weapon.set]);
     anim.locomote(0);
-    actors.push({ fox, anim, weapon, ride: null, bike: null, home, label: `#${n} ${t.gender} ${weapon.cls}` });
+    actors.push({ fox, anim, weapon, ride: null, bike: null, home, label: `#${n} ${t.gender} ${weapon.cls}`, travel: null });
   }
 }
 
@@ -129,7 +148,7 @@ async function dismountAll() {
 const clipSel = $<HTMLSelectElement>('clip'), bikeSel = $<HTMLSelectElement>('bike');
 for (const n of Object.keys(lib.manifest.clips).sort()) clipSel.add(new Option(n, n));
 for (const [id, b] of Object.entries(bikes)) bikeSel.add(new Option(`${b.name} (${b.ride.class})`, id));
-$('play').onclick = () => { for (const a of actors) void a.anim.play(clipSel.value, { fade: 0.15 }); };
+$('play').onclick = () => { for (const a of actors) { if (!a.ride) a.fox.position.copy(a.home); void play(a, clipSel.value, { fade: 0.15, hold: !!lib.meta(clipSel.value)?.rootOffset }); } };
 $('ride').onclick = () => void (actors.some((a) => a.ride) ? dismountAll() : mountAll(bikeSel.value));
 $('draw').onclick = () => { for (const a of actors) void (a.weapon.drawn ? a.weapon.holster() : a.weapon.draw()); };
 $('light').onclick = () => { for (const a of actors) void a.weapon.attack('light'); };
@@ -141,14 +160,17 @@ foxesIn.onchange = () => void spawn(foxesIn.value.split(/[\s,]+/).map(Number).fi
 const wait = (s: number) => new Promise((r) => setTimeout(r, s * 1000));
 let caption = '';
 async function tour() {
-  const all = (n: string, o = {}) => Promise.all(actors.map((a) => a.anim.play(n, { fade: 0.15, ...o })));
+  const all = (n: string, o = {}) => Promise.all(actors.map((a) => play(a, n, { fade: 0.15, ...o })));
   caption = 'idle'; await wait(2);
   if (useBaked) for (const s of [1.4, 3.5, 6]) { caption = `locomotion ${s} m/s`; actors.forEach((a) => a.anim.locomote(s)); await wait(3); }
   actors.forEach((a) => a.anim.locomote(0));
   caption = 'draw'; await Promise.all(actors.map((a) => a.weapon.draw())); await wait(0.6);
   for (const k of ['light', 'heavy', 'light'] as const) { caption = `${k} attack`; await Promise.all(actors.map((a) => a.weapon.attack(k))); await wait(0.4); }
   caption = 'holster'; await Promise.all(actors.map((a) => a.weapon.holster())); await wait(0.5);
-  if (useBaked) for (const [hit, getup] of [['knockdown_back', 'getup_back'], ['knockdown_front', 'getup_front']]) { caption = hit; await all(hit, { hold: true }); caption = getup; await all(getup); }
+  if (useBaked) {
+    for (const h of ['hit_front', 'hit_back']) { caption = h; await all(h); await wait(0.3); }
+    for (const [hit, getup] of [['knockdown_back', 'getup_back'], ['knockdown_front', 'getup_front']]) { caption = hit; await all(hit, { hold: true }); await wait(0.4); caption = getup; await all(getup); await wait(0.3); actors.forEach((a) => a.fox.position.copy(a.home)); }
+  }
   else for (const g of ['getup_back', 'getup_front']) { caption = g; await all(g); }
   await wait(0.5);
   for (const id of Object.keys(bikes)) {
@@ -174,7 +196,18 @@ const hud = $('hud');
 const clock = new THREE.Clock();
 renderer.setAnimationLoop(() => {
   const dt = Math.min(clock.getDelta(), 1 / 20);
-  for (const a of actors) a.anim.update(dt);
+  for (const a of actors) {
+    a.anim.update(dt);
+    if (a.travel && !a.ride) {
+      const t = a.anim.timeOf(a.travel.clip);
+      if (t == null) a.travel = null;
+      else {
+        const c = lib.meta(a.travel.clip)!.curves!;
+        const d = new THREE.Vector3(sampleCurve(c.rootX, t), 0, sampleCurve(c.rootZ, t)).applyQuaternion(a.fox.quaternion);
+        a.fox.position.copy(a.travel.from).add(d);
+      }
+    }
+  }
   controls.update();
   renderer.render(scene, camera);
   const miss = actors.filter((a) => a.ride).map((a) => `${a.label}: hands ${(a.ride!.miss.hands * 100).toFixed(1)} cm, feet ${(a.ride!.miss.feet * 100).toFixed(1)} cm`);

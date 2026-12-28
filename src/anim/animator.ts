@@ -40,7 +40,7 @@ interface BaseEntry {
   action?: THREE.AnimationAction; loco?: boolean; done?: () => void; opts?: PlayOptions; prevTime: number;
 }
 
-const LOCO = ['idle', 'walk', 'run'] as const;
+const LOCO = ['idle', 'walk', 'jog', 'run'] as const;
 const _q = new THREE.Quaternion(), _q2 = new THREE.Quaternion(), _qi = new THREE.Quaternion(), _v = new THREE.Vector3();
 
 export class FoxAnimator {
@@ -101,15 +101,16 @@ export class FoxAnimator {
     this.base.push(entry);
   }
 
-  /** Idle, walk and run blended by ground speed (metres per second), phase-locked so feet never skip. */
+  /** Idle, walk, jog and run blended by ground speed (metres per second), phase-locked so feet never skip. */
   locomote(speed: number, fade = 0.25) {
     this.speed = Math.max(0, speed);
     const cur = this.base.find((e) => e.target > 0);
     if (cur?.loco) return;
     for (const n of LOCO) {
+      if (n === 'jog' && !this.lib.get(n, this.gender)) continue; // optional (the live library has none)
       const a = this.mixer.clipAction(this.clip(n));
       if (!a.isRunning()) { a.reset().play(); a.setEffectiveWeight(0); }
-      a.timeScale = n === 'idle' ? 1 : 0; // walk and run are driven by the shared phase
+      a.timeScale = n === 'idle' ? 1 : 0; // the gaits are driven by the shared phase
     }
     this.fadeBaseTo({ name: 'locomotion', w: 0, target: 1, rate: 0, loco: true, prevTime: 0 }, fade);
   }
@@ -300,23 +301,35 @@ export class FoxAnimator {
   }
 
   private driveLocomotion(dt: number, w: number) {
-    const get = (n: string) => { const c = this.lib.get(n, this.gender)!; return { a: this.mixer.clipAction(c), m: this.lib.meta(n)! }; };
-    const idle = get('idle'), walk = get('walk'), run = get('run');
-    const vW = walk.m.speed ?? 1.3, vR = run.m.speed ?? 3.6, s = this.speed;
-    let wi = 0, ww = 0, wr = 0;
-    if (s <= vW) { ww = s / vW; wi = 1 - ww; } else if (s <= vR) { wr = (s - vW) / (vR - vW); ww = 1 - wr; } else wr = 1;
-    // distance per cycle blends between walk and run; the phase advances by ground distance covered
-    const stride = THREE.MathUtils.lerp(vW * walk.m.duration, vR * run.m.duration, wr);
-    const rate = s > 0 ? Math.max(s, 0.35 * vW) / stride : 0;
+    // idle -> walk -> jog -> run by speed (jog when the library has it). Each gait's weight is piecewise linear in
+    // speed; one phase drives them all, each clip shifted so its left step lands on the same phase (step_L events), and
+    // the phase advances by ground covered over the blended stride.
+    const get = (n: string) => { const c = this.lib.get(n, this.gender); return c ? { n, a: this.mixer.clipAction(c), m: this.lib.meta(n)! } : null; };
+    const idle = get('idle')!;
+    const gaits = (['walk', 'jog', 'run'] as const).map(get).filter((g): g is NonNullable<typeof g> => !!g);
+    const v = gaits.map((g, i) => g.m.speed ?? [1.3, 2.6, 3.6][i]);
+    const s = this.speed;
+    const wt = gaits.map(() => 0);
+    let wi = 0;
+    if (s <= v[0]) { wt[0] = s / v[0]; wi = 1 - wt[0]; }
+    else if (s >= v[v.length - 1]) wt[v.length - 1] = 1;
+    else for (let i = 0; i < v.length - 1; i++) if (s <= v[i + 1]) { const u = (s - v[i]) / (v[i + 1] - v[i]); wt[i] = 1 - u; wt[i + 1] = u; break; }
+    const stride = gaits.reduce((a, g, i) => a + wt[i] * v[i] * g.m.duration, 0) / Math.max(1e-6, wt.reduce((a, b) => a + b, 0)) || v[0] * gaits[0].m.duration;
+    const rate = s > 0 ? Math.max(s, 0.35 * v[0]) / stride : 0;
     const p0 = this.phase;
     this.phase = (this.phase + dt * rate) % 1;
-    walk.a.time = this.phase * walk.m.duration;
-    run.a.time = this.phase * run.m.duration;
-    if (ww > 0.5) this.emit('walk', walk.m, p0 * walk.m.duration, walk.a.time, true);
-    else if (wr > 0) this.emit('run', run.m, p0 * run.m.duration, run.a.time, true);
+    const stepL = (g: (typeof gaits)[number]) => (g.m.events?.find((e) => e.name === 'step_L')?.t ?? 0) / g.m.duration;
+    const ref = stepL(gaits[0]);
+    let lead = 0;
+    gaits.forEach((g, i) => {
+      const off = stepL(g) - ref;
+      const at = (ph: number) => (((ph + off) % 1) + 1) % 1 * g.m.duration;
+      g.a.time = at(this.phase);
+      g.a.setEffectiveWeight(wt[i] * w);
+      if (wt[i] > wt[lead]) lead = i;
+    });
+    if (s > 0) { const g = gaits[lead], off = stepL(g) - ref; this.emit(g.n, g.m, ((((p0 + off) % 1) + 1) % 1) * g.m.duration, g.a.time, true); }
     idle.a.setEffectiveWeight(wi * w);
-    walk.a.setEffectiveWeight(ww * w);
-    run.a.setEffectiveWeight(wr * w);
   }
 
   private applyLook(dt: number) {
