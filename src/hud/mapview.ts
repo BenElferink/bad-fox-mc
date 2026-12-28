@@ -58,21 +58,23 @@ export function placeLabels(C: County, keys: string[], font = LABEL_FIT): Record
   const bounds = contentBounds(C, 0);
   // beside the node first (below, above, right, left), then round the corners, then further out
   const angles = [90, 270, 0, 180, 45, 135, 315, 225, 60, 120, 300, 240, 30, 150, 330, 210];
-  const order = [DISC + 4, DISC + 32, DISC + 60].flatMap((r) => angles.map((deg) => [deg, r] as const));
+  const order = [DISC + 4, DISC + 32].flatMap((r) => angles.map((deg) => [deg, r] as const));
   // the busiest crossroads choose first, so the quiet ends take what is left
   const busy = (k: string): number => C.roads.filter((r) => r.includes(k)).length;
   for (const k of [...keys].sort((a, b) => busy(b) - busy(a))) {
     const n = C.nodes[k]!;
     let best: { p: Place; cost: number } | null = null;
     for (const [deg, r] of order) {
+      // a label near its node beats a clean one far away (it must stay readable as that node's name)
+      const near = r > DISC + 4 ? 3 : 0;
       const p = at(n, deg, r, font), b = labelBox(p, n.name, font);
-      let cost = 0;
-      for (const [x, y] of C.roads) if (segHitsBox(C.nodes[x]!, C.nodes[y]!, b)) cost++;
-      for (const m of Object.values(C.nodes)) if (discHitsBox(m, b)) cost++;
-      for (const o of boxes) if (boxesHit(o, b)) cost++;
+      let cost = near;
+      for (const [x, y] of C.roads) if (segHitsBox(C.nodes[x]!, C.nodes[y]!, b)) cost += 10;
+      for (const m of Object.values(C.nodes)) if (discHitsBox(m, b)) cost += 10;
+      for (const o of boxes) if (boxesHit(o, b)) cost += 10;
       // the node's own pin (attack, route, fight) hangs at its upper right
-      if (b.x1 > n.x + 8 && b.x0 < n.x + 38 && b.y1 > n.y - 40 && b.y0 < n.y - 6) cost++;
-      if (b.x0 < bounds.x0 || b.x1 > bounds.x1 || b.y0 < bounds.y0 || b.y1 > bounds.y1) cost += 5;
+      if (b.x1 > n.x + 8 && b.x0 < n.x + 38 && b.y1 > n.y - 40 && b.y0 < n.y - 6) cost += 10;
+      if (b.x0 < bounds.x0 || b.x1 > bounds.x1 || b.y0 < bounds.y0 || b.y1 > bounds.y1) cost += 50;
       if (!best || cost < best.cost) best = { p, cost };
       if (cost === 0) break;
     }

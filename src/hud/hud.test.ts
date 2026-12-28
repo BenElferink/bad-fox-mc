@@ -233,7 +233,7 @@ describe('the ten screens', () => {
     expect(jobs).not.toContain('Bluff Road · Bluff Road'); expect(jobs).toContain('+15 influence on Bluff Road');
     expect(s.clock).toBe('13:20');
   });
-  it('map labels sit inside the map and never under a node; at most two of the crowded mill labels have no road-free side', () => {
+  it('map labels sit inside the map and never under a node; a label beside its node is allowed over a road only where no near spot is free (at most five)', () => {
     const C = sampleState().county, keys = [...C.turfs, 'hq'], places = placeLabels(C, keys), box = fitBox(C, places), boxes = keys.map((k) => labelBox(places[k]!, C.nodes[k]!.name));
     let onRoad = 0;
     keys.forEach((_, i) => {
@@ -242,7 +242,8 @@ describe('the ten screens', () => {
       if (C.roads.some(([a, z]) => segHitsBox(C.nodes[a]!, C.nodes[z]!, b))) onRoad++;
       for (const n of Object.values(C.nodes)) expect(discHitsBox(n, b)).toBe(false);
     });
-    expect(onRoad).toBeLessThanOrEqual(2);
+    expect(onRoad).toBeLessThanOrEqual(5);
+    keys.forEach((k, i) => { const b = boxes[i]!, n = C.nodes[k]!; expect(Math.hypot(Math.max(b.x0 - n.x, 0, n.x - b.x1), Math.max(b.y0 - n.y, 0, n.y - b.y1))).toBeLessThanOrEqual(70); });
   });
   it('map text and node taps keep their on-screen size at the smallest map the HUD draws', () => {
     // desktop pan window: PAN_UNITS_H units show over at least PAN_MIN_H_PX css px
