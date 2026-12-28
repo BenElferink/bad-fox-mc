@@ -11,7 +11,7 @@ import { landTint, SPECULAR } from '../look/materials';
 import type { CoverMap } from './map';
 
 export interface GrassOptions {
-  /** blades drawn (desktop about 150,000, phones about 25,000) */
+  /** blades drawn (desktop 400,000, phones 48,000) */
   count: number;
   /** how far from the camera blades grow, metres */
   radius: number;
@@ -24,7 +24,7 @@ const CLUMP = 12;
 function blade() {
   const pos: number[] = [], idx: number[] = [], SEG = 5;
   for (let k = 0; k < SEG; k++) {
-    const y = k / SEG, half = 0.5 * (1 - Math.pow(y, 1.4) * 0.8);
+    const y = k / SEG, half = 0.5 * (1 - Math.pow(y, 1.15) * 0.88);
     pos.push(-half, y, 0, half, y, 0);
   }
   pos.push(0, 1, 0);
@@ -42,8 +42,8 @@ export function grassField(o: GrassOptions) {
   g.setIndex(b.idx);
   const clumps = Math.floor(o.count / CLUMP), G = Math.ceil(Math.sqrt(clumps)), spacing = (2 * o.radius) / G;
   g.instanceCount = clumps * CLUMP;
-  // a hundred blades a square metre on desktop; a sparser tier gets wider blades, so the near ground is hidden on both
-  const perM2 = (clumps * CLUMP) / (4 * o.radius * o.radius), widen = Math.min(2, Math.max(1, Math.sqrt(100 / perM2)));
+  // about 205 blades a square metre on desktop; a sparser tier gets wider blades, so the near ground is hidden on both
+  const perM2 = (clumps * CLUMP) / (4 * o.radius * o.radius), widen = Math.min(2, Math.max(1, Math.sqrt(205 / perM2)));
 
   const res = 256, tex = new THREE.DataTexture(new Float32Array(res * res * 4), res, res, THREE.RGBAFormat, THREE.FloatType);
   tex.magFilter = tex.minFilter = THREE.NearestFilter;
@@ -62,7 +62,10 @@ export function grassField(o: GrassOptions) {
   const centre = vec2(ix.add(0.5).add(rc(0).sub(0.5).mul(0.8)), iz.add(0.5).add(rc(1).sub(0.5).mul(0.8))).mul(spacing);
   const reach = float(spacing).mul(float(0.55).add(rc(2).mul(0.35)));
   const ang = rb(0).mul(Math.PI * 2), out = vec2(cos(ang), sin(ang)), off = rb(1).sqrt();
-  const spot = centre.add(out.mul(off.mul(reach)));
+  // (a quarter of the blades grow loose anywhere in the cell, between the clumps)
+  const loose = step(rb(10), float(0.25));
+  const anywhere = vec2(ix.add(rb(11)), iz.add(rb(12))).mul(spacing);
+  const spot = mix(centre.add(out.mul(off.mul(reach))), anywhere, loose);
 
   // the cover map there: height, density and blade height bilinear, the land's colour from the nearest texel
   const t = spot.sub(origin).div(texel).sub(0.5), t0 = floor(t), f = fract(t);
@@ -80,24 +83,25 @@ export function grassField(o: GrassOptions) {
   // thinning: the cover's own density, then fewer clumps and lower blades toward the edge of the radius
   const dist = spot.sub(cameraPosition.xz).length();
   const many = float(1).sub(smoothstep(o.radius * 0.25, o.radius * 0.95, dist));
-  const keep = step(rc(4), thin.mul(many)).mul(step(rb(7), thin.mul(0.4).add(0.6)));
+  // (clumps fuller or sparser, so they don't sit in an even pattern)
+  const keep = step(rc(4), thin.mul(many)).mul(step(rb(7), thin.mul(0.4).add(0.6))).mul(step(rb(9), rc(6).mul(0.55).add(0.45)));
   const low = float(1).sub(smoothstep(o.radius * 0.3, o.radius, dist));
-  const tall = s.z.mul(float(0.65).add(rc(3).mul(0.55))).mul(float(0.75).add(rb(4).mul(0.45)))
+  const tall = s.z.mul(float(0.6).add(rc(3).mul(0.6))).mul(float(0.6).add(rb(4).mul(rb(4)).mul(0.8)))
     .mul(float(1).sub(off.mul(0.35))).mul(keep).mul(low);
 
   // the blade: bent mostly away from its clump's centre, its face across the bend, the wind on top, more toward the tip
-  const bendA = ang.add(rb(2).sub(0.5).mul(1.4)), bend = vec2(cos(bendA), sin(bendA)), arc = float(0.25).add(rb(5).mul(0.45));
+  const bendA = ang.add(rb(2).sub(0.5).mul(1.4)), bend = vec2(cos(bendA), sin(bendA)), arc = float(0.3).add(rb(5).mul(0.6));
   const faceA = bendA.add(Math.PI / 2).add(rb(3).sub(0.5).mul(0.8)), across = vec2(cos(faceA), sin(faceA));
   // (the blade's own coordinates from its attribute: once positionNode is set, three assigns the placed position back
   // to the local position node, so the colour would read metres above the sea for its height up the blade)
   const own0 = attribute<'vec3'>('position', 'vec3'), y = own0.y, y2 = y.mul(y);
   const gust = sin(time.mul(1.3).add(spot.x.mul(0.21)).add(spot.y.mul(0.13))).mul(0.5).add(0.5);
   const flutter = sin(time.mul(4.1).add(rb(6).mul(Math.PI * 2)));
-  const sway = bend.mul(arc).add(vec2(0.8, 0.6).mul(gust.mul(0.18).add(flutter.mul(0.04)))).mul(y2).mul(tall);
-  const width = float(0.035).add(rb(6).mul(0.035)).mul(widen).mul(float(1).add(dist.mul(0.05)));
+  const sway = bend.mul(arc).add(vec2(0.8, 0.6).mul(gust.mul(0.18).add(flutter.mul(0.04)))).mul(y2.mul(y).mul(0.6).add(y2.mul(0.4))).mul(tall);
+  const width = float(0.022).add(rb(6).mul(0.022)).mul(widen).mul(float(1).add(dist.mul(0.05)));
   const world = vec3(
     spot.x.add(across.x.mul(own0.x).mul(width)).add(sway.x),
-    s.x.add(y.mul(tall).mul(float(1).sub(arc.mul(y).mul(0.3)))),
+    s.x.add(y.mul(tall).mul(float(1).sub(arc.mul(y2).mul(0.45)))),
     spot.y.add(across.y.mul(own0.x).mul(width)).add(sway.y),
   );
 
@@ -107,8 +111,11 @@ export function grassField(o: GrassOptions) {
   // (as the ground shows on screen: its scanned grain makes it greener and deeper than the flat land colour, so the land
   // colour per channel as measured against the ground beside a fading field)
   const ground = landTint(spot, land).mul(0.94).mul(vec3(0.78, 0.97, 0.4));
-  const hue = mix(vec3(1, 1, 1), vec3(1.06, 1.02, 0.86), rc(5));
-  const own = ground.mul(hue).mul(mix(float(0.5), float(1.12), y.pow(0.7))).mul(float(0.88).add(rb(8).mul(0.24)));
+  // each blade a little yellower or bluer green; one in nine dry, the colour of straw; a dark root, a light tip
+  const hue = mix(vec3(0.94, 1, 1.08), vec3(1.08, 1.03, 0.84), rc(5).mul(0.5).add(rb(13).mul(0.5)));
+  const dry = step(rb(14), float(0.11).add(rc(7).mul(0.08)));
+  const straw = vec3(ground.y.mul(1.25), ground.y.mul(1.05), ground.y.mul(0.55));
+  const own = mix(ground.mul(hue), straw, dry).mul(mix(float(0.55), float(1.3), y.pow(0.7))).mul(float(0.85).add(rb(8).mul(0.3)));
   const m = new THREE.MeshPhysicalNodeMaterial({ side: THREE.DoubleSide, roughness: 0.95, metalness: 0 });
   m.specularIntensityNode = float(SPECULAR);
   m.positionNode = world;

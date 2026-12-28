@@ -5,6 +5,7 @@
 import * as THREE from 'three/webgpu';
 import { fineGround, groundPaint, groundTextures } from '../county/mesh';
 import type { CountyWorld } from '../county/world';
+import { fbm, smooth } from '../noise';
 
 /** texels a side, and metres a texel */
 export const COVER_RES = 256, COVER_TEXEL = 1;
@@ -34,8 +35,12 @@ export function buildCoverMap(world: CountyWorld, cx: number, cz: number, res = 
       const x = x0 + (i + 0.5) * texel, z = z0 + (j + 0.5) * texel, k = (j * res + i) * 4;
       const g = world.ground(x, z), cov = !g.road && !g.water ? S[g.surface]?.cover : undefined;
       data[k] = fineGround(world, memo, x, z);
-      data[k + 1] = cov?.density ?? 0;
-      data[k + 2] = cov?.height ?? 0;
+      // (thinning and shortening over the metre or two beside a road or track, along a wandering line, so a field never starts at
+      // a hard edge beside the path)
+      const nr = cov ? world.nearestRoad(x, z, 14) : null, e = nr ? nr.d - nr.road.width / 2 + 1.5 * fbm(x * 0.21, z * 0.21, 2) : 99;
+      const near = smooth(-0.8, 1.6, e);
+      data[k + 1] = (cov?.density ?? 0) * near;
+      data[k + 2] = (cov?.height ?? 0) * (0.45 + 0.55 * near);
       // (everywhere, roads too: under a road the paint takes its surroundings' colour, so a blade at a road's edge that
       // reads its colour from the road's texel still gets the land's)
       paint(x, z, 1, c, sw);
