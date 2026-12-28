@@ -75,3 +75,61 @@ export const MODELS = {
   potted_plant_02: 'Saltmarsh shop plants',
   wooden_bucket_01: 'Saltmarsh dock dressing',
 };
+
+/** What a district adds, fetched by its name (`bun src/fetch.mjs saltmarsh`). mb: what Poly Haven lists for the 1k
+ * files; tris: the triangles it is simplified to (small things that stand in their hundreds get few). */
+export const SETS = {
+  // #23, docs/game/saltmarsh.md: 21 models, 58.5 MB
+  saltmarsh: {
+    models: {
+      shrub_02: { mb: 2.0, tris: 6000, use: 'gardens, dunes, verges' },
+      shrub_03: { mb: 1.6, tris: 3000, use: 'gardens, dunes, verges' },
+      shrub_04: { mb: 1.9, tris: 4000, use: 'gardens, dunes, verges' },
+      shrub_sorrel_01: { mb: 1.2, tris: 1500, use: 'the foot of walls and fences' },
+      weed_plant_02: { mb: 2.0, tris: 2500, use: 'the foot of walls, kerbs' },
+      nettle_plant: { mb: 2.5, tris: 3000, use: 'the foot of walls and fences' },
+      grass_bermuda_01: { mb: 1.5, tris: 6000, use: 'lawns, sidewalk edges' },
+      dandelion_01: { mb: 3.1, tris: 2500, use: 'lawns, sidewalk edges' },
+      rock_07: { mb: 2.2, tris: 1200, use: 'loose stones (30 cm), Lighthouse Point and the fort' },
+      rock_09: { mb: 2.0, tris: 600, use: 'loose stones (15 cm), Lighthouse Point and the fort' },
+      ocean_buoy: { mb: 3.0, tris: 8000, use: 'harbour mouth, boatyard' },
+      hand_truck: { mb: 3.2, tris: 6000, use: 'Fish Market, quays, shop backs' },
+      plastic_crate_03: { mb: 3.3, tris: 3000, use: 'Fish Market, quays, shop backs' },
+      wooden_crate_02: { mb: 2.2, tris: 3000, use: 'Fish Market, quays, shop backs' },
+      wooden_barrels_01: { mb: 7.5, tris: 10000, use: 'fish quay, boathouse' },
+      outdoor_table_chair_set_01: { mb: 1.2, tris: 8000, use: 'cafés, the pier' },
+      wooden_picnic_table: { mb: 4.3, tris: 6000, use: 'the pier, the beach' },
+      concrete_road_barrier_02: { mb: 2.9, tris: 3000, use: 'docks' },
+      portable_generator: { mb: 3.4, tris: 8000, use: 'docks, boatyard' },
+      wooden_ladder: { mb: 2.6, tris: 3000, use: 'boatyard' },
+      dead_tree_trunk: { mb: 4.8, tris: 8000, use: 'driftwood, North Beach' },
+    },
+  },
+  // #23: 7 texture sets, 14.1 MB; the disk has no room for new textures before this date
+  'saltmarsh-textures': {
+    notBefore: '2027-01-03T00:10:00Z',
+    textures: {
+      coast_sand_01: { mb: 2.8, size: 1024, use: 'beaches and dunes' },
+      damp_beach_sand: { mb: 2.1, size: 1024, use: 'the wet band at the waterline' },
+      brown_mud_03: { mb: 2.0, size: 1024, use: 'the marsh' },
+      container_side: { mb: 1.6, size: 1024, use: 'containers up close' },
+      weathered_brown_planks: { mb: 0.7, size: 1024, use: 'quays and piers' },
+      concrete_wall_006: { mb: 2.9, size: 1024, use: 'seawall and quay faces' },
+      corrugated_iron_02: { mb: 2.0, size: 1024, use: 'painted sheds' },
+    },
+  },
+};
+
+/** Our own models, written to $ASSETS/raw/own by Blender (tools/art/blender). They come with their levels of detail in
+ * them (meshes L0 to L3), so the build only packs them. */
+export const OWN = {
+  vehicle_car: 'Saltmarsh kerbs and drives: a saloon of no real make',
+  vehicle_hatch: 'Saltmarsh kerbs and drives: a hatchback of no real make',
+  vehicle_pickup: 'Saltmarsh docks, boatyard and drives: a pickup of no real make',
+  vehicle_van: 'Saltmarsh market, docks and shops: a van of no real make',
+};
+
+/** the lab's own assets and every set's, by id */
+const sets = Object.values(SETS);
+export const ALL_TEXTURES = Object.assign({}, TEXTURES, ...sets.map((s) => s.textures ?? {}));
+export const ALL_MODELS = Object.assign({}, Object.fromEntries(Object.entries(MODELS).map(([id, use]) => [id, { use }])), ...sets.map((s) => s.models ?? {}));

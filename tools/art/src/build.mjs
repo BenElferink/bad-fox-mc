@@ -3,17 +3,21 @@
 // - skies: the 1k HDR as is (scene lighting) and the 4k HDR as an 8-bit JPG background (exposure + filmic curve)
 // - props: one GLB each, simplified to about MAX_TRIS triangles (the 1k files ship full scan meshes), textures WebP
 //   at most 512 px, welded, quantized and meshopt-compressed
-import { mkdir, readdir, readFile, writeFile, copyFile, stat } from 'node:fs/promises';
+// - our own models (Blender, $ASSETS/raw/own): packed the same way, their levels of detail left as they are
+// Usage: bun src/build.mjs [an id or a set's name ...]   (default: everything the lab uses)
+import { access, mkdir, readdir, readFile, writeFile, copyFile, stat } from 'node:fs/promises';
 import path from 'node:path';
 import sharp from 'sharp';
 import { NodeIO } from '@gltf-transform/core';
 import { ALL_EXTENSIONS } from '@gltf-transform/extensions';
 import { dedup, prune, weld, quantize, meshopt, textureCompress, resample, simplify } from '@gltf-transform/functions';
 import { MeshoptEncoder, MeshoptDecoder, MeshoptSimplifier } from 'meshoptimizer';
-import { HDRI, MODELS, OUT, RAW, TEXTURES } from './list.mjs';
+import { ALL_MODELS, ALL_TEXTURES, HDRI, MODELS, OUT, OWN, RAW, SETS, TEXTURES } from './list.mjs';
 
-const only = process.argv.slice(2);
-const want = (id) => !only.length || only.includes(id);
+const only = process.argv.slice(2).flatMap((a) => (SETS[a] ? [...Object.keys(SETS[a].textures ?? {}), ...Object.keys(SETS[a].models ?? {})] : [a]));
+const known = { ...HDRI, ...ALL_TEXTURES, ...ALL_MODELS, ...OWN };
+for (const id of only) if (!(id in known)) throw new Error(`${id} is not in list.mjs`);
+const want = (id) => (only.length ? only.includes(id) : id in HDRI || id in TEXTURES || id in MODELS);
 await mkdir(path.join(OUT, 'tex'), { recursive: true });
 await mkdir(path.join(OUT, 'sky'), { recursive: true });
 await mkdir(path.join(OUT, 'models'), { recursive: true });
@@ -67,7 +71,7 @@ for (const id of Object.keys(HDRI).filter(want)) {
   console.log('sky', id, `exposure ${exposure.toFixed(3)}`);
 }
 
-for (const [id, { size }] of Object.entries(TEXTURES).filter(([id]) => want(id))) {
+for (const [id, { size }] of Object.entries(ALL_TEXTURES).filter(([id]) => want(id))) {
   const dir = path.join(RAW, 'tex', id);
   for (const f of await readdir(dir)) {
     const map = f.split('.')[0];
@@ -84,13 +88,14 @@ await MeshoptSimplifier.ready;
 const MAX_TRIS = 24000;
 const tris = (doc) => doc.getRoot().listMeshes().flatMap((m) => m.listPrimitives()).reduce((a, p) => a + (p.getIndices()?.getCount() ?? p.getAttribute('POSITION').getCount()) / 3, 0);
 const io = new NodeIO().registerExtensions(ALL_EXTENSIONS).registerDependencies({ 'meshopt.encoder': MeshoptEncoder, 'meshopt.decoder': MeshoptDecoder });
-for (const id of Object.keys(MODELS).filter(want)) {
+for (const id of Object.keys(ALL_MODELS).filter(want)) {
   const dir = path.join(RAW, 'models', id);
   const gltf = (await readdir(dir)).find((f) => f.endsWith('.gltf'));
   const doc = await io.read(path.join(dir, gltf));
   await doc.transform(dedup(), prune(), resample(), weld());
-  const before = tris(doc);
-  if (before > MAX_TRIS) await doc.transform(simplify({ simplifier: MeshoptSimplifier, ratio: MAX_TRIS / before, error: 0.01 }));
+  const before = tris(doc), most = ALL_MODELS[id].tris ?? MAX_TRIS;
+  // (a set's tighter counts may bend the shape further; the lab's keep the error they were built with)
+  if (before > most) await doc.transform(simplify({ simplifier: MeshoptSimplifier, ratio: most / before, error: ALL_MODELS[id].tris ? 0.05 : 0.01 }));
   console.log('model', id, Math.round(before), '->', Math.round(tris(doc)), 'triangles');
   await doc.transform(
     textureCompress({ encoder: sharp, targetFormat: 'webp', resize: [512, 512], quality: 80 }),
@@ -99,6 +104,17 @@ for (const id of Object.keys(MODELS).filter(want)) {
   const file = path.join(OUT, 'models', `${id}.glb`);
   await writeFile(file, await io.writeBinary(doc));
   await note(`models/${id}.glb`, file);
+}
+
+for (const id of Object.keys(OWN).filter(want)) {
+  const src = path.join(RAW, 'own', `${id}.glb`);
+  await access(src);
+  const doc = await io.read(src);
+  await doc.transform(dedup(), prune(), weld(), quantize(), meshopt({ encoder: MeshoptEncoder, level: 'medium' }));
+  const file = path.join(OUT, 'models', `${id}.glb`);
+  await writeFile(file, await io.writeBinary(doc));
+  await note(`models/${id}.glb`, file);
+  console.log('own model', id, Math.round(tris(doc)), 'triangles over its levels');
 }
 
 const total = Object.values(sizes).reduce((a, b) => a + b, 0);

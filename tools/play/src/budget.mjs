@@ -3,14 +3,19 @@
 // went, then holds each view while the camera orbits its target and measures every frame's time. Fails (exit 1) when any
 // number is over tools/play/budget.json. Needs a running preview (BASE); measure on a quiet machine, alone.
 // Usage: BASE=http://localhost:5198 bun src/budget.mjs [desktop|phone ...]   (OUT=<file.json> also writes the numbers)
+// VIEWS=<id,id> measures those views instead of budget.json's; QUERY=district=saltmarsh is added to the page's URL.
+// ART=<dir> measures with the models built here and not uploaded (local.mjs).
 // CACHE=<dir> serves the Blob art from capture.mjs's disk cache, so the start-up times measure the page, not the network.
 import { createHash } from 'node:crypto';
 import { readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { chromium } from 'playwright-core';
+import { localModels } from './local.mjs';
 
 const BASE = process.env.BASE || 'http://localhost:5198';
 const budget = JSON.parse(await readFile(new URL('../budget.json', import.meta.url), 'utf8'));
+if (process.env.VIEWS) budget.views = process.env.VIEWS.split(',');
+const query = process.env.QUERY ? `&${process.env.QUERY}` : '';
 const tiers = process.argv.slice(2).filter((a) => a === 'desktop' || a === 'phone');
 const VIEW = {
   desktop: { viewport: { width: 1600, height: 900 }, deviceScaleFactor: 1 },
@@ -47,12 +52,13 @@ try {
     const b = budget[tier], v = VIEW[tier];
     const ctx = await browser.newContext({ viewport: v.viewport, deviceScaleFactor: v.deviceScaleFactor, isMobile: !!v.isMobile, hasTouch: !!v.hasTouch });
     if (process.env.CACHE) await ctx.route('https://*.public.blob.vercel-storage.com/**', cached);
+    await localModels(ctx, BASE);
     const page = await ctx.newPage();
     const errors = [];
     page.on('pageerror', (e) => errors.push(e.message));
     page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text().slice(0, 300)); });
     if (b.cpuThrottle > 1) await (await ctx.newCDPSession(page)).send('Emulation.setCPUThrottlingRate', { rate: b.cpuThrottle });
-    await page.goto(`${BASE}/play?view=${budget.views[0]}&tier=${tier}&ui=0`, { waitUntil: 'load' });
+    await page.goto(`${BASE}/play?view=${budget.views[0]}&tier=${tier}&ui=0${query}`, { waitUntil: 'load' });
     await page.waitForFunction(() => window.__play, null, { timeout: 30000 }).catch((e) => {
       throw new Error(`${tier}: /play never started (${e.message}); page errors:\n  ${errors.join('\n  ') || 'none'}`);
     });

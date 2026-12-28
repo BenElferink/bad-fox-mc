@@ -1,0 +1,2643 @@
+{
+  "version": 1,
+  "district": "saltmarsh",
+  "names": [
+    "THE DRY DOCK",
+    "TALLOW & TWINE",
+    "HALYARD HATS",
+    "SCRIMSHAW GALLERY",
+    "KNOTWORK YARNS",
+    "THE SLIPWAY",
+    "MUDLARK ANTIQUES",
+    "SEVEN BELLS",
+    "PORTHOLE PICTURES",
+    "EBB & FLOW YOGA",
+    "THE TIN LANTERN",
+    "SAMPHIRE DELI",
+    "GANNET GUITARS",
+    "TIDE TABLE CAFE",
+    "WRACK LINE SURPLUS",
+    "DUNLIN DRY CLEAN",
+    "KEEL HAIR",
+    "THE SPARE ROOM",
+    "HARBOR LOANS",
+    "OLD PILOT HOUSE",
+    "SPRAY PAINT & HARDWARE",
+    "MARLIN MOTORS",
+    "THE FLOTSAM SHOP",
+    "JETSAM RECORDS",
+    "LEEWARD LODGINGS",
+    "WINDWARD WINES",
+    "PLIMSOLL SHOES",
+    "BALLAST GYM",
+    "THE SEXTANT",
+    "COCKLE & CO",
+    "DRIFTWOOD DESIGNS",
+    "EIDER DOWN BEDDING",
+    "FAIRLEAD FABRICS",
+    "THE GALLEY",
+    "HAWSER HARDWARE",
+    "INLET INSURANCE",
+    "JIBSTAY JEWELERS",
+    "KITTIWAKE KIDS",
+    "LIMPET LOCKS",
+    "MIZZEN MUSIC",
+    "NEAP TIDE NOODLES",
+    "OAKUM & PITCH",
+    "PLOVER PRINTERS",
+    "QUAYSIDE QUILTS",
+    "RIPRAP REPAIRS",
+    "SHOAL SPORTS",
+    "TRAWL TACKLE",
+    "UNDERTOW ARCADE",
+    "VANG & VISE",
+    "WHELK STALL",
+    "YAWL YARD SALES",
+    "ZEPHYR FANS",
+    "BITTERN BOOKS",
+    "CURLEW CLOCKS",
+    "DOGFISH DARTS",
+    "ESTUARY EYEWEAR",
+    "FATHOM FLOWERS",
+    "GRAPNEL GRILL",
+    "HERON HATCHERY",
+    "IRONBOUND TRUNKS",
+    "PELICAN PRINTS",
+    "THE OAKUM ROOM",
+    "BILGE & BARREL",
+    "CORMORANT CYCLES",
+    "FATHOM FABRICS",
+    "DRIFTNET DONUTS"
+  ],
+  "sites": [
+    {
+      "id": "quay",
+      "at": [-2237.4, -55.9],
+      "yaw": -103,
+      "items": [
+        {"id": "deck", "kit": "deck", "at": [0, 0], "p": {"w": 210, "d": 64, "mat": "concrete"}, "y": 1.6},
+        {
+          "id": "crane1",
+          "kit": "stscrane",
+          "at": [-70, 20],
+          "yaw": 0,
+          "p": {"name": "REDTAIL 1", "tint": "#2f6b8f", "trolley": 26, "hang": 12, "load": true, "seed": 1},
+          "deck": "quay/deck"
+        },
+        {
+          "id": "crane2",
+          "kit": "stscrane",
+          "at": [0, 20],
+          "yaw": 0,
+          "p": {"name": "REDTAIL 2", "tint": "#2f6b8f", "trolley": 10, "hang": 20, "load": true, "seed": 2},
+          "deck": "quay/deck"
+        },
+        {
+          "id": "crane3",
+          "kit": "stscrane",
+          "at": [62, 20],
+          "yaw": 0,
+          "p": {"name": "REDTAIL 3", "tint": "#b8562e", "trolley": 30, "hang": 6, "load": false, "seed": 3},
+          "deck": "quay/deck"
+        },
+        {"id": "ship", "kit": "ship", "at": [0, 45.5], "yaw": -90, "p": {"L": 150, "beam": 22, "name": "REDTAIL EXPRESS", "quay": 1.6, "seed": 3}},
+        {
+          "id": "a4",
+          "kit": "containers",
+          "at": [-56, -24.4],
+          "yaw": 90,
+          "p": {"high": 4, "long": true},
+          "deck": "quay/deck",
+          "vary": 5,
+          "grid": {"n": [6, 3], "step": [12.9, 2.9], "skip": 0.55}
+        },
+        {
+          "id": "a3",
+          "kit": "containers",
+          "at": [-56, -24.4],
+          "yaw": 90,
+          "p": {"high": 3, "long": true},
+          "deck": "quay/deck",
+          "vary": 5,
+          "grid": {"n": [6, 3], "step": [12.9, 2.9], "skip": 0.28}
+        },
+        {
+          "id": "a2",
+          "kit": "containers",
+          "at": [-56, -24.4],
+          "yaw": 90,
+          "p": {"high": 2, "long": true},
+          "deck": "quay/deck",
+          "vary": 5,
+          "grid": {"n": [6, 3], "step": [12.9, 2.9], "skip": 0.2}
+        },
+        {
+          "id": "b3",
+          "kit": "containers",
+          "at": [-56, -7],
+          "yaw": 90,
+          "p": {"high": 3, "long": true},
+          "deck": "quay/deck",
+          "vary": 5,
+          "grid": {"n": [6, 4], "step": [12.9, 2.9], "skip": 0.6}
+        },
+        {
+          "id": "b2",
+          "kit": "containers",
+          "at": [-56, -7],
+          "yaw": 90,
+          "p": {"high": 2, "long": true},
+          "deck": "quay/deck",
+          "vary": 5,
+          "grid": {"n": [6, 4], "step": [12.9, 2.9], "skip": 0.22}
+        },
+        {
+          "id": "b1",
+          "kit": "containers",
+          "at": [-56, -7],
+          "yaw": 90,
+          "p": {"high": 1, "long": true},
+          "deck": "quay/deck",
+          "vary": 5,
+          "grid": {"n": [6, 4], "step": [12.9, 2.9], "skip": 0.12}
+        },
+        {
+          "id": "c3",
+          "kit": "containers",
+          "at": [52, -24.4],
+          "yaw": 90,
+          "p": {"high": 3, "long": true},
+          "deck": "quay/deck",
+          "vary": 5,
+          "grid": {"n": [6, 3], "step": [12.9, 2.9], "skip": 0.45}
+        },
+        {
+          "id": "c2",
+          "kit": "containers",
+          "at": [52, -24.4],
+          "yaw": 90,
+          "p": {"high": 2, "long": true},
+          "deck": "quay/deck",
+          "vary": 5,
+          "grid": {"n": [6, 3], "step": [12.9, 2.9], "skip": 0.2}
+        },
+        {
+          "id": "d4",
+          "kit": "containers",
+          "at": [52, -7],
+          "yaw": 90,
+          "p": {"high": 4, "long": true},
+          "deck": "quay/deck",
+          "vary": 5,
+          "grid": {"n": [6, 4], "step": [12.9, 2.9], "skip": 0.7}
+        },
+        {
+          "id": "d2",
+          "kit": "containers",
+          "at": [52, -7],
+          "yaw": 90,
+          "p": {"high": 2, "long": true},
+          "deck": "quay/deck",
+          "vary": 5,
+          "grid": {"n": [6, 4], "step": [12.9, 2.9], "skip": 0.35}
+        },
+        {
+          "id": "d1",
+          "kit": "containers",
+          "at": [52, -7],
+          "yaw": 90,
+          "p": {"high": 1, "long": true},
+          "deck": "quay/deck",
+          "vary": 5,
+          "grid": {"n": [6, 4], "step": [12.9, 2.9], "skip": 0.15}
+        },
+        {"id": "bollards", "kit": "bollard", "at": [0, 31.35], "yaw": 0, "p": {"seed": 1}, "deck": "quay/deck", "grid": {"n": [21, 1], "step": [10, 0]}},
+        {
+          "id": "office",
+          "kit": "shed",
+          "at": [-1.5, -24],
+          "yaw": 0,
+          "p": {"w": 12, "d": 7, "h": 3.2, "name": "DOCK OFFICE", "doors": 1, "wall": "corrugated", "tint": "#c9c3b4", "seed": 4},
+          "deck": "quay/deck"
+        },
+        {"id": "lamp0", "kit": "lamp", "at": [-96, -31.2], "yaw": 0, "p": {"tint": "#7d8385", "seed": 1}, "deck": "quay/deck"},
+        {"id": "lamp1", "kit": "lamp", "at": [-64, -31.2], "yaw": 0, "p": {"tint": "#7d8385", "seed": 1}, "deck": "quay/deck"},
+        {"id": "lamp2", "kit": "lamp", "at": [-32, -31.2], "yaw": 0, "p": {"tint": "#7d8385", "seed": 1}, "deck": "quay/deck"},
+        {"id": "lamp3", "kit": "lamp", "at": [16, -31.2], "yaw": 0, "p": {"tint": "#7d8385", "seed": 1}, "deck": "quay/deck"},
+        {"id": "lamp4", "kit": "lamp", "at": [48, -31.2], "yaw": 0, "p": {"tint": "#7d8385", "seed": 1}, "deck": "quay/deck"},
+        {"id": "lamp5", "kit": "lamp", "at": [80, -31.2], "yaw": 0, "p": {"tint": "#7d8385", "seed": 1}, "deck": "quay/deck"},
+        {"id": "lamp6", "kit": "lamp", "at": [100, -31.2], "yaw": 0, "p": {"tint": "#7d8385", "seed": 1}, "deck": "quay/deck"},
+        {"kit": "prop", "at": [-30, 3.5], "yaw": 12, "p": {"kind": "pallets"}, "loose": true, "vary": 3, "deck": "quay/deck"},
+        {"kit": "prop", "at": [-27, 4], "yaw": -8, "p": {"kind": "pallets"}, "loose": true, "vary": 3, "deck": "quay/deck"},
+        {"kit": "prop", "at": [-12, 5], "yaw": 0, "p": {"kind": "cones"}, "loose": true, "vary": 3, "deck": "quay/deck"},
+        {"kit": "prop", "at": [20, 4], "yaw": 90, "p": {"kind": "skip"}, "loose": true, "vary": 3, "deck": "quay/deck"},
+        {"kit": "prop", "at": [24, 3], "yaw": 30, "p": {"kind": "barrels"}, "loose": true, "vary": 3, "deck": "quay/deck"},
+        {"kit": "prop", "at": [74, 6], "yaw": 10, "p": {"kind": "cones"}, "loose": true, "vary": 3, "deck": "quay/deck"},
+        {"kit": "prop", "at": [96, 2], "yaw": 90, "p": {"kind": "timber"}, "loose": true, "vary": 3, "deck": "quay/deck"},
+        {"kit": "prop", "at": [98, -6], "yaw": 0, "p": {"kind": "tyres"}, "loose": true, "vary": 3, "deck": "quay/deck"},
+        {"kit": "prop", "at": [-98, 4], "yaw": 0, "p": {"kind": "crates"}, "loose": true, "vary": 3, "deck": "quay/deck"},
+        {"kit": "prop", "at": [-88, 29], "yaw": 0, "p": {"kind": "rope"}, "loose": true, "vary": 3, "deck": "quay/deck"},
+        {"kit": "prop", "at": [30, 29], "yaw": 0, "p": {"kind": "rope"}, "loose": true, "vary": 3, "deck": "quay/deck"},
+        {"kit": "prop", "at": [8, -24], "yaw": 0, "p": {"kind": "barrels"}, "loose": true, "vary": 3, "deck": "quay/deck"},
+        {"kit": "prop", "at": [8, -21], "yaw": 20, "p": {"kind": "bags"}, "loose": true, "vary": 3, "deck": "quay/deck"},
+        {"id": "ute", "kit": "vehicle", "at": [11.3, -24], "yaw": 0, "p": {"kind": "pickup", "tint": "#e6e2d6"}, "deck": "quay/deck", "loose": true, "vary": 24},
+        {"id": "car1", "kit": "vehicle", "at": [-11, -24.4], "yaw": 180, "deck": "quay/deck", "loose": true, "vary": 24},
+        {"id": "car2", "kit": "vehicle", "at": [-14, -24.6], "yaw": 180, "p": {"kind": "hatch"}, "deck": "quay/deck", "loose": true, "vary": 24},
+        {"id": "barrier", "kit": "gear", "p": {"model": "concrete_road_barrier_02"}, "at": [-2, 8.5], "yaw": 0, "deck": "quay/deck", "grid": {"n": [6, 1], "step": [2.1, 0], "skip": 0.1}, "loose": true, "vary": 1},
+        {"id": "genset", "kit": "gear", "p": {"model": "portable_generator"}, "at": [6.6, -17.2], "yaw": 20, "deck": "quay/deck", "loose": true, "vary": 1},
+        {"id": "truck1", "kit": "gear", "p": {"model": "hand_truck"}, "at": [8.6, -19], "yaw": 200, "deck": "quay/deck", "loose": true, "vary": 1},
+        {"id": "cask1", "kit": "gear", "p": {"model": "wooden_barrels_01"}, "at": [22.2, 6.4], "yaw": 0, "deck": "quay/deck", "loose": true, "vary": 4},
+        {"id": "cask2", "kit": "gear", "p": {"model": "wooden_barrels_01"}, "at": [23.1, 6.8], "yaw": 0, "deck": "quay/deck", "loose": true, "vary": 4},
+        {"id": "box1", "kit": "gear", "p": {"model": "wooden_crate_02"}, "at": [-24.6, 3.6], "yaw": 8, "deck": "quay/deck", "loose": true, "vary": 1},
+        {"id": "box2", "kit": "gear", "p": {"model": "wooden_crate_02"}, "at": [-24.4, 4.6], "yaw": -6, "deck": "quay/deck", "loose": true, "vary": 1},
+        {"id": "mark1", "kit": "gear", "p": {"model": "ocean_buoy"}, "at": [88, 24], "yaw": 30, "deck": "quay/deck", "loose": true, "vary": 1}
+      ]
+    },
+    {
+      "id": "market",
+      "at": [-2110, 245],
+      "yaw": 90,
+      "items": [
+        {"id": "plaza", "kit": "apron", "at": [0, 8], "p": {"w": 52, "d": 56, "mat": "paving", "seed": 2}},
+        {"id": "hall", "kit": "markethall", "at": [0, 0], "yaw": 0, "p": {"w": 36, "d": 20, "name": "SALTMARSH FISH MARKET", "seed": 1}},
+        {"id": "umb-21_18", "kit": "prop", "at": [-21, 18], "yaw": 0, "p": {"kind": "umbrella"}, "loose": true, "vary": 3},
+        {"id": "umb-21_26", "kit": "prop", "at": [-21, 26], "yaw": 0, "p": {"kind": "umbrella"}, "loose": true, "vary": 3},
+        {"id": "umb-13_18", "kit": "prop", "at": [-13, 18], "yaw": 0, "p": {"kind": "umbrella"}, "loose": true, "vary": 3},
+        {"id": "umb-13_26", "kit": "prop", "at": [-13, 26], "yaw": 0, "p": {"kind": "umbrella"}, "loose": true, "vary": 3},
+        {"id": "umb-5_18", "kit": "prop", "at": [-5, 18], "yaw": 0, "p": {"kind": "umbrella"}, "loose": true, "vary": 3},
+        {"id": "umb-5_26", "kit": "prop", "at": [-5, 26], "yaw": 0, "p": {"kind": "umbrella"}, "loose": true, "vary": 3},
+        {"id": "umb5_18", "kit": "prop", "at": [5, 18], "yaw": 0, "p": {"kind": "umbrella"}, "loose": true, "vary": 3},
+        {"id": "umb5_26", "kit": "prop", "at": [5, 26], "yaw": 0, "p": {"kind": "umbrella"}, "loose": true, "vary": 3},
+        {"id": "umb13_18", "kit": "prop", "at": [13, 18], "yaw": 0, "p": {"kind": "umbrella"}, "loose": true, "vary": 3},
+        {"id": "umb13_26", "kit": "prop", "at": [13, 26], "yaw": 0, "p": {"kind": "umbrella"}, "loose": true, "vary": 3},
+        {"id": "umb21_18", "kit": "prop", "at": [21, 18], "yaw": 0, "p": {"kind": "umbrella"}, "loose": true, "vary": 3},
+        {"id": "umb21_26", "kit": "prop", "at": [21, 26], "yaw": 0, "p": {"kind": "umbrella"}, "loose": true, "vary": 3},
+        {"id": "stall0", "kit": "prop", "at": [-18.8, 18.5], "yaw": 5, "p": {"kind": "crates"}, "loose": true, "vary": 3},
+        {"id": "stall1", "kit": "prop", "at": [-10.8, 18], "yaw": -8, "p": {"kind": "crates"}, "loose": true, "vary": 3},
+        {"id": "stall2", "kit": "prop", "at": [7.3, 18.4], "yaw": 4, "p": {"kind": "crates"}, "loose": true, "vary": 3},
+        {"id": "stall3", "kit": "prop", "at": [15.3, 17.8], "yaw": -4, "p": {"kind": "crates"}, "loose": true, "vary": 3},
+        {"id": "stall4", "kit": "prop", "at": [23.4, 18.4], "yaw": 90, "p": {"kind": "crates"}, "loose": true, "vary": 3},
+        {"id": "stall5", "kit": "prop", "at": [-18.7, 26.3], "yaw": 0, "p": {"kind": "crates"}, "loose": true, "vary": 3},
+        {"id": "stall6", "kit": "prop", "at": [-2.6, 26], "yaw": 6, "p": {"kind": "crates"}, "loose": true, "vary": 3},
+        {"id": "stall7", "kit": "prop", "at": [15.2, 26.4], "yaw": -10, "p": {"kind": "crates"}, "loose": true, "vary": 3},
+        {"id": "stall8", "kit": "prop", "at": [-2.6, 19], "yaw": 85, "p": {"kind": "pots"}, "loose": true, "vary": 3},
+        {"id": "stall9", "kit": "prop", "at": [-10.6, 26.5], "yaw": 20, "p": {"kind": "nets"}, "loose": true, "vary": 3},
+        {"id": "stall10", "kit": "prop", "at": [26, 14], "yaw": 0, "p": {"kind": "nets"}, "loose": true, "vary": 3},
+        {"id": "stall11", "kit": "prop", "at": [-26, 20], "yaw": 0, "p": {"kind": "buoys"}, "loose": true, "vary": 3},
+        {"id": "stall12", "kit": "prop", "at": [-25, 14], "yaw": 0, "p": {"kind": "barrels"}, "loose": true, "vary": 3},
+        {"id": "stall13", "kit": "prop", "at": [7.5, 26], "yaw": 40, "p": {"kind": "barrels"}, "loose": true, "vary": 3},
+        {"id": "stall14", "kit": "prop", "at": [-9, 32], "yaw": 0, "p": {"kind": "bench"}, "loose": true, "vary": 3},
+        {"id": "stall15", "kit": "prop", "at": [9, 32], "yaw": 180, "p": {"kind": "bench"}, "loose": true, "vary": 3},
+        {"id": "stall16", "kit": "prop", "at": [0, 31.5], "yaw": 0, "p": {"kind": "bin"}, "loose": true, "vary": 3},
+        {"id": "stall17", "kit": "prop", "at": [24, 23], "yaw": 0, "p": {"kind": "bin"}, "loose": true, "vary": 3},
+        {"id": "stall18", "kit": "prop", "at": [-24, 31], "yaw": 0, "p": {"kind": "mailbox"}, "loose": true, "vary": 3},
+        {"id": "stall19", "kit": "prop", "at": [-22, -13], "yaw": 0, "p": {"kind": "pallets"}, "loose": true, "vary": 3},
+        {"id": "stall20", "kit": "prop", "at": [-19.5, -13.5], "yaw": 8, "p": {"kind": "pallets"}, "loose": true, "vary": 3},
+        {"id": "stall21", "kit": "prop", "at": [20, -14], "yaw": 0, "p": {"kind": "skip"}, "loose": true, "vary": 3},
+        {"id": "stall22", "kit": "prop", "at": [16.5, -13.2], "yaw": 0, "p": {"kind": "bags"}, "loose": true, "vary": 3},
+        {"id": "stall23", "kit": "prop", "at": [11, -13], "yaw": 0, "p": {"kind": "crates"}, "loose": true, "vary": 3},
+        {"id": "stall24", "kit": "prop", "at": [26.5, 33], "yaw": 0, "p": {"kind": "hydrant"}, "loose": true, "vary": 3},
+        {"id": "palm1", "kit": "palm", "at": [-24.6, 33.6], "yaw": 0, "p": {"seed": 1, "h": 8.5}, "loose": true},
+        {"id": "palm2", "kit": "palm", "at": [24.8, 33.8], "yaw": 0, "p": {"seed": 2, "h": 9.5}, "loose": true},
+        {"id": "palm3", "kit": "palm", "at": [-27.5, -17], "yaw": 0, "p": {"seed": 3, "h": 9}, "loose": true},
+        {"id": "lane", "kit": "apron", "at": [0, -52], "p": {"w": 12, "d": 62, "mat": "concrete", "seed": 3}, "loose": true},
+        {"id": "fishvan", "kit": "vehicle", "at": [-4, -15.5], "yaw": 90, "p": {"kind": "van", "name": "SALTMARSH FISH CO"}, "loose": true, "vary": 24},
+        {"id": "icevan", "kit": "vehicle", "at": [2.6, -15.6], "yaw": 90, "p": {"kind": "van", "name": "POINT ICE"}, "loose": true, "vary": 24},
+        {"id": "parkl", "kit": "vehicle", "at": [-4.7, -52], "yaw": 0, "grid": {"n": [1, 8], "step": [0, 7], "skip": 0.35}, "vary": 24},
+        {"id": "parkr", "kit": "vehicle", "at": [4.7, -52], "yaw": 180, "grid": {"n": [1, 8], "step": [0, 7], "skip": 0.35}, "vary": 24},
+        {"id": "cafe1", "kit": "gear", "p": {"model": "outdoor_table_chair_set_01"}, "at": [12.8, 31.2], "yaw": 10, "loose": true, "vary": 1},
+        {"id": "cafe2", "kit": "gear", "p": {"model": "outdoor_table_chair_set_01"}, "at": [15.6, 30.6], "yaw": -25, "loose": true, "vary": 1},
+        {"id": "cafe3", "kit": "gear", "p": {"model": "outdoor_table_chair_set_01"}, "at": [18.6, 31.4], "yaw": 80, "loose": true, "vary": 1},
+        {"id": "box1", "kit": "gear", "p": {"model": "wooden_crate_02"}, "at": [-16.4, -12.6], "yaw": 0, "loose": true, "vary": 1},
+        {"id": "box2", "kit": "gear", "p": {"model": "wooden_crate_02"}, "at": [-16.2, -13.5], "yaw": 7, "loose": true, "vary": 1},
+        {"id": "truck1", "kit": "gear", "p": {"model": "hand_truck"}, "at": [13.8, -12.4], "yaw": 170, "loose": true, "vary": 1},
+        {"id": "tub1", "kit": "gear", "p": {"model": "plastic_crate_03"}, "at": [12.6, -12.2], "yaw": 15, "loose": true, "vary": 1},
+        {"id": "tub2", "kit": "gear", "p": {"model": "plastic_crate_03"}, "at": [12.5, -12.8], "yaw": -10, "loose": true, "vary": 1},
+        {"id": "cask1", "kit": "gear", "p": {"model": "wooden_barrels_01"}, "at": [-22.8, 14.2], "yaw": 0, "loose": true, "vary": 4},
+        {"id": "cask2", "kit": "gear", "p": {"model": "wooden_barrels_01"}, "at": [-22, 14.8], "yaw": 0, "loose": true, "vary": 4}
+      ]
+    },
+    {
+      "id": "fishquay",
+      "at": [-2245.2, 234.3],
+      "yaw": -78.2,
+      "items": [
+        {"id": "deck", "kit": "deck", "at": [0, 0], "p": {"w": 14, "d": 90, "mat": "timber"}, "y": 1.5},
+        {"id": "boat1", "kit": "boat", "at": [-9.7, 18], "yaw": 180, "p": {"kind": "trawler", "L": 11, "seed": 1}},
+        {"id": "boat2", "kit": "boat", "at": [-9.9, 31.5], "yaw": 0, "p": {"kind": "trawler", "L": 12, "seed": 2}},
+        {"id": "boat3", "kit": "boat", "at": [-9.2, 43], "yaw": 0, "p": {"kind": "skiff", "L": 5, "seed": 1}},
+        {"id": "boat4", "kit": "boat", "at": [9.8, 20], "yaw": 0, "p": {"kind": "trawler", "L": 12, "seed": 3}},
+        {"id": "boat5", "kit": "boat", "at": [9.6, 34], "yaw": 180, "p": {"kind": "trawler", "L": 10, "seed": 4}},
+        {"id": "boat6", "kit": "boat", "at": [12.5, 60], "yaw": 40, "p": {"kind": "sloop", "L": 10, "seed": 2}},
+        {"id": "boat7", "kit": "boat", "at": [-16, 62], "yaw": -30, "p": {"kind": "trawler", "L": 11, "seed": 5}},
+        {
+          "id": "store",
+          "kit": "shed",
+          "at": [-2.4, -32],
+          "yaw": 90,
+          "p": {"w": 12, "d": 6, "h": 3.2, "name": "KINGS ICE & BAIT", "wall": "boards", "tint": "#6f97ad", "doors": 1, "seed": 2},
+          "deck": "fishquay/deck"
+        },
+        {"id": "gear0", "kit": "prop", "at": [-5, -20], "yaw": 90, "p": {"kind": "pots"}, "loose": true, "vary": 3, "deck": "fishquay/deck"},
+        {"id": "gear1", "kit": "prop", "at": [-5, -17.5], "yaw": 90, "p": {"kind": "pots"}, "loose": true, "vary": 3, "deck": "fishquay/deck"},
+        {"id": "gear2", "kit": "prop", "at": [5.2, 8], "yaw": 0, "p": {"kind": "pots"}, "loose": true, "vary": 3, "deck": "fishquay/deck"},
+        {"id": "gear3", "kit": "prop", "at": [4.8, -12], "yaw": 10, "p": {"kind": "nets"}, "loose": true, "vary": 3, "deck": "fishquay/deck"},
+        {"id": "gear4", "kit": "prop", "at": [-4.6, 6], "yaw": 80, "p": {"kind": "nets"}, "loose": true, "vary": 3, "deck": "fishquay/deck"},
+        {"id": "gear5", "kit": "prop", "at": [5.4, -2], "yaw": 90, "p": {"kind": "crates"}, "loose": true, "vary": 3, "deck": "fishquay/deck"},
+        {"id": "gear6", "kit": "prop", "at": [5.3, 0.3], "yaw": 86, "p": {"kind": "crates"}, "loose": true, "vary": 3, "deck": "fishquay/deck"},
+        {"id": "gear7", "kit": "prop", "at": [-5.4, 20], "yaw": 90, "p": {"kind": "crates"}, "loose": true, "vary": 3, "deck": "fishquay/deck"},
+        {"id": "gear8", "kit": "prop", "at": [5.4, 16], "yaw": 0, "p": {"kind": "buoys"}, "loose": true, "vary": 3, "deck": "fishquay/deck"},
+        {"id": "gear9", "kit": "prop", "at": [-5.3, 12], "yaw": 90, "p": {"kind": "barrels"}, "loose": true, "vary": 3, "deck": "fishquay/deck"},
+        {"id": "gear10", "kit": "prop", "at": [5.2, 28], "yaw": 90, "p": {"kind": "barrels"}, "loose": true, "vary": 3, "deck": "fishquay/deck"},
+        {"id": "gear11", "kit": "prop", "at": [-5.8, 26], "yaw": 0, "p": {"kind": "rope"}, "loose": true, "vary": 3, "deck": "fishquay/deck"},
+        {"id": "gear12", "kit": "prop", "at": [5.8, 22], "yaw": 0, "p": {"kind": "rope"}, "loose": true, "vary": 3, "deck": "fishquay/deck"},
+        {"id": "gear13", "kit": "prop", "at": [4.6, -24], "yaw": 0, "p": {"kind": "pallets"}, "loose": true, "vary": 3, "deck": "fishquay/deck"},
+        {"id": "gear14", "kit": "prop", "at": [4.6, -21], "yaw": 5, "p": {"kind": "pallets"}, "loose": true, "vary": 3, "deck": "fishquay/deck"},
+        {"id": "gear15", "kit": "prop", "at": [5.8, -28], "yaw": 0, "p": {"kind": "bags"}, "loose": true, "vary": 3, "deck": "fishquay/deck"},
+        {"id": "gear16", "kit": "prop", "at": [0, 43], "yaw": 0, "p": {"kind": "bench"}, "loose": true, "vary": 3, "deck": "fishquay/deck"},
+        {"id": "gear17", "kit": "prop", "at": [-4.4, 36], "yaw": 0, "p": {"kind": "nets"}, "loose": true, "vary": 3, "deck": "fishquay/deck"},
+        {"id": "gear18", "kit": "prop", "at": [5, 37], "yaw": 90, "p": {"kind": "pots"}, "loose": true, "vary": 3, "deck": "fishquay/deck"},
+        {"id": "gear19", "kit": "prop", "at": [6.2, 42], "yaw": 0, "p": {"kind": "bin"}, "loose": true, "vary": 3, "deck": "fishquay/deck"},
+        {"id": "bl", "kit": "bollard", "at": [-6.4, 20], "yaw": 0, "p": {"seed": 1}, "deck": "fishquay/deck", "grid": {"n": [1, 7], "step": [0, 7.5]}},
+        {"id": "br", "kit": "bollard", "at": [6.4, 20], "yaw": 0, "p": {"seed": 1}, "deck": "fishquay/deck", "grid": {"n": [1, 7], "step": [0, 7.5]}},
+        {"id": "lamp0", "kit": "lamp", "at": [-6.3, -40], "yaw": 90, "p": {"tint": "#2f4a4c", "seed": 1}, "deck": "fishquay/deck"},
+        {"id": "lamp1", "kit": "lamp", "at": [-6.3, -9], "yaw": 90, "p": {"tint": "#2f4a4c", "seed": 1}, "deck": "fishquay/deck"},
+        {"id": "lamp2", "kit": "lamp", "at": [-6.3, 16.2], "yaw": 90, "p": {"tint": "#2f4a4c", "seed": 1}, "deck": "fishquay/deck"},
+        {"id": "lamp3", "kit": "lamp", "at": [-6.3, 41.2], "yaw": 90, "p": {"tint": "#2f4a4c", "seed": 1}, "deck": "fishquay/deck"},
+        {"id": "van", "kit": "vehicle", "at": [3.4, -35.5], "yaw": 0, "p": {"kind": "van", "name": "NET & LINE"}, "deck": "fishquay/deck", "loose": true, "vary": 24},
+        {"id": "truck1", "kit": "gear", "p": {"model": "hand_truck"}, "at": [4.4, -15.6], "yaw": 150, "deck": "fishquay/deck", "loose": true, "vary": 1},
+        {"id": "tub1", "kit": "gear", "p": {"model": "plastic_crate_03"}, "at": [5.6, 3], "yaw": 80, "deck": "fishquay/deck", "loose": true, "vary": 1},
+        {"id": "tub2", "kit": "gear", "p": {"model": "plastic_crate_03"}, "at": [5.1, 3.2], "yaw": 95, "deck": "fishquay/deck", "loose": true, "vary": 1},
+        {"id": "tub3", "kit": "gear", "p": {"model": "plastic_crate_03"}, "at": [5.5, 3.8], "yaw": 60, "deck": "fishquay/deck", "loose": true, "vary": 1},
+        {"id": "box1", "kit": "gear", "p": {"model": "wooden_crate_02"}, "at": [5.3, 11.4], "yaw": 90, "deck": "fishquay/deck", "loose": true, "vary": 1},
+        {"id": "cask1", "kit": "gear", "p": {"model": "wooden_barrels_01"}, "at": [-5.2, 14.4], "yaw": 0, "deck": "fishquay/deck", "loose": true, "vary": 4},
+        {"id": "cask2", "kit": "gear", "p": {"model": "wooden_barrels_01"}, "at": [-4.4, 14.8], "yaw": 0, "deck": "fishquay/deck", "loose": true, "vary": 4}
+      ]
+    },
+    {
+      "id": "boathouse",
+      "at": [-2185, 455],
+      "yaw": -80,
+      "items": [
+        {"id": "deck", "kit": "deck", "at": [0, 0], "p": {"w": 34, "d": 40, "mat": "timber", "rail": ""}, "y": 1.8},
+        {"id": "hall", "kit": "boathouse", "at": [0, -3], "yaw": 0, "p": {"seed": 1}, "deck": "boathouse/deck"},
+        {"id": "jetty", "kit": "deck", "at": [0, 40.1], "p": {"w": 3.2, "d": 40, "mat": "timber", "rail": ""}, "level": "boathouse/deck"},
+        {"id": "sloop1", "kit": "boat", "at": [4.2, 44], "yaw": 0, "p": {"kind": "sloop", "L": 11, "tint": "#1f4d74", "seed": 1}},
+        {"id": "sloop2", "kit": "boat", "at": [-4, 49], "yaw": 180, "p": {"kind": "sloop", "L": 10, "seed": 3}},
+        {"id": "skiff", "kit": "boat", "at": [3.4, 56.5], "yaw": 0, "p": {"kind": "skiff", "L": 5.5, "seed": 2}},
+        {"id": "gear0", "kit": "prop", "at": [-13.5, 12], "yaw": 0, "p": {"kind": "barrels"}, "loose": true, "vary": 3, "deck": "boathouse/deck"},
+        {"id": "gear1", "kit": "prop", "at": [13.5, 11], "yaw": 90, "p": {"kind": "crates"}, "loose": true, "vary": 3, "deck": "boathouse/deck"},
+        {"id": "gear2", "kit": "prop", "at": [12.5, 16], "yaw": 0, "p": {"kind": "nets"}, "loose": true, "vary": 3, "deck": "boathouse/deck"},
+        {"id": "gear3", "kit": "prop", "at": [-6, 17.5], "yaw": 0, "p": {"kind": "bench"}, "loose": true, "vary": 3, "deck": "boathouse/deck"},
+        {"id": "gear4", "kit": "prop", "at": [6, 17.5], "yaw": 0, "p": {"kind": "bench"}, "loose": true, "vary": 3, "deck": "boathouse/deck"},
+        {"id": "gear5", "kit": "prop", "at": [-2.6, 18.5], "yaw": 0, "p": {"kind": "rope"}, "loose": true, "vary": 3, "deck": "boathouse/deck"},
+        {"id": "gear6", "kit": "prop", "at": [15, 6], "yaw": 0, "p": {"kind": "buoys"}, "loose": true, "vary": 3, "deck": "boathouse/deck"},
+        {"id": "gear7", "kit": "prop", "at": [-14, -4], "yaw": 90, "p": {"kind": "pots"}, "loose": true, "vary": 3, "deck": "boathouse/deck"},
+        {"id": "gear8", "kit": "prop", "at": [-15.5, 2], "yaw": 0, "p": {"kind": "tyres"}, "loose": true, "vary": 3, "deck": "boathouse/deck"},
+        {"id": "gear9", "kit": "prop", "at": [14.8, -6], "yaw": 90, "p": {"kind": "timber"}, "loose": true, "vary": 3, "deck": "boathouse/deck"},
+        {"id": "gear10", "kit": "prop", "at": [-9.5, 18], "yaw": 0, "p": {"kind": "bin"}, "loose": true, "vary": 3, "deck": "boathouse/deck"},
+        {"id": "gear11", "kit": "prop", "at": [14.5, -12], "yaw": 0, "p": {"kind": "bags"}, "loose": true, "vary": 3, "deck": "boathouse/deck"},
+        {"id": "gear12", "kit": "prop", "at": [13.8, -15.5], "yaw": 0, "p": {"kind": "barrels"}, "loose": true, "vary": 3, "deck": "boathouse/deck"},
+        {"id": "lamp0", "kit": "lamp", "at": [-16, 19], "yaw": 0, "p": {"tint": "#2f4a4c", "banner": true, "bannerTint": "#2f5f9e", "seed": 1}, "deck": "boathouse/deck"},
+        {"id": "lamp1", "kit": "lamp", "at": [16, 19], "yaw": 0, "p": {"tint": "#2f4a4c", "banner": true, "bannerTint": "#2f5f9e", "seed": 1}, "deck": "boathouse/deck"},
+        {"id": "lamp2", "kit": "lamp", "at": [-16, -19], "yaw": 0, "p": {"tint": "#2f4a4c", "banner": true, "bannerTint": "#2f5f9e", "seed": 1}, "deck": "boathouse/deck"},
+        {"id": "lamp3", "kit": "lamp", "at": [16, -19], "yaw": 0, "p": {"tint": "#2f4a4c", "banner": true, "bannerTint": "#2f5f9e", "seed": 1}, "deck": "boathouse/deck"},
+        {"id": "path", "kit": "apron", "at": [0, -25.2], "p": {"w": 12, "d": 9.6, "mat": "paving", "seed": 4}, "loose": true},
+        {"id": "cask1", "kit": "gear", "p": {"model": "wooden_barrels_01"}, "at": [-11.6, 12.4], "yaw": 0, "deck": "boathouse/deck", "loose": true, "vary": 4},
+        {"id": "cask2", "kit": "gear", "p": {"model": "wooden_barrels_01"}, "at": [-10.7, 12.1], "yaw": 0, "deck": "boathouse/deck", "loose": true, "vary": 4},
+        {"id": "cask3", "kit": "gear", "p": {"model": "wooden_barrels_01"}, "at": [-11.2, 13.3], "yaw": 0, "deck": "boathouse/deck", "loose": true, "vary": 4},
+        {"id": "table1", "kit": "gear", "p": {"model": "wooden_picnic_table"}, "at": [8.6, 14.6], "yaw": 90, "deck": "boathouse/deck", "loose": true, "vary": 1},
+        {"id": "ladder1", "kit": "gear", "p": {"model": "wooden_ladder"}, "at": [12.4, 2.4], "yaw": 80, "deck": "boathouse/deck", "loose": true, "vary": 1},
+        {"id": "box1", "kit": "gear", "p": {"model": "wooden_crate_02"}, "at": [13.2, 13], "yaw": 90, "deck": "boathouse/deck", "loose": true, "vary": 1}
+      ]
+    },
+    {
+      "id": "pier",
+      "at": [-2255.5, 589.5],
+      "yaw": -102,
+      "items": [
+        {"id": "deck", "kit": "deck", "at": [0, 0], "p": {"w": 6, "d": 150, "mat": "timber", "rail": "lr"}, "y": 2.2},
+        {"id": "head", "kit": "deck", "at": [0, 83.6], "p": {"w": 18, "d": 17, "mat": "timber", "rail": "lre"}, "level": "pier/deck"},
+        {
+          "id": "cafe",
+          "kit": "shop",
+          "at": [0, 85.5],
+          "yaw": 180,
+          "p": {"w": 9, "d": 6.5, "floors": 1, "name": "PIER END CAFE", "wall": "boards", "tint": "#efe9dc", "door": "#1f5a66", "roof": "gable", "seed": 5},
+          "deck": "pier/head"
+        },
+        {"id": "end0", "kit": "prop", "at": [-6.7, 79], "yaw": 0, "p": {"kind": "umbrella"}, "loose": true, "vary": 3, "deck": "pier/head"},
+        {"id": "end1", "kit": "prop", "at": [6.7, 79], "yaw": 0, "p": {"kind": "umbrella"}, "loose": true, "vary": 3, "deck": "pier/head"},
+        {"id": "end2", "kit": "prop", "at": [-6.9, 86], "yaw": 90, "p": {"kind": "bench"}, "loose": true, "vary": 3, "deck": "pier/head"},
+        {"id": "end3", "kit": "prop", "at": [6.9, 86], "yaw": -90, "p": {"kind": "bench"}, "loose": true, "vary": 3, "deck": "pier/head"},
+        {"id": "end4", "kit": "prop", "at": [4.9, 80.5], "yaw": 0, "p": {"kind": "bin"}, "loose": true, "vary": 3, "deck": "pier/head"},
+        {"id": "end5", "kit": "prop", "at": [-4.6, 81.2], "yaw": 180, "p": {"kind": "mailbox"}, "loose": true, "vary": 3, "deck": "pier/head"},
+        {"id": "lamp0l", "kit": "lamp", "at": [-2.55, -68], "yaw": 90, "p": {"tint": "#2f4a4c", "banner": true, "bannerTint": "#c25a35", "seed": 1}, "deck": "pier/deck"},
+        {"id": "lamp0r", "kit": "lamp", "at": [2.55, -68], "yaw": 90, "p": {"tint": "#2f4a4c", "banner": true, "bannerTint": "#c25a35", "seed": 1}, "deck": "pier/deck"},
+        {"id": "lamp1l", "kit": "lamp", "at": [-2.55, -48], "yaw": 90, "p": {"tint": "#2f4a4c", "banner": true, "bannerTint": "#c25a35", "seed": 1}, "deck": "pier/deck"},
+        {"id": "lamp1r", "kit": "lamp", "at": [2.55, -48], "yaw": 90, "p": {"tint": "#2f4a4c", "banner": true, "bannerTint": "#c25a35", "seed": 1}, "deck": "pier/deck"},
+        {"id": "lamp2l", "kit": "lamp", "at": [-2.55, -28], "yaw": 90, "p": {"tint": "#2f4a4c", "banner": true, "bannerTint": "#c25a35", "seed": 1}, "deck": "pier/deck"},
+        {"id": "lamp2r", "kit": "lamp", "at": [2.55, -28], "yaw": 90, "p": {"tint": "#2f4a4c", "banner": true, "bannerTint": "#c25a35", "seed": 1}, "deck": "pier/deck"},
+        {"id": "lamp3l", "kit": "lamp", "at": [-2.55, -8], "yaw": 90, "p": {"tint": "#2f4a4c", "banner": true, "bannerTint": "#c25a35", "seed": 1}, "deck": "pier/deck"},
+        {"id": "lamp3r", "kit": "lamp", "at": [2.55, -8], "yaw": 90, "p": {"tint": "#2f4a4c", "banner": true, "bannerTint": "#c25a35", "seed": 1}, "deck": "pier/deck"},
+        {"id": "lamp4l", "kit": "lamp", "at": [-2.55, 12], "yaw": 90, "p": {"tint": "#2f4a4c", "banner": true, "bannerTint": "#c25a35", "seed": 1}, "deck": "pier/deck"},
+        {"id": "lamp4r", "kit": "lamp", "at": [2.55, 12], "yaw": 90, "p": {"tint": "#2f4a4c", "banner": true, "bannerTint": "#c25a35", "seed": 1}, "deck": "pier/deck"},
+        {"id": "lamp5l", "kit": "lamp", "at": [-2.55, 32], "yaw": 90, "p": {"tint": "#2f4a4c", "banner": true, "bannerTint": "#c25a35", "seed": 1}, "deck": "pier/deck"},
+        {"id": "lamp5r", "kit": "lamp", "at": [2.55, 32], "yaw": 90, "p": {"tint": "#2f4a4c", "banner": true, "bannerTint": "#c25a35", "seed": 1}, "deck": "pier/deck"},
+        {"id": "lamp6l", "kit": "lamp", "at": [-2.55, 52], "yaw": 90, "p": {"tint": "#2f4a4c", "banner": true, "bannerTint": "#c25a35", "seed": 1}, "deck": "pier/deck"},
+        {"id": "lamp6r", "kit": "lamp", "at": [2.55, 52], "yaw": 90, "p": {"tint": "#2f4a4c", "banner": true, "bannerTint": "#c25a35", "seed": 1}, "deck": "pier/deck"},
+        {"id": "lamp7l", "kit": "lamp", "at": [-2.55, 72], "yaw": 90, "p": {"tint": "#2f4a4c", "banner": true, "bannerTint": "#c25a35", "seed": 1}, "deck": "pier/deck"},
+        {"id": "lamp7r", "kit": "lamp", "at": [2.55, 72], "yaw": 90, "p": {"tint": "#2f4a4c", "banner": true, "bannerTint": "#c25a35", "seed": 1}, "deck": "pier/deck"},
+        {"id": "bench0", "kit": "prop", "at": [2.2, -58], "yaw": -90, "p": {"kind": "bench"}, "loose": true, "vary": 3, "deck": "pier/deck"},
+        {"id": "bench1", "kit": "prop", "at": [-2.2, -38], "yaw": 90, "p": {"kind": "bench"}, "loose": true, "vary": 3, "deck": "pier/deck"},
+        {"id": "bench2", "kit": "prop", "at": [2.2, -18], "yaw": -90, "p": {"kind": "bench"}, "loose": true, "vary": 3, "deck": "pier/deck"},
+        {"id": "bench3", "kit": "prop", "at": [-2.2, 2], "yaw": 90, "p": {"kind": "bench"}, "loose": true, "vary": 3, "deck": "pier/deck"},
+        {"id": "bench4", "kit": "prop", "at": [2.2, 22], "yaw": -90, "p": {"kind": "bench"}, "loose": true, "vary": 3, "deck": "pier/deck"},
+        {"id": "bench5", "kit": "prop", "at": [-2.2, 42], "yaw": 90, "p": {"kind": "bench"}, "loose": true, "vary": 3, "deck": "pier/deck"},
+        {"id": "bench6", "kit": "prop", "at": [2.2, 62], "yaw": -90, "p": {"kind": "bench"}, "loose": true, "vary": 3, "deck": "pier/deck"},
+        {"id": "skiff1", "kit": "boat", "at": [10, 46], "yaw": 10, "p": {"kind": "skiff", "L": 5, "seed": 3}},
+        {"id": "sloop", "kit": "boat", "at": [-14, 20], "yaw": -60, "p": {"kind": "sloop", "L": 9, "seed": 2}},
+        {"id": "table1", "kit": "gear", "p": {"model": "wooden_picnic_table"}, "at": [-2.7, 78], "yaw": 0, "deck": "pier/head", "loose": true, "vary": 1},
+        {"id": "table2", "kit": "gear", "p": {"model": "wooden_picnic_table"}, "at": [2.7, 78], "yaw": 0, "deck": "pier/head", "loose": true, "vary": 1},
+        {"id": "cafe1", "kit": "gear", "p": {"model": "outdoor_table_chair_set_01"}, "at": [-2.2, 90.4], "yaw": 90, "deck": "pier/head", "loose": true, "vary": 1},
+        {"id": "cafe2", "kit": "gear", "p": {"model": "outdoor_table_chair_set_01"}, "at": [1.6, 90.4], "yaw": 80, "deck": "pier/head", "loose": true, "vary": 1}
+      ]
+    },
+    {
+      "id": "boatyard",
+      "at": [-2185, 1105],
+      "yaw": 90,
+      "items": [
+        {"id": "yard", "kit": "apron", "at": [0, -6.5], "p": {"w": 60, "d": 47, "mat": "rock", "tint": "#cfc0a6", "seed": 5}},
+        {"id": "yard2", "kit": "apron", "at": [6, 23.5], "p": {"w": 48, "d": 13, "mat": "rock", "tint": "#cfc0a6", "seed": 5}},
+        {
+          "id": "shed",
+          "kit": "shed",
+          "at": [0, -20],
+          "yaw": 0,
+          "p": {"w": 30, "d": 18, "h": 8, "name": "SALTMARSH BOATYARD", "wall": "corrugated", "tint": "#6f8a94", "doors": 3, "seed": 1}
+        },
+        {
+          "id": "chandlery",
+          "kit": "shed",
+          "at": [-24, -20],
+          "yaw": 0,
+          "p": {"w": 10, "d": 8, "h": 3.4, "name": "CHANDLERY", "wall": "boards", "tint": "#a65a45", "doors": 1, "seed": 3}
+        },
+        {"id": "boat1", "kit": "cradled", "at": [-9, 5], "yaw": 0, "p": {"kind": "sloop", "L": 10, "seed": 1}},
+        {"id": "boat2", "kit": "cradled", "at": [-1, 5], "yaw": 0, "p": {"kind": "trawler", "L": 11, "seed": 6}},
+        {"id": "boat3", "kit": "cradled", "at": [8, 5], "yaw": 180, "p": {"kind": "trawler", "L": 9, "seed": 7}},
+        {"id": "boat4", "kit": "cradled", "at": [17, 5], "yaw": 0, "p": {"kind": "sloop", "L": 9, "seed": 4}},
+        {"id": "boat5", "kit": "cradled", "at": [-9, 20], "yaw": 0, "p": {"kind": "trawler", "L": 10, "seed": 8}},
+        {"id": "boat6", "kit": "cradled", "at": [0, 20], "yaw": 180, "p": {"kind": "sloop", "L": 11, "seed": 5}},
+        {"id": "boat7", "kit": "cradled", "at": [9, 20], "yaw": 0, "p": {"kind": "skiff", "L": 6, "seed": 2}},
+        {"id": "lift", "kit": "travellift", "at": [-20, 8], "yaw": 0, "p": {"seed": 1}},
+        {"id": "gear0", "kit": "prop", "at": [24, -6], "yaw": 90, "p": {"kind": "timber"}, "loose": true, "vary": 3},
+        {"id": "gear1", "kit": "prop", "at": [26.5, -6], "yaw": 88, "p": {"kind": "timber"}, "loose": true, "vary": 3},
+        {"id": "gear2", "kit": "prop", "at": [19, -8], "yaw": 0, "p": {"kind": "barrels"}, "loose": true, "vary": 3},
+        {"id": "gear3", "kit": "prop", "at": [25, 14], "yaw": 90, "p": {"kind": "skip"}, "loose": true, "vary": 3},
+        {"id": "gear4", "kit": "prop", "at": [-27, 2], "yaw": 0, "p": {"kind": "tyres"}, "loose": true, "vary": 3},
+        {"id": "gear5", "kit": "prop", "at": [22, 22], "yaw": 0, "p": {"kind": "pallets"}, "loose": true, "vary": 3},
+        {"id": "gear6", "kit": "prop", "at": [-26, 20], "yaw": 0, "p": {"kind": "crates"}, "loose": true, "vary": 3},
+        {"id": "gear7", "kit": "prop", "at": [-13, -8.4], "yaw": 0, "p": {"kind": "barrels"}, "loose": true, "vary": 3},
+        {"id": "gear8", "kit": "prop", "at": [23, 18], "yaw": 0, "p": {"kind": "bags"}, "loose": true, "vary": 3},
+        {"id": "gear9", "kit": "prop", "at": [14, 27], "yaw": 0, "p": {"kind": "buoys"}, "loose": true, "vary": 3},
+        {"id": "gear10", "kit": "prop", "at": [-20, 24], "yaw": 0, "p": {"kind": "nets"}, "loose": true, "vary": 3},
+        {"id": "gear11", "kit": "prop", "at": [4, 13], "yaw": 0, "p": {"kind": "rope"}, "loose": true, "vary": 3},
+        {"id": "gear12", "kit": "prop", "at": [-20, 1], "yaw": 0, "p": {"kind": "cones"}, "loose": true, "vary": 3},
+        {"id": "ute", "kit": "vehicle", "at": [-26, -9.5], "yaw": 90, "p": {"kind": "pickup"}, "loose": true, "vary": 24},
+        {"id": "van", "kit": "vehicle", "at": [20, -18], "yaw": 0, "p": {"kind": "van", "name": "POINT BOATWORKS"}, "loose": true, "vary": 24},
+        {"id": "ute2", "kit": "vehicle", "at": [25.6, 4], "yaw": 180, "p": {"kind": "pickup"}, "loose": true, "vary": 24},
+        {"id": "ladder1", "kit": "gear", "p": {"model": "wooden_ladder"}, "at": [-5.1, 8.4], "yaw": 85, "loose": true, "vary": 1},
+        {"id": "ladder2", "kit": "gear", "p": {"model": "wooden_ladder"}, "at": [12.6, 3], "yaw": 90, "loose": true, "vary": 1},
+        {"id": "genset", "kit": "gear", "p": {"model": "portable_generator"}, "at": [12.6, 7], "yaw": 10, "loose": true, "vary": 1},
+        {"id": "mark1", "kit": "gear", "p": {"model": "ocean_buoy"}, "at": [-23, 15.2], "yaw": 0, "loose": true, "vary": 1},
+        {"id": "mark2", "kit": "gear", "p": {"model": "ocean_buoy"}, "at": [-25, 15.9], "yaw": 140, "loose": true, "vary": 1},
+        {"id": "truck1", "kit": "gear", "p": {"model": "hand_truck"}, "at": [-18.4, -9.2], "yaw": 20, "loose": true, "vary": 1},
+        {"id": "cask1", "kit": "gear", "p": {"model": "wooden_barrels_01"}, "at": [-15.2, -8.8], "yaw": 0, "loose": true, "vary": 4},
+        {"id": "box1", "kit": "gear", "p": {"model": "wooden_crate_02"}, "at": [17, -8.6], "yaw": 4, "loose": true, "vary": 1}
+      ]
+    },
+    {
+      "id": "baitfuel",
+      "at": [-1757, -247],
+      "yaw": 180,
+      "items": [
+        {"id": "forecourt", "kit": "apron", "at": [0, -6], "p": {"w": 42, "d": 34, "mat": "asphalt", "tint": "#b9b4ab", "seed": 6}},
+        {"id": "canopy", "kit": "canopy", "at": [0, 0], "yaw": 0, "p": {"w": 15, "d": 9, "name": "MARSH BAIT & FUEL", "seed": 1}},
+        {
+          "id": "shop",
+          "kit": "shop",
+          "at": [4, -17],
+          "yaw": 0,
+          "p": {
+            "w": 16,
+            "d": 10,
+            "floors": 1,
+            "name": "MARSH BAIT & FUEL",
+            "sub": "LIVE BAIT · ICE · TIDE TABLES",
+            "roof": "flat",
+            "wall": "siding",
+            "tint": "#a9c4cf",
+            "door": "#1f5a66",
+            "awning": false,
+            "seed": 2
+          }
+        },
+        {"id": "gear0", "kit": "prop", "at": [-6.5, -15], "yaw": 0, "p": {"kind": "crates"}, "loose": true, "vary": 3},
+        {"id": "gear1", "kit": "prop", "at": [-7, -18], "yaw": 0, "p": {"kind": "barrels"}, "loose": true, "vary": 3},
+        {"id": "gear2", "kit": "prop", "at": [13.6, -13], "yaw": 0, "p": {"kind": "buoys"}, "loose": true, "vary": 3},
+        {"id": "gear3", "kit": "prop", "at": [-9.5, -14], "yaw": 0, "p": {"kind": "tyres"}, "loose": true, "vary": 3},
+        {"id": "gear4", "kit": "prop", "at": [10.5, -10.8], "yaw": 0, "p": {"kind": "bin"}, "loose": true, "vary": 3},
+        {"id": "gear5", "kit": "prop", "at": [1.5, -10.9], "yaw": 0, "p": {"kind": "bench"}, "loose": true, "vary": 3},
+        {"id": "gear6", "kit": "prop", "at": [14.5, -17], "yaw": 90, "p": {"kind": "pots"}, "loose": true, "vary": 3},
+        {"id": "gear7", "kit": "prop", "at": [-12, -20], "yaw": 0, "p": {"kind": "skip"}, "loose": true, "vary": 3},
+        {"id": "gear8", "kit": "prop", "at": [-9, -20.5], "yaw": 0, "p": {"kind": "bags"}, "loose": true, "vary": 3},
+        {"id": "gear9", "kit": "prop", "at": [-13, 2], "yaw": 0, "p": {"kind": "cones"}, "loose": true, "vary": 3},
+        {"id": "gear10", "kit": "prop", "at": [17, 8], "yaw": 0, "p": {"kind": "mailbox"}, "loose": true, "vary": 3},
+        {"id": "lamp1", "kit": "lamp", "at": [-17, 7], "yaw": 0, "p": {"seed": 1}},
+        {"id": "lamp2", "kit": "lamp", "at": [17.5, 5], "yaw": 0, "p": {"seed": 1}},
+        {"id": "ute", "kit": "vehicle", "at": [16.5, -4], "yaw": 0, "p": {"kind": "pickup"}, "loose": true, "vary": 24},
+        {"id": "car1", "kit": "vehicle", "at": [-16, -6], "yaw": 180, "loose": true, "vary": 24},
+        {"id": "car2", "kit": "vehicle", "at": [-12.8, -6], "yaw": 0, "p": {"kind": "hatch"}, "loose": true, "vary": 24},
+        {"id": "table1", "kit": "gear", "p": {"model": "wooden_picnic_table"}, "at": [18.6, -11.5], "yaw": 0, "loose": true, "vary": 1},
+        {"id": "tub1", "kit": "gear", "p": {"model": "plastic_crate_03"}, "at": [-4.9, -14.6], "yaw": 12, "loose": true, "vary": 1},
+        {"id": "tub2", "kit": "gear", "p": {"model": "plastic_crate_03"}, "at": [-4.8, -15.2], "yaw": -5, "loose": true, "vary": 1}
+      ]
+    },
+    {
+      "id": "fort",
+      "at": [-2160, -1400],
+      "yaw": 0,
+      "items": [
+        {"id": "s1", "kit": "fortwall", "at": [-18, 28], "yaw": 0, "p": {"w": 20, "ruin": 0.25, "seed": 1}},
+        {"id": "s2", "kit": "fortwall", "at": [18, 28], "yaw": 0, "p": {"w": 20, "ruin": 0.6, "seed": 2}},
+        {"id": "n1", "kit": "fortwall", "at": [-14, -28], "yaw": 180, "p": {"w": 28, "ruin": 0.15, "seed": 3}},
+        {"id": "n2", "kit": "fortwall", "at": [14, -28], "yaw": 180, "p": {"w": 28, "ruin": 0.45, "seed": 4}},
+        {"id": "e1", "kit": "fortwall", "at": [28, -12.8], "yaw": 90, "p": {"w": 25.5, "ruin": 0.35, "seed": 5}},
+        {"id": "e2", "kit": "fortwall", "at": [28, 12.8], "yaw": 90, "p": {"w": 25.5, "ruin": 0.8, "seed": 6}},
+        {"id": "w1", "kit": "fortwall", "at": [-28, -12.8], "yaw": -90, "p": {"w": 25.5, "ruin": 0.1, "seed": 7}},
+        {"id": "w2", "kit": "fortwall", "at": [-28, 12.8], "yaw": -90, "p": {"w": 25.5, "ruin": 0.4, "seed": 8}},
+        {"id": "rubble0", "kit": "rock", "at": [33, 14], "yaw": 0, "p": {"r": 1.1, "seed": 1}, "loose": true},
+        {"id": "rubble1", "kit": "rock", "at": [31.5, 18], "yaw": 47, "p": {"r": 0.7, "seed": 2}, "loose": true},
+        {"id": "rubble2", "kit": "rock", "at": [34, 20], "yaw": 94, "p": {"r": 0.8, "seed": 3}, "loose": true},
+        {"id": "rubble3", "kit": "rock", "at": [20, 33], "yaw": 141, "p": {"r": 1, "seed": 1}, "loose": true},
+        {"id": "rubble4", "kit": "rock", "at": [24, 32], "yaw": 188, "p": {"r": 0.7, "seed": 2}, "loose": true},
+        {"id": "rubble5", "kit": "rock", "at": [25, 14], "yaw": 235, "p": {"r": 0.9, "seed": 3}, "loose": true},
+        {"id": "rubble6", "kit": "rock", "at": [12, -24.5], "yaw": 282, "p": {"r": 0.8, "seed": 1}, "loose": true},
+        {"id": "rubble7", "kit": "rock", "at": [-24, 17], "yaw": 329, "p": {"r": 0.6, "seed": 2}, "loose": true},
+        {"kit": "prop", "at": [-20, -20], "yaw": 0, "p": {"kind": "barrels"}, "loose": true, "vary": 3},
+        {"kit": "prop", "at": [-10, -22], "yaw": 10, "p": {"kind": "timber"}, "loose": true, "vary": 3},
+        {"kit": "prop", "at": [-22, -14], "yaw": 90, "p": {"kind": "crates"}, "loose": true, "vary": 3},
+        {"kit": "prop", "at": [0, -10], "yaw": 0, "p": {"kind": "bench"}, "loose": true, "vary": 3}
+      ]
+    },
+    {
+      "id": "light",
+      "at": [-2470, 1500],
+      "yaw": 80,
+      "items": [
+        {"id": "tower", "kit": "lighthouse", "at": [0, 0], "yaw": 0, "p": {"seed": 1}},
+        {"id": "foot", "kit": "apron", "at": [0, 0], "p": {"w": 20, "d": 20, "mat": "paving", "seed": 7}},
+        {"id": "oilstore", "kit": "shed", "at": [-14, -4], "yaw": 20, "p": {"w": 6, "d": 5, "h": 2.8, "wall": "stone", "tint": "#e9e2d3", "doors": 1, "seed": 6}}
+      ]
+    },
+    {
+      "id": "keeper",
+      "at": [-2446, 1472],
+      "yaw": 60,
+      "items": [
+        {
+          "id": "cottage",
+          "kit": "cottage",
+          "at": [0, 0],
+          "yaw": 0,
+          "p": {"w": 10, "d": 7.5, "floors": 1, "wall": "stucco", "tint": "#efe9dc", "door": "#a8372c", "seed": 9}
+        },
+        {"id": "gear0", "kit": "prop", "at": [-8, -1], "yaw": 90, "p": {"kind": "timber"}, "loose": true, "vary": 3},
+        {"id": "gear1", "kit": "prop", "at": [2.8, 6.6], "yaw": 0, "p": {"kind": "bench"}, "loose": true, "vary": 3},
+        {"id": "gear2", "kit": "prop", "at": [-6, 5.5], "yaw": 0, "p": {"kind": "buoys"}, "loose": true, "vary": 3},
+        {"id": "gear3", "kit": "prop", "at": [7, -2], "yaw": 90, "p": {"kind": "pots"}, "loose": true, "vary": 3},
+        {"id": "gear4", "kit": "prop", "at": [2, 11], "yaw": 0, "p": {"kind": "mailbox"}, "loose": true, "vary": 3},
+        {"id": "rose0", "kit": "shrub", "at": [-3.4, 6.4], "yaw": 0, "p": {"kind": "rose", "r": 0.9, "seed": 1}, "loose": true},
+        {"id": "rose1", "kit": "shrub", "at": [5.6, 5.2], "yaw": 0, "p": {"kind": "rose", "r": 0.9, "seed": 2}, "loose": true},
+        {"id": "rose2", "kit": "shrub", "at": [7, 3], "yaw": 0, "p": {"kind": "rose", "r": 0.9, "seed": 3}, "loose": true},
+        {"id": "gate0", "kit": "fence", "at": [-7.5, 12.5], "yaw": 0, "p": {"kind": "picket", "w": 3}, "loose": true},
+        {"id": "gate1", "kit": "fence", "at": [-4.5, 12.5], "yaw": 0, "p": {"kind": "picket", "w": 3}, "loose": true},
+        {"id": "gate2", "kit": "fence", "at": [-1.5, 12.5], "yaw": 0, "p": {"kind": "picket", "w": 3}, "loose": true},
+        {"id": "gate3", "kit": "fence", "at": [4.5, 12.5], "yaw": 0, "p": {"kind": "picket", "w": 3}, "loose": true},
+        {"id": "gate4", "kit": "fence", "at": [7.5, 12.5], "yaw": 0, "p": {"kind": "picket", "w": 3}, "loose": true},
+        {"id": "ute", "kit": "vehicle", "at": [-10.4, 6], "yaw": 10, "p": {"kind": "pickup"}, "loose": true, "vary": 24}
+      ]
+    },
+    {
+      "id": "lifeguard",
+      "at": [-2137, -710],
+      "yaw": -76,
+      "items": [
+        {"id": "tower", "kit": "prop", "at": [0, 0], "yaw": 0, "p": {"kind": "lifeguard", "seed": 1}},
+        {"kit": "prop", "at": [3, 1], "yaw": 0, "p": {"kind": "buoys"}, "loose": true, "vary": 3},
+        {"kit": "prop", "at": [-4, 0], "yaw": 0, "p": {"kind": "bench"}, "loose": true, "vary": 3},
+        {"id": "table1", "kit": "gear", "p": {"model": "wooden_picnic_table"}, "at": [7, 5], "yaw": 20, "loose": true, "vary": 1},
+        {"id": "table2", "kit": "gear", "p": {"model": "wooden_picnic_table"}, "at": [-8, 5.5], "yaw": -15, "loose": true, "vary": 1}
+      ]
+    }
+  ],
+  "lines": [
+    {
+      "id": "seawall",
+      "along": {"path": [[-2246, 92], [-2203, 300], [-2173, 470], [-2199, 600]]},
+      "kit": "seawall",
+      "step": 8,
+      "fit": true,
+      "level": true,
+      "face": "r",
+      "vary": 8
+    },
+    {
+      "id": "piersteps",
+      "along": {"path": [[-2128, 552], [-2152, 582], [-2178, 603]]},
+      "kit": "apron",
+      "step": 6,
+      "p": {"d": 5, "mat": "paving"},
+      "fit": true,
+      "face": "r"
+    },
+    {"id": "walk_harbor_way_r", "along": {"road": "harbor_way", "side": "r", "off": 1.22, "from": 8, "to": -8}, "kit": "sidewalk", "step": 6, "fit": true},
+    {"id": "walk_harbor_way_l", "along": {"road": "harbor_way", "side": "l", "off": 1.22, "from": 8, "to": -8}, "kit": "sidewalk", "step": 6, "fit": true},
+    {"id": "walk_gull_st_r", "along": {"road": "gull_st", "side": "r", "off": 1.22, "from": 8, "to": -8}, "kit": "sidewalk", "step": 6, "fit": true},
+    {"id": "walk_gull_st_l", "along": {"road": "gull_st", "side": "l", "off": 1.22, "from": 8, "to": -8}, "kit": "sidewalk", "step": 6, "fit": true},
+    {"id": "walk_promenade_s_r", "along": {"road": "promenade_s", "side": "r", "off": 1.22, "from": 8, "to": 0}, "kit": "sidewalk", "step": 6, "fit": true},
+    {"id": "walk_promenade_s_l", "along": {"road": "promenade_s", "side": "l", "off": 1.22, "from": 8, "to": 0}, "kit": "sidewalk", "step": 6, "fit": true},
+    {"id": "walk_promenade_n_r", "along": {"road": "promenade_n", "side": "r", "off": 1.22, "from": 0, "to": -8}, "kit": "sidewalk", "step": 6, "fit": true},
+    {"id": "walk_promenade_n_l", "along": {"road": "promenade_n", "side": "l", "off": 1.22, "from": 0, "to": -8}, "kit": "sidewalk", "step": 6, "fit": true},
+    {"id": "walk_dock_r", "along": {"road": "dock_rd", "side": "r", "off": 1.22, "from": 8, "to": 130}, "kit": "sidewalk", "step": 6, "fit": true},
+    {"id": "walk_dock_l", "along": {"road": "dock_rd", "side": "l", "off": 1.22, "from": 8, "to": 130}, "kit": "sidewalk", "step": 6, "fit": true},
+    {
+      "id": "poles_harbor_way",
+      "along": {"road": "harbor_way", "side": "l", "off": 0.95, "from": 16, "to": -16},
+      "kit": "pole",
+      "step": 38,
+      "face": "along",
+      "wires": true,
+      "every": {"n": 4, "p": {"transformer": true}},
+      "vary": 3
+    },
+    {
+      "id": "poles_gull_st",
+      "along": {"road": "gull_st", "side": "l", "off": 0.95, "from": 16, "to": -16},
+      "kit": "pole",
+      "step": 38,
+      "face": "along",
+      "wires": true,
+      "every": {"n": 4, "p": {"transformer": true}},
+      "vary": 3
+    },
+    {
+      "id": "poles_promenade_s",
+      "along": {"road": "promenade_s", "side": "l", "off": 0.95, "from": 16, "to": -16},
+      "kit": "pole",
+      "step": 38,
+      "face": "along",
+      "wires": true,
+      "every": {"n": 4, "p": {"transformer": true}},
+      "vary": 3
+    },
+    {
+      "id": "poles_promenade_n",
+      "along": {"road": "promenade_n", "side": "l", "off": 0.95, "from": 16, "to": -16},
+      "kit": "pole",
+      "step": 38,
+      "face": "along",
+      "wires": true,
+      "every": {"n": 4, "p": {"transformer": true}},
+      "vary": 3
+    },
+    {
+      "id": "poles_dock_rd",
+      "along": {"road": "dock_rd", "side": "r", "off": 0.95, "from": 16, "to": -16},
+      "kit": "pole",
+      "step": 38,
+      "face": "along",
+      "wires": true,
+      "every": {"n": 4, "p": {"transformer": true}},
+      "vary": 3
+    },
+    {
+      "id": "poles_tidewater_s",
+      "along": {"road": "tidewater_s", "side": "r", "off": 2, "from": 16, "to": -16},
+      "kit": "pole",
+      "step": 38,
+      "face": "along",
+      "wires": true,
+      "every": {"n": 4, "p": {"transformer": true}},
+      "vary": 3
+    },
+    {
+      "id": "poles_tidewater_n",
+      "along": {"road": "tidewater_n", "side": "r", "off": 2, "from": 16, "to": -16},
+      "kit": "pole",
+      "step": 38,
+      "face": "along",
+      "wires": true,
+      "every": {"n": 4, "p": {"transformer": true}},
+      "vary": 3
+    },
+    {
+      "id": "poles_seawall_rd",
+      "along": {"road": "seawall_rd", "side": "l", "off": 2.5, "from": 16, "to": -16},
+      "kit": "pole",
+      "step": 38,
+      "face": "along",
+      "wires": true,
+      "every": {"n": 4, "p": {"transformer": true}},
+      "vary": 3
+    },
+    {
+      "id": "poles_r9_w",
+      "along": {"road": "r9_w", "side": "l", "off": 3, "from": 16, "to": -16},
+      "kit": "pole",
+      "step": 38,
+      "face": "along",
+      "wires": true,
+      "every": {"n": 4, "p": {"transformer": true}},
+      "vary": 3
+    },
+    {
+      "id": "poles_point_rd_1",
+      "along": {"road": "point_rd_1", "side": "r", "off": 2.5, "from": 16, "to": -16},
+      "kit": "pole",
+      "step": 38,
+      "face": "along",
+      "wires": true,
+      "every": {"n": 4, "p": {"transformer": true}},
+      "vary": 3
+    },
+    {
+      "id": "poles_point_rd_2",
+      "along": {"road": "point_rd_2", "side": "l", "off": 2.5, "from": 16, "to": -16},
+      "kit": "pole",
+      "step": 38,
+      "face": "along",
+      "wires": true,
+      "every": {"n": 4, "p": {"transformer": true}},
+      "vary": 3
+    },
+    {
+      "id": "poles_dune_rd",
+      "along": {"road": "dune_rd", "side": "r", "off": 2.5, "from": 16, "to": -16},
+      "kit": "pole",
+      "step": 38,
+      "face": "along",
+      "wires": true,
+      "every": {"n": 4, "p": {"transformer": true}},
+      "vary": 3
+    },
+    {
+      "id": "lamps_harbor_way",
+      "along": {"road": "harbor_way", "side": "r", "off": 0.7, "from": 14, "to": -14},
+      "kit": "lamp",
+      "step": 24,
+      "p": {"banner": true, "bannerTint": "#1f6f73", "seed": 1}
+    },
+    {
+      "id": "lamps_gull_st",
+      "along": {"road": "gull_st", "side": "r", "off": 0.7, "from": 14, "to": -14},
+      "kit": "lamp",
+      "step": 24,
+      "p": {"banner": true, "bannerTint": "#1f6f73", "seed": 1}
+    },
+    {
+      "id": "lamps_promenade_s",
+      "along": {"road": "promenade_s", "side": "r", "off": 0.7, "from": 14, "to": -14},
+      "kit": "lamp",
+      "step": 24,
+      "p": {"banner": true, "bannerTint": "#2f5f9e", "seed": 1}
+    },
+    {
+      "id": "lamps_promenade_n",
+      "along": {"road": "promenade_n", "side": "r", "off": 0.7, "from": 14, "to": -14},
+      "kit": "lamp",
+      "step": 24,
+      "p": {"banner": true, "bannerTint": "#2f5f9e", "seed": 1}
+    },
+    {"id": "palms_promenade_s", "along": {"road": "promenade_s", "side": "r", "off": 1.75, "from": 26, "to": -20}, "kit": "palm", "step": 24, "vary": 4},
+    {"id": "palms_promenade_n", "along": {"road": "promenade_n", "side": "r", "off": 1.75, "from": 26, "to": -20}, "kit": "palm", "step": 24, "vary": 4},
+    {"id": "palms_gull_st", "along": {"road": "gull_st", "side": "l", "off": 1.75, "from": 26, "to": -20}, "kit": "palm", "step": 24, "vary": 4},
+    {
+      "id": "street_harbor_way_r_bin",
+      "along": {"road": "harbor_way", "side": "r", "off": 1.55, "from": 18, "to": -12},
+      "kit": "prop",
+      "step": 46,
+      "p": {"kind": "bin"},
+      "vary": 2
+    },
+    {
+      "id": "street_harbor_way_r_bench",
+      "along": {"road": "harbor_way", "side": "r", "off": 1.55, "from": 32, "to": -12},
+      "kit": "prop",
+      "step": 46,
+      "p": {"kind": "bench"},
+      "vary": 2
+    },
+    {
+      "id": "street_harbor_way_r_mailbox",
+      "along": {"road": "harbor_way", "side": "r", "off": 1.55, "from": 46, "to": -12},
+      "kit": "prop",
+      "step": 46,
+      "p": {"kind": "mailbox"},
+      "vary": 2
+    },
+    {
+      "id": "street_gull_st_r_bench",
+      "along": {"road": "gull_st", "side": "r", "off": 1.55, "from": 18, "to": -12},
+      "kit": "prop",
+      "step": 46,
+      "p": {"kind": "bench"},
+      "vary": 2
+    },
+    {
+      "id": "street_gull_st_r_bin",
+      "along": {"road": "gull_st", "side": "r", "off": 1.55, "from": 32, "to": -12},
+      "kit": "prop",
+      "step": 46,
+      "p": {"kind": "bin"},
+      "vary": 2
+    },
+    {
+      "id": "street_gull_st_r_hydrant",
+      "along": {"road": "gull_st", "side": "r", "off": 1.55, "from": 46, "to": -12},
+      "kit": "prop",
+      "step": 46,
+      "p": {"kind": "hydrant"},
+      "vary": 2
+    },
+    {
+      "id": "street_gull_st_l_bin",
+      "along": {"road": "gull_st", "side": "l", "off": 1.55, "from": 18, "to": -12},
+      "kit": "prop",
+      "step": 46,
+      "p": {"kind": "bin"},
+      "vary": 2
+    },
+    {
+      "id": "street_gull_st_l_hydrant",
+      "along": {"road": "gull_st", "side": "l", "off": 1.55, "from": 32, "to": -12},
+      "kit": "prop",
+      "step": 46,
+      "p": {"kind": "hydrant"},
+      "vary": 2
+    },
+    {
+      "id": "street_gull_st_l_bench",
+      "along": {"road": "gull_st", "side": "l", "off": 1.55, "from": 46, "to": -12},
+      "kit": "prop",
+      "step": 46,
+      "p": {"kind": "bench"},
+      "vary": 2
+    },
+    {
+      "id": "street_harbor_way_l_hydrant",
+      "along": {"road": "harbor_way", "side": "l", "off": 1.55, "from": 18, "to": -12},
+      "kit": "prop",
+      "step": 46,
+      "p": {"kind": "hydrant"},
+      "vary": 2
+    },
+    {
+      "id": "street_harbor_way_l_bench",
+      "along": {"road": "harbor_way", "side": "l", "off": 1.55, "from": 32, "to": -12},
+      "kit": "prop",
+      "step": 46,
+      "p": {"kind": "bench"},
+      "vary": 2
+    },
+    {
+      "id": "street_harbor_way_l_bin",
+      "along": {"road": "harbor_way", "side": "l", "off": 1.55, "from": 46, "to": -12},
+      "kit": "prop",
+      "step": 46,
+      "p": {"kind": "bin"},
+      "vary": 2
+    },
+    {
+      "id": "dockfence1",
+      "along": {"road": "dock_rd", "side": "l", "off": 3, "from": 140, "to": 205},
+      "kit": "fence",
+      "step": 3,
+      "p": {"kind": "chainlink"},
+      "fit": false,
+      "vary": 3
+    },
+    {
+      "id": "dockfence2",
+      "along": {"road": "dock_rd", "side": "l", "off": 3, "from": 217, "to": 292},
+      "kit": "fence",
+      "step": 3,
+      "p": {"kind": "chainlink"},
+      "fit": false,
+      "vary": 3
+    },
+    {
+      "id": "yardfence1",
+      "along": {"path": [[-2154, 1072], [-2217, 1072], [-2217, 1138], [-2154, 1138]]},
+      "kit": "fence",
+      "step": 3,
+      "p": {"kind": "chainlink", "w": 3},
+      "face": "r",
+      "vary": 3
+    },
+    {"id": "track", "along": {"road": "rail_w1", "side": "r", "off": 4.6, "from": 120, "to": 290}, "kit": "track", "step": 15.5, "face": "along", "vary": 2},
+    {
+      "id": "wagons",
+      "along": {"road": "rail_w1", "side": "r", "off": 4.6, "from": 135.6, "to": 275},
+      "kit": "wagon",
+      "step": 15.9,
+      "face": "along",
+      "every": {"n": 3, "p": {"flat": true}},
+      "vary": 4
+    },
+    {"id": "rail_causeway_r", "along": {"road": "causeway", "side": "r", "off": 0.8, "from": 90, "to": -90}, "kit": "guardrail", "step": 4, "p": {"w": 4}, "vary": 3},
+    {"id": "rail_causeway_l", "along": {"road": "causeway", "side": "l", "off": 0.8, "from": 90, "to": -90}, "kit": "guardrail", "step": 4, "p": {"w": 4}, "vary": 3},
+    {"id": "posts_causeway_r", "along": {"road": "causeway", "side": "r", "off": 1.6, "from": 20, "to": -20}, "kit": "guidepost", "step": 26, "vary": 3},
+    {"id": "posts_causeway_l", "along": {"road": "causeway", "side": "l", "off": 1.6, "from": 20, "to": -20}, "kit": "guidepost", "step": 26, "vary": 3},
+    {"id": "posts_seawall_rd_r", "along": {"road": "seawall_rd", "side": "r", "off": 1.6, "from": 20, "to": -20}, "kit": "guidepost", "step": 26, "vary": 3},
+    {"id": "posts_seawall_rd_l", "along": {"road": "seawall_rd", "side": "l", "off": 1.6, "from": 20, "to": -20}, "kit": "guidepost", "step": 26, "vary": 3},
+    {"id": "posts_coast_rd_r", "along": {"road": "coast_rd", "side": "r", "off": 1.6, "from": 20, "to": -20}, "kit": "guidepost", "step": 26, "vary": 3},
+    {"id": "posts_coast_rd_l", "along": {"road": "coast_rd", "side": "l", "off": 1.6, "from": 20, "to": -20}, "kit": "guidepost", "step": 26, "vary": 3},
+    {"id": "posts_point_rd_1_r", "along": {"road": "point_rd_1", "side": "r", "off": 1.6, "from": 20, "to": -20}, "kit": "guidepost", "step": 26, "vary": 3},
+    {"id": "posts_point_rd_1_l", "along": {"road": "point_rd_1", "side": "l", "off": 1.6, "from": 20, "to": -20}, "kit": "guidepost", "step": 26, "vary": 3},
+    {"id": "posts_point_rd_2_r", "along": {"road": "point_rd_2", "side": "r", "off": 1.6, "from": 20, "to": -20}, "kit": "guidepost", "step": 26, "vary": 3},
+    {"id": "posts_point_rd_2_l", "along": {"road": "point_rd_2", "side": "l", "off": 1.6, "from": 20, "to": -20}, "kit": "guidepost", "step": 26, "vary": 3},
+    {"id": "posts_river_rd_w_r", "along": {"road": "river_rd_w", "side": "r", "off": 1.6, "from": 20, "to": -20}, "kit": "guidepost", "step": 26, "vary": 3},
+    {"id": "posts_river_rd_w_l", "along": {"road": "river_rd_w", "side": "l", "off": 1.6, "from": 20, "to": -20}, "kit": "guidepost", "step": 26, "vary": 3},
+    {"id": "huts", "along": {"path": [[-2137.6, -774], [-2114.4, -680]]}, "kit": "prop", "step": 3.7, "p": {"kind": "beachhut"}, "face": "r", "vary": 8},
+    {
+      "id": "picket_tidewater_s",
+      "along": {"road": "tidewater_s", "side": "l", "off": 3.2, "from": 60, "to": -60},
+      "kit": "fence",
+      "step": 3,
+      "p": {"kind": "picket", "w": 3},
+      "vary": 3
+    },
+    {
+      "id": "picket_tidewater_n",
+      "along": {"road": "tidewater_n", "side": "l", "off": 3.2, "from": 30, "to": -30},
+      "kit": "fence",
+      "step": 3,
+      "p": {"kind": "picket", "w": 3},
+      "vary": 3
+    },
+    {
+      "id": "picket_dune_rd",
+      "along": {"road": "dune_rd", "side": "l", "off": 3.2, "from": 90, "to": 520},
+      "kit": "fence",
+      "step": 3,
+      "p": {"kind": "picket", "w": 3},
+      "vary": 3
+    },
+    {
+      "id": "railfence_point_rd_1",
+      "along": {"road": "point_rd_1", "side": "l", "off": 4, "from": 120, "to": 560},
+      "kit": "fence",
+      "step": 3,
+      "p": {"kind": "rail", "w": 3},
+      "vary": 3
+    },
+    {
+      "id": "railfence_coast_rd",
+      "along": {"road": "coast_rd", "side": "r", "off": 4, "from": 60, "to": -60},
+      "kit": "fence",
+      "step": 3,
+      "p": {"kind": "rail", "w": 3},
+      "vary": 3
+    },
+    {
+      "id": "kerb_harbor_way_r",
+      "along": {"road": "harbor_way", "side": "r", "off": -1.05, "from": 20, "to": -20},
+      "kit": "vehicle",
+      "step": 6.3,
+      "p": {"kerb": true},
+      "face": "along",
+      "skip": 0.35,
+      "vary": 24
+    },
+    {
+      "id": "kerb_gull_st_r",
+      "along": {"road": "gull_st", "side": "r", "off": -1.05, "from": 20, "to": -20},
+      "kit": "vehicle",
+      "step": 6.3,
+      "p": {"kerb": true},
+      "face": "along",
+      "skip": 0.35,
+      "vary": 24
+    },
+    {
+      "id": "kerb_gull_st_l",
+      "along": {"road": "gull_st", "side": "l", "off": -1.05, "from": 20, "to": -20},
+      "kit": "vehicle",
+      "step": 6.3,
+      "p": {"kerb": true},
+      "face": "against",
+      "skip": 0.6,
+      "vary": 24
+    },
+    {
+      "id": "kerb_promenade_s_l",
+      "along": {"road": "promenade_s", "side": "l", "off": -1.05, "from": 18, "to": -18},
+      "kit": "vehicle",
+      "step": 6.3,
+      "p": {"kerb": true},
+      "face": "against",
+      "skip": 0.4,
+      "vary": 24
+    },
+    {
+      "id": "kerb_promenade_n_l",
+      "along": {"road": "promenade_n", "side": "l", "off": -1.05, "from": 18, "to": -20},
+      "kit": "vehicle",
+      "step": 6.3,
+      "p": {"kerb": true},
+      "face": "against",
+      "skip": 0.45,
+      "vary": 24
+    },
+    {
+      "id": "kerb_dock_l",
+      "along": {"road": "dock_rd", "side": "l", "off": -1.05, "from": 20, "to": -24},
+      "kit": "vehicle",
+      "step": 6.8,
+      "p": {"kerb": true},
+      "face": "against",
+      "skip": 0.6,
+      "vary": 24
+    },
+    {"id": "lot_r9_r", "along": {"road": "r9_w", "side": "r", "off": 5.6, "from": 436, "to": -34}, "kit": "vehicle", "step": 3.4, "face": "road", "skip": 0.6, "vary": 24},
+    {
+      "id": "lot_r9_l",
+      "along": {"road": "r9_w", "side": "l", "off": 5.9, "from": 506, "to": -34},
+      "kit": "vehicle",
+      "step": 3.4,
+      "face": "road",
+      "skip": 0.68,
+      "vary": 24
+    }
+  ],
+  "rows": [
+    {
+      "id": "harbor_n",
+      "road": "harbor_way",
+      "side": "r",
+      "kits": [
+        {
+          "kit": "shop",
+          "p": {"w": 11, "d": 10, "floors": 2},
+          "weight": 4,
+          "with": [
+            {"kit": "prop", "at": [-3.4, 6.1], "yaw": 0, "p": {"kind": "crates"}, "loose": true, "vary": 3},
+            {"kit": "prop", "at": [4.4, 5.7], "yaw": 0, "p": {"kind": "bin"}, "loose": true, "vary": 3},
+            {"kit": "prop", "at": [1.8, 5.9], "yaw": 0, "p": {"kind": "bench"}, "loose": true, "vary": 3},
+            {"kit": "prop", "at": [-3, -6], "yaw": 0, "p": {"kind": "bags"}, "loose": true, "vary": 3},
+            {"kit": "prop", "at": [2.5, -6.4], "yaw": 0, "p": {"kind": "skip"}, "loose": true, "vary": 3},
+            {"kit": "prop", "at": [-0.6, -6.2], "yaw": 0, "p": {"kind": "pallets"}, "loose": true, "vary": 3}
+          ]
+        },
+        {
+          "kit": "shop",
+          "p": {"w": 9, "d": 10, "floors": 3},
+          "weight": 2,
+          "with": [
+            {"kit": "prop", "at": [-3.6, 6], "yaw": 0, "p": {"kind": "barrels"}, "loose": true, "vary": 3},
+            {"kit": "prop", "at": [3, 6.6], "yaw": 0, "p": {"kind": "umbrella"}, "loose": true, "vary": 3},
+            {"kit": "prop", "at": [-1.5, 6], "yaw": 0, "p": {"kind": "buoys"}, "loose": true, "vary": 3},
+            {"kit": "prop", "at": [-3, -6], "yaw": 0, "p": {"kind": "bags"}, "loose": true, "vary": 3},
+            {"kit": "prop", "at": [2.5, -6.4], "yaw": 0, "p": {"kind": "skip"}, "loose": true, "vary": 3},
+            {"kit": "prop", "at": [-0.6, -6.2], "yaw": 0, "p": {"kind": "pallets"}, "loose": true, "vary": 3}
+          ]
+        },
+        {
+          "kit": "shop",
+          "p": {"w": 13, "d": 10, "floors": 2},
+          "weight": 3,
+          "with": [
+            {"kit": "prop", "at": [-3.6, 6], "yaw": 0, "p": {"kind": "barrels"}, "loose": true, "vary": 3},
+            {"kit": "prop", "at": [3, 6.6], "yaw": 0, "p": {"kind": "umbrella"}, "loose": true, "vary": 3},
+            {"kit": "prop", "at": [-1.5, 6], "yaw": 0, "p": {"kind": "buoys"}, "loose": true, "vary": 3},
+            {"kit": "prop", "at": [-3, -6], "yaw": 0, "p": {"kind": "bags"}, "loose": true, "vary": 3},
+            {"kit": "prop", "at": [2.5, -6.4], "yaw": 0, "p": {"kind": "skip"}, "loose": true, "vary": 3},
+            {"kit": "prop", "at": [-0.6, -6.2], "yaw": 0, "p": {"kind": "pallets"}, "loose": true, "vary": 3}
+          ]
+        },
+        {
+          "kit": "shop",
+          "p": {"w": 10, "d": 10, "floors": 1},
+          "weight": 1,
+          "with": [
+            {"kit": "prop", "at": [-3.4, 6.1], "yaw": 0, "p": {"kind": "crates"}, "loose": true, "vary": 3},
+            {"kit": "prop", "at": [4.4, 5.7], "yaw": 0, "p": {"kind": "bin"}, "loose": true, "vary": 3},
+            {"kit": "prop", "at": [1.8, 5.9], "yaw": 0, "p": {"kind": "bench"}, "loose": true, "vary": 3},
+            {"kit": "prop", "at": [-3, -6], "yaw": 0, "p": {"kind": "bags"}, "loose": true, "vary": 3},
+            {"kit": "prop", "at": [2.5, -6.4], "yaw": 0, "p": {"kind": "skip"}, "loose": true, "vary": 3},
+            {"kit": "prop", "at": [-0.6, -6.2], "yaw": 0, "p": {"kind": "pallets"}, "loose": true, "vary": 3}
+          ]
+        }
+      ],
+      "gap": [0.3, 2.4],
+      "setback": [2.75, 3.1],
+      "from": 20,
+      "to": -26,
+      "names": [
+        "GULL & ANCHOR",
+        "NET LOFT STORES",
+        "TIDEWATER BAKERY",
+        "KINGS CHANDLERY",
+        "THE BRASS BUOY",
+        "LOW TIDE LAUNDRY",
+        "PETRA BOOTS & OILSKINS",
+        "HARBOR HARDWARE",
+        "SALT & SCALE",
+        "MAREN BARBER",
+        "SEVEN KNOTS TATTOO",
+        "BAY PHARMACY",
+        "THE WET FOX",
+        "DORY BOOKS"
+      ]
+    },
+    {
+      "id": "harbor_s",
+      "road": "harbor_way",
+      "side": "l",
+      "kits": [
+        {
+          "kit": "shop",
+          "p": {"w": 11, "d": 10, "floors": 2},
+          "weight": 4,
+          "with": [
+            {"kit": "prop", "at": [-3.4, 6.1], "yaw": 0, "p": {"kind": "crates"}, "loose": true, "vary": 3},
+            {"kit": "prop", "at": [4.4, 5.7], "yaw": 0, "p": {"kind": "bin"}, "loose": true, "vary": 3},
+            {"kit": "prop", "at": [1.8, 5.9], "yaw": 0, "p": {"kind": "bench"}, "loose": true, "vary": 3},
+            {"kit": "prop", "at": [-3, -6], "yaw": 0, "p": {"kind": "bags"}, "loose": true, "vary": 3},
+            {"kit": "prop", "at": [2.5, -6.4], "yaw": 0, "p": {"kind": "skip"}, "loose": true, "vary": 3},
+            {"kit": "prop", "at": [-0.6, -6.2], "yaw": 0, "p": {"kind": "pallets"}, "loose": true, "vary": 3}
+          ]
+        },
+        {
+          "kit": "shop",
+          "p": {"w": 9, "d": 10, "floors": 3},
+          "weight": 2,
+          "with": [
+            {"kit": "prop", "at": [-3.6, 6], "yaw": 0, "p": {"kind": "barrels"}, "loose": true, "vary": 3},
+            {"kit": "prop", "at": [3, 6.6], "yaw": 0, "p": {"kind": "umbrella"}, "loose": true, "vary": 3},
+            {"kit": "prop", "at": [-1.5, 6], "yaw": 0, "p": {"kind": "buoys"}, "loose": true, "vary": 3},
+            {"kit": "prop", "at": [-3, -6], "yaw": 0, "p": {"kind": "bags"}, "loose": true, "vary": 3},
+            {"kit": "prop", "at": [2.5, -6.4], "yaw": 0, "p": {"kind": "skip"}, "loose": true, "vary": 3},
+            {"kit": "prop", "at": [-0.6, -6.2], "yaw": 0, "p": {"kind": "pallets"}, "loose": true, "vary": 3}
+          ]
+        },
+        {
+          "kit": "shop",
+          "p": {"w": 13, "d": 10, "floors": 2},
+          "weight": 3,
+          "with": [
+            {"kit": "prop", "at": [-3.6, 6], "yaw": 0, "p": {"kind": "barrels"}, "loose": true, "vary": 3},
+            {"kit": "prop", "at": [3, 6.6], "yaw": 0, "p": {"kind": "umbrella"}, "loose": true, "vary": 3},
+            {"kit": "prop", "at": [-1.5, 6], "yaw": 0, "p": {"kind": "buoys"}, "loose": true, "vary": 3},
+            {"kit": "prop", "at": [-3, -6], "yaw": 0, "p": {"kind": "bags"}, "loose": true, "vary": 3},
+            {"kit": "prop", "at": [2.5, -6.4], "yaw": 0, "p": {"kind": "skip"}, "loose": true, "vary": 3},
+            {"kit": "prop", "at": [-0.6, -6.2], "yaw": 0, "p": {"kind": "pallets"}, "loose": true, "vary": 3}
+          ]
+        },
+        {
+          "kit": "shop",
+          "p": {"w": 10, "d": 10, "floors": 1},
+          "weight": 1,
+          "with": [
+            {"kit": "prop", "at": [-3.4, 6.1], "yaw": 0, "p": {"kind": "crates"}, "loose": true, "vary": 3},
+            {"kit": "prop", "at": [4.4, 5.7], "yaw": 0, "p": {"kind": "bin"}, "loose": true, "vary": 3},
+            {"kit": "prop", "at": [1.8, 5.9], "yaw": 0, "p": {"kind": "bench"}, "loose": true, "vary": 3},
+            {"kit": "prop", "at": [-3, -6], "yaw": 0, "p": {"kind": "bags"}, "loose": true, "vary": 3},
+            {"kit": "prop", "at": [2.5, -6.4], "yaw": 0, "p": {"kind": "skip"}, "loose": true, "vary": 3},
+            {"kit": "prop", "at": [-0.6, -6.2], "yaw": 0, "p": {"kind": "pallets"}, "loose": true, "vary": 3}
+          ]
+        }
+      ],
+      "gap": [0.3, 2.4],
+      "setback": [2.75, 3.1],
+      "from": 24,
+      "to": -24,
+      "names": [
+        "STEAM PACKET OFFICE",
+        "HARBOR SAVINGS",
+        "BOSUN CAMERA",
+        "OILCLOTH TAILORS",
+        "THE MERMAID ROOMS",
+        "RED SAIL TRAVEL",
+        "CLAMSHELL TOYS",
+        "WHARF FURNITURE",
+        "TIN FISH CANTEEN",
+        "BEACON OPTICS",
+        "COMPASS KEYS",
+        "MARSH & SONS BUTCHERS"
+      ]
+    },
+    {
+      "id": "gull_e",
+      "road": "gull_st",
+      "side": "l",
+      "kits": [
+        {
+          "kit": "shop",
+          "p": {"w": 11, "d": 10, "floors": 2},
+          "weight": 4,
+          "with": [
+            {"kit": "prop", "at": [-3.4, 6.1], "yaw": 0, "p": {"kind": "crates"}, "loose": true, "vary": 3},
+            {"kit": "prop", "at": [4.4, 5.7], "yaw": 0, "p": {"kind": "bin"}, "loose": true, "vary": 3},
+            {"kit": "prop", "at": [1.8, 5.9], "yaw": 0, "p": {"kind": "bench"}, "loose": true, "vary": 3},
+            {"kit": "prop", "at": [-3, -6], "yaw": 0, "p": {"kind": "bags"}, "loose": true, "vary": 3},
+            {"kit": "prop", "at": [2.5, -6.4], "yaw": 0, "p": {"kind": "skip"}, "loose": true, "vary": 3},
+            {"kit": "prop", "at": [-0.6, -6.2], "yaw": 0, "p": {"kind": "pallets"}, "loose": true, "vary": 3}
+          ]
+        },
+        {
+          "kit": "shop",
+          "p": {"w": 9, "d": 10, "floors": 3},
+          "weight": 2,
+          "with": [
+            {"kit": "prop", "at": [-3.6, 6], "yaw": 0, "p": {"kind": "barrels"}, "loose": true, "vary": 3},
+            {"kit": "prop", "at": [3, 6.6], "yaw": 0, "p": {"kind": "umbrella"}, "loose": true, "vary": 3},
+            {"kit": "prop", "at": [-1.5, 6], "yaw": 0, "p": {"kind": "buoys"}, "loose": true, "vary": 3},
+            {"kit": "prop", "at": [-3, -6], "yaw": 0, "p": {"kind": "bags"}, "loose": true, "vary": 3},
+            {"kit": "prop", "at": [2.5, -6.4], "yaw": 0, "p": {"kind": "skip"}, "loose": true, "vary": 3},
+            {"kit": "prop", "at": [-0.6, -6.2], "yaw": 0, "p": {"kind": "pallets"}, "loose": true, "vary": 3}
+          ]
+        },
+        {
+          "kit": "shop",
+          "p": {"w": 13, "d": 10, "floors": 2},
+          "weight": 3,
+          "with": [
+            {"kit": "prop", "at": [-3.6, 6], "yaw": 0, "p": {"kind": "barrels"}, "loose": true, "vary": 3},
+            {"kit": "prop", "at": [3, 6.6], "yaw": 0, "p": {"kind": "umbrella"}, "loose": true, "vary": 3},
+            {"kit": "prop", "at": [-1.5, 6], "yaw": 0, "p": {"kind": "buoys"}, "loose": true, "vary": 3},
+            {"kit": "prop", "at": [-3, -6], "yaw": 0, "p": {"kind": "bags"}, "loose": true, "vary": 3},
+            {"kit": "prop", "at": [2.5, -6.4], "yaw": 0, "p": {"kind": "skip"}, "loose": true, "vary": 3},
+            {"kit": "prop", "at": [-0.6, -6.2], "yaw": 0, "p": {"kind": "pallets"}, "loose": true, "vary": 3}
+          ]
+        },
+        {
+          "kit": "shop",
+          "p": {"w": 10, "d": 10, "floors": 1},
+          "weight": 1,
+          "with": [
+            {"kit": "prop", "at": [-3.4, 6.1], "yaw": 0, "p": {"kind": "crates"}, "loose": true, "vary": 3},
+            {"kit": "prop", "at": [4.4, 5.7], "yaw": 0, "p": {"kind": "bin"}, "loose": true, "vary": 3},
+            {"kit": "prop", "at": [1.8, 5.9], "yaw": 0, "p": {"kind": "bench"}, "loose": true, "vary": 3},
+            {"kit": "prop", "at": [-3, -6], "yaw": 0, "p": {"kind": "bags"}, "loose": true, "vary": 3},
+            {"kit": "prop", "at": [2.5, -6.4], "yaw": 0, "p": {"kind": "skip"}, "loose": true, "vary": 3},
+            {"kit": "prop", "at": [-0.6, -6.2], "yaw": 0, "p": {"kind": "pallets"}, "loose": true, "vary": 3}
+          ]
+        }
+      ],
+      "gap": [0.3, 2.4],
+      "setback": [2.75, 3.1],
+      "from": 24,
+      "to": -22,
+      "names": [
+        "CHROME & CLUTCH",
+        "PELICAN PIZZA",
+        "DRIFTLINE SURF",
+        "STARBOARD DINER",
+        "ROPEWALK MUSIC",
+        "THE OYSTER HATCH",
+        "GULL STREET GROCER",
+        "CAPSTAN BAR",
+        "LANTERN HOTEL",
+        "REEF RADIO REPAIR",
+        "CORMORANT COFFEE",
+        "SQUALL SKATE",
+        "BILGE & SONS PLUMBING",
+        "MOONSNAIL GIFTS",
+        "FOGHORN RECORDS"
+      ]
+    },
+    {
+      "id": "gull_w",
+      "road": "gull_st",
+      "side": "r",
+      "kits": [
+        {
+          "kit": "shop",
+          "p": {"w": 11, "d": 10, "floors": 2},
+          "weight": 4,
+          "with": [
+            {"kit": "prop", "at": [-3.4, 6.1], "yaw": 0, "p": {"kind": "crates"}, "loose": true, "vary": 3},
+            {"kit": "prop", "at": [4.4, 5.7], "yaw": 0, "p": {"kind": "bin"}, "loose": true, "vary": 3},
+            {"kit": "prop", "at": [1.8, 5.9], "yaw": 0, "p": {"kind": "bench"}, "loose": true, "vary": 3},
+            {"kit": "prop", "at": [-3, -6], "yaw": 0, "p": {"kind": "bags"}, "loose": true, "vary": 3},
+            {"kit": "prop", "at": [2.5, -6.4], "yaw": 0, "p": {"kind": "skip"}, "loose": true, "vary": 3},
+            {"kit": "prop", "at": [-0.6, -6.2], "yaw": 0, "p": {"kind": "pallets"}, "loose": true, "vary": 3}
+          ]
+        },
+        {
+          "kit": "shop",
+          "p": {"w": 9, "d": 10, "floors": 3},
+          "weight": 2,
+          "with": [
+            {"kit": "prop", "at": [-3.6, 6], "yaw": 0, "p": {"kind": "barrels"}, "loose": true, "vary": 3},
+            {"kit": "prop", "at": [3, 6.6], "yaw": 0, "p": {"kind": "umbrella"}, "loose": true, "vary": 3},
+            {"kit": "prop", "at": [-1.5, 6], "yaw": 0, "p": {"kind": "buoys"}, "loose": true, "vary": 3},
+            {"kit": "prop", "at": [-3, -6], "yaw": 0, "p": {"kind": "bags"}, "loose": true, "vary": 3},
+            {"kit": "prop", "at": [2.5, -6.4], "yaw": 0, "p": {"kind": "skip"}, "loose": true, "vary": 3},
+            {"kit": "prop", "at": [-0.6, -6.2], "yaw": 0, "p": {"kind": "pallets"}, "loose": true, "vary": 3}
+          ]
+        },
+        {
+          "kit": "shop",
+          "p": {"w": 13, "d": 10, "floors": 2},
+          "weight": 3,
+          "with": [
+            {"kit": "prop", "at": [-3.6, 6], "yaw": 0, "p": {"kind": "barrels"}, "loose": true, "vary": 3},
+            {"kit": "prop", "at": [3, 6.6], "yaw": 0, "p": {"kind": "umbrella"}, "loose": true, "vary": 3},
+            {"kit": "prop", "at": [-1.5, 6], "yaw": 0, "p": {"kind": "buoys"}, "loose": true, "vary": 3},
+            {"kit": "prop", "at": [-3, -6], "yaw": 0, "p": {"kind": "bags"}, "loose": true, "vary": 3},
+            {"kit": "prop", "at": [2.5, -6.4], "yaw": 0, "p": {"kind": "skip"}, "loose": true, "vary": 3},
+            {"kit": "prop", "at": [-0.6, -6.2], "yaw": 0, "p": {"kind": "pallets"}, "loose": true, "vary": 3}
+          ]
+        },
+        {
+          "kit": "shop",
+          "p": {"w": 10, "d": 10, "floors": 1},
+          "weight": 1,
+          "with": [
+            {"kit": "prop", "at": [-3.4, 6.1], "yaw": 0, "p": {"kind": "crates"}, "loose": true, "vary": 3},
+            {"kit": "prop", "at": [4.4, 5.7], "yaw": 0, "p": {"kind": "bin"}, "loose": true, "vary": 3},
+            {"kit": "prop", "at": [1.8, 5.9], "yaw": 0, "p": {"kind": "bench"}, "loose": true, "vary": 3},
+            {"kit": "prop", "at": [-3, -6], "yaw": 0, "p": {"kind": "bags"}, "loose": true, "vary": 3},
+            {"kit": "prop", "at": [2.5, -6.4], "yaw": 0, "p": {"kind": "skip"}, "loose": true, "vary": 3},
+            {"kit": "prop", "at": [-0.6, -6.2], "yaw": 0, "p": {"kind": "pallets"}, "loose": true, "vary": 3}
+          ]
+        }
+      ],
+      "gap": [0.3, 2.4],
+      "setback": [2.75, 3.1],
+      "from": 24,
+      "to": -24,
+      "names": [
+        "OLD SAIL LOFT",
+        "PIER STREET GAMES",
+        "TWO TIDES THRIFT",
+        "KELP KITCHEN",
+        "BARNACLE BIKES",
+        "SEA GLASS STUDIO",
+        "NINE FATHOM DIVE SHOP",
+        "DOCKSIDE PAWN",
+        "SALTBOX SHOES",
+        "THE LONG LINE",
+        "BUOY 9 VIDEO",
+        "GANGWAY CAFE"
+      ]
+    },
+    {
+      "id": "prom_s",
+      "road": "promenade_s",
+      "side": "l",
+      "kits": [
+        {
+          "kit": "shop",
+          "p": {"w": 11, "d": 10, "floors": 2},
+          "weight": 4,
+          "with": [
+            {"kit": "prop", "at": [-3.4, 6.1], "yaw": 0, "p": {"kind": "crates"}, "loose": true, "vary": 3},
+            {"kit": "prop", "at": [4.4, 5.7], "yaw": 0, "p": {"kind": "bin"}, "loose": true, "vary": 3},
+            {"kit": "prop", "at": [1.8, 5.9], "yaw": 0, "p": {"kind": "bench"}, "loose": true, "vary": 3},
+            {"kit": "prop", "at": [-3, -6], "yaw": 0, "p": {"kind": "bags"}, "loose": true, "vary": 3},
+            {"kit": "prop", "at": [2.5, -6.4], "yaw": 0, "p": {"kind": "skip"}, "loose": true, "vary": 3},
+            {"kit": "prop", "at": [-0.6, -6.2], "yaw": 0, "p": {"kind": "pallets"}, "loose": true, "vary": 3}
+          ]
+        },
+        {
+          "kit": "shop",
+          "p": {"w": 9, "d": 10, "floors": 3},
+          "weight": 2,
+          "with": [
+            {"kit": "prop", "at": [-3.6, 6], "yaw": 0, "p": {"kind": "barrels"}, "loose": true, "vary": 3},
+            {"kit": "prop", "at": [3, 6.6], "yaw": 0, "p": {"kind": "umbrella"}, "loose": true, "vary": 3},
+            {"kit": "prop", "at": [-1.5, 6], "yaw": 0, "p": {"kind": "buoys"}, "loose": true, "vary": 3},
+            {"kit": "prop", "at": [-3, -6], "yaw": 0, "p": {"kind": "bags"}, "loose": true, "vary": 3},
+            {"kit": "prop", "at": [2.5, -6.4], "yaw": 0, "p": {"kind": "skip"}, "loose": true, "vary": 3},
+            {"kit": "prop", "at": [-0.6, -6.2], "yaw": 0, "p": {"kind": "pallets"}, "loose": true, "vary": 3}
+          ]
+        },
+        {
+          "kit": "shop",
+          "p": {"w": 13, "d": 10, "floors": 2},
+          "weight": 3,
+          "with": [
+            {"kit": "prop", "at": [-3.6, 6], "yaw": 0, "p": {"kind": "barrels"}, "loose": true, "vary": 3},
+            {"kit": "prop", "at": [3, 6.6], "yaw": 0, "p": {"kind": "umbrella"}, "loose": true, "vary": 3},
+            {"kit": "prop", "at": [-1.5, 6], "yaw": 0, "p": {"kind": "buoys"}, "loose": true, "vary": 3},
+            {"kit": "prop", "at": [-3, -6], "yaw": 0, "p": {"kind": "bags"}, "loose": true, "vary": 3},
+            {"kit": "prop", "at": [2.5, -6.4], "yaw": 0, "p": {"kind": "skip"}, "loose": true, "vary": 3},
+            {"kit": "prop", "at": [-0.6, -6.2], "yaw": 0, "p": {"kind": "pallets"}, "loose": true, "vary": 3}
+          ]
+        },
+        {
+          "kit": "shop",
+          "p": {"w": 10, "d": 10, "floors": 1},
+          "weight": 1,
+          "with": [
+            {"kit": "prop", "at": [-3.4, 6.1], "yaw": 0, "p": {"kind": "crates"}, "loose": true, "vary": 3},
+            {"kit": "prop", "at": [4.4, 5.7], "yaw": 0, "p": {"kind": "bin"}, "loose": true, "vary": 3},
+            {"kit": "prop", "at": [1.8, 5.9], "yaw": 0, "p": {"kind": "bench"}, "loose": true, "vary": 3},
+            {"kit": "prop", "at": [-3, -6], "yaw": 0, "p": {"kind": "bags"}, "loose": true, "vary": 3},
+            {"kit": "prop", "at": [2.5, -6.4], "yaw": 0, "p": {"kind": "skip"}, "loose": true, "vary": 3},
+            {"kit": "prop", "at": [-0.6, -6.2], "yaw": 0, "p": {"kind": "pallets"}, "loose": true, "vary": 3}
+          ]
+        }
+      ],
+      "gap": [0.4, 3],
+      "setback": [2.75, 3.2],
+      "from": 18,
+      "to": -18,
+      "names": ["PROMENADE ICES", "SEAWALL ROOMS", "THE CRAB POT", "KITE & BUCKET", "BRINE CAFE", "WINDLASS ARCADE", "HIGH WATER HOTEL"]
+    },
+    {
+      "id": "prom_n",
+      "road": "promenade_n",
+      "side": "l",
+      "kits": [
+        {
+          "kit": "shop",
+          "p": {"w": 11, "d": 10, "floors": 2},
+          "weight": 4,
+          "with": [
+            {"kit": "prop", "at": [-3.4, 6.1], "yaw": 0, "p": {"kind": "crates"}, "loose": true, "vary": 3},
+            {"kit": "prop", "at": [4.4, 5.7], "yaw": 0, "p": {"kind": "bin"}, "loose": true, "vary": 3},
+            {"kit": "prop", "at": [1.8, 5.9], "yaw": 0, "p": {"kind": "bench"}, "loose": true, "vary": 3},
+            {"kit": "prop", "at": [-3, -6], "yaw": 0, "p": {"kind": "bags"}, "loose": true, "vary": 3},
+            {"kit": "prop", "at": [2.5, -6.4], "yaw": 0, "p": {"kind": "skip"}, "loose": true, "vary": 3},
+            {"kit": "prop", "at": [-0.6, -6.2], "yaw": 0, "p": {"kind": "pallets"}, "loose": true, "vary": 3}
+          ]
+        },
+        {
+          "kit": "shop",
+          "p": {"w": 9, "d": 10, "floors": 3},
+          "weight": 2,
+          "with": [
+            {"kit": "prop", "at": [-3.6, 6], "yaw": 0, "p": {"kind": "barrels"}, "loose": true, "vary": 3},
+            {"kit": "prop", "at": [3, 6.6], "yaw": 0, "p": {"kind": "umbrella"}, "loose": true, "vary": 3},
+            {"kit": "prop", "at": [-1.5, 6], "yaw": 0, "p": {"kind": "buoys"}, "loose": true, "vary": 3},
+            {"kit": "prop", "at": [-3, -6], "yaw": 0, "p": {"kind": "bags"}, "loose": true, "vary": 3},
+            {"kit": "prop", "at": [2.5, -6.4], "yaw": 0, "p": {"kind": "skip"}, "loose": true, "vary": 3},
+            {"kit": "prop", "at": [-0.6, -6.2], "yaw": 0, "p": {"kind": "pallets"}, "loose": true, "vary": 3}
+          ]
+        },
+        {
+          "kit": "shop",
+          "p": {"w": 13, "d": 10, "floors": 2},
+          "weight": 3,
+          "with": [
+            {"kit": "prop", "at": [-3.6, 6], "yaw": 0, "p": {"kind": "barrels"}, "loose": true, "vary": 3},
+            {"kit": "prop", "at": [3, 6.6], "yaw": 0, "p": {"kind": "umbrella"}, "loose": true, "vary": 3},
+            {"kit": "prop", "at": [-1.5, 6], "yaw": 0, "p": {"kind": "buoys"}, "loose": true, "vary": 3},
+            {"kit": "prop", "at": [-3, -6], "yaw": 0, "p": {"kind": "bags"}, "loose": true, "vary": 3},
+            {"kit": "prop", "at": [2.5, -6.4], "yaw": 0, "p": {"kind": "skip"}, "loose": true, "vary": 3},
+            {"kit": "prop", "at": [-0.6, -6.2], "yaw": 0, "p": {"kind": "pallets"}, "loose": true, "vary": 3}
+          ]
+        },
+        {
+          "kit": "shop",
+          "p": {"w": 10, "d": 10, "floors": 1},
+          "weight": 1,
+          "with": [
+            {"kit": "prop", "at": [-3.4, 6.1], "yaw": 0, "p": {"kind": "crates"}, "loose": true, "vary": 3},
+            {"kit": "prop", "at": [4.4, 5.7], "yaw": 0, "p": {"kind": "bin"}, "loose": true, "vary": 3},
+            {"kit": "prop", "at": [1.8, 5.9], "yaw": 0, "p": {"kind": "bench"}, "loose": true, "vary": 3},
+            {"kit": "prop", "at": [-3, -6], "yaw": 0, "p": {"kind": "bags"}, "loose": true, "vary": 3},
+            {"kit": "prop", "at": [2.5, -6.4], "yaw": 0, "p": {"kind": "skip"}, "loose": true, "vary": 3},
+            {"kit": "prop", "at": [-0.6, -6.2], "yaw": 0, "p": {"kind": "pallets"}, "loose": true, "vary": 3}
+          ]
+        }
+      ],
+      "gap": [0.4, 3],
+      "setback": [2.75, 3.2],
+      "from": 18,
+      "to": -20,
+      "names": ["SANDPIPER INN", "BREAKWATER BIKES", "PEARL DINER", "TERN TICKETS", "SHELL HOUSE", "ANCHOR AMUSEMENTS", "SPINDRIFT"]
+    },
+    {
+      "id": "docks_e",
+      "road": "dock_rd",
+      "side": "r",
+      "kits": [
+        {
+          "kit": "shed",
+          "p": {"w": 18, "d": 13},
+          "weight": 3,
+          "with": [
+            {"kit": "prop", "at": [-5.5, 9], "yaw": 0, "p": {"kind": "pallets"}, "loose": true, "vary": 3},
+            {"kit": "prop", "at": [5, 9.6], "yaw": 0, "p": {"kind": "skip"}, "loose": true, "vary": 3},
+            {"kit": "prop", "at": [1.5, 9.2], "yaw": 0, "p": {"kind": "barrels"}, "loose": true, "vary": 3},
+            {"kit": "prop", "at": [-1, -9.5], "yaw": 0, "p": {"kind": "timber"}, "loose": true, "vary": 3}
+          ]
+        },
+        {
+          "kit": "shed",
+          "p": {"w": 24, "d": 15, "h": 6.5},
+          "weight": 2,
+          "with": [
+            {"kit": "prop", "at": [-5.5, 9], "yaw": 0, "p": {"kind": "pallets"}, "loose": true, "vary": 3},
+            {"kit": "prop", "at": [5, 9.6], "yaw": 0, "p": {"kind": "skip"}, "loose": true, "vary": 3},
+            {"kit": "prop", "at": [1.5, 9.2], "yaw": 0, "p": {"kind": "barrels"}, "loose": true, "vary": 3},
+            {"kit": "prop", "at": [-1, -9.5], "yaw": 0, "p": {"kind": "timber"}, "loose": true, "vary": 3}
+          ]
+        },
+        {
+          "kit": "shed",
+          "p": {"w": 12, "d": 11, "h": 4.5},
+          "weight": 1,
+          "with": [
+            {"kit": "prop", "at": [-5.5, 9], "yaw": 0, "p": {"kind": "pallets"}, "loose": true, "vary": 3},
+            {"kit": "prop", "at": [5, 9.6], "yaw": 0, "p": {"kind": "skip"}, "loose": true, "vary": 3},
+            {"kit": "prop", "at": [1.5, 9.2], "yaw": 0, "p": {"kind": "barrels"}, "loose": true, "vary": 3},
+            {"kit": "prop", "at": [-1, -9.5], "yaw": 0, "p": {"kind": "timber"}, "loose": true, "vary": 3}
+          ]
+        }
+      ],
+      "gap": [3, 8],
+      "setback": [4.5, 8],
+      "from": 26,
+      "to": -22,
+      "names": ["NORTHWAY COLD STORE", "SALTMARSH ICE CO", "BONDED WAREHOUSE 3", "TALLOW RIVER CANNERY", "KINGS FREIGHT", "ROPE & CORDAGE", "DOCK STORES 7"]
+    },
+    {
+      "id": "docks_w",
+      "road": "dock_rd",
+      "side": "l",
+      "kits": [
+        {
+          "kit": "shed",
+          "p": {"w": 18, "d": 13},
+          "weight": 3,
+          "with": [
+            {"kit": "prop", "at": [-5.5, 9], "yaw": 0, "p": {"kind": "pallets"}, "loose": true, "vary": 3},
+            {"kit": "prop", "at": [5, 9.6], "yaw": 0, "p": {"kind": "skip"}, "loose": true, "vary": 3},
+            {"kit": "prop", "at": [1.5, 9.2], "yaw": 0, "p": {"kind": "barrels"}, "loose": true, "vary": 3},
+            {"kit": "prop", "at": [-1, -9.5], "yaw": 0, "p": {"kind": "timber"}, "loose": true, "vary": 3}
+          ]
+        },
+        {
+          "kit": "shed",
+          "p": {"w": 24, "d": 15, "h": 6.5},
+          "weight": 2,
+          "with": [
+            {"kit": "prop", "at": [-5.5, 9], "yaw": 0, "p": {"kind": "pallets"}, "loose": true, "vary": 3},
+            {"kit": "prop", "at": [5, 9.6], "yaw": 0, "p": {"kind": "skip"}, "loose": true, "vary": 3},
+            {"kit": "prop", "at": [1.5, 9.2], "yaw": 0, "p": {"kind": "barrels"}, "loose": true, "vary": 3},
+            {"kit": "prop", "at": [-1, -9.5], "yaw": 0, "p": {"kind": "timber"}, "loose": true, "vary": 3}
+          ]
+        },
+        {
+          "kit": "shed",
+          "p": {"w": 12, "d": 11, "h": 4.5},
+          "weight": 1,
+          "with": [
+            {"kit": "prop", "at": [-5.5, 9], "yaw": 0, "p": {"kind": "pallets"}, "loose": true, "vary": 3},
+            {"kit": "prop", "at": [5, 9.6], "yaw": 0, "p": {"kind": "skip"}, "loose": true, "vary": 3},
+            {"kit": "prop", "at": [1.5, 9.2], "yaw": 0, "p": {"kind": "barrels"}, "loose": true, "vary": 3},
+            {"kit": "prop", "at": [-1, -9.5], "yaw": 0, "p": {"kind": "timber"}, "loose": true, "vary": 3}
+          ]
+        }
+      ],
+      "gap": [4, 10],
+      "setback": [4.5, 7],
+      "from": 60,
+      "to": 138,
+      "names": ["COOPERAGE", "CRAB & LOBSTER CO", "NET MENDERS"]
+    },
+    {
+      "id": "backs_h",
+      "road": "harbor_way",
+      "side": "l",
+      "kits": [
+        {
+          "kit": "cottage",
+          "p": {"w": 9.5, "d": 8, "floors": 1},
+          "weight": 3,
+          "with": [
+            {"id": "drive", "kit": "vehicle", "at": [6.9, 1.6], "yaw": 0, "grid": {"n": [1, 1], "step": [0, 0], "skip": 0.4}, "vary": 24},
+            {"kit": "prop", "at": [3.6, 7.4], "yaw": 0, "p": {"kind": "mailbox"}, "loose": true, "vary": 3},
+            {"kit": "shrub", "at": [-3.6, 6.2], "yaw": 0, "p": {"kind": "hedge", "r": 0.9}, "loose": true, "vary": 3},
+            {"kit": "shrub", "at": [-1.7, 6.4], "yaw": 0, "p": {"kind": "rose", "r": 0.7}, "loose": true, "vary": 3},
+            {"kit": "shrub", "at": [5.6, 5.6], "yaw": 0, "p": {"kind": "hedge", "r": 1}, "loose": true, "vary": 3},
+            {"kit": "prop", "at": [-7.6, -2], "yaw": 90, "p": {"kind": "timber"}, "loose": true, "vary": 3},
+            {"kit": "prop", "at": [6, -3.5], "yaw": 0, "p": {"kind": "bin"}, "loose": true, "vary": 3},
+            {"kit": "palm", "at": [7.4, 4.5], "yaw": 0, "p": {"h": 7.5}, "loose": true, "vary": 4}
+          ]
+        },
+        {
+          "kit": "cottage",
+          "p": {"w": 8.5, "d": 8, "floors": 2},
+          "weight": 2,
+          "with": [
+            {"id": "drive", "kit": "vehicle", "at": [6.4, 1.6], "yaw": 0, "grid": {"n": [1, 1], "step": [0, 0], "skip": 0.4}, "vary": 24},
+            {"kit": "prop", "at": [3.6, 7.4], "yaw": 0, "p": {"kind": "mailbox"}, "loose": true, "vary": 3},
+            {"kit": "shrub", "at": [-3.6, 6.2], "yaw": 0, "p": {"kind": "hedge", "r": 0.9}, "loose": true, "vary": 3},
+            {"kit": "shrub", "at": [-1.7, 6.4], "yaw": 0, "p": {"kind": "rose", "r": 0.7}, "loose": true, "vary": 3},
+            {"kit": "shrub", "at": [5.6, 5.6], "yaw": 0, "p": {"kind": "hedge", "r": 1}, "loose": true, "vary": 3},
+            {"kit": "prop", "at": [-7.6, -2], "yaw": 90, "p": {"kind": "timber"}, "loose": true, "vary": 3},
+            {"kit": "prop", "at": [6, -3.5], "yaw": 0, "p": {"kind": "bin"}, "loose": true, "vary": 3},
+            {"kit": "palm", "at": [7.4, 4.5], "yaw": 0, "p": {"h": 7.5}, "loose": true, "vary": 4}
+          ]
+        },
+        {
+          "kit": "cottage",
+          "p": {"w": 11.5, "d": 8.5, "floors": 1},
+          "weight": 1,
+          "with": [
+            {"id": "drive", "kit": "vehicle", "at": [7.9, 1.6], "yaw": 0, "grid": {"n": [1, 1], "step": [0, 0], "skip": 0.4}, "vary": 24},
+            {"kit": "prop", "at": [3.6, 7.4], "yaw": 0, "p": {"kind": "mailbox"}, "loose": true, "vary": 3},
+            {"kit": "shrub", "at": [-3.6, 6.2], "yaw": 0, "p": {"kind": "hedge", "r": 0.9}, "loose": true, "vary": 3},
+            {"kit": "shrub", "at": [-1.7, 6.4], "yaw": 0, "p": {"kind": "rose", "r": 0.7}, "loose": true, "vary": 3},
+            {"kit": "shrub", "at": [5.6, 5.6], "yaw": 0, "p": {"kind": "hedge", "r": 1}, "loose": true, "vary": 3},
+            {"kit": "prop", "at": [-7.6, -2], "yaw": 90, "p": {"kind": "timber"}, "loose": true, "vary": 3},
+            {"kit": "prop", "at": [6, -3.5], "yaw": 0, "p": {"kind": "bin"}, "loose": true, "vary": 3},
+            {"kit": "palm", "at": [7.4, 4.5], "yaw": 0, "p": {"h": 7.5}, "loose": true, "vary": 4}
+          ]
+        }
+      ],
+      "gap": [4, 9],
+      "setback": [33, 37],
+      "from": 40,
+      "to": -40
+    },
+    {
+      "id": "backs_g",
+      "road": "gull_st",
+      "side": "r",
+      "kits": [
+        {
+          "kit": "cottage",
+          "p": {"w": 9.5, "d": 8, "floors": 1},
+          "weight": 3,
+          "with": [
+            {"id": "drive", "kit": "vehicle", "at": [6.9, 1.6], "yaw": 0, "grid": {"n": [1, 1], "step": [0, 0], "skip": 0.4}, "vary": 24},
+            {"kit": "prop", "at": [3.6, 7.4], "yaw": 0, "p": {"kind": "mailbox"}, "loose": true, "vary": 3},
+            {"kit": "shrub", "at": [-3.6, 6.2], "yaw": 0, "p": {"kind": "hedge", "r": 0.9}, "loose": true, "vary": 3},
+            {"kit": "shrub", "at": [-1.7, 6.4], "yaw": 0, "p": {"kind": "rose", "r": 0.7}, "loose": true, "vary": 3},
+            {"kit": "shrub", "at": [5.6, 5.6], "yaw": 0, "p": {"kind": "hedge", "r": 1}, "loose": true, "vary": 3},
+            {"kit": "prop", "at": [-7.6, -2], "yaw": 90, "p": {"kind": "timber"}, "loose": true, "vary": 3},
+            {"kit": "prop", "at": [6, -3.5], "yaw": 0, "p": {"kind": "bin"}, "loose": true, "vary": 3},
+            {"kit": "palm", "at": [7.4, 4.5], "yaw": 0, "p": {"h": 7.5}, "loose": true, "vary": 4}
+          ]
+        },
+        {
+          "kit": "cottage",
+          "p": {"w": 8.5, "d": 8, "floors": 2},
+          "weight": 2,
+          "with": [
+            {"id": "drive", "kit": "vehicle", "at": [6.4, 1.6], "yaw": 0, "grid": {"n": [1, 1], "step": [0, 0], "skip": 0.4}, "vary": 24},
+            {"kit": "prop", "at": [3.6, 7.4], "yaw": 0, "p": {"kind": "mailbox"}, "loose": true, "vary": 3},
+            {"kit": "shrub", "at": [-3.6, 6.2], "yaw": 0, "p": {"kind": "hedge", "r": 0.9}, "loose": true, "vary": 3},
+            {"kit": "shrub", "at": [-1.7, 6.4], "yaw": 0, "p": {"kind": "rose", "r": 0.7}, "loose": true, "vary": 3},
+            {"kit": "shrub", "at": [5.6, 5.6], "yaw": 0, "p": {"kind": "hedge", "r": 1}, "loose": true, "vary": 3},
+            {"kit": "prop", "at": [-7.6, -2], "yaw": 90, "p": {"kind": "timber"}, "loose": true, "vary": 3},
+            {"kit": "prop", "at": [6, -3.5], "yaw": 0, "p": {"kind": "bin"}, "loose": true, "vary": 3},
+            {"kit": "palm", "at": [7.4, 4.5], "yaw": 0, "p": {"h": 7.5}, "loose": true, "vary": 4}
+          ]
+        },
+        {
+          "kit": "cottage",
+          "p": {"w": 11.5, "d": 8.5, "floors": 1},
+          "weight": 1,
+          "with": [
+            {"id": "drive", "kit": "vehicle", "at": [7.9, 1.6], "yaw": 0, "grid": {"n": [1, 1], "step": [0, 0], "skip": 0.4}, "vary": 24},
+            {"kit": "prop", "at": [3.6, 7.4], "yaw": 0, "p": {"kind": "mailbox"}, "loose": true, "vary": 3},
+            {"kit": "shrub", "at": [-3.6, 6.2], "yaw": 0, "p": {"kind": "hedge", "r": 0.9}, "loose": true, "vary": 3},
+            {"kit": "shrub", "at": [-1.7, 6.4], "yaw": 0, "p": {"kind": "rose", "r": 0.7}, "loose": true, "vary": 3},
+            {"kit": "shrub", "at": [5.6, 5.6], "yaw": 0, "p": {"kind": "hedge", "r": 1}, "loose": true, "vary": 3},
+            {"kit": "prop", "at": [-7.6, -2], "yaw": 90, "p": {"kind": "timber"}, "loose": true, "vary": 3},
+            {"kit": "prop", "at": [6, -3.5], "yaw": 0, "p": {"kind": "bin"}, "loose": true, "vary": 3},
+            {"kit": "palm", "at": [7.4, 4.5], "yaw": 0, "p": {"h": 7.5}, "loose": true, "vary": 4}
+          ]
+        }
+      ],
+      "gap": [4, 9],
+      "setback": [33, 37],
+      "from": 50,
+      "to": -40
+    },
+    {
+      "id": "backs_ge",
+      "road": "gull_st",
+      "side": "l",
+      "kits": [
+        {
+          "kit": "cottage",
+          "p": {"w": 9.5, "d": 8, "floors": 1},
+          "weight": 3,
+          "with": [
+            {"id": "drive", "kit": "vehicle", "at": [6.9, 1.6], "yaw": 0, "grid": {"n": [1, 1], "step": [0, 0], "skip": 0.4}, "vary": 24},
+            {"kit": "prop", "at": [3.6, 7.4], "yaw": 0, "p": {"kind": "mailbox"}, "loose": true, "vary": 3},
+            {"kit": "shrub", "at": [-3.6, 6.2], "yaw": 0, "p": {"kind": "hedge", "r": 0.9}, "loose": true, "vary": 3},
+            {"kit": "shrub", "at": [-1.7, 6.4], "yaw": 0, "p": {"kind": "rose", "r": 0.7}, "loose": true, "vary": 3},
+            {"kit": "shrub", "at": [5.6, 5.6], "yaw": 0, "p": {"kind": "hedge", "r": 1}, "loose": true, "vary": 3},
+            {"kit": "prop", "at": [-7.6, -2], "yaw": 90, "p": {"kind": "timber"}, "loose": true, "vary": 3},
+            {"kit": "prop", "at": [6, -3.5], "yaw": 0, "p": {"kind": "bin"}, "loose": true, "vary": 3},
+            {"kit": "palm", "at": [7.4, 4.5], "yaw": 0, "p": {"h": 7.5}, "loose": true, "vary": 4}
+          ]
+        },
+        {
+          "kit": "cottage",
+          "p": {"w": 8.5, "d": 8, "floors": 2},
+          "weight": 2,
+          "with": [
+            {"id": "drive", "kit": "vehicle", "at": [6.4, 1.6], "yaw": 0, "grid": {"n": [1, 1], "step": [0, 0], "skip": 0.4}, "vary": 24},
+            {"kit": "prop", "at": [3.6, 7.4], "yaw": 0, "p": {"kind": "mailbox"}, "loose": true, "vary": 3},
+            {"kit": "shrub", "at": [-3.6, 6.2], "yaw": 0, "p": {"kind": "hedge", "r": 0.9}, "loose": true, "vary": 3},
+            {"kit": "shrub", "at": [-1.7, 6.4], "yaw": 0, "p": {"kind": "rose", "r": 0.7}, "loose": true, "vary": 3},
+            {"kit": "shrub", "at": [5.6, 5.6], "yaw": 0, "p": {"kind": "hedge", "r": 1}, "loose": true, "vary": 3},
+            {"kit": "prop", "at": [-7.6, -2], "yaw": 90, "p": {"kind": "timber"}, "loose": true, "vary": 3},
+            {"kit": "prop", "at": [6, -3.5], "yaw": 0, "p": {"kind": "bin"}, "loose": true, "vary": 3},
+            {"kit": "palm", "at": [7.4, 4.5], "yaw": 0, "p": {"h": 7.5}, "loose": true, "vary": 4}
+          ]
+        },
+        {
+          "kit": "cottage",
+          "p": {"w": 11.5, "d": 8.5, "floors": 1},
+          "weight": 1,
+          "with": [
+            {"id": "drive", "kit": "vehicle", "at": [7.9, 1.6], "yaw": 0, "grid": {"n": [1, 1], "step": [0, 0], "skip": 0.4}, "vary": 24},
+            {"kit": "prop", "at": [3.6, 7.4], "yaw": 0, "p": {"kind": "mailbox"}, "loose": true, "vary": 3},
+            {"kit": "shrub", "at": [-3.6, 6.2], "yaw": 0, "p": {"kind": "hedge", "r": 0.9}, "loose": true, "vary": 3},
+            {"kit": "shrub", "at": [-1.7, 6.4], "yaw": 0, "p": {"kind": "rose", "r": 0.7}, "loose": true, "vary": 3},
+            {"kit": "shrub", "at": [5.6, 5.6], "yaw": 0, "p": {"kind": "hedge", "r": 1}, "loose": true, "vary": 3},
+            {"kit": "prop", "at": [-7.6, -2], "yaw": 90, "p": {"kind": "timber"}, "loose": true, "vary": 3},
+            {"kit": "prop", "at": [6, -3.5], "yaw": 0, "p": {"kind": "bin"}, "loose": true, "vary": 3},
+            {"kit": "palm", "at": [7.4, 4.5], "yaw": 0, "p": {"h": 7.5}, "loose": true, "vary": 4}
+          ]
+        }
+      ],
+      "gap": [4, 9],
+      "setback": [30, 36],
+      "from": 20,
+      "to": -20
+    },
+    {
+      "id": "backs_hn",
+      "road": "harbor_way",
+      "side": "r",
+      "kits": [
+        {
+          "kit": "cottage",
+          "p": {"w": 9.5, "d": 8, "floors": 1},
+          "weight": 3,
+          "with": [
+            {"id": "drive", "kit": "vehicle", "at": [6.9, 1.6], "yaw": 0, "grid": {"n": [1, 1], "step": [0, 0], "skip": 0.4}, "vary": 24},
+            {"kit": "prop", "at": [3.6, 7.4], "yaw": 0, "p": {"kind": "mailbox"}, "loose": true, "vary": 3},
+            {"kit": "shrub", "at": [-3.6, 6.2], "yaw": 0, "p": {"kind": "hedge", "r": 0.9}, "loose": true, "vary": 3},
+            {"kit": "shrub", "at": [-1.7, 6.4], "yaw": 0, "p": {"kind": "rose", "r": 0.7}, "loose": true, "vary": 3},
+            {"kit": "shrub", "at": [5.6, 5.6], "yaw": 0, "p": {"kind": "hedge", "r": 1}, "loose": true, "vary": 3},
+            {"kit": "prop", "at": [-7.6, -2], "yaw": 90, "p": {"kind": "timber"}, "loose": true, "vary": 3},
+            {"kit": "prop", "at": [6, -3.5], "yaw": 0, "p": {"kind": "bin"}, "loose": true, "vary": 3},
+            {"kit": "palm", "at": [7.4, 4.5], "yaw": 0, "p": {"h": 7.5}, "loose": true, "vary": 4}
+          ]
+        },
+        {
+          "kit": "cottage",
+          "p": {"w": 8.5, "d": 8, "floors": 2},
+          "weight": 2,
+          "with": [
+            {"id": "drive", "kit": "vehicle", "at": [6.4, 1.6], "yaw": 0, "grid": {"n": [1, 1], "step": [0, 0], "skip": 0.4}, "vary": 24},
+            {"kit": "prop", "at": [3.6, 7.4], "yaw": 0, "p": {"kind": "mailbox"}, "loose": true, "vary": 3},
+            {"kit": "shrub", "at": [-3.6, 6.2], "yaw": 0, "p": {"kind": "hedge", "r": 0.9}, "loose": true, "vary": 3},
+            {"kit": "shrub", "at": [-1.7, 6.4], "yaw": 0, "p": {"kind": "rose", "r": 0.7}, "loose": true, "vary": 3},
+            {"kit": "shrub", "at": [5.6, 5.6], "yaw": 0, "p": {"kind": "hedge", "r": 1}, "loose": true, "vary": 3},
+            {"kit": "prop", "at": [-7.6, -2], "yaw": 90, "p": {"kind": "timber"}, "loose": true, "vary": 3},
+            {"kit": "prop", "at": [6, -3.5], "yaw": 0, "p": {"kind": "bin"}, "loose": true, "vary": 3},
+            {"kit": "palm", "at": [7.4, 4.5], "yaw": 0, "p": {"h": 7.5}, "loose": true, "vary": 4}
+          ]
+        },
+        {
+          "kit": "cottage",
+          "p": {"w": 11.5, "d": 8.5, "floors": 1},
+          "weight": 1,
+          "with": [
+            {"id": "drive", "kit": "vehicle", "at": [7.9, 1.6], "yaw": 0, "grid": {"n": [1, 1], "step": [0, 0], "skip": 0.4}, "vary": 24},
+            {"kit": "prop", "at": [3.6, 7.4], "yaw": 0, "p": {"kind": "mailbox"}, "loose": true, "vary": 3},
+            {"kit": "shrub", "at": [-3.6, 6.2], "yaw": 0, "p": {"kind": "hedge", "r": 0.9}, "loose": true, "vary": 3},
+            {"kit": "shrub", "at": [-1.7, 6.4], "yaw": 0, "p": {"kind": "rose", "r": 0.7}, "loose": true, "vary": 3},
+            {"kit": "shrub", "at": [5.6, 5.6], "yaw": 0, "p": {"kind": "hedge", "r": 1}, "loose": true, "vary": 3},
+            {"kit": "prop", "at": [-7.6, -2], "yaw": 90, "p": {"kind": "timber"}, "loose": true, "vary": 3},
+            {"kit": "prop", "at": [6, -3.5], "yaw": 0, "p": {"kind": "bin"}, "loose": true, "vary": 3},
+            {"kit": "palm", "at": [7.4, 4.5], "yaw": 0, "p": {"h": 7.5}, "loose": true, "vary": 4}
+          ]
+        }
+      ],
+      "gap": [4, 9],
+      "setback": [30, 36],
+      "from": 20,
+      "to": -60
+    },
+    {
+      "id": "tide_n",
+      "road": "tidewater_s",
+      "side": "r",
+      "kits": [
+        {
+          "kit": "cottage",
+          "p": {"w": 9.5, "d": 8, "floors": 1},
+          "weight": 3,
+          "with": [
+            {"id": "drive", "kit": "vehicle", "at": [6.9, 1.6], "yaw": 0, "grid": {"n": [1, 1], "step": [0, 0], "skip": 0.4}, "vary": 24},
+            {"kit": "prop", "at": [3.6, 7.4], "yaw": 0, "p": {"kind": "mailbox"}, "loose": true, "vary": 3},
+            {"kit": "shrub", "at": [-3.6, 6.2], "yaw": 0, "p": {"kind": "hedge", "r": 0.9}, "loose": true, "vary": 3},
+            {"kit": "shrub", "at": [-1.7, 6.4], "yaw": 0, "p": {"kind": "rose", "r": 0.7}, "loose": true, "vary": 3},
+            {"kit": "shrub", "at": [5.6, 5.6], "yaw": 0, "p": {"kind": "hedge", "r": 1}, "loose": true, "vary": 3},
+            {"kit": "prop", "at": [-7.6, -2], "yaw": 90, "p": {"kind": "timber"}, "loose": true, "vary": 3},
+            {"kit": "prop", "at": [6, -3.5], "yaw": 0, "p": {"kind": "bin"}, "loose": true, "vary": 3},
+            {"kit": "palm", "at": [7.4, 4.5], "yaw": 0, "p": {"h": 7.5}, "loose": true, "vary": 4}
+          ]
+        },
+        {
+          "kit": "cottage",
+          "p": {"w": 8.5, "d": 8, "floors": 2},
+          "weight": 2,
+          "with": [
+            {"id": "drive", "kit": "vehicle", "at": [6.4, 1.6], "yaw": 0, "grid": {"n": [1, 1], "step": [0, 0], "skip": 0.4}, "vary": 24},
+            {"kit": "prop", "at": [3.6, 7.4], "yaw": 0, "p": {"kind": "mailbox"}, "loose": true, "vary": 3},
+            {"kit": "shrub", "at": [-3.6, 6.2], "yaw": 0, "p": {"kind": "hedge", "r": 0.9}, "loose": true, "vary": 3},
+            {"kit": "shrub", "at": [-1.7, 6.4], "yaw": 0, "p": {"kind": "rose", "r": 0.7}, "loose": true, "vary": 3},
+            {"kit": "shrub", "at": [5.6, 5.6], "yaw": 0, "p": {"kind": "hedge", "r": 1}, "loose": true, "vary": 3},
+            {"kit": "prop", "at": [-7.6, -2], "yaw": 90, "p": {"kind": "timber"}, "loose": true, "vary": 3},
+            {"kit": "prop", "at": [6, -3.5], "yaw": 0, "p": {"kind": "bin"}, "loose": true, "vary": 3},
+            {"kit": "palm", "at": [7.4, 4.5], "yaw": 0, "p": {"h": 7.5}, "loose": true, "vary": 4}
+          ]
+        },
+        {
+          "kit": "cottage",
+          "p": {"w": 11.5, "d": 8.5, "floors": 1},
+          "weight": 1,
+          "with": [
+            {"id": "drive", "kit": "vehicle", "at": [7.9, 1.6], "yaw": 0, "grid": {"n": [1, 1], "step": [0, 0], "skip": 0.4}, "vary": 24},
+            {"kit": "prop", "at": [3.6, 7.4], "yaw": 0, "p": {"kind": "mailbox"}, "loose": true, "vary": 3},
+            {"kit": "shrub", "at": [-3.6, 6.2], "yaw": 0, "p": {"kind": "hedge", "r": 0.9}, "loose": true, "vary": 3},
+            {"kit": "shrub", "at": [-1.7, 6.4], "yaw": 0, "p": {"kind": "rose", "r": 0.7}, "loose": true, "vary": 3},
+            {"kit": "shrub", "at": [5.6, 5.6], "yaw": 0, "p": {"kind": "hedge", "r": 1}, "loose": true, "vary": 3},
+            {"kit": "prop", "at": [-7.6, -2], "yaw": 90, "p": {"kind": "timber"}, "loose": true, "vary": 3},
+            {"kit": "prop", "at": [6, -3.5], "yaw": 0, "p": {"kind": "bin"}, "loose": true, "vary": 3},
+            {"kit": "palm", "at": [7.4, 4.5], "yaw": 0, "p": {"h": 7.5}, "loose": true, "vary": 4}
+          ]
+        }
+      ],
+      "gap": [6, 14],
+      "setback": [8, 11],
+      "from": 40,
+      "to": -40
+    },
+    {
+      "id": "tide_s",
+      "road": "tidewater_s",
+      "side": "l",
+      "kits": [
+        {
+          "kit": "cottage",
+          "p": {"w": 9.5, "d": 8, "floors": 1},
+          "weight": 3,
+          "with": [
+            {"id": "drive", "kit": "vehicle", "at": [6.9, 1.6], "yaw": 0, "grid": {"n": [1, 1], "step": [0, 0], "skip": 0.4}, "vary": 24},
+            {"kit": "prop", "at": [3.6, 7.4], "yaw": 0, "p": {"kind": "mailbox"}, "loose": true, "vary": 3},
+            {"kit": "shrub", "at": [-3.6, 6.2], "yaw": 0, "p": {"kind": "hedge", "r": 0.9}, "loose": true, "vary": 3},
+            {"kit": "shrub", "at": [-1.7, 6.4], "yaw": 0, "p": {"kind": "rose", "r": 0.7}, "loose": true, "vary": 3},
+            {"kit": "shrub", "at": [5.6, 5.6], "yaw": 0, "p": {"kind": "hedge", "r": 1}, "loose": true, "vary": 3},
+            {"kit": "prop", "at": [-7.6, -2], "yaw": 90, "p": {"kind": "timber"}, "loose": true, "vary": 3},
+            {"kit": "prop", "at": [6, -3.5], "yaw": 0, "p": {"kind": "bin"}, "loose": true, "vary": 3},
+            {"kit": "palm", "at": [7.4, 4.5], "yaw": 0, "p": {"h": 7.5}, "loose": true, "vary": 4}
+          ]
+        },
+        {
+          "kit": "cottage",
+          "p": {"w": 8.5, "d": 8, "floors": 2},
+          "weight": 2,
+          "with": [
+            {"id": "drive", "kit": "vehicle", "at": [6.4, 1.6], "yaw": 0, "grid": {"n": [1, 1], "step": [0, 0], "skip": 0.4}, "vary": 24},
+            {"kit": "prop", "at": [3.6, 7.4], "yaw": 0, "p": {"kind": "mailbox"}, "loose": true, "vary": 3},
+            {"kit": "shrub", "at": [-3.6, 6.2], "yaw": 0, "p": {"kind": "hedge", "r": 0.9}, "loose": true, "vary": 3},
+            {"kit": "shrub", "at": [-1.7, 6.4], "yaw": 0, "p": {"kind": "rose", "r": 0.7}, "loose": true, "vary": 3},
+            {"kit": "shrub", "at": [5.6, 5.6], "yaw": 0, "p": {"kind": "hedge", "r": 1}, "loose": true, "vary": 3},
+            {"kit": "prop", "at": [-7.6, -2], "yaw": 90, "p": {"kind": "timber"}, "loose": true, "vary": 3},
+            {"kit": "prop", "at": [6, -3.5], "yaw": 0, "p": {"kind": "bin"}, "loose": true, "vary": 3},
+            {"kit": "palm", "at": [7.4, 4.5], "yaw": 0, "p": {"h": 7.5}, "loose": true, "vary": 4}
+          ]
+        },
+        {
+          "kit": "cottage",
+          "p": {"w": 11.5, "d": 8.5, "floors": 1},
+          "weight": 1,
+          "with": [
+            {"id": "drive", "kit": "vehicle", "at": [7.9, 1.6], "yaw": 0, "grid": {"n": [1, 1], "step": [0, 0], "skip": 0.4}, "vary": 24},
+            {"kit": "prop", "at": [3.6, 7.4], "yaw": 0, "p": {"kind": "mailbox"}, "loose": true, "vary": 3},
+            {"kit": "shrub", "at": [-3.6, 6.2], "yaw": 0, "p": {"kind": "hedge", "r": 0.9}, "loose": true, "vary": 3},
+            {"kit": "shrub", "at": [-1.7, 6.4], "yaw": 0, "p": {"kind": "rose", "r": 0.7}, "loose": true, "vary": 3},
+            {"kit": "shrub", "at": [5.6, 5.6], "yaw": 0, "p": {"kind": "hedge", "r": 1}, "loose": true, "vary": 3},
+            {"kit": "prop", "at": [-7.6, -2], "yaw": 90, "p": {"kind": "timber"}, "loose": true, "vary": 3},
+            {"kit": "prop", "at": [6, -3.5], "yaw": 0, "p": {"kind": "bin"}, "loose": true, "vary": 3},
+            {"kit": "palm", "at": [7.4, 4.5], "yaw": 0, "p": {"h": 7.5}, "loose": true, "vary": 4}
+          ]
+        }
+      ],
+      "gap": [6, 14],
+      "setback": [7, 10],
+      "from": 60,
+      "to": -60
+    },
+    {
+      "id": "tide2_n",
+      "road": "tidewater_n",
+      "side": "r",
+      "kits": [
+        {
+          "kit": "cottage",
+          "p": {"w": 9.5, "d": 8, "floors": 1},
+          "weight": 3,
+          "with": [
+            {"id": "drive", "kit": "vehicle", "at": [6.9, 1.6], "yaw": 0, "grid": {"n": [1, 1], "step": [0, 0], "skip": 0.4}, "vary": 24},
+            {"kit": "prop", "at": [3.6, 7.4], "yaw": 0, "p": {"kind": "mailbox"}, "loose": true, "vary": 3},
+            {"kit": "shrub", "at": [-3.6, 6.2], "yaw": 0, "p": {"kind": "hedge", "r": 0.9}, "loose": true, "vary": 3},
+            {"kit": "shrub", "at": [-1.7, 6.4], "yaw": 0, "p": {"kind": "rose", "r": 0.7}, "loose": true, "vary": 3},
+            {"kit": "shrub", "at": [5.6, 5.6], "yaw": 0, "p": {"kind": "hedge", "r": 1}, "loose": true, "vary": 3},
+            {"kit": "prop", "at": [-7.6, -2], "yaw": 90, "p": {"kind": "timber"}, "loose": true, "vary": 3},
+            {"kit": "prop", "at": [6, -3.5], "yaw": 0, "p": {"kind": "bin"}, "loose": true, "vary": 3},
+            {"kit": "palm", "at": [7.4, 4.5], "yaw": 0, "p": {"h": 7.5}, "loose": true, "vary": 4}
+          ]
+        },
+        {
+          "kit": "cottage",
+          "p": {"w": 8.5, "d": 8, "floors": 2},
+          "weight": 2,
+          "with": [
+            {"id": "drive", "kit": "vehicle", "at": [6.4, 1.6], "yaw": 0, "grid": {"n": [1, 1], "step": [0, 0], "skip": 0.4}, "vary": 24},
+            {"kit": "prop", "at": [3.6, 7.4], "yaw": 0, "p": {"kind": "mailbox"}, "loose": true, "vary": 3},
+            {"kit": "shrub", "at": [-3.6, 6.2], "yaw": 0, "p": {"kind": "hedge", "r": 0.9}, "loose": true, "vary": 3},
+            {"kit": "shrub", "at": [-1.7, 6.4], "yaw": 0, "p": {"kind": "rose", "r": 0.7}, "loose": true, "vary": 3},
+            {"kit": "shrub", "at": [5.6, 5.6], "yaw": 0, "p": {"kind": "hedge", "r": 1}, "loose": true, "vary": 3},
+            {"kit": "prop", "at": [-7.6, -2], "yaw": 90, "p": {"kind": "timber"}, "loose": true, "vary": 3},
+            {"kit": "prop", "at": [6, -3.5], "yaw": 0, "p": {"kind": "bin"}, "loose": true, "vary": 3},
+            {"kit": "palm", "at": [7.4, 4.5], "yaw": 0, "p": {"h": 7.5}, "loose": true, "vary": 4}
+          ]
+        },
+        {
+          "kit": "cottage",
+          "p": {"w": 11.5, "d": 8.5, "floors": 1},
+          "weight": 1,
+          "with": [
+            {"id": "drive", "kit": "vehicle", "at": [7.9, 1.6], "yaw": 0, "grid": {"n": [1, 1], "step": [0, 0], "skip": 0.4}, "vary": 24},
+            {"kit": "prop", "at": [3.6, 7.4], "yaw": 0, "p": {"kind": "mailbox"}, "loose": true, "vary": 3},
+            {"kit": "shrub", "at": [-3.6, 6.2], "yaw": 0, "p": {"kind": "hedge", "r": 0.9}, "loose": true, "vary": 3},
+            {"kit": "shrub", "at": [-1.7, 6.4], "yaw": 0, "p": {"kind": "rose", "r": 0.7}, "loose": true, "vary": 3},
+            {"kit": "shrub", "at": [5.6, 5.6], "yaw": 0, "p": {"kind": "hedge", "r": 1}, "loose": true, "vary": 3},
+            {"kit": "prop", "at": [-7.6, -2], "yaw": 90, "p": {"kind": "timber"}, "loose": true, "vary": 3},
+            {"kit": "prop", "at": [6, -3.5], "yaw": 0, "p": {"kind": "bin"}, "loose": true, "vary": 3},
+            {"kit": "palm", "at": [7.4, 4.5], "yaw": 0, "p": {"h": 7.5}, "loose": true, "vary": 4}
+          ]
+        }
+      ],
+      "gap": [7, 15],
+      "setback": [8, 11],
+      "from": 24,
+      "to": -60
+    },
+    {
+      "id": "tide2_s",
+      "road": "tidewater_n",
+      "side": "l",
+      "kits": [
+        {
+          "kit": "cottage",
+          "p": {"w": 9.5, "d": 8, "floors": 1},
+          "weight": 3,
+          "with": [
+            {"id": "drive", "kit": "vehicle", "at": [6.9, 1.6], "yaw": 0, "grid": {"n": [1, 1], "step": [0, 0], "skip": 0.4}, "vary": 24},
+            {"kit": "prop", "at": [3.6, 7.4], "yaw": 0, "p": {"kind": "mailbox"}, "loose": true, "vary": 3},
+            {"kit": "shrub", "at": [-3.6, 6.2], "yaw": 0, "p": {"kind": "hedge", "r": 0.9}, "loose": true, "vary": 3},
+            {"kit": "shrub", "at": [-1.7, 6.4], "yaw": 0, "p": {"kind": "rose", "r": 0.7}, "loose": true, "vary": 3},
+            {"kit": "shrub", "at": [5.6, 5.6], "yaw": 0, "p": {"kind": "hedge", "r": 1}, "loose": true, "vary": 3},
+            {"kit": "prop", "at": [-7.6, -2], "yaw": 90, "p": {"kind": "timber"}, "loose": true, "vary": 3},
+            {"kit": "prop", "at": [6, -3.5], "yaw": 0, "p": {"kind": "bin"}, "loose": true, "vary": 3},
+            {"kit": "palm", "at": [7.4, 4.5], "yaw": 0, "p": {"h": 7.5}, "loose": true, "vary": 4}
+          ]
+        },
+        {
+          "kit": "cottage",
+          "p": {"w": 8.5, "d": 8, "floors": 2},
+          "weight": 2,
+          "with": [
+            {"id": "drive", "kit": "vehicle", "at": [6.4, 1.6], "yaw": 0, "grid": {"n": [1, 1], "step": [0, 0], "skip": 0.4}, "vary": 24},
+            {"kit": "prop", "at": [3.6, 7.4], "yaw": 0, "p": {"kind": "mailbox"}, "loose": true, "vary": 3},
+            {"kit": "shrub", "at": [-3.6, 6.2], "yaw": 0, "p": {"kind": "hedge", "r": 0.9}, "loose": true, "vary": 3},
+            {"kit": "shrub", "at": [-1.7, 6.4], "yaw": 0, "p": {"kind": "rose", "r": 0.7}, "loose": true, "vary": 3},
+            {"kit": "shrub", "at": [5.6, 5.6], "yaw": 0, "p": {"kind": "hedge", "r": 1}, "loose": true, "vary": 3},
+            {"kit": "prop", "at": [-7.6, -2], "yaw": 90, "p": {"kind": "timber"}, "loose": true, "vary": 3},
+            {"kit": "prop", "at": [6, -3.5], "yaw": 0, "p": {"kind": "bin"}, "loose": true, "vary": 3},
+            {"kit": "palm", "at": [7.4, 4.5], "yaw": 0, "p": {"h": 7.5}, "loose": true, "vary": 4}
+          ]
+        },
+        {
+          "kit": "cottage",
+          "p": {"w": 11.5, "d": 8.5, "floors": 1},
+          "weight": 1,
+          "with": [
+            {"id": "drive", "kit": "vehicle", "at": [7.9, 1.6], "yaw": 0, "grid": {"n": [1, 1], "step": [0, 0], "skip": 0.4}, "vary": 24},
+            {"kit": "prop", "at": [3.6, 7.4], "yaw": 0, "p": {"kind": "mailbox"}, "loose": true, "vary": 3},
+            {"kit": "shrub", "at": [-3.6, 6.2], "yaw": 0, "p": {"kind": "hedge", "r": 0.9}, "loose": true, "vary": 3},
+            {"kit": "shrub", "at": [-1.7, 6.4], "yaw": 0, "p": {"kind": "rose", "r": 0.7}, "loose": true, "vary": 3},
+            {"kit": "shrub", "at": [5.6, 5.6], "yaw": 0, "p": {"kind": "hedge", "r": 1}, "loose": true, "vary": 3},
+            {"kit": "prop", "at": [-7.6, -2], "yaw": 90, "p": {"kind": "timber"}, "loose": true, "vary": 3},
+            {"kit": "prop", "at": [6, -3.5], "yaw": 0, "p": {"kind": "bin"}, "loose": true, "vary": 3},
+            {"kit": "palm", "at": [7.4, 4.5], "yaw": 0, "p": {"h": 7.5}, "loose": true, "vary": 4}
+          ]
+        }
+      ],
+      "gap": [7, 15],
+      "setback": [7, 10],
+      "from": 30,
+      "to": -60
+    },
+    {
+      "id": "dune_w",
+      "road": "dune_rd",
+      "side": "l",
+      "kits": [
+        {
+          "kit": "cottage",
+          "p": {"w": 9.5, "d": 8, "floors": 1},
+          "weight": 3,
+          "with": [
+            {"id": "drive", "kit": "vehicle", "at": [6.9, 1.6], "yaw": 0, "grid": {"n": [1, 1], "step": [0, 0], "skip": 0.4}, "vary": 24},
+            {"kit": "prop", "at": [3.6, 7.4], "yaw": 0, "p": {"kind": "mailbox"}, "loose": true, "vary": 3},
+            {"kit": "shrub", "at": [-3.6, 6.2], "yaw": 0, "p": {"kind": "hedge", "r": 0.9}, "loose": true, "vary": 3},
+            {"kit": "shrub", "at": [-1.7, 6.4], "yaw": 0, "p": {"kind": "rose", "r": 0.7}, "loose": true, "vary": 3},
+            {"kit": "shrub", "at": [5.6, 5.6], "yaw": 0, "p": {"kind": "hedge", "r": 1}, "loose": true, "vary": 3},
+            {"kit": "prop", "at": [-7.6, -2], "yaw": 90, "p": {"kind": "timber"}, "loose": true, "vary": 3},
+            {"kit": "prop", "at": [6, -3.5], "yaw": 0, "p": {"kind": "bin"}, "loose": true, "vary": 3},
+            {"kit": "palm", "at": [7.4, 4.5], "yaw": 0, "p": {"h": 7.5}, "loose": true, "vary": 4}
+          ]
+        },
+        {
+          "kit": "cottage",
+          "p": {"w": 8.5, "d": 8, "floors": 2},
+          "weight": 2,
+          "with": [
+            {"id": "drive", "kit": "vehicle", "at": [6.4, 1.6], "yaw": 0, "grid": {"n": [1, 1], "step": [0, 0], "skip": 0.4}, "vary": 24},
+            {"kit": "prop", "at": [3.6, 7.4], "yaw": 0, "p": {"kind": "mailbox"}, "loose": true, "vary": 3},
+            {"kit": "shrub", "at": [-3.6, 6.2], "yaw": 0, "p": {"kind": "hedge", "r": 0.9}, "loose": true, "vary": 3},
+            {"kit": "shrub", "at": [-1.7, 6.4], "yaw": 0, "p": {"kind": "rose", "r": 0.7}, "loose": true, "vary": 3},
+            {"kit": "shrub", "at": [5.6, 5.6], "yaw": 0, "p": {"kind": "hedge", "r": 1}, "loose": true, "vary": 3},
+            {"kit": "prop", "at": [-7.6, -2], "yaw": 90, "p": {"kind": "timber"}, "loose": true, "vary": 3},
+            {"kit": "prop", "at": [6, -3.5], "yaw": 0, "p": {"kind": "bin"}, "loose": true, "vary": 3},
+            {"kit": "palm", "at": [7.4, 4.5], "yaw": 0, "p": {"h": 7.5}, "loose": true, "vary": 4}
+          ]
+        },
+        {
+          "kit": "cottage",
+          "p": {"w": 11.5, "d": 8.5, "floors": 1},
+          "weight": 1,
+          "with": [
+            {"id": "drive", "kit": "vehicle", "at": [7.9, 1.6], "yaw": 0, "grid": {"n": [1, 1], "step": [0, 0], "skip": 0.4}, "vary": 24},
+            {"kit": "prop", "at": [3.6, 7.4], "yaw": 0, "p": {"kind": "mailbox"}, "loose": true, "vary": 3},
+            {"kit": "shrub", "at": [-3.6, 6.2], "yaw": 0, "p": {"kind": "hedge", "r": 0.9}, "loose": true, "vary": 3},
+            {"kit": "shrub", "at": [-1.7, 6.4], "yaw": 0, "p": {"kind": "rose", "r": 0.7}, "loose": true, "vary": 3},
+            {"kit": "shrub", "at": [5.6, 5.6], "yaw": 0, "p": {"kind": "hedge", "r": 1}, "loose": true, "vary": 3},
+            {"kit": "prop", "at": [-7.6, -2], "yaw": 90, "p": {"kind": "timber"}, "loose": true, "vary": 3},
+            {"kit": "prop", "at": [6, -3.5], "yaw": 0, "p": {"kind": "bin"}, "loose": true, "vary": 3},
+            {"kit": "palm", "at": [7.4, 4.5], "yaw": 0, "p": {"h": 7.5}, "loose": true, "vary": 4}
+          ]
+        }
+      ],
+      "gap": [14, 34],
+      "setback": [8, 14],
+      "from": 90,
+      "to": 520
+    },
+    {
+      "id": "dune_e",
+      "road": "dune_rd",
+      "side": "r",
+      "kits": [
+        {
+          "kit": "cottage",
+          "p": {"w": 9.5, "d": 8, "floors": 1},
+          "weight": 3,
+          "with": [
+            {"id": "drive", "kit": "vehicle", "at": [6.9, 1.6], "yaw": 0, "grid": {"n": [1, 1], "step": [0, 0], "skip": 0.4}, "vary": 24},
+            {"kit": "prop", "at": [3.6, 7.4], "yaw": 0, "p": {"kind": "mailbox"}, "loose": true, "vary": 3},
+            {"kit": "shrub", "at": [-3.6, 6.2], "yaw": 0, "p": {"kind": "hedge", "r": 0.9}, "loose": true, "vary": 3},
+            {"kit": "shrub", "at": [-1.7, 6.4], "yaw": 0, "p": {"kind": "rose", "r": 0.7}, "loose": true, "vary": 3},
+            {"kit": "shrub", "at": [5.6, 5.6], "yaw": 0, "p": {"kind": "hedge", "r": 1}, "loose": true, "vary": 3},
+            {"kit": "prop", "at": [-7.6, -2], "yaw": 90, "p": {"kind": "timber"}, "loose": true, "vary": 3},
+            {"kit": "prop", "at": [6, -3.5], "yaw": 0, "p": {"kind": "bin"}, "loose": true, "vary": 3},
+            {"kit": "palm", "at": [7.4, 4.5], "yaw": 0, "p": {"h": 7.5}, "loose": true, "vary": 4}
+          ]
+        },
+        {
+          "kit": "cottage",
+          "p": {"w": 8.5, "d": 8, "floors": 2},
+          "weight": 2,
+          "with": [
+            {"id": "drive", "kit": "vehicle", "at": [6.4, 1.6], "yaw": 0, "grid": {"n": [1, 1], "step": [0, 0], "skip": 0.4}, "vary": 24},
+            {"kit": "prop", "at": [3.6, 7.4], "yaw": 0, "p": {"kind": "mailbox"}, "loose": true, "vary": 3},
+            {"kit": "shrub", "at": [-3.6, 6.2], "yaw": 0, "p": {"kind": "hedge", "r": 0.9}, "loose": true, "vary": 3},
+            {"kit": "shrub", "at": [-1.7, 6.4], "yaw": 0, "p": {"kind": "rose", "r": 0.7}, "loose": true, "vary": 3},
+            {"kit": "shrub", "at": [5.6, 5.6], "yaw": 0, "p": {"kind": "hedge", "r": 1}, "loose": true, "vary": 3},
+            {"kit": "prop", "at": [-7.6, -2], "yaw": 90, "p": {"kind": "timber"}, "loose": true, "vary": 3},
+            {"kit": "prop", "at": [6, -3.5], "yaw": 0, "p": {"kind": "bin"}, "loose": true, "vary": 3},
+            {"kit": "palm", "at": [7.4, 4.5], "yaw": 0, "p": {"h": 7.5}, "loose": true, "vary": 4}
+          ]
+        },
+        {
+          "kit": "cottage",
+          "p": {"w": 11.5, "d": 8.5, "floors": 1},
+          "weight": 1,
+          "with": [
+            {"id": "drive", "kit": "vehicle", "at": [7.9, 1.6], "yaw": 0, "grid": {"n": [1, 1], "step": [0, 0], "skip": 0.4}, "vary": 24},
+            {"kit": "prop", "at": [3.6, 7.4], "yaw": 0, "p": {"kind": "mailbox"}, "loose": true, "vary": 3},
+            {"kit": "shrub", "at": [-3.6, 6.2], "yaw": 0, "p": {"kind": "hedge", "r": 0.9}, "loose": true, "vary": 3},
+            {"kit": "shrub", "at": [-1.7, 6.4], "yaw": 0, "p": {"kind": "rose", "r": 0.7}, "loose": true, "vary": 3},
+            {"kit": "shrub", "at": [5.6, 5.6], "yaw": 0, "p": {"kind": "hedge", "r": 1}, "loose": true, "vary": 3},
+            {"kit": "prop", "at": [-7.6, -2], "yaw": 90, "p": {"kind": "timber"}, "loose": true, "vary": 3},
+            {"kit": "prop", "at": [6, -3.5], "yaw": 0, "p": {"kind": "bin"}, "loose": true, "vary": 3},
+            {"kit": "palm", "at": [7.4, 4.5], "yaw": 0, "p": {"h": 7.5}, "loose": true, "vary": 4}
+          ]
+        }
+      ],
+      "gap": [30, 70],
+      "setback": [9, 16],
+      "from": 120,
+      "to": 780
+    },
+    {
+      "id": "point_n",
+      "road": "point_rd_1",
+      "side": "r",
+      "kits": [
+        {
+          "kit": "cottage",
+          "p": {"w": 9.5, "d": 8, "floors": 1},
+          "weight": 3,
+          "with": [
+            {"id": "drive", "kit": "vehicle", "at": [6.9, 1.6], "yaw": 0, "grid": {"n": [1, 1], "step": [0, 0], "skip": 0.4}, "vary": 24},
+            {"kit": "prop", "at": [3.6, 7.4], "yaw": 0, "p": {"kind": "mailbox"}, "loose": true, "vary": 3},
+            {"kit": "shrub", "at": [-3.6, 6.2], "yaw": 0, "p": {"kind": "hedge", "r": 0.9}, "loose": true, "vary": 3},
+            {"kit": "shrub", "at": [-1.7, 6.4], "yaw": 0, "p": {"kind": "rose", "r": 0.7}, "loose": true, "vary": 3},
+            {"kit": "shrub", "at": [5.6, 5.6], "yaw": 0, "p": {"kind": "hedge", "r": 1}, "loose": true, "vary": 3},
+            {"kit": "prop", "at": [-7.6, -2], "yaw": 90, "p": {"kind": "timber"}, "loose": true, "vary": 3},
+            {"kit": "prop", "at": [6, -3.5], "yaw": 0, "p": {"kind": "bin"}, "loose": true, "vary": 3},
+            {"kit": "palm", "at": [7.4, 4.5], "yaw": 0, "p": {"h": 7.5}, "loose": true, "vary": 4}
+          ]
+        },
+        {
+          "kit": "cottage",
+          "p": {"w": 8.5, "d": 8, "floors": 2},
+          "weight": 2,
+          "with": [
+            {"id": "drive", "kit": "vehicle", "at": [6.4, 1.6], "yaw": 0, "grid": {"n": [1, 1], "step": [0, 0], "skip": 0.4}, "vary": 24},
+            {"kit": "prop", "at": [3.6, 7.4], "yaw": 0, "p": {"kind": "mailbox"}, "loose": true, "vary": 3},
+            {"kit": "shrub", "at": [-3.6, 6.2], "yaw": 0, "p": {"kind": "hedge", "r": 0.9}, "loose": true, "vary": 3},
+            {"kit": "shrub", "at": [-1.7, 6.4], "yaw": 0, "p": {"kind": "rose", "r": 0.7}, "loose": true, "vary": 3},
+            {"kit": "shrub", "at": [5.6, 5.6], "yaw": 0, "p": {"kind": "hedge", "r": 1}, "loose": true, "vary": 3},
+            {"kit": "prop", "at": [-7.6, -2], "yaw": 90, "p": {"kind": "timber"}, "loose": true, "vary": 3},
+            {"kit": "prop", "at": [6, -3.5], "yaw": 0, "p": {"kind": "bin"}, "loose": true, "vary": 3},
+            {"kit": "palm", "at": [7.4, 4.5], "yaw": 0, "p": {"h": 7.5}, "loose": true, "vary": 4}
+          ]
+        },
+        {
+          "kit": "cottage",
+          "p": {"w": 11.5, "d": 8.5, "floors": 1},
+          "weight": 1,
+          "with": [
+            {"id": "drive", "kit": "vehicle", "at": [7.9, 1.6], "yaw": 0, "grid": {"n": [1, 1], "step": [0, 0], "skip": 0.4}, "vary": 24},
+            {"kit": "prop", "at": [3.6, 7.4], "yaw": 0, "p": {"kind": "mailbox"}, "loose": true, "vary": 3},
+            {"kit": "shrub", "at": [-3.6, 6.2], "yaw": 0, "p": {"kind": "hedge", "r": 0.9}, "loose": true, "vary": 3},
+            {"kit": "shrub", "at": [-1.7, 6.4], "yaw": 0, "p": {"kind": "rose", "r": 0.7}, "loose": true, "vary": 3},
+            {"kit": "shrub", "at": [5.6, 5.6], "yaw": 0, "p": {"kind": "hedge", "r": 1}, "loose": true, "vary": 3},
+            {"kit": "prop", "at": [-7.6, -2], "yaw": 90, "p": {"kind": "timber"}, "loose": true, "vary": 3},
+            {"kit": "prop", "at": [6, -3.5], "yaw": 0, "p": {"kind": "bin"}, "loose": true, "vary": 3},
+            {"kit": "palm", "at": [7.4, 4.5], "yaw": 0, "p": {"h": 7.5}, "loose": true, "vary": 4}
+          ]
+        }
+      ],
+      "gap": [40, 90],
+      "setback": [10, 18],
+      "from": 90,
+      "to": 600
+    },
+    {
+      "id": "r9_boards",
+      "road": "r9_w",
+      "side": "r",
+      "kits": [{"kit": "billboard", "p": {"text": "SALTMARSH POINT", "sub": "FRESH FISH · FAST BOATS"}}],
+      "gap": [230, 260],
+      "setback": [7, 9],
+      "from": 120,
+      "to": 330,
+      "turn": 38
+    },
+    {
+      "id": "r9_boards2",
+      "road": "r9_w",
+      "side": "l",
+      "kits": [{"kit": "billboard", "p": {"text": "KINGS OF THE COAST", "sub": "BOAT HIRE · GULL PIER", "bg": "#a8372c"}}],
+      "gap": [230, 260],
+      "setback": [7, 9],
+      "from": 330,
+      "to": 480,
+      "turn": 38
+    },
+    {
+      "id": "r9_shops",
+      "road": "r9_w",
+      "side": "r",
+      "kits": [
+        {
+          "kit": "shop",
+          "p": {"w": 11, "d": 10, "floors": 2},
+          "weight": 4,
+          "with": [
+            {"kit": "prop", "at": [-3.4, 6.1], "yaw": 0, "p": {"kind": "crates"}, "loose": true, "vary": 3},
+            {"kit": "prop", "at": [4.4, 5.7], "yaw": 0, "p": {"kind": "bin"}, "loose": true, "vary": 3},
+            {"kit": "prop", "at": [1.8, 5.9], "yaw": 0, "p": {"kind": "bench"}, "loose": true, "vary": 3},
+            {"kit": "prop", "at": [-3, -6], "yaw": 0, "p": {"kind": "bags"}, "loose": true, "vary": 3},
+            {"kit": "prop", "at": [2.5, -6.4], "yaw": 0, "p": {"kind": "skip"}, "loose": true, "vary": 3},
+            {"kit": "prop", "at": [-0.6, -6.2], "yaw": 0, "p": {"kind": "pallets"}, "loose": true, "vary": 3}
+          ]
+        },
+        {
+          "kit": "shop",
+          "p": {"w": 9, "d": 10, "floors": 3},
+          "weight": 2,
+          "with": [
+            {"kit": "prop", "at": [-3.6, 6], "yaw": 0, "p": {"kind": "barrels"}, "loose": true, "vary": 3},
+            {"kit": "prop", "at": [3, 6.6], "yaw": 0, "p": {"kind": "umbrella"}, "loose": true, "vary": 3},
+            {"kit": "prop", "at": [-1.5, 6], "yaw": 0, "p": {"kind": "buoys"}, "loose": true, "vary": 3},
+            {"kit": "prop", "at": [-3, -6], "yaw": 0, "p": {"kind": "bags"}, "loose": true, "vary": 3},
+            {"kit": "prop", "at": [2.5, -6.4], "yaw": 0, "p": {"kind": "skip"}, "loose": true, "vary": 3},
+            {"kit": "prop", "at": [-0.6, -6.2], "yaw": 0, "p": {"kind": "pallets"}, "loose": true, "vary": 3}
+          ]
+        },
+        {
+          "kit": "shop",
+          "p": {"w": 13, "d": 10, "floors": 2},
+          "weight": 3,
+          "with": [
+            {"kit": "prop", "at": [-3.6, 6], "yaw": 0, "p": {"kind": "barrels"}, "loose": true, "vary": 3},
+            {"kit": "prop", "at": [3, 6.6], "yaw": 0, "p": {"kind": "umbrella"}, "loose": true, "vary": 3},
+            {"kit": "prop", "at": [-1.5, 6], "yaw": 0, "p": {"kind": "buoys"}, "loose": true, "vary": 3},
+            {"kit": "prop", "at": [-3, -6], "yaw": 0, "p": {"kind": "bags"}, "loose": true, "vary": 3},
+            {"kit": "prop", "at": [2.5, -6.4], "yaw": 0, "p": {"kind": "skip"}, "loose": true, "vary": 3},
+            {"kit": "prop", "at": [-0.6, -6.2], "yaw": 0, "p": {"kind": "pallets"}, "loose": true, "vary": 3}
+          ]
+        },
+        {
+          "kit": "shop",
+          "p": {"w": 10, "d": 10, "floors": 1},
+          "weight": 1,
+          "with": [
+            {"kit": "prop", "at": [-3.4, 6.1], "yaw": 0, "p": {"kind": "crates"}, "loose": true, "vary": 3},
+            {"kit": "prop", "at": [4.4, 5.7], "yaw": 0, "p": {"kind": "bin"}, "loose": true, "vary": 3},
+            {"kit": "prop", "at": [1.8, 5.9], "yaw": 0, "p": {"kind": "bench"}, "loose": true, "vary": 3},
+            {"kit": "prop", "at": [-3, -6], "yaw": 0, "p": {"kind": "bags"}, "loose": true, "vary": 3},
+            {"kit": "prop", "at": [2.5, -6.4], "yaw": 0, "p": {"kind": "skip"}, "loose": true, "vary": 3},
+            {"kit": "prop", "at": [-0.6, -6.2], "yaw": 0, "p": {"kind": "pallets"}, "loose": true, "vary": 3}
+          ]
+        },
+        {
+          "kit": "shed",
+          "p": {"w": 12, "d": 11, "h": 4.5},
+          "weight": 1,
+          "with": [
+            {"kit": "prop", "at": [-5.5, 9], "yaw": 0, "p": {"kind": "pallets"}, "loose": true, "vary": 3},
+            {"kit": "prop", "at": [5, 9.6], "yaw": 0, "p": {"kind": "skip"}, "loose": true, "vary": 3},
+            {"kit": "prop", "at": [1.5, 9.2], "yaw": 0, "p": {"kind": "barrels"}, "loose": true, "vary": 3},
+            {"kit": "prop", "at": [-1, -9.5], "yaw": 0, "p": {"kind": "timber"}, "loose": true, "vary": 3}
+          ]
+        }
+      ],
+      "gap": [6, 16],
+      "setback": [9, 13],
+      "from": 430,
+      "to": -30,
+      "names": ["LAST TANK MOTORS", "HIGHWAY TACKLE", "THE CROSSWIND MOTEL", "ROUTE 9 TYRES", "SUNBLEACHED SURPLUS"]
+    },
+    {
+      "id": "r9_shops_s",
+      "road": "r9_w",
+      "side": "l",
+      "kits": [
+        {
+          "kit": "shop",
+          "p": {"w": 11, "d": 10, "floors": 2},
+          "weight": 4,
+          "with": [
+            {"kit": "prop", "at": [-3.4, 6.1], "yaw": 0, "p": {"kind": "crates"}, "loose": true, "vary": 3},
+            {"kit": "prop", "at": [4.4, 5.7], "yaw": 0, "p": {"kind": "bin"}, "loose": true, "vary": 3},
+            {"kit": "prop", "at": [1.8, 5.9], "yaw": 0, "p": {"kind": "bench"}, "loose": true, "vary": 3},
+            {"kit": "prop", "at": [-3, -6], "yaw": 0, "p": {"kind": "bags"}, "loose": true, "vary": 3},
+            {"kit": "prop", "at": [2.5, -6.4], "yaw": 0, "p": {"kind": "skip"}, "loose": true, "vary": 3},
+            {"kit": "prop", "at": [-0.6, -6.2], "yaw": 0, "p": {"kind": "pallets"}, "loose": true, "vary": 3}
+          ]
+        },
+        {
+          "kit": "shop",
+          "p": {"w": 9, "d": 10, "floors": 3},
+          "weight": 2,
+          "with": [
+            {"kit": "prop", "at": [-3.6, 6], "yaw": 0, "p": {"kind": "barrels"}, "loose": true, "vary": 3},
+            {"kit": "prop", "at": [3, 6.6], "yaw": 0, "p": {"kind": "umbrella"}, "loose": true, "vary": 3},
+            {"kit": "prop", "at": [-1.5, 6], "yaw": 0, "p": {"kind": "buoys"}, "loose": true, "vary": 3},
+            {"kit": "prop", "at": [-3, -6], "yaw": 0, "p": {"kind": "bags"}, "loose": true, "vary": 3},
+            {"kit": "prop", "at": [2.5, -6.4], "yaw": 0, "p": {"kind": "skip"}, "loose": true, "vary": 3},
+            {"kit": "prop", "at": [-0.6, -6.2], "yaw": 0, "p": {"kind": "pallets"}, "loose": true, "vary": 3}
+          ]
+        },
+        {
+          "kit": "shop",
+          "p": {"w": 13, "d": 10, "floors": 2},
+          "weight": 3,
+          "with": [
+            {"kit": "prop", "at": [-3.6, 6], "yaw": 0, "p": {"kind": "barrels"}, "loose": true, "vary": 3},
+            {"kit": "prop", "at": [3, 6.6], "yaw": 0, "p": {"kind": "umbrella"}, "loose": true, "vary": 3},
+            {"kit": "prop", "at": [-1.5, 6], "yaw": 0, "p": {"kind": "buoys"}, "loose": true, "vary": 3},
+            {"kit": "prop", "at": [-3, -6], "yaw": 0, "p": {"kind": "bags"}, "loose": true, "vary": 3},
+            {"kit": "prop", "at": [2.5, -6.4], "yaw": 0, "p": {"kind": "skip"}, "loose": true, "vary": 3},
+            {"kit": "prop", "at": [-0.6, -6.2], "yaw": 0, "p": {"kind": "pallets"}, "loose": true, "vary": 3}
+          ]
+        },
+        {
+          "kit": "shop",
+          "p": {"w": 10, "d": 10, "floors": 1},
+          "weight": 1,
+          "with": [
+            {"kit": "prop", "at": [-3.4, 6.1], "yaw": 0, "p": {"kind": "crates"}, "loose": true, "vary": 3},
+            {"kit": "prop", "at": [4.4, 5.7], "yaw": 0, "p": {"kind": "bin"}, "loose": true, "vary": 3},
+            {"kit": "prop", "at": [1.8, 5.9], "yaw": 0, "p": {"kind": "bench"}, "loose": true, "vary": 3},
+            {"kit": "prop", "at": [-3, -6], "yaw": 0, "p": {"kind": "bags"}, "loose": true, "vary": 3},
+            {"kit": "prop", "at": [2.5, -6.4], "yaw": 0, "p": {"kind": "skip"}, "loose": true, "vary": 3},
+            {"kit": "prop", "at": [-0.6, -6.2], "yaw": 0, "p": {"kind": "pallets"}, "loose": true, "vary": 3}
+          ]
+        },
+        {
+          "kit": "shed",
+          "p": {"w": 12, "d": 11, "h": 4.5},
+          "weight": 1,
+          "with": [
+            {"kit": "prop", "at": [-5.5, 9], "yaw": 0, "p": {"kind": "pallets"}, "loose": true, "vary": 3},
+            {"kit": "prop", "at": [5, 9.6], "yaw": 0, "p": {"kind": "skip"}, "loose": true, "vary": 3},
+            {"kit": "prop", "at": [1.5, 9.2], "yaw": 0, "p": {"kind": "barrels"}, "loose": true, "vary": 3},
+            {"kit": "prop", "at": [-1, -9.5], "yaw": 0, "p": {"kind": "timber"}, "loose": true, "vary": 3}
+          ]
+        }
+      ],
+      "gap": [8, 20],
+      "setback": [9, 13],
+      "from": 500,
+      "to": -30,
+      "names": ["EGRET EGGS & GRILL", "PISTON PAWN", "ALMANAC SEEDS"]
+    }
+  ],
+  "scatters": [
+    {
+      "id": "marram",
+      "poly": [[-2640, -1830], [-1880, -1830], [-1880, -500], [-2040, 60], [-2060, 700], [-2000, 1200], [-1700, 1830], [-2640, 1830]],
+      "kits": [{"kit": "dunegrass", "weight": 1, "vary": 3}],
+      "perHa": 900,
+      "on": ["sand"],
+      "clump": 0.8,
+      "clumpSize": 16,
+      "scale": [0.7, 1.5],
+      "y": [0.9, 40]
+    },
+    {
+      "id": "dunescrub",
+      "poly": [[-2640, -1830], [-1880, -1830], [-1880, -500], [-2040, 60], [-2060, 700], [-2000, 1200], [-1700, 1830], [-2640, 1830]],
+      "kits": [
+        {"kit": "shrub", "weight": 3, "vary": 3, "p": {"kind": "scrub", "r": 0.9}},
+        {"kit": "shrub", "weight": 1, "vary": 3, "p": {"kind": "rose", "r": 0.7}},
+        {"kit": "dunegrass", "weight": 6, "vary": 3}
+      ],
+      "perHa": 260,
+      "on": ["dry_grass"],
+      "clump": 0.85,
+      "clumpSize": 26,
+      "clear": 2,
+      "scale": [0.7, 1.4]
+    },
+    {
+      "id": "beachlitter",
+      "poly": [[-2640, -1830], [-1880, -1830], [-1880, -500], [-2040, 60], [-2060, 700], [-2000, 1200], [-1700, 1830], [-2640, 1830]],
+      "kits": [
+        {"kit": "prop", "weight": 3, "vary": 3, "p": {"kind": "driftwood"}},
+        {"kit": "prop", "weight": 0.4, "vary": 3, "p": {"kind": "buoys"}},
+        {"kit": "prop", "weight": 0.3, "vary": 3, "p": {"kind": "rope"}},
+        {"kit": "rock", "weight": 3, "vary": 3, "p": {"r": 0.35}}
+      ],
+      "perHa": 26,
+      "on": ["sand"],
+      "clump": 0.4,
+      "scale": [0.7, 1.2],
+      "y": [0.15, 3]
+    },
+    {
+      "id": "parasols",
+      "poly": [[-2210, -850], [-2130, -850], [-2090, -560], [-2150, -560]],
+      "kits": [{"kit": "prop", "weight": 1, "vary": 6, "p": {"kind": "umbrella"}}],
+      "perHa": 60,
+      "on": ["sand"],
+      "clump": 0.3,
+      "scale": [0.9, 1.05],
+      "y": [0.35, 2]
+    },
+    {
+      "id": "reeds",
+      "poly": [[-2220, -680], [-1700, -680], [-1440, -480], [-1600, -280], [-2050, -280], [-2230, -400]],
+      "kits": [{"kit": "reeds", "weight": 3, "vary": 3}, {"kit": "reeds", "weight": 2, "vary": 3, "p": {"kind": "cordgrass"}}],
+      "perHa": 1500,
+      "on": ["marsh_mud"],
+      "clump": 0.75,
+      "clumpSize": 22,
+      "clear": 1,
+      "scale": [0.7, 1.3]
+    },
+    {
+      "id": "marshedge",
+      "poly": [[-2220, -680], [-1700, -680], [-1440, -480], [-1600, -280], [-2050, -280], [-2230, -400]],
+      "kits": [
+        {"kit": "reeds", "weight": 2, "vary": 3, "p": {"kind": "cordgrass"}},
+        {"kit": "shrub", "weight": 0.4, "vary": 3, "p": {"kind": "scrub", "r": 0.9}},
+        {"kit": "dunegrass", "weight": 2, "vary": 3}
+      ],
+      "perHa": 420,
+      "on": ["dry_grass"],
+      "clump": 0.6,
+      "clumpSize": 18,
+      "clear": 1.2
+    },
+    {
+      "id": "coastrocks",
+      "poly": [[-2620, 1300], [-2380, 1400], [-2380, 1560], [-2160, 1480], [-1900, 1640], [-2620, 1720]],
+      "kits": [
+        {"kit": "rock", "weight": 3, "vary": 3, "p": {"r": 0.8}},
+        {"kit": "rock", "weight": 1, "vary": 3, "p": {"r": 1.5}},
+        {"kit": "rock", "weight": 4, "vary": 3, "p": {"r": 0.4}}
+      ],
+      "perHa": 150,
+      "on": ["sand", "dry_grass"],
+      "clump": 0.8,
+      "clumpSize": 20,
+      "clear": 3,
+      "scale": [0.6, 1.5],
+      "y": [0.05, 3.4]
+    },
+    {
+      "id": "fortrocks",
+      "poly": [[-2330, -1520], [-2090, -1520], [-2090, -1270], [-2330, -1270]],
+      "kits": [
+        {"kit": "rock", "weight": 2, "vary": 3, "p": {"r": 0.8}},
+        {"kit": "rock", "weight": 4, "vary": 3, "p": {"r": 0.4}},
+        {"kit": "shrub", "weight": 3, "vary": 3, "p": {"kind": "scrub", "r": 1}}
+      ],
+      "perHa": 110,
+      "on": ["sand", "dry_grass"],
+      "clump": 0.7,
+      "clear": 3
+    },
+    {
+      "id": "pines",
+      "poly": [[-2600, -1800], [-1100, -1800], [-1100, -400], [-500, 0], [-650, 1800], [-2600, 1800]],
+      "kits": [{"kit": "pine", "weight": 3, "vary": 4}, {"kit": "pine", "weight": 1, "vary": 3, "p": {"h": 11}}],
+      "perHa": 14,
+      "on": ["dry_grass"],
+      "clump": 0.95,
+      "clumpSize": 130,
+      "clear": 5,
+      "scale": [0.75, 1.2]
+    },
+    {
+      "id": "scrub",
+      "poly": [[-2600, -1800], [-1100, -1800], [-1100, -400], [-500, 0], [-650, 1800], [-2600, 1800]],
+      "kits": [
+        {"kit": "shrub", "weight": 3, "vary": 3, "p": {"kind": "scrub", "r": 1.2}},
+        {"kit": "shrub", "weight": 1, "vary": 3, "p": {"kind": "hedge", "r": 1}},
+        {"kit": "rock", "weight": 0.5, "vary": 3, "p": {"r": 0.5}}
+      ],
+      "perHa": 46,
+      "on": ["dry_grass"],
+      "clump": 0.85,
+      "clumpSize": 45,
+      "clear": 2.5,
+      "scale": [0.7, 1.5]
+    },
+    {
+      "id": "gardens",
+      "poly": [[-1760, 392], [-1895, 335], [-2045, 268], [-2100, 345], [-2138, 442], [-2108, 530], [-1985, 608], [-1875, 508]],
+      "kits": [
+        {"kit": "shrub", "weight": 3, "vary": 3, "p": {"kind": "hedge", "r": 1}},
+        {"kit": "shrub", "weight": 2, "vary": 3, "p": {"kind": "rose", "r": 0.8}},
+        {"kit": "palm", "weight": 0.25, "vary": 4, "p": {"h": 8.5}},
+        {"kit": "prop", "weight": 0.15, "vary": 2, "p": {"kind": "crates"}}
+      ],
+      "perHa": 120,
+      "on": ["dry_grass"],
+      "clump": 0.55,
+      "clumpSize": 12,
+      "clear": 3.5
+    },
+    {
+      "id": "weeds",
+      "poly": [[-1760, 392], [-1895, 335], [-2045, 268], [-2100, 345], [-2138, 442], [-2108, 530], [-1985, 608], [-1875, 508]],
+      "kits": [
+        {"kit": "wild", "weight": 5, "vary": 3, "p": {"model": "grass_bermuda_01"}},
+        {"kit": "wild", "weight": 3, "vary": 4, "p": {"model": "dandelion_01"}},
+        {"kit": "wild", "weight": 2, "vary": 4, "p": {"model": "weed_plant_02"}},
+        {"kit": "wild", "weight": 2, "vary": 4, "p": {"model": "nettle_plant"}},
+        {"kit": "wild", "weight": 1, "vary": 2, "p": {"model": "shrub_sorrel_01"}},
+        {"kit": "wild", "weight": 1.2, "vary": 4, "p": {"model": "shrub_03"}},
+        {"kit": "wild", "weight": 1.2, "vary": 3, "p": {"model": "shrub_04"}}
+      ],
+      "perHa": 700,
+      "on": ["dry_grass"],
+      "clump": 0.5,
+      "clumpSize": 7,
+      "clear": 0.25,
+      "scale": [0.8, 1.5]
+    },
+    {
+      "id": "thicket",
+      "poly": [[-1760, 392], [-1895, 335], [-2045, 268], [-2100, 345], [-2138, 442], [-2108, 530], [-1985, 608], [-1875, 508]],
+      "kits": [
+        {"kit": "wild", "weight": 1, "vary": 3, "p": {"model": "shrub_02"}}
+      ],
+      "perHa": 26,
+      "on": ["dry_grass"],
+      "clump": 0.5,
+      "clumpSize": 14,
+      "clear": 2,
+      "scale": [0.6, 1]
+    },
+    {
+      "id": "duneplants",
+      "poly": [[-2640, -1830], [-1880, -1830], [-1880, -500], [-2040, 60], [-2060, 700], [-2000, 1200], [-1700, 1830], [-2640, 1830]],
+      "kits": [
+        {"kit": "wild", "weight": 1, "vary": 3, "p": {"model": "shrub_02"}},
+        {"kit": "wild", "weight": 4, "vary": 4, "p": {"model": "shrub_03"}},
+        {"kit": "wild", "weight": 4, "vary": 3, "p": {"model": "shrub_04"}}
+      ],
+      "perHa": 130,
+      "on": ["dry_grass"],
+      "clump": 0.7,
+      "clumpSize": 15,
+      "clear": 1.5,
+      "scale": [0.8, 1.4]
+    },
+    {
+      "id": "coaststones",
+      "poly": [[-2620, 1300], [-2380, 1400], [-2380, 1560], [-2160, 1480], [-1900, 1640], [-2620, 1720]],
+      "kits": [
+        {"kit": "wild", "weight": 2, "vary": 1, "p": {"model": "rock_07"}},
+        {"kit": "wild", "weight": 3, "vary": 1, "p": {"model": "rock_09"}}
+      ],
+      "perHa": 420,
+      "on": ["sand", "dry_grass"],
+      "clump": 0.7,
+      "clumpSize": 9,
+      "clear": 1,
+      "scale": [0.7, 1.6],
+      "y": [0.05, 3.4]
+    },
+    {
+      "id": "fortstones",
+      "poly": [[-2330, -1520], [-2090, -1520], [-2090, -1270], [-2330, -1270]],
+      "kits": [
+        {"kit": "wild", "weight": 2, "vary": 1, "p": {"model": "rock_07"}},
+        {"kit": "wild", "weight": 3, "vary": 1, "p": {"model": "rock_09"}}
+      ],
+      "perHa": 420,
+      "on": ["sand", "dry_grass"],
+      "clump": 0.7,
+      "clumpSize": 9,
+      "clear": 1,
+      "scale": [0.7, 1.6]
+    },
+    {
+      "id": "trunks",
+      "poly": [[-2640, -1830], [-1880, -1830], [-1880, -500], [-2040, 60], [-2060, 700], [-2000, 1200], [-1700, 1830], [-2640, 1830]],
+      "kits": [
+        {"kit": "wild", "weight": 1, "vary": 1, "p": {"model": "dead_tree_trunk"}}
+      ],
+      "perHa": 6,
+      "on": ["sand"],
+      "clump": 0.2,
+      "scale": [0.7, 1.1],
+      "y": [0.15, 2.5]
+    }
+  ]
+}

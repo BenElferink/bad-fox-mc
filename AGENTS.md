@@ -41,8 +41,11 @@ Before opening or updating a PR: `bun run lint`, `bun run build` and `bun test` 
   like `/lab`; the gate is `vite.preview.ts`). `src/engine/`: the engine (`docs/game/engine.md`): `look/` is the Sunlit look
   shared with `/lab/art`, `county/` builds the county from `data/county/` and `data/surfaces.json`, `assets.json` is the Blob
   art manifest. `tools/play/`: headless proof screenshots of `/play`, its frame-rate budget check (`budget.json`)
-  and where a desktop frame's time goes (`cost.mjs`).
+  and where a desktop frame's time goes (`cost.mjs`). `ART=<dir>` shows models built here and not uploaded (`local.mjs`).
+- `src/districts/`: what stands on the county (`docs/game/districts.md`). `kit/` is the models as code (and the list of those from files), `layout/` places, checks and
+  streams them, `<id>/` is one district; its data is `data/county/<id>/layout.json`. `/play?district=saltmarsh` shows the first.
 - `tools/art/`: fetches, compresses and uploads the CC0 art (Poly Haven) to Vercel Blob; takes the proof screenshots.
+  `blender/`: our own models as scripts (the parked vehicles).
 - `src/assets/fonts/`: the Anton subset (content-hashed by Vite, so it can be cached forever); its licence is
   `public/fonts/OFL.txt` (SIL OFL).
 - `public/brand/`: the Chrome brand kit PNGs and the WebP fallback badge.
