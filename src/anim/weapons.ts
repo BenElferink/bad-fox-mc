@@ -8,6 +8,7 @@ import type { FoxAnimator } from './animator';
 import type { Blade, WeaponMeta } from './library';
 import { classClips, TWO_HANDED, type WeaponClass } from './clips';
 import { gripFrame, limbs, placeHand, type GripFrame } from './ik';
+import { pieces, piecesNearA } from './split';
 
 /** The weapon class of a back trait value, or unarmed (no back trait, wings). tools/anim/src/weapons.json is the source. */
 export const CLASS_OF_BACK: Record<string, WeaponClass> = {
@@ -131,7 +132,8 @@ export class WeaponRig {
       const W = frameMatrix(new THREE.Vector3(...blade.handle), new THREE.Vector3(...blade.tip).sub(new THREE.Vector3(...blade.handle)), new THREE.Vector3(...blade.edge));
       const H = frameMatrix(g.palm, g.axis, g.knuckle);
       const local = H.clone().multiply(W.clone().invert()).multiply(toSpine2);
-      const geo = blade.split ? splitGeometry(back.geometry, blade.split, toSpine2) : back.geometry;
+      const other = this.meta.blades.find((o) => o !== blade);
+      const geo = other ? splitGeometry(back.geometry, blade, other, toSpine2) : back.geometry;
       const mesh = new THREE.Mesh(geo, back.material);
       mesh.name = `${this.meta.mesh} (${blade.hand} hand)`;
       mesh.castShadow = true;
@@ -188,24 +190,26 @@ export class WeaponRig {
   }
 }
 
-/** The triangles of a geometry on one side of a plane (in Spine2 space): one blade of a pair that shares a mesh. */
-export function splitGeometry(geo: THREE.BufferGeometry, plane: [number, number, number, number], toSpine2: THREE.Matrix4) {
+/** The triangles of one weapon of a pair that shares a mesh: the pieces nearer its line than the other's (./split.ts). */
+export function splitGeometry(geo: THREE.BufferGeometry, own: Blade, other: Blade, toSpine2: THREE.Matrix4) {
   const pos = geo.getAttribute('position');
   const idx = geo.getIndex();
-  const n = new THREE.Vector3(plane[0], plane[1], plane[2]);
-  const a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3();
-  const keep: number[] = [];
-  const count = idx ? idx.count : pos.count;
-  const at = (i: number) => (idx ? idx.getX(i) : i);
-  for (let i = 0; i < count; i += 3) {
-    a.fromBufferAttribute(pos, at(i)).applyMatrix4(toSpine2);
-    b.fromBufferAttribute(pos, at(i + 1)).applyMatrix4(toSpine2);
-    c.fromBufferAttribute(pos, at(i + 2)).applyMatrix4(toSpine2);
-    const centroid = a.add(b).add(c).divideScalar(3);
-    if (n.dot(centroid) > plane[3]) keep.push(at(i), at(i + 1), at(i + 2));
+  const index = idx ? Array.from({ length: idx.count }, (_, i) => idx.getX(i)) : Array.from({ length: pos.count }, (_, i) => i);
+  const raw = new Float32Array(pos.count * 3);
+  const pts: number[][] = [];
+  const v = new THREE.Vector3();
+  for (let i = 0; i < pos.count; i++) {
+    v.fromBufferAttribute(pos, i);
+    raw.set([v.x, v.y, v.z], 3 * i);
+    pts.push(v.applyMatrix4(toSpine2).toArray());
   }
+  const piece = pieces(raw, index);
+  const line = (b: Blade) => ({ at: b.handle, dir: b.tip.map((t, k) => t - b.handle[k]) });
+  const mine = piecesNearA(pts, piece, line(own), line(other));
+  const keep: number[] = [];
+  for (let t = 0; t + 2 < index.length; t += 3) if (mine.get(piece[index[t]])) keep.push(index[t], index[t + 1], index[t + 2]);
   const out = new THREE.BufferGeometry();
-  for (const [k, v] of Object.entries(geo.attributes)) out.setAttribute(k, v);
+  for (const [k, a] of Object.entries(geo.attributes)) out.setAttribute(k, a);
   out.setIndex(keep);
   return out;
 }

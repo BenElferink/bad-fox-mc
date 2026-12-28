@@ -247,6 +247,17 @@ export class FoxAnimator {
     // position), so without this their work would pile up frame after frame.
     for (const [b, q] of this.mixed) b.quaternion.copy(q);
     this.bones.Pelvis.position.copy(this.mixedPelvis);
+    // three.js writes a channel only when its blend differs from the one it made last frame. The overlays, additives and
+    // post steps change the bones in between (and the restore above puts back last frame's mixer pose), so a channel that
+    // holds still while a new clip takes over (curled fingers into a swing) would never be written. Clearing the mixer's
+    // last blend makes it write every bound channel every frame. (Private API: PropertyMixer's buffer holds the incoming
+    // value, then two blend slots, used in turn as the mixer's _accuIndex flips, which apply() compares; the one in use
+    // now is last frame's. Only that slot is cleared: this frame's slot may still be mixed toward the original state.)
+    const mixer = this.mixer as unknown as { _accuIndex: number; _bindings: { buffer: Float64Array | number[]; valueSize: number }[] };
+    for (const pm of mixer._bindings) {
+      const n = pm.valueSize, last = (mixer._accuIndex + 1) * n;
+      for (let i = last; i < last + n; i++) pm.buffer[i] = NaN;
+    }
     this.mixer.update(dt);
     for (const [b, q] of this.mixed) q.copy(b.quaternion);
     this.mixedPelvis.copy(this.bones.Pelvis.position);

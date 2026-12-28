@@ -6,11 +6,13 @@
 //    cross-section, as a bat's barrel, a sword's blade, a flag; 'narrow': a rifle's muzzle; 'up': the end higher on the
 //    fox, as a sword's blade hanging hilt down), or 'flip' in weapons.json
 //  - edge: the second principal axis (the blade's width), turned by 'roll'
-//  - dual: the one mesh is split in two by k-means; the blade on the fox's left goes to the left hand
+//  - dual: the one mesh is split by its connected pieces, each to the nearer blade's line (a pair can hang crossed);
+//    the blade on the fox's left goes to the left hand
 import path from 'node:path';
 import { DATA, TOOL, TRAITS, readJSON, writeJSON, round } from './config.mjs';
 import { readGLB, mul, apply } from './gltf.mjs';
 import { canonical } from '../../../src/anim/rig.ts';
+import { pieces, piecesNearA } from '../../../src/anim/split.ts';
 
 const CFG = readJSON(path.join(TOOL, 'src/weapons.json'));
 const RIGS = readJSON(path.join(DATA, 'rigs.json'));
@@ -41,24 +43,30 @@ function axes(pts) {
   return { c, a1: out[0], a2: out[1] };
 }
 
+/** The point of triangle abc closest to p (Ericson, Real-Time Collision Detection 5.1.5). */
+function closestOnTriangle(p, a, b, c) {
+  const ab = sub(b, a), ac = sub(c, a), ap = sub(p, a);
+  const d1 = dot(ab, ap), d2 = dot(ac, ap);
+  if (d1 <= 0 && d2 <= 0) return a;
+  const bp = sub(p, b), d3 = dot(ab, bp), d4 = dot(ac, bp);
+  if (d3 >= 0 && d4 <= d3) return b;
+  const vc = d1 * d4 - d3 * d2;
+  if (vc <= 0 && d1 >= 0 && d3 <= 0) return add(a, scale(ab, d1 / (d1 - d3)));
+  const cp = sub(p, c), d5 = dot(ab, cp), d6 = dot(ac, cp);
+  if (d6 >= 0 && d5 <= d6) return c;
+  const vb = d5 * d2 - d1 * d6;
+  if (vb <= 0 && d2 >= 0 && d6 <= 0) return add(a, scale(ac, d2 / (d2 - d6)));
+  const va = d3 * d6 - d5 * d4;
+  if (va <= 0 && d4 - d3 >= 0 && d5 - d6 >= 0) return add(b, scale(sub(c, b), (d4 - d3) / (d4 - d3 + (d5 - d6))));
+  if (!(va + vb + vc > 0)) return a; // a degenerate (zero-area) triangle
+  const den = 1 / (va + vb + vc);
+  return add(a, add(scale(ab, vb * den), scale(ac, vc * den)));
+}
+
 /** Rotates v about the unit axis k by deg degrees (Rodrigues). */
 function rotate(v, k, deg) {
   const t = (deg * Math.PI) / 180, c = Math.cos(t), s = Math.sin(t);
   return add(add(scale(v, c), scale(cross(k, v), s)), scale(k, dot(k, v) * (1 - c)));
-}
-
-/** Two clusters (k-means from the two farthest-apart points). */
-function split2(pts) {
-  let a = pts[0], b = pts[0];
-  for (const p of pts) if (Math.hypot(...sub(p, pts[0])) > Math.hypot(...sub(a, pts[0]))) a = p;
-  for (const p of pts) if (Math.hypot(...sub(p, a)) > Math.hypot(...sub(b, a))) b = p;
-  let groups;
-  for (let it = 0; it < 20; it++) {
-    groups = [[], []];
-    for (const p of pts) groups[Math.hypot(...sub(p, a)) <= Math.hypot(...sub(p, b)) ? 0 : 1].push(p);
-    a = mean(groups[0]); b = mean(groups[1]);
-  }
-  return { groups, a, b };
 }
 
 /** The Spine2 world matrix of a gender's rest rig (fox space up to scale), from rigs.json. */
@@ -77,26 +85,49 @@ function spine2World(g) {
 }
 
 /** One blade from its Spine2-space points. */
-function blade(pts, hand, def, o, s2w) {
-  const { c, a1, a2 } = axes(pts);
+/** The weapon's axis through its shaft: the principal axis is pulled off the shaft by a trident's prongs, a flag's cloth
+ *  or a curved blade, so refit it through the middles of the narrower stretches (where a hand can hold it). */
+function shaftAxis(pts) {
+  let { c, a1, a2 } = axes(pts);
+  for (let it = 0; it < 3; it++) {
+    const proj = pts.map((p) => dot(sub(p, c), a1));
+    const lo = Math.min(...proj), len = Math.max(...proj) - lo;
+    const bins = Array.from({ length: 20 }, () => []);
+    pts.forEach((p, i) => bins[Math.min(19, Math.floor(((proj[i] - lo) / len) * 20))].push(p));
+    const mid = (q) => [0, 1, 2].map((k) => { const v = q.map((p) => p[k]).sort((x, y) => x - y); return v[v.length >> 1]; });
+    const rows = bins.filter((q) => q.length).map((q) => { const m = mid(q); return { m, r: Math.max(...q.map((p) => Math.hypot(...sub(sub(p, m), scale(a1, dot(sub(p, m), a1)))))) }; });
+    const cut = rows.map((x) => x.r).sort((x, y) => x - y)[Math.floor(rows.length * 0.35)]; // the narrowest third
+    const keep = rows.filter((x) => x.r <= cut).map((x) => x.m);
+    if (keep.length < 2) break;
+    const fit = axes(keep);
+    c = fit.c;
+    a1 = dot(fit.a1, a1) < 0 ? scale(fit.a1, -1) : fit.a1;
+  }
+  a2 = unit(sub(a2, scale(a1, dot(a2, a1))));
+  return { c, a1, a2 };
+}
+
+function blade(slug, pts, tris, hand, def, o, s2w) {
+  const { c, a1, a2 } = shaftAxis(pts);
   const proj = pts.map((p) => dot(sub(p, c), a1));
   const lo = Math.min(...proj), hi = Math.max(...proj), len = hi - lo;
-  const width = (end) => {
-    const near = pts.filter((_, i) => (end > 0 ? hi - proj[i] : proj[i] - lo) < 0.15 * len);
-    const m = mean(near);
-    return Math.max(...near.map((p) => Math.hypot(...sub(sub(p, m), scale(a1, dot(sub(p, m), a1))))));
-  };
-  // decide which end (+a1 or -a1) is the tip
-  let tipSign;
-  const tipRule = o.tip ?? def.tip;
-  if (tipRule === 'up') tipSign = apply(s2w, add(c, a1))[1] - apply(s2w, c)[1] > 0 ? 1 : -1;
-  else tipSign = (width(1) > width(-1)) === (tipRule === 'wide') ? 1 : -1;
-  if (o.flip) tipSign = -tipSign;
+  // which end (+a1 or -a1) is the tip: the part's verified handle end as it hangs on the back ('up' or 'down', per hand
+  // for a pair), seen in a close-up. Width alone misleads: a sword's guard and pommel make its hilt end the wider one.
+  const handleEnd = typeof o.handle === 'object' ? o.handle?.[hand] : o.handle;
+  if (handleEnd !== 'up' && handleEnd !== 'down') throw new Error(`${slug}: weapons.json parts needs "handle": "up" or "down"${typeof o.handle === 'object' ? ` for ${hand}` : ''} (the handle end as it hangs on the back)`);
+  const plusUp = apply(s2w, add(c, a1))[1] - apply(s2w, c)[1] > 0;
+  const tipSign = plusUp === (handleEnd === 'down') ? 1 : -1;
   const dir = scale(a1, tipSign);
   const from = tipSign > 0 ? lo : -hi; // handle end along dir
   const end = add(c, scale(dir, from));
   const grip = o.grip ?? def.grip;
+  // the check: the palm (the handle point, on the axis) sits inside the weapon, within a hand's width of its surface;
+  // a handle point off the mesh means a wrong axis or a wrong split
+  const handlePt = add(end, scale(dir, grip * len));
+  const gap = Math.min(...tris.map(([a, b, c]) => Math.hypot(...sub(closestOnTriangle(handlePt, a, b, c), handlePt))).filter(Number.isFinite)); // degenerate triangles give NaN
+  const onGrip = gap < 0.06 * len;
   return {
+    onGrip, gap,
     hand,
     handle: round(add(end, scale(dir, grip * len)), 5),
     tip: round(add(end, scale(dir, len)), 5),
@@ -106,6 +137,7 @@ function blade(pts, hand, def, o, s2w) {
 }
 
 const out = {};
+const offGrip = [];
 for (const slug of Object.keys(parts).filter((s) => /^[FM]_Back_/.test(s)).sort()) {
   const g = slug[0];
   const value = Object.keys(CFG.class).find((v) => slug === `${g}_Back_${v.replace(/[^A-Za-z0-9]+/g, '_')}`);
@@ -126,30 +158,57 @@ for (const slug of Object.keys(parts).filter((s) => /^[FM]_Back_/.test(s)).sort(
   // parents' transforms are not in it): Spine2 space = IBM · nodeLocal · v, as src/anim/weapons.ts computes from
   // boneInverses and bindMatrix. getElement hands back the dequantized (normalized) positions.
   const toS2 = mul(ibm, node.getMatrix());
-  const pts = [];
+  const pts = [], raw = [], index = [];
   for (const prim of node.getMesh().listPrimitives()) {
-    const pos = prim.getAttribute('POSITION');
-    for (let i = 0; i < pos.getCount(); i++) pts.push(apply(toS2, pos.getElement(i, [])));
+    const pos = prim.getAttribute('POSITION'), base = pts.length;
+    for (let i = 0; i < pos.getCount(); i++) { const p = pos.getElement(i, []); raw.push(...p); pts.push(apply(toS2, p)); }
+    const idx = prim.getIndices()?.getArray() ?? Array.from({ length: pos.getCount() }, (_, i) => i);
+    for (const i of idx) index.push(base + i);
   }
   const s2w = spine2World(g);
+  let nearA = null, piece = null;
+  // the triangles (Spine2 space) of one weapon of a pair (true: the pieces near line A), or of all (null)
+  const trisOf = (a) => {
+    const out = [];
+    for (let t = 0; t + 2 < index.length; t += 3) if (a === null || nearA.get(piece[index[t]]) === a) out.push([pts[index[t]], pts[index[t + 1]], pts[index[t + 2]]]);
+    return out;
+  };
   let blades;
   if (cls === 'dual') {
-    const { groups, a, b } = split2(pts);
-    const n = unit(sub(b, a)), d = dot(n, scale(add(a, b), 0.5));
+    // the pair may hang crossed: seed one line on each of the two largest pieces (the blades), then give every piece
+    // to the nearer line (src/anim/split.ts, which the runtime uses to split the mesh the same way)
+    piece = pieces(raw, index);
+    const size = new Map();
+    for (const k of piece) size.set(k, (size.get(k) ?? 0) + 1);
+    const [pa, pb] = [...size].sort((x, y) => y[1] - x[1]).map(([k]) => k);
+    const lineOf = (k) => { const q = pts.filter((_, i) => piece[i] === k); const { c, a1 } = axes(q); return { at: c, dir: a1 }; };
+    nearA = piecesNearA(pts, piece, lineOf(pa), lineOf(pb));
+    const groups = [pts.filter((_, i) => nearA.get(piece[i])), pts.filter((_, i) => !nearA.get(piece[i]))];
     // the blade on the fox's left (+X in fox space) goes to the left hand
-    const bLeft = apply(s2w, b)[0] > apply(s2w, a)[0];
-    blades = [
-      { ...blade(groups[1], bLeft ? 'L' : 'R', def, o, s2w), split: round([...n, d], 5) },
-      { ...blade(groups[0], bLeft ? 'R' : 'L', def, o, s2w), split: round([...scale(n, -1), -d], 5) },
-    ];
-  } else blades = [blade(pts, 'R', def, o, s2w)];
+    const aLeft = apply(s2w, mean(groups[0]))[0] > apply(s2w, mean(groups[1]))[0];
+    blades = [blade(slug, groups[0], trisOf(true), aLeft ? 'L' : 'R', def, o, s2w), blade(slug, groups[1], trisOf(false), aLeft ? 'R' : 'L', def, o, s2w)];
+  } else if (o.shaft === 'piece') {
+    // the axis from the shaft's own piece: a flag's cloth is wider than its pole is long, and pulls any fit off the pole
+    piece = pieces(raw, index);
+    const by = new Map();
+    pts.forEach((p, i) => { if (!by.has(piece[i])) by.set(piece[i], []); by.get(piece[i]).push(p); });
+    const extent = (q) => { const { c, a1, a2 } = axes(q); const e = (d) => Math.max(...q.map((p) => dot(sub(p, c), d))) - Math.min(...q.map((p) => dot(sub(p, c), d))); return e(a1) / Math.max(e(a2), 1e-6); };
+    const pole = [...by].filter(([, q]) => q.length >= 20).sort((x, y) => extent(y[1]) - extent(x[1]))[0][0];
+    nearA = new Map([...by.keys()].map((k) => [k, k === pole]));
+    blades = [blade(slug, by.get(pole), trisOf(true), 'R', def, o, s2w)];
+  } else blades = [blade(slug, pts, trisOf(null), 'R', def, o, s2w)];
   const support = o.support ?? def.support;
   out[slug] = {
     class: cls,
     mesh: node.getName(),
-    blades: blades.map(({ len: _len, ...b }) => b),
+    blades: blades.map(({ len: _len, onGrip: _o, gap: _g, ...b }) => b),
     ...(support && { support: +(support * blades[0].len).toFixed(5) }),
   };
-  console.log(`${slug}: ${cls}, ${blades.length} blade(s), ${blades[0].len.toFixed(3)} units long`);
+  for (const b of blades) {
+    if (!b.onGrip) offGrip.push(`${slug} ${b.hand}`);
+    console.log(`${slug} ${b.hand}: ${cls}, ${b.len.toFixed(3)} units long, handle ${typeof o.handle === 'object' ? o.handle[b.hand] : o.handle}, palm ${(b.gap / b.len * 100).toFixed(1)} % of the length from the mesh${b.onGrip ? '' : ' OFF THE WEAPON'}`);
+  }
+  if (blades.length === 2 && Math.abs(blades[0].len - blades[1].len) > 0.25 * Math.max(blades[0].len, blades[1].len)) offGrip.push(`${slug}: the pair splits into unequal blades (${blades[0].len.toFixed(2)} and ${blades[1].len.toFixed(2)})`);
 }
+if (offGrip.length) throw new Error(`the palm is off the weapon for: ${offGrip.join(', ')}`);
 writeJSON(path.join(DATA, 'weapons.json'), out);

@@ -44,8 +44,6 @@ export interface Blade {
   tip: V3;
   /** the way the cutting edge (or a rifle's top) faces, perpendicular to handle -> tip */
   edge: V3;
-  /** one mesh holding two blades: keep the triangles whose centroid c has n . c > d ([nx, ny, nz, d]) */
-  split?: [number, number, number, number];
 }
 
 export interface WeaponMeta {
