@@ -40,7 +40,7 @@ Before opening or updating a PR: `bun run lint`, `bun run build` and `bun test` 
 - `play/index.html`, `src/play/`: the preview-only `/play`, Redtail County in the game engine (left out of production builds
   like `/lab`; the gate is `vite.preview.ts`). `src/engine/`: the engine (`docs/game/engine.md`): `look/` is the Sunlit look
   shared with `/lab/art`, `county/` builds the county from `data/county/` and `data/surfaces.json`, `assets.json` is the Blob
-  art manifest. `tools/play/`: headless proof screenshots of `/play`.
+  art manifest. `tools/play/`: headless proof screenshots of `/play` and its frame-rate budget check (`budget.json`).
 - `tools/art/`: fetches, compresses and uploads the CC0 art (Poly Haven) to Vercel Blob; takes the proof screenshots.
 - `src/assets/fonts/`: the Anton subset (content-hashed by Vite, so it can be cached forever); its licence is
   `public/fonts/OFL.txt` (SIL OFL).

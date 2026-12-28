@@ -1,7 +1,8 @@
 // /play (preview deployments only, #21): Redtail County built from its data and lit in Sunlit, the game's look.
 // URL: ?view=forks|rider|overview|harbor|ironbridge|drywash  &tier=desktop|phone  &backend=webgl  &ui=0
 //      look-dev: &ao=0  &shadows=0  &verges=mark  &normals=1
-//      engine (PR 2, in progress): &stream=1 streams the ground from a worker and grows the grass
+//      engine: the ground, roads and water are built in a worker and stream in, the near ground first, and the grass
+//      grows; &stream=0 builds the whole county on the main thread in one go instead (no grass, no plugins)
 //      plugins (src/play/plug.ts): &district=<id>[,<id>…]|all  &ride=<id>  &hud=0; each streams the ground too
 import * as THREE from 'three/webgpu';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
@@ -9,6 +10,8 @@ import './play.css';
 import { loadedBytes } from '../engine/assets';
 import { redtail } from '../engine/county/redtail';
 import { countyScene, skin } from '../engine/county/scene';
+import type { Surface } from '../engine/look/surface';
+import { sceneryMeshes, type MeshData } from '../engine/stream/scenery';
 import { groundSurface } from '../engine/county/mesh';
 import { DETAIL, TILE } from '../engine/stream/chunks';
 import { Streamer } from '../engine/stream/streamer';
@@ -22,6 +25,15 @@ import { chosen, type DistrictHandle, type HudHandle, type PlayContext, type Rid
 // every plugin registers itself when its file loads (src/play/plug.ts)
 import.meta.glob('./plugins/*.ts', { eager: true });
 
+/**
+ * Where the start's time goes: when each stage ended, ms from the page's start (module: this file runs; world: the
+ * county's data checked and graded; gpu: the renderer is up; textures: the ground's art loaded; scenery: the roads,
+ * water and horizon arrived from the worker, then `sceneryIn` skinned and in the scene; near: the ground around the
+ * view is in; look: lights, shadows and the post passes; compile: the shaders; first: the first view shows; all: the
+ * whole county is in, while it shows). `__play.info()` has them, and the chunk worker's own stages beside them.
+ */
+const stages: Record<string, number> = { module: Math.round(performance.now()) };
+const mark = (name: string) => void (stages[name] = Math.round(performance.now()));
 const q = new URLSearchParams(location.search);
 let pickError = '';
 const pick = (() => {
@@ -55,6 +67,7 @@ const hud = el('div', { className: 'play-hud' });
 document.body.append(canvas, hud, bar, card, loading);
 
 const world = redtail();
+mark('world');
 const C = world.county;
 const node = (id: string) => C.nodes.find((n) => n.id === id)!;
 const ground = (x: number, z: number) => world.ground(x, z).y;
@@ -182,19 +195,22 @@ function go(id: string) {
 }
 
 let info = { backend: '', tiles: 0, buildMs: 0, drawCalls: 0, triangles: 0, fps: 0 };
+const secs = (ms: number) => `${(ms / 1000).toFixed(1)} s`;
 function describe(err?: string) {
   card.replaceChildren(
     el('h2', {}, C.name),
     el('div', { className: 'muted' }, `${C.districts.map((d) => d.name).join(' · ')} · ${world.roads.length} roads, ${(world.roads.reduce((a, r) => a + r.length, 0) / 1000).toFixed(1)} km`),
     ...(err ? [el('p', { className: 'play-error' }, err)] : []),
     el('div', { className: 'muted' },
-      `${info.backend} · ${tier} tier · ${info.fps ? info.fps.toFixed(0) + ' fps (live, not a benchmark)' : ''} · ${info.drawCalls} draws · ${(info.triangles / 1e6).toFixed(2)} M tris · built in ${(info.buildMs / 1000).toFixed(1)} s · ${(loadedBytes() / 1e6).toFixed(1)} MB art`),
+      `${info.backend} · ${tier} tier · ${info.fps ? info.fps.toFixed(0) + ' fps (live, not a benchmark)' : ''} · ${info.drawCalls} draws · ${(info.triangles / 1e6).toFixed(2)} M tris · first view in ${secs(stages.first ?? 0)}${stages.all ? ` · county in ${secs(stages.all)}` : ''} · ${(loadedBytes() / 1e6).toFixed(1)} MB art`),
   );
 }
 
 let sun: THREE.DirectionalLight | null = null;
 let pipeline: THREE.RenderPipeline | null = null;
-const streaming = q.get('stream') === '1' || pick.districts.length > 0 || !!pick.ride;
+const streaming = q.get('stream') !== '0' || pick.districts.length > 0 || !!pick.ride;
+/** the first view waits for the ground within this of the focus (the finest ring); the rest streams in while it shows */
+const NEAR = DETAIL[0].within;
 let streamer: Streamer | null = null, coverAt = 0;
 let instances: Instances | null = null, physics: Physics | null = null, ctx: PlayContext | null = null;
 let districts: { id: string; h: DistrictHandle }[] = [], huds: HudHandle[] = [], ride: RideSession | null = null;
@@ -235,16 +251,28 @@ async function settlePlugins() {
   }
   instances?.update(camera);
 }
-const grass = streaming ? grassField(tier === 'desktop' ? { count: 400_000, radius: 22 } : { count: 64_000, radius: 9 }) : null;
-/** swaps in streamed chunks until everything around the focus is in, and, when the plan moved, a newer cover map */
-async function settle(moved: boolean) {
+const grass = streaming ? grassField(tier === 'desktop' ? { count: 400_000, radius: 22, near: 7 } : { count: 64_000, radius: 9, near: 4.5 }) : null;
+/**
+ * swaps in streamed chunks until everything around the focus is in (with `within`, everything that near it), and,
+ * when the plan moved, a newer cover map
+ */
+async function settle(moved: boolean, within = Infinity) {
   if (!streamer) return;
   const t0 = performance.now();
   let done = false;
-  void streamer.ready().then(() => (done = true));
+  void streamer.ready(within).then(() => (done = true));
   while ((!done || (moved && grass && coverAt < t0)) && performance.now() - t0 < 20000) {
     streamer.update(30);
     await new Promise((r) => setTimeout(r, 16));
+  }
+}
+/** look-dev: &normals=1 paints the land, roads and verges with their own normals, so a fold in the geometry shows as an
+ * edge; &verges=mark paints the verges magenta */
+function debugLooks(root: THREE.Object3D) {
+  if (q.get('normals') === '1') root.traverse((o) => { if ((o as THREE.Mesh).isMesh) (o as THREE.Mesh).material = new THREE.MeshNormalNodeMaterial(); });
+  if (q.get('verges') === 'mark') {
+    const v = root.getObjectByName('verges') as THREE.Mesh | undefined;
+    if (v) v.material = new THREE.MeshBasicNodeMaterial({ color: '#ff00ff' });
   }
 }
 const ready = (async () => {
@@ -252,23 +280,46 @@ const ready = (async () => {
   resize();
   info.backend = (renderer as unknown as { backend: { isWebGPUBackend?: boolean } }).backend.isWebGPUBackend ? 'WebGPU' : 'WebGL2';
   go(view);
+  mark('gpu');
   const t = performance.now();
   // let the loading screen paint before the (blocking) build
   await new Promise((r) => requestAnimationFrame(() => setTimeout(r, 0)));
-  const built = countyScene(world, [controls.target.x, controls.target.z], DETAIL, { tiles: !streaming });
+  const surface = groundSurface(world);
+  // streaming, the main thread builds nothing: the worker sends the ground, roads, water and horizon
+  const built = streaming
+    ? { group: Object.assign(new THREE.Group(), { name: 'county' }), surfaces: [surface], tiles: 0 }
+    : countyScene(world, [controls.target.x, controls.target.z], DETAIL);
+  mark('scene');
   await prepareSunlit(built.surfaces);
+  mark('textures');
   const made = skin(built.group, sunlitMaterial);
-  // &normals=1 paints the land, roads and verges with their own normals, so a fold in the geometry shows as an edge
-  if (q.get('normals') === '1') built.group.traverse((o) => { if ((o as THREE.Mesh).isMesh) (o as THREE.Mesh).material = new THREE.MeshNormalNodeMaterial(); });
+  if (!made.has(surface.key)) made.set(surface.key, sunlitMaterial(surface));
+  debugLooks(built.group);
   if (streaming) {
-    const surface = groundSurface(world);
+    let arrived!: (m: MeshData[]) => void, failed!: (e: Error) => void;
+    const posted = new Promise<MeshData[]>((ok, no) => { arrived = ok; failed = no; });
     streamer = new Streamer(world, {
       surface, material: made.get(surface.key)!, parent: built.group,
       worker: new Worker(new URL('../engine/stream/worker.ts', import.meta.url), { type: 'module' }),
       onCover: (map) => { grass!.setMap(map); coverAt = performance.now(); },
+      onScenery: (m, err) => (m ? arrived(m) : failed(new Error(`the roads and water: ${err}`))),
+    });
+    const sceneryIn = posted.then(async (data) => {
+      mark('scenery');
+      // (the verges and the horizon wear the ground's own surface, so they take the streamed ground's material)
+      const meshes = sceneryMeshes(data, new Map([[surface.key, surface]]));
+      await prepareSunlit([...new Set(meshes.map((m) => m.userData.surface as Surface))]);
+      const g = new THREE.Group();
+      g.name = 'scenery';
+      g.add(...meshes);
+      skin(g, sunlitMaterial, made);
+      debugLooks(g);
+      built.group.add(g);
+      mark('sceneryIn');
     });
     scene.add(grass!.mesh);
-    await settle(streamer.setFocus(controls.target.x, controls.target.z));
+    await Promise.all([settle(streamer.setFocus(controls.target.x, controls.target.z), NEAR), sceneryIn]);
+    mark('near');
     instances = new Instances(scene);
     const s = streamer;
     ctx = {
@@ -280,13 +331,9 @@ const ready = (async () => {
     if (pick.ride) {
       ride = await pick.ride.start(ctx);
       controls.enabled = false;
-      await settle(streamer.setFocus(...focus()));
+      await settle(streamer.setFocus(...focus()), NEAR);
     }
     await settlePlugins();
-  }
-  if (q.get('verges') === 'mark') {
-    const v = built.group.getObjectByName('verges') as THREE.Mesh | undefined;
-    if (v) v.material = new THREE.MeshBasicNodeMaterial({ color: '#ff00ff' });
   }
   scene.add(built.group);
   const look = await sunlitStage({
@@ -294,19 +341,37 @@ const ready = (async () => {
     shadow: { extent: quality.shadowExtent, center: [controls.target.x, controls.target.z] },
     horizon: { from: 15000, to: 31000 },
   });
+  mark('look');
   pipeline = look.pipeline;
   sun = look.sun;
   if (q.get('shadows') === '0') sun.castShadow = false;
   await renderer.compileAsync(scene, camera);
+  mark('compile');
   info.tiles = streamer ? streamer.chunks().length : built.tiles;
   info.buildMs = performance.now() - t;
   loading.hidden = true;
+  mark('first');
   describe(pickError || undefined);
+  // the rest of the county streams in while the first view shows
+  if (streamer) void streamer.ready().then(() => { mark('all'); info.tiles = streamer!.chunks().length; describe(pickError || undefined); });
 })().catch((e) => {
   loading.hidden = true;
   describe(e instanceof Error ? e.message : String(e));
   console.error(e); // shown on the card; logged once, not re-thrown as an unhandled rejection
 });
+
+/** the frame-rate check's sample (`__play.frames`): every frame's time while it runs, the camera orbiting the target */
+interface FrameStats { frames: number; medianMs: number; p95Ms: number; p99Ms: number; maxMs: number; fps: number; drawCalls: number; triangles: number }
+let sample: { until: number; ms: number[]; orbit: number; done: (s: FrameStats) => void } | null = null;
+function endSample() {
+  const s = sample!, ms = s.ms.slice().sort((a, b) => a - b), at = (q: number) => ms[Math.min(ms.length - 1, Math.floor(q * ms.length))] ?? 0;
+  const r = renderer.info.render as unknown as { drawCalls?: number; calls?: number; triangles: number };
+  sample = null;
+  s.done({
+    frames: ms.length, medianMs: at(0.5), p95Ms: at(0.95), p99Ms: at(0.99), maxMs: ms[ms.length - 1] ?? 0,
+    fps: ms.length / (ms.reduce((a, b) => a + b, 0) / 1000 || 1), drawCalls: r.drawCalls ?? r.calls ?? 0, triangles: r.triangles,
+  });
+}
 
 let acc = 0, frames = 0, last = performance.now(), lastFrame = 0;
 renderer.setAnimationLoop(() => {
@@ -314,8 +379,17 @@ renderer.setAnimationLoop(() => {
   acc += (now - last) / 1000;
   last = now;
   frames++;
-  const dt = Math.min(0.1, (now - (lastFrame || now)) / 1000);
+  const raw = lastFrame ? now - lastFrame : 0, dt = Math.min(0.1, raw / 1000);
   lastFrame = now;
+  if (sample && pipeline) {
+    if (raw) sample.ms.push(raw);
+    if (now >= sample.until) endSample();
+    else if (sample.orbit && !ride) {
+      // (round the target, level, at the sample's pace)
+      const a = (sample.orbit * Math.PI / 180) * dt, o = camera.position.clone().sub(controls.target);
+      camera.position.copy(controls.target).add(o.applyAxisAngle(new THREE.Vector3(0, 1, 0), a));
+    }
+  }
   physics?.frame(now);
   if (ride) ride.update(dt);
   else {
@@ -351,6 +425,7 @@ declare global {
       ready: Promise<void>; view: (id: string) => Promise<void>; info: () => unknown;
       look: (pos: [number, number, number], at: [number, number, number], fov?: number) => Promise<void>;
       ground: (x: number, z: number) => number;
+      frames: (seconds: number, orbitDegPerS?: number) => Promise<FrameStats>;
     };
   }
 }
@@ -364,7 +439,8 @@ window.__play = {
     await new Promise((r) => setTimeout(r, 600)); // shadows, AO and bloom settle
   },
   info: () => ({
-    ...info, view, tier, artMB: loadedBytes() / 1e6,
+    ...info, view, tier, artMB: loadedBytes() / 1e6, stages: { ...stages },
+    ...(streamer ? { worker: { ...streamer.stats, stages: { ...streamer.stats.stages } } } : {}),
     ...(districts.length ? { districts: Object.fromEntries(districts.map((d) => [d.id, d.h.stats?.() ?? {}])) } : {}),
   }),
   // look-dev: any camera (for close-ups of a defect), and the land's height under a point
@@ -377,4 +453,9 @@ window.__play = {
     await new Promise((r) => setTimeout(r, 600));
   },
   ground,
+  // the frame-rate check (tools/play/src/budget.mjs): each frame's time over `seconds`, orbiting the target
+  frames: (seconds, orbitDegPerS = 0) => {
+    if (sample) return Promise.reject(new Error('a sample is already running'));
+    return new Promise((done) => { sample = { until: performance.now() + seconds * 1000, ms: [], orbit: orbitDegPerS, done }; });
+  },
 };

@@ -40,9 +40,8 @@ export function countyScene(world: CountyWorld, focus: [number, number], detail 
   return { group, surfaces: [...surfaces.values()], tiles, ms: performance.now() - t };
 }
 
-/** gives every tagged mesh under `root` its look's material, one material per surface */
-export function skin(root: THREE.Object3D, material: (s: Surface) => THREE.Material) {
-  const made = new Map<string, THREE.Material>();
+/** gives every tagged mesh under `root` its look's material, one material per surface (reusing those in `made`) */
+export function skin(root: THREE.Object3D, material: (s: Surface) => THREE.Material, made = new Map<string, THREE.Material>()) {
   root.traverse((o) => {
     const m = o as THREE.Mesh, s = m.userData?.surface as Surface | undefined;
     if (!m.isMesh || !s) return;

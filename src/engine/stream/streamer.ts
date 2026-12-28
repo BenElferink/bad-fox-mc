@@ -9,6 +9,7 @@ import { DETAIL, planChunks, TILE, type ChunkKey, type ChunkPlan, type Detail } 
 import type { FromChunkWorker, ToChunkWorker } from './worker';
 import type { CoverMap } from '../cover/map';
 import type { Footprint } from '../cover/mask';
+import type { MeshData } from './scenery';
 
 export interface Chunk {
   plan: ChunkPlan;
@@ -35,7 +36,15 @@ export interface StreamerOptions {
   worker: Worker;
   /** a new ground-cover map around the focus (cover/map.ts), for the grass */
   onCover?: (map: CoverMap) => void;
+  /**
+   * asks the worker for the county's roads, water and horizon, once (scenery.ts's sceneryMeshes makes them meshes);
+   * null and the worker's message if it couldn't build them
+   */
+  onScenery?: (meshes: MeshData[] | null, error?: string) => void;
 }
+
+/** where the worker's time went, ms: its stages (load, world, roads, decks, water, horizon) and the chunks it built */
+export interface StreamStats { stages: Record<string, number>; chunks: number; chunkMs: number }
 
 export class Streamer {
   private held = new Map<ChunkKey, Chunk>();
@@ -43,7 +52,8 @@ export class Streamer {
   private built: ChunkData[] = [];
   private focus: [number, number] | null = null;
   private listeners = { load: new Set<Listener>(), unload: new Set<Listener>() };
-  private waiters: (() => void)[] = [];
+  private waiters: { done: () => void; within: number }[] = [];
+  readonly stats: StreamStats = { stages: {}, chunks: 0, chunkMs: 0 };
 
   private world: CountyWorld;
   private o: StreamerOptions;
@@ -53,12 +63,18 @@ export class Streamer {
     this.o = o;
     o.worker.onmessage = (e: MessageEvent<FromChunkWorker>) => {
       const m = e.data;
+      if (m.type === 'error' && m.key === 'scenery') return this.o.onScenery?.(null, m.message);
       if (m.type === 'error') return console.error(`chunk ${m.key}: ${m.message}`);
       if (m.type === 'cover') return this.o.onCover?.(m.map);
+      if (m.type === 'scenery') return this.o.onScenery?.(m.meshes);
+      if (m.type === 'timing') return void (this.stats.stages[m.stage] = m.ms);
+      this.stats.chunks++;
+      this.stats.chunkMs += m.data.ms;
       const want = this.wanted.get(m.data.plan.key);
       // a chunk the plan has moved on from is dropped
       if (want && same(want, m.data.plan)) this.built.push(m.data);
     };
+    if (o.onScenery) o.worker.postMessage({ type: 'scenery' } satisfies ToChunkWorker);
   }
 
   /** the rider, or the camera's target; says whether the plan was made again (and a new cover map asked for) */
@@ -115,9 +131,12 @@ export class Streamer {
     return () => void this.listeners[e].delete(fn);
   }
 
-  /** resolves once every chunk the plan wants is in the scene */
-  ready() {
-    return new Promise<void>((r) => { this.waiters.push(r); this.settle(); });
+  /**
+   * Resolves once every chunk the plan wants is in the scene; with `within`, once every one whose centre lies within
+   * that many metres of the focus is (the first view needs only those: the rest streams in while it shows).
+   */
+  ready(within = Infinity) {
+    return new Promise<void>((done) => { this.waiters.push({ done, within }); this.settle(); });
   }
 
   chunks() {
@@ -131,6 +150,15 @@ export class Streamer {
   }
 
   private settle() {
-    if (this.focus && !this.wanted.size && !this.built.length) for (const r of this.waiters.splice(0)) r();
+    const f = this.focus;
+    if (!f || !this.waiters.length) return;
+    // the nearest chunk still to come (one the plan wants is wanted until it is swapped in, built or not)
+    let near = Infinity;
+    for (const p of this.wanted.values()) near = Math.min(near, Math.hypot((p.ix + 0.5) * TILE - f[0], (p.iz + 0.5) * TILE - f[1]));
+    this.waiters = this.waiters.filter((w) => {
+      if (near < w.within) return true;
+      w.done();
+      return false;
+    });
   }
 }

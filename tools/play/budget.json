@@ -1,0 +1,21 @@
+{
+  "about": "The frame-rate budget /play must meet (#21), per tier; src/budget.mjs measures it and fails over it. Frame times are each frame's own time while the camera orbits the view's target, in an uncapped headless Chromium on the GPU; the phone tier also runs with the CPU slowed by cpuThrottle. Starting points: the first measured run on a quiet machine confirms or adjusts them, with Ben's yes.",
+  "seconds": 8,
+  "orbitDegPerS": 15,
+  "views": ["forks", "overview", "harbor", "drywash"],
+  "desktop": {
+    "frameMs": { "median": 16.7, "p95": 25 },
+    "firstViewS": 8,
+    "countyS": 30,
+    "triangles": 3000000,
+    "drawCalls": 1200
+  },
+  "phone": {
+    "cpuThrottle": 4,
+    "frameMs": { "median": 33.3, "p95": 50 },
+    "firstViewS": 12,
+    "countyS": 60,
+    "triangles": 1200000,
+    "drawCalls": 900
+  }
+}

@@ -24,15 +24,26 @@ export interface ChunkData {
   heights?: Float32Array;
   /** finest chunks only: the road decks, verges and bridges whose triangles' centres fall in it */
   decks?: DeckData[];
+  /** how long the worker took to build it, ms */
+  ms: number;
 }
+
+/** the county's road meshes, built once per county, per thread, until `releaseRoads` (the worker posts them away) */
+const roadsOf = new WeakMap<CountyWorld, THREE.Group>();
+export function countyRoads(world: CountyWorld) {
+  let r = roadsOf.get(world);
+  if (!r) roadsOf.set(world, (r = roadMeshes(world)));
+  return r;
+}
+export const releaseRoads = (world: CountyWorld) => void roadsOf.delete(world);
 
 /** every road mesh's triangles, binned by the chunk their centre falls in: built once per county, per thread */
 const bins = new WeakMap<CountyWorld, Map<ChunkKey, Map<string, number[]>>>();
-function deckBins(world: CountyWorld) {
+export function deckBins(world: CountyWorld) {
   let b = bins.get(world);
   if (b) return b;
   b = new Map();
-  const roads = roadMeshes(world);
+  const roads = countyRoads(world);
   roads.updateMatrixWorld(true);
   for (const o of roads.children) {
     const m = o as THREE.Mesh;
@@ -67,6 +78,7 @@ export function chunkDecks(world: CountyWorld, key: ChunkKey): DeckData[] {
 }
 
 export function buildChunk(world: CountyWorld, plan: ChunkPlan): ChunkData {
+  const t0 = performance.now();
   const g = groundTile(world, plan.ix * TILE, plan.iz * TILE, TILE, plan.cells, plan.coarser);
   const a = (name: string) => g.getAttribute(name).array as Float32Array;
   const position = a('position'), n = plan.cells + 1;
@@ -77,7 +89,7 @@ export function buildChunk(world: CountyWorld, plan: ChunkPlan): ChunkData {
     for (let k = 0; k < n * n; k++) heights[k] = position[k * 3 + 1];
   }
   const decks = plan.cells === 64 ? chunkDecks(world, plan.key) : undefined;
-  return { plan, position, normal: a('normal'), color: a('color'), uv: a('uv'), splat: a('splat'), index: Uint32Array.from(g.getIndex()!.array), heights, decks };
+  return { plan, position, normal: a('normal'), color: a('color'), uv: a('uv'), splat: a('splat'), index: Uint32Array.from(g.getIndex()!.array), heights, decks, ms: performance.now() - t0 };
 }
 
 /** the buffers to transfer when posting a chunk */

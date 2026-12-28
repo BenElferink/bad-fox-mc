@@ -5,7 +5,7 @@
 // added to the file's), in the same browser run; '' in the list is the plain page.
 // LOOKS=<file.json> adds close-ups after the views: [{ name, x, z, h, ax, az, ah, fov }], the camera h metres above the
 // land at (x, z) looking at ah metres above it at (ax, az); each is shot as play-look-<name>-<size><variant>.png.
-// Stills only: no frame-rate measurement.
+// Stills only: the frame-rate budget is budget.mjs.
 import { createHash } from 'node:crypto';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';

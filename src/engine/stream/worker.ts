@@ -1,23 +1,38 @@
 // The chunk worker: builds chunks the streamer asks for, from its own copy of the county, and posts their arrays back
 // with the buffers transferred, and the ground-cover map around the focus (cover/map.ts, cleared under the districts'
-// footprints, cover/mask.ts), which goes first. Requests that are superseded before their turn are dropped.
+// footprints, cover/mask.ts), which goes first; then, when asked, the county's roads, water and horizon (scenery.ts),
+// so the main thread never builds them. Requests that are superseded before their turn are dropped. It reports how
+// long each stage took ('timing'), so a slow start says where its time went.
+import { horizonGround, waterMeshes } from '../county/mesh';
 import { redtail } from '../county/redtail';
 import { buildCoverMap, COVER_RES, COVER_TEXEL, type CoverMap } from '../cover/map';
 import { maskCover, type Footprint } from '../cover/mask';
-import { buildChunk, chunkBuffers } from './build';
-import { TILE, type ChunkKey, type ChunkPlan } from './chunks';
+import { buildChunk, chunkBuffers, countyRoads, deckBins, releaseRoads } from './build';
+import { chunkGrid, TILE, type ChunkKey, type ChunkPlan } from './chunks';
+import { sceneryBuffers, sceneryData, type MeshData } from './scenery';
 
 export type ToChunkWorker =
   | { type: 'want'; plans: ChunkPlan[] }
   | { type: 'cover'; x: number; z: number }
   /** a chunk's footprints where no cover grows; an empty list clears them */
-  | { type: 'mask'; key: ChunkKey; shapes: Footprint[] };
+  | { type: 'mask'; key: ChunkKey; shapes: Footprint[] }
+  /** the roads, water and horizon, once */
+  | { type: 'scenery' };
 export type FromChunkWorker =
   | { type: 'chunk'; data: ReturnType<typeof buildChunk> }
   | { type: 'cover'; map: CoverMap }
+  | { type: 'scenery'; meshes: MeshData[] }
+  /** how long a stage took in the worker, ms */
+  | { type: 'timing'; stage: string; ms: number }
   | { type: 'error'; key: string; message: string };
 
+const timing = (stage: string, ms: number) => postMessage({ type: 'timing', stage, ms } satisfies FromChunkWorker);
+const t0 = performance.now();
 const world = redtail();
+timing('world', performance.now() - t0);
+// (a worker's clock starts when it is made: up to its first line, it was loading and parsing its code and the data)
+timing('load', t0);
+let scenery: 'no' | 'asked' | 'sent' = 'no';
 let queue: ChunkPlan[] = [];
 let cover: { x: number; z: number } | null = null;
 /** the last cover map's centre, to build it again when a mask changes under it */
@@ -46,6 +61,32 @@ function next() {
     postMessage({ type: 'cover', map } satisfies FromChunkWorker, { transfer: [map.data.buffer as ArrayBuffer] });
     return void setTimeout(next, 0);
   }
+  if (scenery === 'asked') {
+    scenery = 'sent';
+    busy = true;
+    try {
+      let t = performance.now();
+      countyRoads(world);
+      timing('roads', performance.now() - t);
+      // (the finest chunks collide with the roads' triangles: bin them now, before the meshes are posted away)
+      t = performance.now();
+      deckBins(world);
+      timing('decks', performance.now() - t);
+      t = performance.now();
+      const water = waterMeshes(world);
+      timing('water', performance.now() - t);
+      t = performance.now();
+      const { ix0, iz0, ix1, iz1 } = chunkGrid(world);
+      const horizon = horizonGround(world, { x0: ix0 * TILE, z0: iz0 * TILE, x1: ix1 * TILE, z1: iz1 * TILE }, TILE);
+      timing('horizon', performance.now() - t);
+      const meshes = sceneryData([countyRoads(world), water, horizon]);
+      releaseRoads(world);
+      postMessage({ type: 'scenery', meshes } satisfies FromChunkWorker, { transfer: sceneryBuffers(meshes) });
+    } catch (e) {
+      postMessage({ type: 'error', key: 'scenery', message: (e as Error).message } satisfies FromChunkWorker);
+    }
+    return void setTimeout(next, 0);
+  }
   const plan = queue.shift();
   if (!plan) return void (busy = false);
   busy = true;
@@ -64,6 +105,7 @@ onmessage = (e: MessageEvent<ToChunkWorker>) => {
   const m = e.data;
   if (m.type === 'want') queue = m.plans.slice();
   else if (m.type === 'cover') cover = { x: m.x, z: m.z };
+  else if (m.type === 'scenery') { if (scenery === 'no') scenery = 'asked'; }
   else {
     if (m.shapes.length) masks.set(m.key, m.shapes);
     else masks.delete(m.key);

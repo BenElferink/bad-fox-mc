@@ -127,8 +127,8 @@ Sunlit, never paler or sparser than `/lab/art`.
 
 | Thread | Owns | Never does |
 |---|---|---|
-| Main | three.js scene, materials, input, camera, the render loop, the streamer's bookkeeping | Builds geometry or steps physics |
-| Chunk worker | `buildWorld` (its own copy), chunk geometry, collider heights, scatter placement | Touches three.js objects other than plain arrays |
+| Main | three.js scene, materials, input, camera, the render loop, the streamer's bookkeeping; the county's data and ground function (for the camera and the plugins) | Builds geometry or steps physics |
+| Chunk worker | `buildWorld` (its own copy), chunk geometry, collider heights, the cover map, the roads, water and horizon (once, at the start), scatter placement | Posts anything but plain objects and typed arrays |
 | Physics worker | Rapier, a fixed 60 Hz step, colliders, bodies, vehicles, surface lookups | Renders, or reads the scene |
 
 The ground function (`county/world.ts`) has no three.js in it, so both workers import it as is and agree with the renderer to
@@ -141,8 +141,9 @@ cross-origin isolation headers).
 |---|---|---|
 | `src/engine/stream/chunks.ts` | Which chunks to hold around a focus, at what detail, and each one's coarser neighbours: a pure function, tested | nothing |
 | `src/engine/stream/build.ts` | A chunk's arrays: ground tile (`county/mesh.ts`'s `groundTile`, as arrays); for the finest, collider heights and the road decks, verges and bridges as triangles | `county/` |
-| `src/engine/stream/worker.ts` | The chunk worker: takes requests, posts `ChunkData` back with its buffers transferred | `build.ts` |
-| `src/engine/stream/streamer.ts` | Main thread: requests what `chunks.ts` asks for, keeps an LRU of built chunks, swaps meshes in a frame budget, tells listeners | `chunks.ts`, three |
+| `src/engine/stream/worker.ts` | The chunk worker: takes requests, posts `ChunkData` back with its buffers transferred, the cover map first and, when asked, the scenery; reports each stage's time | `build.ts`, `scenery.ts` |
+| `src/engine/stream/scenery.ts` | The roads, water and horizon as plain arrays (geometry in world space, Surface, shadow flags) and back to meshes on the main thread | three |
+| `src/engine/stream/streamer.ts` | Main thread: requests what `chunks.ts` asks for, keeps an LRU of built chunks, swaps meshes in a frame budget, tells listeners; `ready(within)` for the near ground only; the worker's stage times (`stats`) | `chunks.ts`, three |
 | `src/engine/physics/protocol.ts` | The physics worker's messages, shared by both sides | nothing |
 | `src/engine/physics/sim.ts` | The simulation, which the worker runs and the tests drive: Rapier world: heightfield per chunk, road decks and bridges as trimeshes, static and free bodies, vehicles (wheeled and hover), wheel surface lookups, impacts, camera probes | Rapier, `county/world.ts` |
 | `src/engine/physics/worker.ts` | The physics worker: the simulation on its own 60 Hz clock, a snapshot per tick | `sim.ts` |
@@ -150,7 +151,10 @@ cross-origin isolation headers).
 | `src/engine/instance/instances.ts` | Instanced sets that add and drop per chunk, culled by distance, a level of detail per range, within a tier budget | three |
 | `src/engine/cover/` | Ground cover: grass blades drawn on the GPU around the camera | three (TSL) |
 
-`county/scene.ts`'s one-shot build stays for tests and the overview; `/play` moves to the streamer.
+`county/scene.ts`'s one-shot build stays for tests and for `/play?stream=0`; `/play` streams. Its main thread builds nothing
+at the start: the worker sends the roads, water and horizon, then the ground nearest first, and the first view shows once
+the finest ring (420 m) is in; the rest of the county streams in while it shows. `__play.info().stages` says when each
+start-up stage ended and `worker` where the worker's time went.
 
 ### Interfaces
 
@@ -348,18 +352,26 @@ Grass blades, drawn by the GPU around the camera, never by CPU loops per blade:
   from the map, 0.3 m wide of the edge, and builds it again when they change.
 - Blades widen with distance as they thin out, and their colour fades into the ground's from a few metres out, so far
   blades never shimmer and there is no visible edge; past it the ground textures carry the look, as now. Wind sways them in the vertex shader.
-- Budgets: about **150,000 blades on desktop, 25,000 on phones**, set per tier.
+- Budgets: **400,000 blades within 22 m on desktop, 64,000 within 9 m on phones**, set per tier. Blades within 7 m (phones
+  4.5 m) have five segments, the rest two, so the far grass draws a third of the triangles.
 
 ### Budgets per tier
 
 | | Desktop | Phone |
 |---|---|---|
 | Finest ring (4 m cells) | 420 m | 300 m |
-| Grass blades | 150k | 25k |
+| Grass blades | 400k (22 m) | 64k (9 m) |
 | Chunk swaps per frame | 2 ms | 1 ms |
 | Physics step | 60 Hz, at most 4 ms in the worker | 60 Hz, at most 4 ms |
 
-They are starting points: PR 3's budget check measures them, on a quiet machine, and adjusts.
+They are starting points: the frame-rate budget check measures them, on a quiet machine, and adjusts.
+
+### Frame-rate budget
+
+`tools/play/src/budget.mjs` (`bun run budget` in `tools/play`, against a running preview) loads `/play` per tier in a muted,
+uncapped headless Chromium on the GPU, phones with the CPU slowed 4×, and fails over `tools/play/budget.json`: each view's
+median and 95th-percentile frame time while the camera orbits it, its triangles and draw calls, and the time to the first
+view and to the whole county. The numbers there are starting points until a quiet run confirms them.
 
 ### Tests
 
