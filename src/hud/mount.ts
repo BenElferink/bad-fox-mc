@@ -135,6 +135,12 @@ export function mountHud(parent: HTMLElement, opts: HudOptions): HudHandle {
     const w = panWindow(mapAt, r.width / Math.max(1, r.height), G.box);
     mapAt = [w.cx, w.cy];
     svg.setAttribute('viewBox', viewBoxOf(w));
+    // a label whose pin is outside the window is not drawn (it would only run into the edge)
+    svg.querySelectorAll<SVGTextElement>('.tl').forEach((t) => {
+      const m = /translate\(([-\d.]+)[ ,]([-\d.]+)\)/.exec(t.parentElement?.getAttribute('transform') ?? '');
+      const x = m ? Number(m[1]) : w.cx, y = m ? Number(m[2]) : w.cy;
+      t.style.visibility = x < w.x + 6 || x > w.x + w.w - 6 || y < w.y + 6 || y > w.y + w.h - 6 ? 'hidden' : '';
+    });
   }
   function panMap(dx: number, dy: number): void {
     if (!mapWrap || !mapAt) return;

@@ -54,7 +54,7 @@
 /* the edges fade into the card, so it is plain there is more beyond them */
 .hud .app.map .mapwrap::after { content: ''; position: absolute; inset: 0; pointer-events: none; box-shadow: inset 0 0 26px 16px #171a1b; }
 .hud:not(.compact) .county .tl { font-size: 18px; stroke-width: 4px; }
-.hud .app.map .sheet { flex: 1; margin: 0 -16px -10px; padding: 6px 16px 12px; background: #1a1816; border-radius: 18px 18px 0 0; }
+.hud .app.map .sheet { flex: none; margin: 0 -16px -10px; padding: 6px 16px 12px; background: #1a1816; border-radius: 18px 18px 0 0; }
 .hud .sheet .grab { display: block; width: 36px; height: 4px; border-radius: 2px; background: #4b463f; margin: 0 auto 8px; }
 .hud .sheet .row { display: flex; align-items: center; gap: 10px; }
 .hud .sheet .row > div { flex: 1; }
@@ -178,6 +178,7 @@
   .hud .app.map .sheet .row > div { min-width: 0; flex: 1 1 120px; }
   .hud .app.map .sheet .row .btn { flex: 1 0 100%; }
   .hud .app.jobs ul { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+  .hud .app.jobs ul::after { grid-column: 1 / -1; }
   .hud .app.jobs li { padding: 8px 10px; }
   .hud .app.jobs li b { font-size: 20px; }
   .hud .app.jobs li p { font-size: 12.5px; }

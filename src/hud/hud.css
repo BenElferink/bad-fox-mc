@@ -207,3 +207,6 @@
 .hud.in-touch :focus-visible { outline: none; box-shadow: none; }
 .hud .note .a-answer { display: block; width: 100%; min-height: var(--hit); margin-top: 10px; border: 0; border-radius: 99px; background: var(--org); color: var(--ink); font: 700 16px var(--f-display); letter-spacing: 0.1em; text-transform: uppercase; }
 .hud .a-tell { z-index: 2; }
+
+/* the Burner on the phone's alert covers the health gauge and the weapon chip, so only the speed shows */
+.hud.in-touch .a-root[data-screen='alert'] .a-hp, .hud.in-touch .a-root[data-screen='alert'] .a-meta { display: none; }
