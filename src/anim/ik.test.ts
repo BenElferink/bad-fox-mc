@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'bun:test';
 import * as THREE from 'three';
 import { buildSkeleton } from './rig';
-import { footFrame, gripFrame, limbLength, limbs, placeFoot, placeHand, solveTwoBone } from './ik';
+import { WRIST_MAX, footFrame, gripFrame, limbLength, limbs, placeFoot, placeHand, solveTwoBone, wristBend } from './ik';
 import { syntheticRig } from './fixtures/rig';
 
 const wp = (o: THREE.Object3D) => o.getWorldPosition(new THREE.Vector3());
@@ -41,7 +41,32 @@ describe('two-bone IK', () => {
     const miss = placeHand(arm, frame, at, axis, knuckle, wp(arm.root).add(new THREE.Vector3(0.6, -0.6, -0.2)));
     expect(miss).toBeLessThan(1e-3);
     const q = arm.end.getWorldQuaternion(new THREE.Quaternion());
-    expect(frame.axis.clone().applyQuaternion(q).dot(axis)).toBeGreaterThan(0.999);
+    // the fist lies along the bar, unless that bends the wrist past its cap (then the cap holds)
+    const along = frame.axis.clone().applyQuaternion(q).dot(axis) > 0.999;
+    expect(along || wristBend(arm, frame).bend > WRIST_MAX - 0.5).toBe(true);
+  });
+
+  it('turns the forearm for the hand and caps the wrist bend, the palm still on the point', () => {
+    const sk = buildSkeleton(syntheticRig());
+    const { arm } = limbs(sk.bones, 'R');
+    const frame = gripFrame(sk.bones, 'R');
+    const at = wp(arm.root).add(new THREE.Vector3(-0.1, -0.1, 0.4));
+    // the knuckles straight back toward the shoulder and the fist rolled over: far past what a wrist bends
+    const miss = placeHand(arm, frame, at, new THREE.Vector3(0, 1, 0), new THREE.Vector3(0, 0, -1), wp(arm.root).add(new THREE.Vector3(-0.6, -0.6, -0.2)));
+    expect(miss).toBeLessThan(1e-3);
+    const w = wristBend(arm, frame);
+    expect(w.twist).toBeLessThan(1);
+    expect(w.bend).toBeLessThan(WRIST_MAX + 3);
+  });
+
+  it('a zero knuckle keeps the wrist straight (a punch)', () => {
+    const sk = buildSkeleton(syntheticRig());
+    const { arm } = limbs(sk.bones, 'L');
+    const frame = gripFrame(sk.bones, 'L');
+    const at = wp(arm.root).add(new THREE.Vector3(0.05, 0.05, 0.42));
+    const miss = placeHand(arm, frame, at, new THREE.Vector3(-1, 0, 0), new THREE.Vector3(), wp(arm.root).add(new THREE.Vector3(0.4, -1, 0)));
+    expect(miss).toBeLessThan(1e-3);
+    expect(wristBend(arm, frame).bend).toBeLessThan(3);
   });
 
   it('places the ball of a foot on a peg', () => {

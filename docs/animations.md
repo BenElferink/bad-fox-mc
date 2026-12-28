@@ -74,7 +74,16 @@ A keyed clip (`src/anim/keyed.ts`) is a list of keys on channels, evaluated on w
 - `aim` (a bone points a direction, fox space), `turn` (pitch, yaw, roll in degrees), `twist` (about the bone);
 - `root` (pelvis offset, metres) and `height` (pelvis above the soles; ≤ 0 means relative to standing);
 - `grip` (a palm position in arm lengths from the shoulders, the fist axis and the knuckle direction, all in the
-  chest's frame: solved by IK, so a two-handed hold fits both genders), `elbow` (pole), `curl` (fingers 0..1).
+  chest's frame: solved by IK, so a two-handed hold fits both genders), `elbow` (pole), `curl` (fingers 0..1),
+  `wrap` (0..1: the thumb closes round the hilt across the fingers instead of folding in the palm's plane, where it
+  stuck out along the hand). A zero knuckle `[0, 0, 0]` keeps the wrist straight: the hand sits straight on the
+  forearm, rolled so the fist axis comes as near the asked one as it can (fists: the knuckles run up the forearm, so a
+  punch can't droop at the wrist). A key between a knuckle and zero blends the two.
+
+The hand IK (`placeHand`, `src/anim/ik.ts`) never leaves a twist in the wrist: a wrist only bends, so the hand's twist
+about the forearm goes to the forearm, and the bend that remains is capped at `WRIST_MAX` (50°). Beyond that the hand
+mesh opened at the cuff (the dual blades' guard). The palm then lands on its point with the hand as it ends up, so a
+capped hand misses its asked angle, not its position.
 
 Each key has an ease: `smooth` (C1 Catmull-Rom, loops wrap), `linear`, `hold`, `in`, `out`, `inOut`, `back`
 (overshoot) or `snap` (a fast strike that settles). Each channel interpolates on its own, and `lag` delays a bone (the
@@ -100,8 +109,15 @@ the tip and the edge direction per blade, in `Spine2` space, plus the support-ha
 the shaft (`shaft: "piece"` fits it on the pole of a flag). Which end is the handle is declared per part (`handle`: `up`
 or `down` as it hangs on the back, per hand for a pair) and checked in a close-up (`bun run stills`, `11-handles`): no
 shape rule held, since a sword's guard and pommel make its hilt the wide end. The palm is centred in the shaft's
-cross-section at the grip, and the bake fails when it is more than 3 % of the length from the surface, when the fitted
-axis missed the shaft by more than 4 %, or when a pair splits into unequal blades. The geometry cannot tell which end
+cross-section at the grip. A sword with a guard (blade, heavy and dual classes) gets its palm in the middle of the hilt
+below the guard, found from the width along the blade (a fixed fraction put the F Samurai Sword's palm above its
+tsuba). A shaft that carries something (a flag's cloth, a scythe's blade: the pieces off the pole) gets its edge
+pointed at it, so the poses can keep it below the pole and out of the face. The bake fails when the palm is more than
+3 % of the length from the surface, when the fitted axis missed the shaft by more than 4 %, when the palm is on the
+blade side of a guard or within half a hand of it, when either hand would sit on what a shaft carries, or when a pair
+splits into unequal blades. Polearms and rifles keep the hands 16 cm apart (`supportM`) on every length, so both reach
+the shaft from the guard. It also writes `build/weapon-shapes.json` (a sample of each weapon's points, and what a shaft
+carries) for the checks. The geometry cannot tell which end
 is the handle (a machete's tip is as thin as its handle), so that stays the declaration and the close-up. Other overrides per part (`roll`, `grip`, `support`) go in
 `weapons.json` after a look in the viewer.
 
@@ -145,7 +161,29 @@ bun src/publish.mjs --local # build/manifest.local.json: the local sets, for the
 bun run upload              # needs Ben's env pull first (below); writes data/anim/manifest.json
 bun run record -- --local   # the proof video of the local bake (--baked: the uploaded one), with `bun run dev` running
 bun run stills              # build/proof/stills/: a contact sheet per clip group, every clip at its key frame
+bun src/envelope.mjs        # build/envelope.json: the body and the widest coat round each torso bone (for the check)
+sh proof.sh                 # all of it in one run: weapons, envelope, bake, local publish, check, the root's lint,
+                            # build and tests, then Vite and the stills and video (logs in build/proof/run/)
 ```
+
+`proof.sh` takes `MAC_SLOT_LOCK=<file>` to hold a lock round each heavy step, `CHROMIUM_PATH` for the headless
+browser and `PORT` (5193) for the dev server it starts and stops. A failing measure or bake stops it; a failing
+check or test is logged and the proof is still shot.
+
+**What the check (`src/check.mjs`) holds the clips to.** Besides the keyed clips, the baked sets and the 11 bikes
+(hands and feet on the grips and pegs within 1 cm, the torso within 70° of upright, the hips at least 2 cm off the
+seat in the air), it plays every weapon class's clips on both genders with every armed part at 30 fps, while the
+weapon is in hand, the support hand placed as the runtime places it, and fails when:
+
+- a hand is more than 1 cm inside the body or the widest coat (`envelope.mjs`: per torso bone, the furthest the skin
+  and every Clothes part reach in 24 slices along it and 16 sectors round it; any fox can wear any coat);
+- a wrist bends past `WRIST_MAX` + 3° (fists: 25°);
+- the thumb tip is more than 4 cm from a held hilt's axis (open);
+- the blade leaves the hand on its little-finger side (the grip is on the blade, past the guard);
+- a rifle's barrel runs through the fox's head or body, or the 2 m in front of its muzzle comes within 2 cm of them;
+- what a shaft carries comes within 4 cm of the face or 3 cm of the body.
+
+On the Tron it also prints how far the rider's joints stand above the glass canopy, seated and tucked.
 
 The bake reads only the two `_RM` GLBs. Once a bake is final, the rest of the download (the zips, FBX and Unity
 files) can be deleted; `bun run fetch` brings it back.
@@ -226,13 +264,16 @@ ride.dispose();
   the ball of each foot on its peg or pedal. A grip still out of reach lifts the shoulder. The earlier static mount
   (`tools/traits/preview/ride.js`) put the wrist near the grip, solved once with a fixed lean, and ignored the
   steering; that is why hands missed the bars on some bikes.
-- The lean, tuck, brace and stand layers are additive, so they stack on the seat-style loop and on each other.
+- The lean, tuck, brace, stand and air layers are additive, so they stack on the seat-style loop and on each other.
 - The tuck brings the chest down to the tank. At the tuck layer's weight the lean solver keeps at least the tuck's
   lean (45°) and aims for a shorter reach, so the elbows bend and come in rather than the torso straightening back up.
 - The stand lifts the hips straight over the pegs, on the balls of the feet with the knees still bent (90 % of the leg
   from hip to ankle), measured per bike and fox when it mounts. The foxes' legs are short against the bikes (seated,
   they reach the pegs only by sinking into the seat), so the rise is about 7 cm on the Dirt Bike and 10 cm on the
   Scrambler. A fixed lift would pull the feet off the pegs.
+- In the air (`airborne`, any style) the `ride_air` layer lifts the hips 60 % of the way from the seat to standing on
+  the pegs and 4 cm back, so the knees give and the body comes off the seat, the chest over the bars. Before, `airborne`
+  only added to the stand on offroad bikes, and the still looked seated.
 
 **Fighting.**
 
@@ -244,7 +285,9 @@ weapon.tips();                // world handle and tip per blade on the 'impact' 
 await weapon.holster();
 ```
 
-Two-handed classes keep the support hand on the shaft by IK every frame, however the swing bends the arms.
+Two-handed classes keep the support hand on the shaft by IK every frame, however the swing bends the arms. Polearms
+and rifles are drawn and put back out by the right side, the far end up and away from the head; the support hand takes
+the shaft only once it is in front (`SUPPORT_HOLD`), since held out there the left arm would cross the face.
 
 **Layers, per frame:** base clip(s) cross-faded on a three.js `AnimationMixer` → upper-body overlay → additive layers →
 post steps in order (ride IK 10, weapon support hand 20) → tail spring → look-at.
@@ -270,5 +313,7 @@ post steps in order (ride IK 10, weapon support hand 20) → tail spring → loo
 - Foot sliding while the gait blend is between two clips (walk to jog): the feet are phase-locked, but the blended
   stride does not exactly match the speed. It reads well up to a run, and was not measured in the game.
 - Finger contact on the grips: the fists close around the bars, but the fingers are not solved onto the bar's surface.
+- The Tron's canopy: the glass is its own mesh (`Tr_Glass`, transparent, 66 % opaque) over the seat, its top about
+  36 cm above the seat. The check prints how far the rider stands through it; the bike is unchanged.
 - Standing on the pegs: the rise is limited by the foxes' leg length against the bikes' peg height (see Riding). A
   higher stand needs higher pegs or smaller bikes, a decision outside this work.

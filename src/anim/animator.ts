@@ -51,6 +51,8 @@ export class FoxAnimator {
   readonly tail: TailSpring;
   /** the pelvis at rest, in the fox group's space (feet on the ground at y = 0) */
   readonly restPelvis: THREE.Vector3;
+  /** every bone's rest rotation (local), as compose() leaves the fox: what a straight wrist is (ik.ts gripFrame) */
+  readonly rest: Record<string, THREE.Quaternion>;
   private base: BaseEntry[] = [];
   private overlays: Overlay[] = [];
   private additives = new Map<string, Overlay>();
@@ -75,6 +77,7 @@ export class FoxAnimator {
     // measured before any clip plays: compose() leaves the fox at rest
     fox.updateMatrixWorld(true);
     this.restPelvis = fox.worldToLocal(this.bones.Pelvis.getWorldPosition(new THREE.Vector3()));
+    this.rest = Object.fromEntries(Object.entries(this.bones).map(([k, b]) => [k, b.quaternion.clone()]));
     this.mixed = Object.values(this.bones).map((b) => [b, b.quaternion.clone()]);
     this.mixedPelvis = this.bones.Pelvis.position.clone();
   }

@@ -1,5 +1,5 @@
 {
- "about": "Back trait value -> weapon class (src/anim/weapons.ts CLASS_OF_BACK mirrors this), and per part what weapons.mjs needs: handle (required: which end is the handle as the part hangs on the back, up or down, per hand for a pair; checked in a close-up), and the optional roll (degrees about the handle->tip axis, turns the edge), grip (fraction of the length from the handle end where the palm sits), support (two-handed: fraction of the length from the palm to the support hand) and shaft (\"piece\": fit the axis on the most elongated connected piece, as a flag's pole under a wide cloth). weapons.mjs centres the palm in the shaft's cross-section and fails when it is off the surface, when the axis missed the shaft, or when a pair splits into unequal blades. Gara is a sack, not a weapon (seen in the viewer): unarmed, like the wings.",
+ "about": "Back trait value -> weapon class (src/anim/weapons.ts CLASS_OF_BACK mirrors this), and per part what weapons.mjs needs: handle (required: which end is the handle as the part hangs on the back, up or down, per hand for a pair; checked in a close-up), and the optional roll (degrees about the handle->tip axis, turns the edge), grip (fraction of the length from the handle end where the palm sits; a sword with a guard defaults to the middle of the hilt below it), support (two-handed: fraction of the length from the palm to the support hand) or supportM (the same in metres: polearms and rifles keep the hands 16 cm apart on every length, so both reach from the guard) and shaft (\"piece\": fit the axis on the most elongated connected piece, as a flag's pole under a wide cloth). weapons.mjs centres the palm in the shaft's cross-section and fails when it is off the surface, when the axis missed the shaft, when it sits on the blade side of a guard (or within half a hand of it), when either hand would sit on what a shaft carries (a flag's cloth, a scythe's blade), or when a pair splits into unequal blades. A shaft's edge points at what it carries. Gara is a sack, not a weapon (seen in the viewer): unarmed, like the wings.",
  "class": {
   "Baseball Bat": "bat", "Nail Bat": "bat", "Hockey Stick": "bat",
   "Machete": "blade",
@@ -14,8 +14,8 @@
   "blade":   { "grip": 0.1,  "tip": "wide" },
   "heavy":   { "grip": 0.06, "support": 0.1 },
   "dual":    { "grip": 0.1,  "tip": "up" },
-  "polearm": { "grip": 0.3,  "support": 0.3 },
-  "rifle":   { "grip": 0.3,  "support": 0.3 }
+  "polearm": { "grip": 0.3,  "supportM": 0.16 },
+  "rifle":   { "grip": 0.3,  "supportM": 0.16 }
  },
  "parts": {
   "F_Back_Baseball_Bat": { "handle": "up" },

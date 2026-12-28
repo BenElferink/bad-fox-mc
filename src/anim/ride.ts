@@ -54,6 +54,10 @@ const TUCK_LEAN = 45;
 const TUCK_ELBOW: V3 = [0.12, -1, -0.15];
 /** standing on the pegs: hip to peg as a fraction of the leg's length (1 would lock the knees) */
 const STAND_LEG = 0.9;
+/** in the air: how far the hips rise from the seat toward standing on the pegs (the knees give, more bent than standing)
+ * and how far back they shift (metres), so the body comes off the seat and the arms take the bars */
+const AIR_RISE = 0.6, AIR_BACK = 0.04;
+const LAYERS = ['ride_lean_L', 'ride_lean_R', 'ride_tuck', 'ride_brace', 'ride_stand', 'ride_air'];
 /** seconds: how fast the torso's lean follows the bars (a time constant) */
 const LEAN_TAU = 0.1;
 
@@ -122,7 +126,7 @@ export class RideController {
     this.rig = rig;
     this.style = STYLE_OF_CLASS[rideClass] ?? 'cruiser';
     this.steerNode = (rig.steer && bike.getObjectByName(rig.steer.node)) || bike;
-    this.grip = { L: gripFrame(anim.bones, 'L'), R: gripFrame(anim.bones, 'R') };
+    this.grip = { L: gripFrame(anim.bones, 'L', anim.rest), R: gripFrame(anim.bones, 'R', anim.rest) };
     this.foot = { L: footFrame(anim.bones, 'L'), R: footFrame(anim.bones, 'R') };
     this.removePost = anim.addPost((dt) => this.step(dt), 10);
   }
@@ -192,7 +196,7 @@ export class RideController {
     if (this.state !== 'riding') return;
     this.state = 'dismounting';
     this.locks = { L: null, R: null };
-    for (const n of ['ride_lean_L', 'ride_lean_R', 'ride_tuck', 'ride_brace', 'ride_stand']) this.anim.additive(n, 0, 0.1);
+    for (const n of LAYERS) this.anim.additive(n, 0, 0.1);
     await this.anim.play('hop_off', { hold: true, fade: 0.15 });
     this.detach();
     this.anim.locomote(0);
@@ -201,7 +205,7 @@ export class RideController {
   /** Thrown off: the fox leaves the bike (keeping where it is in the world); the game moves it, then plays a knockdown. */
   bail() {
     if (this.state === 'off' || this.state === 'bailed') return;
-    for (const n of ['ride_lean_L', 'ride_lean_R', 'ride_tuck', 'ride_brace', 'ride_stand']) this.anim.additive(n, 0, 0.05);
+    for (const n of LAYERS) this.anim.additive(n, 0, 0.05);
     this.detach();
     this.state = 'bailed';
     void this.anim.play('bail', { fade: 0.06, next: 'airborne' });
@@ -225,7 +229,9 @@ export class RideController {
     const fast = THREE.MathUtils.clamp((i.speed / Math.max(i.topSpeed, 1) - 0.5) / 0.4, 0, 1);
     this.anim.additive('ride_tuck', fast * (0.4 + 0.6 * i.throttle) * st.tuck, 0.35);
     this.anim.additive('ride_brace', THREE.MathUtils.clamp(i.brake, 0, 1), 0.1);
-    this.anim.additive('ride_stand', this.style === 'offroad' ? THREE.MathUtils.clamp(i.rough + (i.airborne ? 0.6 : 0), 0, 1) : 0, 0.2);
+    this.anim.additive('ride_stand', this.style === 'offroad' && !i.airborne ? THREE.MathUtils.clamp(i.rough, 0, 1) : 0, 0.2);
+    // in the air (any style): off the seat, the knees giving (it looked seated when this only added to ride_stand)
+    this.anim.additive('ride_air', i.airborne ? 1 : 0, 0.12);
   }
 
   /** Stops driving the fox (call when the fox or the bike goes away). */
@@ -250,7 +256,12 @@ export class RideController {
     const path = clipName ? sample(c?.path, t) : 1, lift = clipName ? sample(c?.lift, t, 0) : 0;
     const pelvis = this.standPelvis().lerp(this.seatPelvis(), path).add(new THREE.Vector3(0, lift, 0));
     // up on the pegs, by the stand layer's weight (the layer itself only bends the spine)
-    if (this.state === 'riding') pelvis.lerp(this.standOnPegs, this.anim.additiveWeight('ride_stand'));
+    if (this.state === 'riding') {
+      pelvis.lerp(this.standOnPegs, this.anim.additiveWeight('ride_stand'));
+      // in the air: up off the seat part of the way to the pegs, and back
+      const air = this.seatPelvis().lerp(this.standOnPegs, AIR_RISE).add(new THREE.Vector3(0, 0, -AIR_BACK));
+      pelvis.lerp(air, this.anim.additiveWeight('ride_air'));
+    }
     fox.position.copy(pelvis).sub(this.anim.restPelvis);
     fox.updateMatrixWorld(true);
     this.sink = 0;
@@ -260,7 +271,8 @@ export class RideController {
     if (w.footL > 0 || w.footR > 0) {
       const lift = Math.max(0, this.bike.worldToLocal(b.Pelvis.getWorldPosition(new THREE.Vector3())).y - this.seatPelvis().y);
       // (standing on the pegs sinks nothing: standOnPegs already counts the pointed toes this check leaves out)
-      const maxSink = (SEAT_SINK * Math.min(1, path) + lift) * (1 - (this.state === 'riding' ? this.anim.additiveWeight('ride_stand') : 0));
+      const up = this.state === 'riding' ? Math.max(this.anim.additiveWeight('ride_stand'), this.anim.additiveWeight('ride_air')) : 0;
+      const maxSink = (SEAT_SINK * Math.min(1, path) + lift) * (1 - up);
       for (let it = 0; it < 3; it++) {
         let excess = 0;
         for (const s of ['L', 'R'] as const) {

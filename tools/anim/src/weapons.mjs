@@ -13,7 +13,7 @@
 //  - dual: the one mesh is split by its connected pieces, each to the nearer blade's line (a pair can hang crossed);
 //    the blade on the fox's left goes to the left hand
 import path from 'node:path';
-import { DATA, TOOL, TRAITS, readJSON, writeJSON, round } from './config.mjs';
+import { BUILD, DATA, TOOL, TRAITS, readJSON, writeJSON, round } from './config.mjs';
 import { readGLB, mul, apply } from './gltf.mjs';
 import { canonical } from '../../../src/anim/rig.ts';
 import { pieces, piecesNearA } from '../../../src/anim/split.ts';
@@ -116,8 +116,19 @@ function shaftAxis(pts) {
 const SHAFT_GAP = 0.03;
 /** the furthest the palm may move across the fitted axis to reach the shaft's centre, as a fraction of the length */
 const AXIS_MISS = 0.04;
+/** half a hand's width, metres: how far the palm must stay from a sword's guard, or below a flag's cloth */
+const HALF_HAND = 0.045;
+/** classes whose hilt may end at a guard (a crossguard, a tsuba): the palm goes to the middle of the hilt below it */
+const GUARDED = new Set(['blade', 'heavy', 'dual']);
 
-function blade(slug, pts, tris, hand, def, o, s2w) {
+/** Up to n of the points, evenly picked (the checks' shapes in build/weapon-shapes.json). */
+const sample = (pts, n) => (pts.length <= n ? pts : Array.from({ length: n }, (_, i) => pts[Math.floor((i * pts.length) / n)])).map((p) => round(p, 4));
+
+/**
+ * One blade from its Spine2-space points. `cls` its class, `head` the points of what a shaft carries (a flag's cloth,
+ * a scythe's blade; parts with `shaft: "piece"`), `metres` the length of a Spine2 unit.
+ */
+function blade(slug, pts, tris, hand, def, o, s2w, cls, head, metres) {
   const { c, a1, a2 } = shaftAxis(pts);
   const proj = pts.map((p) => dot(sub(p, c), a1));
   const lo = Math.min(...proj), hi = Math.max(...proj), len = hi - lo;
@@ -130,7 +141,20 @@ function blade(slug, pts, tris, hand, def, o, s2w) {
   const dir = scale(a1, tipSign);
   const from = tipSign > 0 ? lo : -hi; // handle end along dir
   const end = add(c, scale(dir, from));
-  const grip = o.grip ?? def.grip;
+  const along = (p) => dot(sub(p, end), dir) / len; // 0 at the handle end, 1 at the tip
+  const radial = (p) => { const v = sub(p, end); return Math.hypot(...sub(v, scale(dir, dot(v, dir)))); };
+  // a sword's guard: the first place up the hilt (6..45 % of the length) where the weapon gets much wider than its hilt.
+  // The palm goes to the middle of the hilt below it: at a fixed fraction it sat above the F Samurai Sword's tsuba, on
+  // the blade (the close-up showed the guard on the little-finger side of the hand).
+  let guard = null;
+  if (GUARDED.has(cls)) {
+    const bins = new Array(50).fill(0);
+    for (const p of pts) { const b = Math.min(49, Math.max(0, Math.floor(along(p) * 50))); bins[b] = Math.max(bins[b], radial(p)); }
+    const hilt = bins.slice(1, 11).filter((r) => r > 0).sort((x, y) => x - y);
+    const hiltR = hilt[hilt.length >> 1] ?? 0;
+    for (let b = 3; b <= 22 && hiltR > 0; b++) if (bins[b] > 1.8 * hiltR) { guard = b / 50; break; }
+  }
+  const grip = o.grip ?? (guard !== null ? guard / 2 : def.grip);
   // the palm goes to the middle of the shaft at the grip: the fitted axis can run beside a thin shaft (a scythe's stick
   // next to its long blade), so the handle point moves across the axis to the centre of the nearest piece of surface's
   // cross-section there (the plane's cut through the triangles, near the closest surface point), the whole line with it
@@ -160,18 +184,31 @@ function blade(slug, pts, tris, hand, def, o, s2w) {
   // handle the geometry cannot tell (a wrong end gives as thin a grip: a machete's tip is thinner than its handle), so
   // that stays the declaration, checked in the close-ups (stills.mjs 11-handles)
   const gap = near(handlePt).d, moved = Math.hypot(...shift);
-  const onGrip = gap < SHAFT_GAP * len && moved < AXIS_MISS * len;
+  const problems = [];
+  if (!(gap < SHAFT_GAP * len && moved < AXIS_MISS * len)) problems.push('not on the shaft');
+  // ...and on the hilt's side of a guard, half a hand clear of it
+  const half = HALF_HAND / (metres * len);
+  if (guard !== null && grip > guard - half) problems.push(`on the blade side of the guard (palm at ${(grip * 100).toFixed(0)} %, guard at ${(guard * 100).toFixed(0)} %)`);
+  // what a shaft carries: the edge points at it (a thin pole's own width says nothing), and both hands stay below it
+  let edge = a2, carried = null;
+  if (head?.length) {
+    const toward = sub(mean(head), end);
+    const across = sub(toward, scale(dir, dot(toward, dir)));
+    if (Math.hypot(...across) > 1e-6) edge = unit(across);
+    carried = Math.min(...head.map(along));
+  }
   return {
-    onGrip, gap, moved,
+    problems, gap, moved, guard, carried, grip,
     hand,
     handle: round(handlePt, 5),
     tip: round(add(add(end, shift), scale(dir, len)), 5),
-    edge: round(unit(rotate(a2, dir, o.roll ?? 0)), 5),
+    edge: round(unit(rotate(edge, dir, o.roll ?? 0)), 5),
     len,
   };
 }
 
 const out = {};
+const shapes = {};
 const offGrip = [];
 for (const slug of Object.keys(parts).filter((s) => /^[FM]_Back_/.test(s)).sort()) {
   const g = slug[0];
@@ -201,6 +238,7 @@ for (const slug of Object.keys(parts).filter((s) => /^[FM]_Back_/.test(s)).sort(
     for (const i of idx) index.push(base + i);
   }
   const s2w = spine2World(g);
+  const metres = Math.hypot(s2w[0], s2w[1], s2w[2]) * RIGS[g].unitM; // one Spine2 unit
   let nearA = null, piece = null;
   // the triangles (Spine2 space) of one weapon of a pair (true: the pieces near line A), or of all (null)
   const trisOf = (a) => {
@@ -221,7 +259,8 @@ for (const slug of Object.keys(parts).filter((s) => /^[FM]_Back_/.test(s)).sort(
     const groups = [pts.filter((_, i) => nearA.get(piece[i])), pts.filter((_, i) => !nearA.get(piece[i]))];
     // the blade on the fox's left (+X in fox space) goes to the left hand
     const aLeft = apply(s2w, mean(groups[0]))[0] > apply(s2w, mean(groups[1]))[0];
-    blades = [blade(slug, groups[0], trisOf(true), aLeft ? 'L' : 'R', def, o, s2w), blade(slug, groups[1], trisOf(false), aLeft ? 'R' : 'L', def, o, s2w)];
+    blades = [blade(slug, groups[0], trisOf(true), aLeft ? 'L' : 'R', def, o, s2w, cls, null, metres), blade(slug, groups[1], trisOf(false), aLeft ? 'R' : 'L', def, o, s2w, cls, null, metres)];
+    shapes[slug] = { blades: blades.map((b, i) => ({ hand: b.hand, points: sample(groups[i], 300) })) };
   } else if (o.shaft === 'piece') {
     // the axis from the shaft's own piece: a flag's cloth is wider than its pole is long, and pulls any fit off the pole
     piece = pieces(raw, index);
@@ -230,20 +269,35 @@ for (const slug of Object.keys(parts).filter((s) => /^[FM]_Back_/.test(s)).sort(
     const extent = (q) => { const { c, a1, a2 } = axes(q); const e = (d) => Math.max(...q.map((p) => dot(sub(p, c), d))) - Math.min(...q.map((p) => dot(sub(p, c), d))); return e(a1) / Math.max(e(a2), 1e-6); };
     const pole = [...by].filter(([, q]) => q.length >= 20).sort((x, y) => extent(y[1]) - extent(x[1]))[0][0];
     nearA = new Map([...by.keys()].map((k) => [k, k === pole]));
-    blades = [blade(slug, by.get(pole), trisOf(true), 'R', def, o, s2w)];
-  } else blades = [blade(slug, pts, trisOf(null), 'R', def, o, s2w)];
-  const support = o.support ?? def.support;
+    const head = pts.filter((_, i) => piece[i] !== pole);
+    blades = [blade(slug, by.get(pole), trisOf(true), 'R', def, o, s2w, cls, head, metres)];
+    shapes[slug] = { blades: [{ hand: 'R', points: sample(pts, 300) }], head: sample(head, 300) };
+  } else {
+    blades = [blade(slug, pts, trisOf(null), 'R', def, o, s2w, cls, null, metres)];
+    shapes[slug] = { blades: [{ hand: 'R', points: sample(pts, 300) }] };
+  }
+  // the support hand's distance up the shaft: metres (supportM: the same spacing on every length, so both hands reach
+  // from the guard), or a fraction of the length (support)
+  const supportM = o.supportM ?? def.supportM, frac = o.support ?? def.support;
+  const support = supportM ? supportM / metres : frac ? frac * blades[0].len : 0;
   out[slug] = {
     class: cls,
     mesh: node.getName(),
-    blades: blades.map(({ len: _len, onGrip: _o, gap: _g, ...b }) => b),
-    ...(support && { support: +(support * blades[0].len).toFixed(5) }),
+    blades: blades.map(({ len: _len, problems: _p, gap: _g, moved: _m, guard: _gd, carried: _c, grip: _gr, ...b }) => b),
+    ...(support && { support: +support.toFixed(5) }),
   };
   for (const b of blades) {
-    if (!b.onGrip) offGrip.push(`${slug} ${b.hand}`);
-    console.log(`${slug} ${b.hand}: ${cls}, ${b.len.toFixed(3)} units long, handle ${typeof o.handle === 'object' ? o.handle[b.hand] : o.handle}, palm ${(b.gap / b.len * 100).toFixed(1)} % of the length from the surface, centred ${(b.moved / b.len * 100).toFixed(1)} % across the axis${b.onGrip ? '' : ' NOT ON THE HANDLE'}`);
+    // a shaft that carries something (cloth, a blade): the palm and the support hand half a hand below where it starts
+    if (b.carried !== null) {
+      const top = b.grip + support / b.len + HALF_HAND / (metres * b.len);
+      if (top > b.carried) b.problems.push(`a hand on what the shaft carries (hands up to ${(top * 100).toFixed(0)} %, it starts at ${(b.carried * 100).toFixed(0)} %)`);
+    }
+    if (b.problems.length) offGrip.push(`${slug} ${b.hand} (${b.problems.join('; ')})`);
+    console.log(`${slug} ${b.hand}: ${cls}, ${b.len.toFixed(3)} units long, handle ${typeof o.handle === 'object' ? o.handle[b.hand] : o.handle}, palm at ${(b.grip * 100).toFixed(0)} %${b.guard !== null ? ` (guard at ${(b.guard * 100).toFixed(0)} %)` : ''}${b.carried !== null ? ` (carries from ${(b.carried * 100).toFixed(0)} %)` : ''}, ${(b.gap / b.len * 100).toFixed(1)} % of the length from the surface, centred ${(b.moved / b.len * 100).toFixed(1)} % across the axis${b.problems.length ? ' NOT ON THE HANDLE' : ''}`);
   }
   if (blades.length === 2 && Math.abs(blades[0].len - blades[1].len) > 0.25 * Math.max(blades[0].len, blades[1].len)) offGrip.push(`${slug}: the pair splits into unequal blades (${blades[0].len.toFixed(2)} and ${blades[1].len.toFixed(2)})`);
 }
 if (offGrip.length) throw new Error(`the palm is not on the handle for: ${offGrip.join(', ')}`);
 writeJSON(path.join(DATA, 'weapons.json'), out);
+// the weapons' shapes for check.mjs (where a held weapon's muzzle points, whether a flag's cloth reaches the face)
+writeJSON(path.join(BUILD, 'weapon-shapes.json'), shapes, false);

@@ -5,19 +5,28 @@
 //  3. riding: on all 11 bikes x both genders, through the real FoxAnimator and RideController (live keyed clips):
 //     hop on, then riding still, leaning, steering both ways, braking, tucking (the torso must stay within 70 degrees of
 //     upright: a reach solver that folds the rider over the bars to touch the grips fails); the worst hand and foot miss after the
-//     hands have settled must stay under 1 cm; hop off must end standing beside the bike
+//     hands have settled must stay under 1 cm; hop off must end standing beside the bike; in the air the hips must come
+//     at least 2 cm off the seat. On the Tron it reports how far the rider's joints stand above its glass canopy
 //  4. weapons (when measured): every armed back part has its blades, dual ones two (weapons.mjs itself fails when a palm
-//     is off the weapon or a pair splits unevenly)
+//     is off the weapon, on the blade side of a guard, on what a shaft carries, or a pair splits unevenly)
+//  5. held weapons (build/envelope.json from envelope.mjs, build/weapon-shapes.json from weapons.mjs): every class clip
+//     on both genders, every armed part, at 30 fps while the weapon is in hand, with the support hand placed as the
+//     runtime places it: no hand inside the body or the widest coat (1 cm), no wrist bent past the cap (fists 25
+//     degrees), the thumb closed round a held hilt (its tip within 4 cm of the axis), the blade on the index side of the
+//     hand, a rifle's barrel and the 2 m in front of its muzzle never through the fox's head or body, and a shaft's cloth
+//     or blade never through the face (4 cm) or the body (3 cm)
 // Warns (no fail) when a standing fight clip pushes a foot more than 3 cm through the floor.
 import fs from 'node:fs';
 import path from 'node:path';
 import * as THREE from 'three';
 import { BUILD, DATA, GENDERS, TRAITS, readJSON } from './config.mjs';
-import { io } from './gltf.mjs';
+import { io, readGLB } from './gltf.mjs';
 import { foxFromRig } from '../../../src/anim/headless.ts';
-import { sampleClip } from '../../../src/anim/keyed.ts';
+import { compile, poseAt, sampleClip, skeletonContext } from '../../../src/anim/keyed.ts';
+import { gripFrame, limbs, wristBend, WRIST_MAX } from '../../../src/anim/ik.ts';
+import { heldMatrix, placeSupport, supportWeight } from '../../../src/anim/weapons.ts';
 import { groundPenetration } from '../../../src/anim/measure.ts';
-import { KEYED_CLIPS, FIGHT_CLIPS } from '../../../src/anim/clips/index.ts';
+import { KEYED_CLIPS, FIGHT_CLIPS, classClips, WEAPON_CLASSES } from '../../../src/anim/clips/index.ts';
 import { FoxAnimator } from '../../../src/anim/animator.ts';
 import { RideController } from '../../../src/anim/ride.ts';
 import { createLiveLibrary } from '../../../src/anim/live.ts';
@@ -87,7 +96,36 @@ const bikes = readJSON(TRAITS).bikes;
 const SCENES = [
   ['still', {}], ['lean left', { lean: 0.6 }], ['lean right', { lean: -0.6 }], ['steer left', { steer: 0.35 }], ['steer right', { steer: -0.35 }],
   ['brake', { brake: 1 }], ['tuck', { speed: 28, throttle: 1 }], ['rough', { rough: 1, speed: 10 }],
+  ['airborne', { airborne: true, speed: 14 }],
 ];
+// the Tron's glass canopy (its own mesh, Tr_Glass): bike-space vertices, to say how far the rider stands through it
+const canopy = [];
+if (bikes.tron) {
+  const doc = await readGLB(bikes.tron.full);
+  for (const n of doc.getRoot().listNodes()) {
+    const m = n.getMesh();
+    if (!m || !/glass/i.test(`${m.getName()} ${n.getName()}`)) continue;
+    const w = n.getWorldMatrix();
+    for (const prim of m.listPrimitives()) {
+      const pos = prim.getAttribute('POSITION');
+      for (let i = 0; i < pos.getCount(); i++) {
+        const [x, y, z] = pos.getElement(i, []);
+        canopy.push(new THREE.Vector3(w[0] * x + w[4] * y + w[8] * z + w[12], w[1] * x + w[5] * y + w[9] * z + w[13], w[2] * x + w[6] * y + w[10] * z + w[14]));
+      }
+    }
+  }
+  if (!canopy.length) warn('tron: no glass mesh found');
+}
+const CANOPY_JOINTS = ['Spine1', 'Spine2', 'Neck', 'Head', 'HeadNub', 'L UpperArm', 'R UpperArm', 'L Forearm', 'R Forearm'];
+/** How far each joint stands above the glass over it (cm; negative: under the glass), from the canopy's top surface
+ *  within 5 cm across. Joints with no glass over or under them are left out. */
+const throughCanopy = (bones) => CANOPY_JOINTS.flatMap((j) => {
+  const p = bones[j].getWorldPosition(new THREE.Vector3());
+  let top = -Infinity;
+  for (const v of canopy) if (Math.hypot(v.x - p.x, v.z - p.z) < 0.05) top = Math.max(top, v.y);
+  return top > -Infinity ? [`${j} ${((p.y - top) * 100).toFixed(0)}`] : [];
+});
+const canopyRows = [];
 const rows = [];
 for (const [id, bike] of Object.entries(bikes))
   for (const g of GENDERS) {
@@ -127,9 +165,13 @@ for (const [id, bike] of Object.entries(bikes))
     for (let i = 0; i < 120 && ride.state !== 'riding'; i++) { anim.update(1 / 30); await tick(); }
     await Promise.race([mounted, tick()]);
     if (ride.state !== 'riding') { fail(`${id} (${g}): still ${ride.state} after 4 s of hop_on`); continue; }
-    let worst = { hands: 0, feet: 0 }, where = '';
+    let worst = { hands: 0, feet: 0 }, where = '', seated = 0;
     for (const [name, input] of SCENES) {
       const m = await frames(30, input, name);
+      const hips = anim.bones.Pelvis.getWorldPosition(new THREE.Vector3()).y;
+      if (name === 'still') seated = hips;
+      if (name === 'airborne' && hips - seated < 0.02) fail(`${id} (${g}): in the air the hips rise only ${((hips - seated) * 100).toFixed(1)} cm off the seat`);
+      if (id === 'tron' && canopy.length && (name === 'still' || name === 'tuck')) canopyRows.push(`tron ${g} ${name}: cm above the glass: ${throughCanopy(anim.bones).join(', ') || 'no joint over or under it'}`);
       if (m.hands > worst.hands || m.feet > worst.feet) where = name;
       worst = { hands: Math.max(worst.hands, m.hands), feet: Math.max(worst.feet, m.feet) };
     }
@@ -147,6 +189,7 @@ for (const [id, bike] of Object.entries(bikes))
     anim.dispose();
   }
 console.log(rows.join('\n'));
+if (canopyRows.length) console.log(canopyRows.join('\n'));
 
 // 4. weapons
 const WEAPONS = path.join(DATA, 'weapons.json');
@@ -158,6 +201,119 @@ if (fs.existsSync(WEAPONS)) {
     for (const b of m.blades) if (bad([...b.handle, ...b.tip, ...b.edge])) fail(`${slug}: NaN in a blade`);
   }
   console.log(`weapons: ${Object.keys(w).length} armed back parts`);
+}
+
+// 5. held weapons
+const ENVELOPE = path.join(BUILD, 'envelope.json'), SHAPES = path.join(BUILD, 'weapon-shapes.json');
+if (!fs.existsSync(ENVELOPE) || !fs.existsSync(SHAPES)) fail('held weapons: build/envelope.json or build/weapon-shapes.json missing (bun src/envelope.mjs, bun src/weapons.mjs)');
+else {
+  const env = readJSON(ENVELOPE), shapes = readJSON(SHAPES), weapons = readJSON(WEAPONS);
+  const TORSO = ['Pelvis', 'Spine', 'Spine1', 'Spine2', 'Neck', 'L Thigh', 'R Thigh'];
+  const v3 = (a) => new THREE.Vector3(...a);
+  const seen = new Map(); // one line per part, clip and kind of fault: its worst frame
+  const note = (key, depth, msg) => { const was = seen.get(key); if (!was || depth > was.depth) seen.set(key, { depth, msg }); };
+  for (const g of GENDERS) {
+    const { sk } = foxFromRig(RIGS[g]);
+    const b = sk.bones;
+    const E = env[g];
+    const q = new THREE.Vector3();
+    let invs = new Map(); // each bone's inverse world matrix and scale, per pose
+    const local = (bone) => {
+      let m = invs.get(bone);
+      if (!m) { m = { inv: b[bone].matrixWorld.clone().invert(), sc: b[bone].getWorldScale(new THREE.Vector3()).x }; invs.set(bone, m); }
+      return m;
+    };
+    /** How deep the world point p is inside a bone's envelope inflated by `grow` metres (> 0: inside), or -Infinity. */
+    const depthIn = (bone, p, grow = 0) => {
+      const e = E[bone], { inv, sc } = local(bone);
+      q.copy(p).applyMatrix4(inv);
+      const h = q.x * e.axis[0] + q.y * e.axis[1] + q.z * e.axis[2];
+      const s = Math.floor((h - e.h0) / e.dh);
+      if (s < 0 || s >= e.r.length) return -Infinity;
+      const rx = q.x - h * e.axis[0], ry = q.y - h * e.axis[1], rz = q.z - h * e.axis[2];
+      const cu = rx * e.u[0] + ry * e.u[1] + rz * e.u[2], cv = rx * e.v[0] + ry * e.v[1] + rz * e.v[2];
+      const n = e.r[0].length, k = Math.floor((Math.atan2(cv, cu) / (2 * Math.PI) + 1) * n) % n;
+      const surf = e.r[s][k];
+      return surf > 0 ? (surf - Math.hypot(rx, ry, rz)) * sc + grow : -Infinity;
+    };
+    const deepest = (bones, p, grow) => bones.reduce((best, bn) => { const d = depthIn(bn, p, grow); return d > best.d ? { d, bn } : best; }, { d: -Infinity, bn: '' });
+    const grips = { L: gripFrame(b, 'L', sk.rest), R: gripFrame(b, 'R', sk.rest) };
+    const handPoints = (s) => [b[`${s} Hand`].localToWorld(grips[s].palm.clone()), ...['Finger1', 'Finger2', 'Finger3', 'Finger0'].map((f) => b[`${s} ${f}`].getWorldPosition(new THREE.Vector3()))];
+    const byName = new Map(KEYED_CLIPS.map((c) => [c.name, c]));
+    const restHeight = skeletonContext(sk).restHeight;
+    for (const cls of WEAPON_CLASSES) {
+      const names = Object.values(classClips(cls));
+      const armed = cls === 'unarmed' ? [[null, null]] : Object.entries(weapons).filter(([slug, m]) => m.class === cls && slug[0] === g);
+      for (const name of names) {
+        const clip = byName.get(name);
+        if (!clip) { fail(`${name}: no such clip`); continue; }
+        const c = compile(clip, restHeight);
+        const grab = clip.events?.find((e) => e.name === 'grab')?.t ?? 0, release = clip.events?.find((e) => e.name === 'release')?.t ?? clip.duration;
+        for (let t = 0; t <= clip.duration + 1e-9; t += 1 / 30) {
+          if (t < grab || t > release) continue; // the weapon is on the back
+          for (const [slug, meta] of armed) {
+            poseAt(sk, c, t);
+            invs = new Map();
+            const at = `${g} ${slug ?? cls} ${name} at ${t.toFixed(2)} s`;
+            // the held blades in the world, the support hand on the shaft as the runtime puts it
+            const held = (meta?.blades ?? []).map((bl) => {
+              const M = b[`${bl.hand} Hand`].matrixWorld.clone().multiply(heldMatrix(grips[bl.hand], { handle: bl.handle, tip: bl.tip, edge: bl.edge }));
+              const handle = v3(bl.handle).applyMatrix4(M), tip = v3(bl.tip).applyMatrix4(M);
+              const edge = v3(bl.handle).add(v3(bl.edge)).applyMatrix4(M).sub(handle);
+              return { hand: bl.hand, M, handle, tip, edge };
+            });
+            const supW = meta?.support && held.length ? supportWeight(cls, name.endsWith('_draw') ? t : null, name.endsWith('_holster') ? t : null) : 0;
+            if (supW > 0) {
+              const h = held[0];
+              placeSupport(b, grips.L, h.handle, h.tip, h.edge, meta.support * b.Spine2.getWorldScale(new THREE.Vector3()).x, cls, sk.root, supW);
+              sk.root.updateMatrixWorld(true);
+              invs = new Map();
+            }
+            const holding = cls === 'unarmed' ? ['L', 'R'] : [...new Set([...held.map((h) => h.hand), ...(supW > 0.5 ? ['L'] : [])])];
+            for (const s of holding) {
+              // inside the body or the widest coat
+              for (const p of handPoints(s)) {
+                const d = deepest([...TORSO, 'Head'], p, -0.01);
+                if (d.d > 0) note(`${g} ${slug ?? cls} ${name} ${s} inside`, d.d, `${at}: the ${s} hand is ${((d.d + 0.01) * 100).toFixed(1)} cm inside the ${d.bn === 'Head' ? 'head' : 'body or clothes'} (${d.bn})`);
+              }
+              // the wrist
+              const { bend } = wristBend(limbs(b, s).arm, grips[s]);
+              const cap = cls === 'unarmed' ? 25 : WRIST_MAX + 3;
+              if (bend > cap) note(`${g} ${slug ?? cls} ${name} ${s} wrist`, bend, `${at}: the ${s} wrist bends ${bend.toFixed(0)} degrees (cap ${cap})`);
+            }
+            for (const h of held) {
+              const dir = h.tip.clone().sub(h.handle).normalize();
+              // the thumb closed round the hilt
+              const thumb = b[`${h.hand} Finger0Nub`].getWorldPosition(new THREE.Vector3());
+              const off = thumb.clone().sub(h.handle), across = off.clone().sub(dir.clone().multiplyScalar(off.dot(dir))).length();
+              if (across > 0.04) note(`${g} ${slug} ${name} ${h.hand} thumb`, across, `${at}: the ${h.hand} thumb tip is ${(across * 100).toFixed(1)} cm from the hilt's axis (open)`);
+              // the blade leaves the hand on the index side (a guard on the little-finger side means the grip is on the blade)
+              const index = b[`${h.hand} Finger1`].getWorldPosition(new THREE.Vector3()).sub(b[`${h.hand} Finger3`].getWorldPosition(new THREE.Vector3()));
+              if (index.dot(dir) <= 0) note(`${g} ${slug} ${name} ${h.hand} side`, 1, `${at}: the ${h.hand} hand holds the blade on its little-finger side`);
+              // a rifle's barrel and the line of fire
+              if (cls === 'rifle') {
+                const len = h.tip.distanceTo(h.handle);
+                for (let x = 0.06; x <= len + 2 + 1e-9; x += 0.02) { // from beyond the palm
+                  const p = h.handle.clone().addScaledVector(dir, x), fire = x > len;
+                  const d = deepest([...TORSO, 'Head'], p, fire ? 0.02 : 0.01);
+                  if (d.d > 0) { note(`${g} ${slug} ${name} ${fire ? 'aim' : 'barrel'}`, d.d, `${at}: ${fire ? `the muzzle points at the fox's own ${d.bn === 'Head' || d.bn === 'Neck' ? 'head' : 'body'} (${(x - len).toFixed(2)} m out)` : `the barrel runs through the fox's ${d.bn === 'Head' ? 'head' : 'body'} (${d.bn})`}`); break; }
+                }
+              }
+              // what a shaft carries (a flag's cloth, a scythe's blade): out of the face and the body
+              for (const p of shapes[slug]?.head ?? []) {
+                const w = v3(p).applyMatrix4(h.M);
+                const face = depthIn('Head', w, 0.04), body = deepest(TORSO, w, 0.03);
+                if (face > 0) note(`${g} ${slug} ${name} face`, face, `${at}: what the shaft carries goes through the face`);
+                if (body.d > 0) note(`${g} ${slug} ${name} body`, body.d, `${at}: what the shaft carries goes through the body (${body.bn})`);
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+  for (const { msg } of seen.values()) fail(msg);
+  console.log(`held weapons: ${seen.size} faults over ${WEAPON_CLASSES.length} classes`);
 }
 
 console.log(`\n${fails.length} failures, ${warns.length} warnings`);

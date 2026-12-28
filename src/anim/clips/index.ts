@@ -6,7 +6,7 @@ import { RIDE_CLIPS } from './ride';
 
 export { FIGHT_CLIPS, RIDE_CLIPS };
 export { STYLE_OF_CLASS, type RideStyle } from './ride';
-export { WEAPON_CLASSES, TWO_HANDED, classClips, type WeaponClass } from './fight';
+export { WEAPON_CLASSES, TWO_HANDED, SUPPORT_HOLD, classClips, type WeaponClass } from './fight';
 
 /** Baked sets: one GLB per set and gender, loaded when needed (`core` first, a weapon set when a fox draws one). */
 export type SetName = 'core' | 'ride' | `weapon_${Exclude<WeaponClass, 'unarmed'>}`;

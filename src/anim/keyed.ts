@@ -6,11 +6,13 @@
 //   turn  bone -> [pitch, yaw, roll] degrees about fox X, Y, Z, at the bone's pivot, on top of the pose so far
 //   twist bone -> degrees about the bone's own axis, after its aim (palm and forearm roll)
 //   curl  fingers: 0 open .. 1 fist, per side
+//   wrap  thumbs: 0 folds over the curled fingers (a fist) .. 1 wraps round a handle in the palm (a held weapon), per side
 //   root  pelvis offset in metres, fox space, from its rest position
 //   height pelvis height above the soles in metres (lying, kneeling: poses far from standing); 0 or less is relative
 //         to standing (0 = standing, -0.08 = 8 cm lower), so one clip fits both genders' leg lengths
 //   grip  side -> palm position, weapon axis, knuckle direction, solved with arm IK (weapons: animate the weapon,
-//         the arm follows). Position in arm lengths from the shoulder centre, all three in the chest's frame.
+//         the arm follows). Position in arm lengths from the shoulder centre, all three in the chest's frame. A zero
+//         knuckle keeps the wrist straight (fists: the knuckles run along the forearm, ik.ts placeHand).
 //   elbow side -> direction the elbow bends toward for a grip, in the chest's frame
 //
 // Weight and follow-through come from three tools: per-key easing (anticipation 'in', strikes 'snap', settles 'back'),
@@ -27,6 +29,7 @@ export interface Channels {
   turn?: Record<string, V3>;
   twist?: Record<string, number>;
   curl?: { L?: number; R?: number };
+  wrap?: { L?: number; R?: number };
   root?: V3;
   height?: number;
   grip?: { L?: Grip; R?: Grip };
@@ -109,7 +112,7 @@ export function sampleChannel(pts: Pt[], t: number, loop = false, duration = 0):
 
 // ---- channels -------------------------------------------------------------------------------------------------------
 
-type Kind = 'aim' | 'turn' | 'twist' | 'curl' | 'root' | 'height' | 'grip' | 'elbow';
+type Kind = 'aim' | 'turn' | 'twist' | 'curl' | 'wrap' | 'root' | 'height' | 'grip' | 'elbow';
 interface Compiled { clip: KeyedClip; ch: Map<string, Pt[]>; base: Map<string, number[]> }
 const chKey = (kind: Kind, bone: string) => `${kind}|${bone}`;
 
@@ -119,6 +122,8 @@ function channelsOf(c: Channels, add: (k: string, v: number[]) => void) {
   for (const [b, v] of Object.entries(c.twist ?? {})) add(chKey('twist', b), [v as number]);
   if (c.curl?.L !== undefined) add(chKey('curl', 'L'), [c.curl.L]);
   if (c.curl?.R !== undefined) add(chKey('curl', 'R'), [c.curl.R]);
+  if (c.wrap?.L !== undefined) add(chKey('wrap', 'L'), [c.wrap.L]);
+  if (c.wrap?.R !== undefined) add(chKey('wrap', 'R'), [c.wrap.R]);
   if (c.root) add(chKey('root', 'Pelvis'), c.root);
   if (c.height !== undefined) add(chKey('height', 'Pelvis'), [c.height]);
   for (const sd of ['L', 'R'] as const) {
@@ -139,7 +144,7 @@ export function compile(clip: KeyedClip, restHeight = 0): Compiled {
   // a channel first keyed after the start begins from its base value, or from rest where rest is known (turns,
   // twists and root offsets are zero, height is standing); aims and grips with neither hold their first key
   const REST: Record<string, () => number[]> = {
-    turn: () => [0, 0, 0], twist: () => [0], root: () => [0, 0, 0], height: () => [restHeight], curl: () => [0],
+    turn: () => [0, 0, 0], twist: () => [0], root: () => [0, 0, 0], height: () => [restHeight], curl: () => [0], wrap: () => [0],
   };
   for (const [key, pts] of ch) {
     if (pts[0].t <= 0) continue;
@@ -170,6 +175,14 @@ export const FINGER_BEND = -1;
 // degrees per joint at a full curl (times FINGER_BEND). The thumb folds the other way about its Z, over the fingers:
 // with the fingers' sign it stuck up out of the fist (a thumbs-up guard; seen in the viewer).
 const CURL_DEG = { thumb: [-25, -12, -12], finger: [75, 95, 60] };
+/**
+ * The thumb round a handle at a full curl (the right hand; the left mirrors X and Y of the root's turn): the root turns
+ * by this rotation vector (degrees, its local frame) to bring the thumb across the handle instead of along it, then its
+ * two joints bend about the fist axis like the fingers do. Fitted on both rigs (data/anim/rigs.json): the thumb tip
+ * ends over the index finger's middle joint, about 2.6 cm from the handle's line, where before it stuck out along the
+ * hand 5 cm from it (the Lightsabers and Samurai Swords close-ups).
+ */
+const THUMB_WRAP = { root: [25, 8, 48] as V3, bend: [20, 37] };
 
 const _q = new THREE.Quaternion();
 const _v = new THREE.Vector3(), _v2 = new THREE.Vector3(), _e = new THREE.Euler();
@@ -241,22 +254,43 @@ export function applyChannels(bones: Record<string, THREE.Bone>, values: Map<str
       const L = ctx.armLen[s];
       const at = new THREE.Vector3(g[0], g[1], g[2]).multiplyScalar(L).applyQuaternion(chest).add(centre);
       const axis = new THREE.Vector3(g[3], g[4], g[5]).normalize().applyQuaternion(chest);
-      const knuckle = new THREE.Vector3(g[6], g[7], g[8]).normalize().applyQuaternion(chest);
+      // a keyed knuckle is a direction; one fading toward zero (a key into a straight wrist) hands over to the straight
+      // wrist over its last half
+      const kv = new THREE.Vector3(g[6], g[7], g[8]), kl = kv.length();
+      const knuckle = (kl > 1e-6 ? kv.divideScalar(kl) : kv).applyQuaternion(chest), own = Math.min(1, kl / 0.5);
       const e = values.get(chKey('elbow', s + ' Hand')) ?? [s === 'L' ? 0.6 : -0.6, -0.6, -0.4];
       const shoulder = bones[`${s} UpperArm`].getWorldPosition(new THREE.Vector3());
       const pole = shoulder.add(new THREE.Vector3(e[0], e[1], e[2]).normalize().multiplyScalar(L).applyQuaternion(chest));
-      placeHand(limbs(bones, s).arm, ctx.grip[s], at, axis, knuckle, pole);
+      placeHand(limbs(bones, s).arm, ctx.grip[s], at, axis, knuckle, pole, 1, own);
     }
   }
   for (const s of ['L', 'R'] as const) {
     const c = values.get(chKey('curl', s))?.[0];
     if (!c) continue;
-    for (let f = 0; f < 4; f++) {
-      const deg = f === 0 ? CURL_DEG.thumb : CURL_DEG.finger;
+    for (let f = 1; f < 4; f++) {
       [`Finger${f}`, `Finger${f}1`, `Finger${f}2`].forEach((n, i) => {
         const bone = bones[`${s} ${n}`];
-        if (bone) bone.quaternion.multiply(_q.setFromAxisAngle(_v.set(0, 0, 1), FINGER_BEND * c * deg[i] * D2R));
+        if (bone) bone.quaternion.multiply(_q.setFromAxisAngle(_v.set(0, 0, 1), FINGER_BEND * c * CURL_DEG.finger[i] * D2R));
       });
+    }
+    // the thumb: folded over the fingers, or wrapped round the handle, or between by the wrap channel
+    const w = values.get(chKey('wrap', s))?.[0] ?? 0;
+    const thumb = [0, 1, 2].map((i) => bones[`${s} ${['Finger0', 'Finger01', 'Finger02'][i]}`]);
+    if (thumb.some((b) => !b)) continue;
+    const fold = (i: number) => new THREE.Quaternion().setFromAxisAngle(_v.set(0, 0, 1), FINGER_BEND * c * CURL_DEG.thumb[i] * D2R);
+    if (w <= 0) { thumb.forEach((b, i) => b.quaternion.multiply(fold(i))); continue; }
+    const sx = s === 'R' ? 1 : -1;
+    const rv = new THREE.Vector3(THUMB_WRAP.root[0] * sx, THUMB_WRAP.root[1] * sx, THUMB_WRAP.root[2]);
+    const wrap0 = new THREE.Quaternion().setFromAxisAngle(rv.clone().normalize(), rv.length() * c * D2R);
+    thumb[0].quaternion.multiply(fold(0).slerp(wrap0, w));
+    // the joints bend about the fist axis (hand space), as each joint's frame sees it
+    const axis = (opts.ctx?.grip[s] ?? gripFrame(bones, s)).axis;
+    let chain = thumb[0].quaternion.clone();
+    for (let i = 1; i < 3; i++) {
+      const local = axis.clone().applyQuaternion(chain.clone().multiply(thumb[i].quaternion).invert());
+      const wrap = new THREE.Quaternion().setFromAxisAngle(local.normalize(), -sx * THUMB_WRAP.bend[i - 1] * c * D2R);
+      thumb[i].quaternion.multiply(fold(i).slerp(wrap, w));
+      chain = chain.multiply(thumb[i].quaternion);
     }
   }
   for (const b of BONES) bones[b]?.updateMatrixWorld(true);
@@ -377,6 +411,7 @@ function mirrorChannels(c: Channels): Channels {
     ...(c.turn && { turn: m(c.turn, (v) => [v[0], -v[1], -v[2]] as V3) }),
     ...(c.twist && { twist: m(c.twist, (v) => -v) }),
     ...(c.curl && { curl: { L: c.curl.R, R: c.curl.L } }),
+    ...(c.wrap && { wrap: { L: c.wrap.R, R: c.wrap.L } }),
     ...(c.root && { root: [-c.root[0], c.root[1], c.root[2]] as V3 }),
     ...(c.height !== undefined && { height: c.height }),
     ...(c.grip && { grip: { L: c.grip.R && mirrorGrip(c.grip.R), R: c.grip.L && mirrorGrip(c.grip.L) } }),
@@ -404,6 +439,7 @@ export function withPose(base: Pose, over: Pose): Pose {
     turn: { ...base.turn, ...over.turn },
     twist: { ...base.twist, ...over.twist },
     curl: { ...base.curl, ...over.curl },
+    wrap: { ...base.wrap, ...over.wrap },
     grip: { ...base.grip, ...over.grip },
     elbow: { ...base.elbow, ...over.elbow },
     ...((over.root ?? base.root) && { root: over.root ?? base.root }),

@@ -38,9 +38,16 @@ export const STANCE: Pose = {
   root: [0, -0.05, 0],
 };
 
-/** Fists up: a boxer's guard, both fists at the chin (the lead one further out), palms in, elbows down and tucked. */
+/** A straight wrist for a fist: the knuckles run along the forearm (a zero knuckle, keyed.ts grip). */
+export const STRAIGHT: V3 = [0, 0, 0];
+
+/**
+ * Fists up: a boxer's guard, both fists at the chin (the lead one further out), palms in, elbows down and tucked. The
+ * wrists are straight (the knuckles up the forearm; bent forward they read as a limp hand), the fist axis (little finger
+ * to index) pointing back toward the face, which turns the palms in.
+ */
 export const GUARD_ARMS: Pose = {
-  grip: { L: G([0.27, 0.24, 0.52], [0.15, 0.95, 0.25], [0, 0.45, 0.9]), R: G([-0.25, 0.22, 0.38], [-0.15, 0.95, 0.25], [0, 0.45, 0.9]) },
+  grip: { L: G([0.27, 0.24, 0.52], [-0.4, 0.2, -0.9], STRAIGHT), R: G([-0.25, 0.22, 0.38], [0.4, 0.2, -0.9], STRAIGHT) },
   elbow: { L: [0.25, -1, 0.1], R: [-0.25, -1, 0.1] },
   curl: { L: 1, R: 1 },
 };

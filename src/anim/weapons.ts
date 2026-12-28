@@ -6,7 +6,7 @@
 import * as THREE from 'three';
 import type { FoxAnimator } from './animator';
 import type { Blade, WeaponMeta } from './library';
-import { classClips, TWO_HANDED, type WeaponClass } from './clips';
+import { classClips, SUPPORT_HOLD, TWO_HANDED, type WeaponClass } from './clips';
 import { gripFrame, limbs, placeHand, type GripFrame } from './ik';
 import { pieces, piecesNearA } from './split';
 
@@ -31,6 +31,41 @@ function frameMatrix(o: THREE.Vector3, x: THREE.Vector3, y: THREE.Vector3) {
 
 interface Held { blade: Blade; mesh: THREE.Mesh; hand: THREE.Bone }
 
+/**
+ * Where a held blade sits on its hand: the matrix from the weapon's Spine2-space measurements (handle, tip, edge) to the
+ * hand bone's space, handle in the palm, the tip along the fist axis, the edge toward the knuckles. A weapon point p
+ * (Spine2 space) is at hand.matrixWorld x heldMatrix x p in the world.
+ */
+export function heldMatrix(frame: GripFrame, blade: Blade): THREE.Matrix4 {
+  const W = frameMatrix(new THREE.Vector3(...blade.handle), new THREE.Vector3(...blade.tip).sub(new THREE.Vector3(...blade.handle)), new THREE.Vector3(...blade.edge));
+  const H = frameMatrix(frame.palm, frame.axis, frame.knuckle);
+  return H.multiply(W.invert());
+}
+
+/** How much the support hand holds the shaft (0..1), given the times of the upper body's draw or holster clip if one plays. */
+export function supportWeight(cls: WeaponClass, draw: number | null, holster: number | null): number {
+  const h = SUPPORT_HOLD[cls];
+  if (!h) return 1;
+  if (draw !== null) return THREE.MathUtils.smoothstep(draw, h.draw[0], h.draw[1]);
+  if (holster !== null) return 1 - THREE.MathUtils.smoothstep(holster, h.holster[0], h.holster[1]);
+  return 1;
+}
+
+/**
+ * The support hand on a two-handed weapon's shaft: `support` (world units) up the shaft from the held blade's handle,
+ * holding it the same way (or knuckles per the class), the elbow out to the left and down. Returns the palm's miss.
+ */
+export function placeSupport(bones: Record<string, THREE.Bone>, grip: GripFrame, handle: THREE.Vector3, tip: THREE.Vector3, edge: THREE.Vector3, support: number, cls: WeaponClass, fox: THREE.Object3D, weight = 1): number {
+  const two = TWO_HANDED[cls];
+  if (!two) return 0;
+  const dir = tip.clone().sub(handle).normalize();
+  const at = handle.clone().addScaledVector(dir, support);
+  const knuckle = two.knuckle ? new THREE.Vector3(...two.knuckle).transformDirection(bones.Spine2.matrixWorld) : edge;
+  const arm = limbs(bones, 'L').arm;
+  const pole = arm.root.getWorldPosition(new THREE.Vector3()).add(new THREE.Vector3(0.5, -0.6, 0).transformDirection(fox.matrixWorld));
+  return placeHand(arm, grip, at, dir, knuckle, pole, weight);
+}
+
 export class WeaponRig {
   readonly cls: WeaponClass;
   drawn = false;
@@ -48,7 +83,7 @@ export class WeaponRig {
     this.anim = anim;
     this.meta = meta;
     this.cls = meta?.class ?? 'unarmed';
-    this.grip = { L: gripFrame(anim.bones, 'L'), R: gripFrame(anim.bones, 'R') };
+    this.grip = { L: gripFrame(anim.bones, 'L', anim.rest), R: gripFrame(anim.bones, 'R', anim.rest) };
     // three.js sanitises node names ('M_Gara.001' loads as 'M_Gara001'): compare without spaces, '_' and reserved characters
     const norm = (n: string) => n.replace(/[\s_.:/[\]]/g, '');
     if (meta) anim.fox.traverse((o) => { if (!this.back && (o as THREE.SkinnedMesh).isSkinnedMesh && norm(o.name).startsWith(norm(meta.mesh))) this.back = o as THREE.SkinnedMesh; });
@@ -129,9 +164,7 @@ export class WeaponRig {
       const hand = this.anim.bones[`${blade.hand} Hand`];
       const g = this.grip[blade.hand];
       // weapon frame (Spine2 space): handle, toward the tip, edge; hand frame (hand space): palm, fist axis, knuckles
-      const W = frameMatrix(new THREE.Vector3(...blade.handle), new THREE.Vector3(...blade.tip).sub(new THREE.Vector3(...blade.handle)), new THREE.Vector3(...blade.edge));
-      const H = frameMatrix(g.palm, g.axis, g.knuckle);
-      const local = H.clone().multiply(W.clone().invert()).multiply(toSpine2);
+      const local = heldMatrix(g, blade).multiply(toSpine2);
       const other = this.meta.blades.find((o) => o !== blade);
       const geo = other ? splitGeometry(back.geometry, blade, other, toSpine2) : back.geometry;
       const mesh = new THREE.Mesh(geo, back.material);
@@ -175,17 +208,12 @@ export class WeaponRig {
         }
       }
     }
-    const two = TWO_HANDED[this.cls];
-    if (two && this.held.length && this.meta?.support) {
+    if (TWO_HANDED[this.cls] && this.held.length && this.meta?.support) {
       const { blade, mesh } = this.held[0];
       const handle = this.backPoint(blade.handle, mesh), tip = this.backPoint(blade.tip, mesh);
-      const dir = tip.clone().sub(handle).normalize();
-      const at = handle.clone().addScaledVector(dir, this.meta.support * b.Spine2.getWorldScale(new THREE.Vector3()).x);
       const edge = this.backPoint([blade.handle[0] + blade.edge[0], blade.handle[1] + blade.edge[1], blade.handle[2] + blade.edge[2]], mesh).sub(handle);
-      const knuckle = two.knuckle ? new THREE.Vector3(...two.knuckle).transformDirection(b.Spine2.matrixWorld) : edge;
-      const arm = limbs(b, 'L').arm;
-      const pole = arm.root.getWorldPosition(new THREE.Vector3()).add(new THREE.Vector3(0.5, -0.6, 0).transformDirection(this.anim.fox.matrixWorld));
-      placeHand(arm, this.grip.L, at, dir, knuckle, pole);
+      const w = supportWeight(this.cls, this.anim.upperTime(`${this.cls}_draw`), this.anim.upperTime(`${this.cls}_holster`));
+      placeSupport(b, this.grip.L, handle, tip, edge, this.meta.support * b.Spine2.getWorldScale(new THREE.Vector3()).x, this.cls, this.anim.fox, w);
     }
   }
 }

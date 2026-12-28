@@ -74,6 +74,11 @@ export const RIDE_CLIPS: KeyedClip[] = [
   additive('ride_stand', 'additive: up on the pegs over rough ground (offroad), hips off the seat, knees bent', {
     turn: { Spine1: [20, 0, 0], Spine2: [10, 0, 0], Neck: [-16, 0, 0], Head: [-8, 0, 0] },
   }),
+  // in the air off a jump (every style): RideController lifts the hips off the seat toward the pegs and back at this
+  // weight, so the knees give; the layer crouches the chest over the bars, head up, ready for the landing
+  additive('ride_air', 'additive: airborne off a jump, off the seat, knees giving, chest over the bars', {
+    turn: { Spine1: [16, 0, 0], Spine2: [8, 0, 0], Neck: [-14, 0, 0], Head: [-8, 0, 0] },
+  }),
   additive('ride_look_back_L', 'additive: glance back over the left shoulder', {
     turn: { Spine1: [0, 10, 0], Spine2: [0, 18, 0], Neck: [0, 25, 0], Head: [-4, 30, 0] },
   }),
