@@ -11,7 +11,7 @@ import { landTint, SPECULAR } from '../look/materials';
 import type { CoverMap } from './map';
 
 export interface GrassOptions {
-  /** blades drawn (desktop 400,000, phones 48,000) */
+  /** blades drawn (desktop 400,000, phones 64,000) */
   count: number;
   /** how far from the camera blades grow, metres */
   radius: number;
