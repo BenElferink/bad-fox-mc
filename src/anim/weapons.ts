@@ -15,9 +15,9 @@ export const CLASS_OF_BACK: Record<string, WeaponClass> = {
   Machete: 'blade',
   'Big Sword': 'heavy',
   'Samurai Swords': 'dual', Lightsabers: 'dual',
-  Trident: 'polearm', Scythe: 'polearm', 'Blue Flag': 'polearm', 'White Flag': 'polearm', Gara: 'polearm',
+  Trident: 'polearm', Scythe: 'polearm', 'Blue Flag': 'polearm', 'White Flag': 'polearm',
   Rifle: 'rifle',
-  'Angel Wings': 'unarmed', 'Devil Wings': 'unarmed',
+  'Angel Wings': 'unarmed', 'Devil Wings': 'unarmed', Gara: 'unarmed',
 };
 
 /** a frame (origin, x axis, y axis) as a matrix */

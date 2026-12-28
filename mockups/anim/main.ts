@@ -185,10 +185,12 @@ async function tour() {
       caption = `${bikes[id].name}: riding, leaning, steering, braking`;
       for (const a of actors) {
         a.ride?.set({ lean: Math.sin(u * 1.6) * 0.55, steer: Math.sin(u * 1.6 + 0.6) * 0.25, speed: 12 + 10 * Math.sin(u), topSpeed: 30, brake: u > 3.2 ? 1 : 0, throttle: 0.6 });
+        if (a.bike) a.bike.rotation.z = -Math.sin(u * 1.6) * 0.55; // the physics banks the bike by the lean
         a.bike?.getObjectByName(bikes[id].rig.steer?.node ?? '')?.rotation.set(0, Math.sin(u * 1.6 + 0.6) * 0.25, 0);
       }
       await wait(1 / 30);
     }
+    for (const a of actors) a.bike?.rotation.set(0, a.bike.rotation.y, 0);
     caption = `${bikes[id].name}: hop off`; await dismountAll();
   }
   caption = 'done';
@@ -275,6 +277,7 @@ Object.assign(window, { viewer: {
     frozen = true;
     for (const a of actors) {
       a.ride!.set({ ...RIDE_IDLE, ...input });
+      a.bike!.rotation.z = -(input.lean ?? 0); // the physics banks the bike by the lean (+ left)
       const n = a.bike!.getObjectByName(bikes[bikeId].rig.steer?.node ?? '');
       if (n) n.rotation.set(0, input.steer ?? 0, 0);
     }

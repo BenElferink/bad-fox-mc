@@ -1,13 +1,13 @@
 {
- "about": "Back trait value -> weapon class (src/anim/weapons.ts CLASS_OF_BACK mirrors this), and per-part overrides for what weapons.mjs measures: flip (swap handle and tip), roll (degrees about the handle->tip axis, turns the edge), grip (fraction of the length from the handle end where the palm sits), support (two-handed: fraction of the length from the palm to the support hand). Defaults per class below. Gara's class is unverified: check it in the viewer.",
+ "about": "Back trait value -> weapon class (src/anim/weapons.ts CLASS_OF_BACK mirrors this), and per-part overrides for what weapons.mjs measures: flip (swap handle and tip), roll (degrees about the handle->tip axis, turns the edge), grip (fraction of the length from the handle end where the palm sits), support (two-handed: fraction of the length from the palm to the support hand). Defaults per class below. Gara is a sack, not a weapon (seen in the viewer): unarmed, like the wings.",
  "class": {
   "Baseball Bat": "bat", "Nail Bat": "bat", "Hockey Stick": "bat",
   "Machete": "blade",
   "Big Sword": "heavy",
   "Samurai Swords": "dual", "Lightsabers": "dual",
-  "Trident": "polearm", "Scythe": "polearm", "Blue Flag": "polearm", "White Flag": "polearm", "Gara": "polearm",
+  "Trident": "polearm", "Scythe": "polearm", "Blue Flag": "polearm", "White Flag": "polearm",
   "Rifle": "rifle",
-  "Angel Wings": "unarmed", "Devil Wings": "unarmed"
+  "Angel Wings": "unarmed", "Devil Wings": "unarmed", "Gara": "unarmed"
  },
  "defaults": {
   "bat":     { "grip": 0.07, "support": 0.12, "tip": "wide" },

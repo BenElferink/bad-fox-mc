@@ -86,9 +86,9 @@ off (`path` from the stand spot to the seat, `lift`, IK weights, foot plants).
 
 | Class | Back traits | Foxes | Hold |
 |---|---|---|---|
-| unarmed | none, Angel Wings, Devil Wings | 3,521 | fists |
+| unarmed | none, Angel Wings, Devil Wings, Gara (a sack) | 3,551 | fists |
 | bat | Baseball Bat, Nail Bat, Hockey Stick | 960 | two hands |
-| polearm | Trident, Scythe, Blue Flag, White Flag, Gara | 674 | two hands, wide |
+| polearm | Trident, Scythe, Blue Flag, White Flag | 644 | two hands, wide |
 | rifle | Rifle | 263 | two hands, butt strikes |
 | dual | Samurai Swords, Lightsabers | 236 | one blade per hand (the one back mesh is split in two) |
 | blade | Machete | 209 | one hand |
@@ -137,7 +137,7 @@ bun src/ual.mjs --list      # writes build/ual.txt: every source clip and the bo
 bun run build               # rigs (once) → weapons → bake → check
 bun src/publish.mjs --local # build/manifest.local.json: the local sets, for the viewer's ?baked=local
 bun run upload              # needs Ben's env pull first (below); writes data/anim/manifest.json
-bun run record -- --baked   # the proof video, with `bun run dev` running at the repo root
+bun run record -- --local   # the proof video of the local bake (--baked: the uploaded one), with `bun run dev` running
 bun run stills              # build/proof/stills/: a contact sheet per clip group, every clip at its key frame
 ```
 

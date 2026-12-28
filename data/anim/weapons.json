@@ -406,31 +406,6 @@
   ],
   "support": 3.95521
  },
- "M_Back_Gara": {
-  "class": "polearm",
-  "mesh": "M_Gara.001",
-  "blades": [
-   {
-    "hand": "R",
-    "handle": [
-     4.43889,
-     -5.96914,
-     4.06812
-    ],
-    "tip": [
-     -2.76947,
-     -6.74698,
-     -3.88134
-    ],
-    "edge": [
-     -0.60036,
-     -0.53268,
-     0.59651
-    ]
-   }
-  ],
-  "support": 4.61107
- },
  "M_Back_Hockey_Stick": {
   "class": "bat",
   "mesh": "U_Hockey_Stick",
