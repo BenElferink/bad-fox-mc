@@ -576,11 +576,15 @@ export function roadMeshes(world: CountyWorld, keep?: (r: Roadway) => boolean) {
     // crease there; and it is shaded with the land's own normal, so no step in the light shows either.)
     const cols = [half - 0.15, half + 0.35, half + 0.95, half + 1.6, half + 2.3, half + VERGE_W + 1.2];
     const top = lift - 0.02, ease = (o: number) => 1 - smooth(cols[0], cols[cols.length - 1], o);
-    const heights = (side: number) => {
+    // Along, wherever a verge stops (next to another road's ground, at a bridge, at the road's ends) its last
+    // cross-section lies under the land too: an open end left standing a few centimetres proud of the land is a lip
+    // across the road, and the ambient occlusion draws it as a dark streak.
+    const heights = (side: number, keep: (i: number) => boolean) => {
       const land = (k: number, i: number) => fineGround(world, fineMemo, f[i].x + f[i].nx * cols[k] * side, f[i].z + f[i].nz * cols[k] * side) - r.y[i] - 0.012;
       const Y = cols.map(() => new Float32Array(f.length));
       for (let i = 0; i < f.length; i++) {
-        const rise = Math.max(0, top - land(0, i));
+        const end = i === 0 || i === f.length - 1 || !keep(i - 1) || !keep(i + 1);
+        const rise = end ? 0 : Math.max(0, top - land(0, i));
         for (let k = 0; k < cols.length; k++) Y[k][i] = Math.min(top, land(k, i) + rise * ease(cols[k]));
       }
       return Y;
@@ -598,7 +602,7 @@ export function roadMeshes(world: CountyWorld, keep?: (r: Roadway) => boolean) {
       return true;
     };
     for (const side of [1, -1]) {
-      const Y = heights(side), keepSide = clear(side);
+      const kept = f.map((_, i) => clear(side)(i)), keepSide = (i: number) => kept[i], Y = heights(side, keepSide);
       for (let k = 0; k < cols.length - 1; k++) {
         // (faces up: the strip runs from the smaller offset to the larger)
         const g = side > 0
