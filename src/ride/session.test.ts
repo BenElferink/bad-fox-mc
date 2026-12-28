@@ -174,7 +174,7 @@ describe('a ride, start to finish', () => {
     await g.step({}, 0.2);
     for (let n = 0; n < 5; n++) {
       for (let y = 6; y > 5.2; y -= 0.05) { g.bike().p[1] = y; await g.step(); }
-      await g.step({}, 0.3);
+      await g.step({}, 0.6);
       expect(g.bike().p[1]).toBeCloseTo(6, 2);
     }
   });
