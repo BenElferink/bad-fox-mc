@@ -99,7 +99,7 @@ the wash, `water` in open water, the district's `shore` surface along the sea, a
 | `ao`, `shadows`, `verges` | Look-dev switches for telling apart what draws a defect: `ao=0` turns off the ambient occlusion, `shadows=0` the sun's shadows, `verges=mark` paints the road verges flat magenta |
 
 ```bash
-npm run dev
+bun run dev
 ```
 
 Then open <http://localhost:5173/play>.
@@ -107,7 +107,7 @@ Then open <http://localhost:5173/play>.
 Screenshots for a PR (one muted headless Chromium; the dev server must be running):
 
 ```bash
-cd tools/play && npm ci && BASE=http://localhost:5173 OUT=/tmp/play-shots node src/capture.mjs desktop phone
+cd tools/play && bun install && BASE=http://localhost:5173 OUT=/tmp/play-shots bun src/capture.mjs desktop phone
 ```
 
 `VARIANTS='|ao=0|verges=mark'` shoots each view once per variant in the same browser run (`''` is the plain page), with the
