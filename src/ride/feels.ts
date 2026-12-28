@@ -23,7 +23,10 @@ export interface Feel {
   maxLean: number;
   /** seconds for the body to roll into the lean */
   leanLag: number;
-  /** how much of the lean shows: the Tron corners nearly flat, the Ninja goes past the 46° the physics reports at most */
+  /**
+   * How much of the lean shows. The Ninja goes past the 46° the physics reports at most. Under 1 its frame would scrape first
+   * (under.ts): it still turns as if it leaned to `maxLean`, and shows as much of that as clears the road
+   */
   leanLook: number;
   // ---- suspension ----
   /** bounces per second and damping ratio (under 1 it wallows). Its travel follows from the bounce (bikes.ts) */
@@ -60,14 +63,14 @@ export const FEELS: Record<RideClass, Feel> = {
   // featherweight: flicks over, pedal strokes you can feel, weak brakes, rolls for ever; pulls a wheelie only by hand
   bicycle: {
     spool: 0.12, spoolDown: 0.05, surge: { depth: 0.4, base: 2, perMetre: 3.75 }, coast: 0.25, brake: 5.5, boost: { push: 1.35, ramp: 0.25 }, steerLag: 0.03,
-    maxLean: rad(38), leanLag: 0.07, leanLook: 1,
+    maxLean: rad(38), leanLag: 0.07, leanLook: 0.95,
     springHz: 3.2, damping: 0.8, absorb: 0.15, squat: 0.02, dive: 0.05, rumble: 0, rumbleHz: 0,
     wheelieAt: NEVER, wheelie: 0.5, stoppie: 0, brakeSlide: 0.7, powerSlide: 0.05, slideAngle: rad(22), wander: 0.5, tough: 0.8,
   },
   // the long fork: slow to tip, runs wide, squats and shakes, rolls on for ever, and its raked front never dips
   chopper: {
     spool: 0.3, spoolDown: 0.35, coast: 0.9, brake: 6.2, boost: { push: 1.3, ramp: 0.5 }, steerLag: 0.22,
-    maxLean: rad(31), leanLag: 0.34, leanLook: 1,
+    maxLean: rad(31), leanLag: 0.34, leanLook: 0.85,
     springHz: 2, damping: 0.45, absorb: 0.4, squat: 0.13, dive: 0.02, rumble: 0.0035, rumbleHz: 13,
     wheelieAt: NEVER, wheelie: 0, stoppie: 0, brakeSlide: 0.45, powerSlide: 0.35, slideAngle: rad(14), wander: 0.35, tough: 1,
   },
@@ -109,14 +112,14 @@ export const FEELS: Record<RideClass, Feel> = {
   // steam: takes its time to build, comes in piston strokes, and the flywheel keeps pushing after you let go
   retro: {
     spool: 0.9, spoolDown: 1.1, surge: { depth: 0.3, base: 5, perMetre: 0.7 }, coast: 0.6, brake: 6, boost: { push: 1.6, ramp: 1.2 }, steerLag: 0.12,
-    maxLean: rad(36), leanLag: 0.22, leanLook: 1,
+    maxLean: rad(36), leanLag: 0.22, leanLook: 0.37,
     springHz: 2.1, damping: 0.35, absorb: 0.35, squat: 0.07, dive: 0.07, rumble: 0.004, rumbleHz: 5,
     wheelieAt: NEVER, wheelie: 0, stoppie: 0, brakeSlide: 0.5, powerSlide: 0.3, slideAngle: rad(16), wander: 0.4, tough: 1.2,
   },
   // on rails: full power at once, corners nearly flat, never steps out of line, and stops dead when you shut off
   lightcycle: {
     spool: 0.02, spoolDown: 0.02, coast: 4.5, brake: 10, boost: { push: 1.3, ramp: 0.02 }, steerLag: 0.02,
-    maxLean: rad(47), leanLag: 0.06, leanLook: 0.4,
+    maxLean: rad(47), leanLag: 0.06, leanLook: 0.056,
     springHz: 4.5, damping: 1, absorb: 0.05, squat: 0.01, dive: 0.01, rumble: 0, rumbleHz: 0,
     wheelieAt: NEVER, wheelie: 0, stoppie: 0, brakeSlide: 0, powerSlide: 0, slideAngle: 0, wander: 0.7, tough: 1,
   },
@@ -133,7 +136,7 @@ export const FEELS: Record<RideClass, Feel> = {
 const BIKES: Record<string, Partial<Feel>> = {
   // rides like a boat: soft, bouncing and floating, and it scrapes its frame before it leans far
   lowrider: {
-    spool: 0.4, coast: 1.2, brake: 5.8, boost: { push: 1.25, ramp: 0.6 }, steerLag: 0.12, maxLean: rad(25), leanLag: 0.2, springHz: 1.7, damping: 0.18, absorb: 0.75,
+    spool: 0.4, coast: 1.2, brake: 5.8, boost: { push: 1.25, ramp: 0.6 }, steerLag: 0.12, maxLean: rad(25), leanLag: 0.2, leanLook: 1, springHz: 1.7, damping: 0.18, absorb: 0.75,
     squat: 0.2, dive: 0.18, rumble: 0.002, rumbleHz: 9, brakeSlide: 0.25, powerSlide: 0.2, slideAngle: rad(8), wander: 0.5,
   },
 };

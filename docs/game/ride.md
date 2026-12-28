@@ -19,10 +19,11 @@ how it feels: what each bike does with your hands, how its body moves, when the 
 | `session.ts` | One fox and one bike, tied together. Everything it drives is behind an interface (physics, view, fox) |
 | `view.ts`, `fox.ts` | Those interfaces over three.js and over #19's `FoxAnimator` and `RideController` |
 | `still.ts`, `hold.ts` | A fox with no animations, until #19's clips are in the build; its hands stay round the grips as the bars turn |
+| `under.ts`, `tuck.ts` | What of each bike comes near the road as it leans; the inside foot off its peg (`bones.ts`: the fox's bones in the bike's space) |
 | `play.ts` | The ride in `/play`; `src/play/plugins/ride.ts` registers it |
 | `bench.ts` | A bike on a flat plain without Rapier, to compare bikes in tests |
 
-Only `view.ts`, `fox.ts`, `still.ts`, `hold.ts` and `play.ts` use three.js. Angles are radians; + is to the left, for bars, lean and yaw.
+Only `view.ts`, `fox.ts`, `still.ts`, `hold.ts`, `tuck.ts`, `bones.ts` and `play.ts` use three.js. Angles are radians; + is to the left, for bars, lean and yaw.
 
 ## In `/play`
 
@@ -103,6 +104,12 @@ the travel, so half of it has to be what the bike sinks under its own weight, or
 
 **Full lock** is the lean limit at any speed: past walking pace the bars turn only as far as leans the bike to its `maxLean`. The physics
 reports 46° at most, so the Ninja's `leanLook` stretches that to its 56°. The physics keeps the Hover Bike level; its bank is drawn here.
+
+**Nothing goes through the road.** `under.ts` holds what of each bike comes near the road as it leans, measured on its model: the tyres'
+cross-sections and the low points of the frame. From it `view.ts` stands a leaning bike on the edge of its tyres, up to 4 cm higher, and stops
+the springs where the frame would touch. Where the frame scrapes before the lean limit, `leanLook` shows less of the lean (Tron 3°, Steampunk 13°,
+Chopper 26°, Champ 36°); the bike turns as before. The foot on the inside comes up off its peg to stay 1 cm clear (`tuck.ts`), up to 9 cm on the Vespa;
+it works on the bones after the rider has posed them, so it serves the stand-in and #19's rider alike. A new model of a bike needs new numbers in `under.ts`.
 
 **Ground.** How loose a surface is comes from its `rolling` in `data/surfaces.json`: up to 0.02 it is firm, from 0.04 it gives way.
 Loose ground lets the back slide on the throttle and pushes the bars about, less on a bike with more `offroadGrip`. Grip, rolling

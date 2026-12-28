@@ -13,6 +13,7 @@ import { Approach, CAPSULE, OnFoot, standSpot, walk } from './foot';
 import type { RideIntent } from './input';
 import { add, ahead, blend, clamp01, damp, dot, leftOf, length, rotate, scale, sub, toward, yawOf, yawQuat } from './math';
 import { driving, ON_FOOT, stepRider, type Face, type RiderEffect, type RiderState } from './rider';
+import type { Road } from './under';
 
 // ---- what it drives ----------------------------------------------------------------------------------------------------
 
@@ -21,15 +22,19 @@ export type PhysicsHandle = Pick<Physics, 'addVehicle' | 'addBody' | 'addWalker'
 
 /** the bike you see (view.ts) */
 export interface BikeView {
-  /** `rolled`: metres since the last frame, to turn the wheels. `fallen`: radians it lies over on its side, + left */
-  show(pose: Pose, body: Body, bars: number, rolled: number, fallen: number): void;
+  /**
+   * `rolled`: metres since the last frame, to turn the wheels. `fallen`: radians it lies over on its side, + left.
+   * Gives the road under it, for its rider's feet.
+   */
+  show(pose: Pose, body: Body, bars: number, rolled: number, fallen: number): Road;
   use(variant: VariantName): void;
 }
 /** the fox (fox.ts). Its origin is between its feet. */
 export interface Actor {
   mount(): Promise<void>;
   dismount(): Promise<void>;
-  ride(pose: RiderPose): void;
+  /** `road`: what show() gave, for the foot on the inside of a lean (tuck.ts) */
+  ride(pose: RiderPose, road: Road): void;
   /** leaves the bike, thrown */
   bail(): void;
   /** knocked off its feet */
@@ -298,8 +303,8 @@ export class RideSession {
     for (const e of next.effects) this.apply(e, yaw);
     this.blow = null;
     this.fall(dt);
-    this.o.view.show(this.pose, f.body, f.bars, state.speed * dt, this.fallen);
-    this.moveFox(i, f, dt);
+    const road = this.o.view.show(this.pose, f.body, f.bars, state.speed * dt, this.fallen);
+    this.moveFox(i, f, road, dt);
     this.o.actor.update(dt);
     return this.shoot(i, f, verdict !== 'none' ? clamp01(this.judge.severity) : 0, dt);
   }
@@ -488,9 +493,9 @@ export class RideSession {
     }
   }
 
-  private moveFox(i: RideIntent, f: FeelFrame, dt: number) {
+  private moveFox(i: RideIntent, f: FeelFrame, road: Road, dt: number) {
     const { actor } = this.o, m = this.rider.mode;
-    if (driving(m)) actor.ride(f.rider);
+    if (driving(m)) actor.ride(f.rider, road);
     else if (this.feet && (m === 'foot' || m === 'approach' || m === 'rising')) {
       const w = this.feet;
       if (m === 'foot') w.take(walk(w, { forward: i.throttle - i.brake, left: i.steer, run: i.boost }, this.lookYaw, this.deep, dt));

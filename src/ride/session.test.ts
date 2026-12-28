@@ -9,6 +9,7 @@ import type { Body } from './feel';
 import type { RideIntent } from './input';
 import { yawQuat } from './math';
 import { RideSession, type Actor, type BikeView } from './session';
+import { FLAT } from './under';
 import { BikeModel } from './view';
 
 const bikes = guestBikes(manifestJson as unknown as { bikes: Record<string, BikeEntry> });
@@ -62,7 +63,7 @@ function setup(id = 'hog', lag = 2, solid?: () => number) {
     knockdown(f) { log.push(`down ${f}`); }, getUp: async (f) => { log.push(`up ${f}`); }, update() {},
   };
   const shown: { p: Vec3; fallen: number; body: Body }[] = [];
-  const view: BikeView = { show: (pose, body, _b, _r, fallen) => { shown.push({ p: pose.p, fallen, body }); }, use: (v) => { log.push(`use ${v}`); } };
+  const view: BikeView = { show: (pose, body, _b, _r, fallen) => { shown.push({ p: pose.p, fallen, body }); return FLAT; }, use: (v) => { log.push(`use ${v}`); } };
   const world = {
     height: () => 0,
     ground: (x: number) => ({ y: 0, surface: 'asphalt', road: null, water: x > 100 ? { id: 'lake', level: 2 } : null }),

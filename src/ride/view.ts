@@ -5,6 +5,7 @@ import type { Pose } from '../engine/physics/protocol';
 import type { BikeRig, VariantName } from './bikes';
 import type { Body } from './feel';
 import type { BikeView } from './session';
+import { sink, UNDER, type Road, type Under } from './under';
 
 const X = new THREE.Vector3(1, 0, 0), Y = new THREE.Vector3(0, 1, 0), Z = new THREE.Vector3(0, 0, 1);
 
@@ -19,13 +20,16 @@ export class BikeModel implements BikeView {
    */
   readonly chassis = new THREE.Group();
   private rig: BikeRig;
+  private under: Under;
   private models = new Map<VariantName, Model>();
   private bars: THREE.Object3D | null = null;
   private now: VariantName = 'base';
   private spin = 0;
 
+  /** `name`: the bike's id, for what of it comes near the road (under.ts) */
   constructor(rig: BikeRig, name = 'bike') {
     this.rig = rig;
+    this.under = UNDER[name] ?? { front: [], rear: [], body: [] };
     this.chassis.name = name;
     if (rig.steer) {
       this.bars = new THREE.Object3D();
@@ -51,38 +55,58 @@ export class BikeModel implements BikeView {
     for (const [name, m] of this.models) m.holder.visible = name === variant;
   }
 
-  show(pose: Pose, body: Body, bars: number, rolled: number, fallen: number) {
+  show(pose: Pose, body: Body, bars: number, rolled: number, fallen: number): Road {
     const { wheels, wheelbase } = this.rig, half = (wheelbase ?? this.rig.length * 0.7) / 2;
     const front = new THREE.Vector3(0, 0, wheels.front?.center[2] ?? half), rear = new THREE.Vector3(0, 0, wheels.rear?.center[2] ?? -half);
+    const base = front.z - rear.z;
+
+    // it leans over onto the edge of its tyres, which lifts it, and more at the wider one, so it tips a little too. A
+    // tyre that is up in the air (a wheelie, a stoppie) lifts nothing
+    const up = Math.sin(body.lift) * base;
+    const f = Math.max(0, sink(this.under.front, body.lean) - Math.max(0, up)), r = Math.max(0, sink(this.under.rear, body.lean) - Math.max(0, -up));
+    const slope = Math.asin((f - r) / base), rise = r - rear.z * Math.sin(slope);
 
     // the slide turns it about the front tyre; a wheelie about the back one, a stoppie about the front one; it leans
     // and falls about the line under its tyres
     const yaw = new THREE.Quaternion().setFromAxisAngle(Y, body.yaw);
-    const roll = new THREE.Quaternion().setFromAxisAngle(Z, -(body.lean + fallen));
+    const tip = new THREE.Quaternion().setFromAxisAngle(X, -slope);
     const lift = new THREE.Quaternion().setFromAxisAngle(X, -body.lift);
     const pitch = new THREE.Quaternion().setFromAxisAngle(X, -body.pitch);
     const tyre = body.lift >= 0 ? rear : front;
     const raised = tyre.clone().sub(tyre.clone().applyQuaternion(lift));
-    const at = raised.applyQuaternion(roll).applyQuaternion(yaw).add(front.clone().sub(front.clone().applyQuaternion(yaw)));
-    at.y += body.heave + Math.abs(Math.sin(fallen)) * this.rig.width * 0.3;
 
-    const world = new THREE.Quaternion(...pose.q);
-    this.chassis.quaternion.copy(world).multiply(yaw).multiply(roll).multiply(lift).multiply(pitch);
+    // the springs move it along its own upright, and give no further than its frame touching the road
+    const over = tip.clone().multiply(new THREE.Quaternion().setFromAxisAngle(Z, -body.lean)), whole = over.clone().multiply(lift).multiply(pitch);
+    const least = this.under.body.map(([x, y, z]) => new THREE.Vector3(body.lean < 0 ? -x : x, y, z).applyQuaternion(whole).y);
+    const still = raised.clone().applyQuaternion(over).y + rise, along = Y.clone().applyQuaternion(over).y;
+    const heave = Math.max(body.heave, -(still + Math.min(...least)) / along);
+
+    const roll = new THREE.Quaternion().setFromAxisAngle(Z, -(body.lean + fallen));
+    raised.y += heave;
+    const at = raised.applyQuaternion(roll).applyQuaternion(tip).applyQuaternion(yaw).add(front.clone().sub(front.clone().applyQuaternion(yaw)));
+    at.y += rise + Math.abs(Math.sin(fallen)) * this.rig.width * 0.3;
+    const off = at.y;
+
+    const world = new THREE.Quaternion(...pose.q), turn = yaw.clone().multiply(tip).multiply(roll).multiply(lift).multiply(pitch);
+    this.chassis.quaternion.copy(world).multiply(turn);
     this.chassis.position.copy(at.applyQuaternion(world)).add(new THREE.Vector3(...pose.p));
 
     this.spin += rolled;
     this.bars?.quaternion.setFromAxisAngle(Y, bars);
-    const turn = new THREE.Quaternion().setFromAxisAngle(Y, bars);
+    const steer = new THREE.Quaternion().setFromAxisAngle(Y, bars);
     for (const m of this.models.values()) {
-      if (m.steer) m.steer.node.quaternion.copy(m.steer.q).multiply(turn);
+      if (m.steer) m.steer.node.quaternion.copy(m.steer.q).multiply(steer);
       for (const [w, r] of [[m.front, wheels.front], [m.rear, wheels.rear]] as const) {
         if (!w || !r) continue;
         // the wheel stays on the road while the body rises and dips over it
-        w.node.position.copy(w.p).y -= body.heave + r.center[2] * Math.sin(body.pitch);
+        const hub = r.center[1] + this.rig.groundOffset;
+        w.node.position.copy(w.p).y += (hub - heave - r.center[2] * Math.sin(body.pitch)) / Math.cos(body.pitch) - hub;
         w.node.quaternion.copy(w.q);
-        if (w === m.front && m.steer) w.node.quaternion.multiply(turn);
+        if (w === m.front && m.steer) w.node.quaternion.multiply(steer);
         w.node.quaternion.multiply(new THREE.Quaternion().setFromAxisAngle(X, (this.spin / r.radius) % (Math.PI * 2)));
       }
     }
+    const { x, y, z } = Y.clone().applyQuaternion(turn.invert());
+    return { up: [x, y, z], off };
   }
 }

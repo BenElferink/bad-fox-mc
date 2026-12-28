@@ -7,11 +7,14 @@ import type { Fox } from '../fox/compose';
 import { pose } from '../fox/pose';
 import { mountFox } from '../lab/art/ride';
 import type { BikeRig } from './bikes';
+import type { RiderPose } from './feel';
 import { placeFox, whereFox } from './fox';
 import { standSpot } from './foot';
 import { Hold } from './hold';
 import { smoothstep } from './math';
 import type { Actor } from './session';
+import { Tuck } from './tuck';
+import type { Road } from './under';
 
 /** every bone's turn, and where the fox is on its bike */
 interface Still { at: THREE.Vector3; bones: Record<string, THREE.Quaternion> }
@@ -27,6 +30,8 @@ export class StillFox implements Actor {
   private seated: Still;
   private stood: Still;
   private hold: Hold;
+  private tuck: Tuck;
+  private road: Road | null = null;
   /** 0..1: how firmly it has the bars */
   private grip = 0;
   /** getting up: from where and how it lay */
@@ -47,6 +52,7 @@ export class StillFox implements Actor {
     mountFox(fox, rig as Parameters<typeof mountFox>[1]);
     bike.add(fox);
     this.hold = new Hold(fox, bike, rig, { head });
+    this.tuck = new Tuck(fox, bike);
     this.seated = this.now();
     this.show(this.stood);
     scene.add(fox);
@@ -82,7 +88,7 @@ export class StillFox implements Actor {
     this.up = { p: this.fox.position.clone(), q: this.fox.quaternion.clone(), t: 0 };
     return this.go(this.now(), this.stood, RISE, 0);
   }
-  ride() {}
+  ride(_: RiderPose, road: Road) { this.road = road; }
   walk() {}
   fall() {}
   knockdown() {}
@@ -106,6 +112,7 @@ export class StillFox implements Actor {
       if (!this.grip) return;
       this.show(this.seated);
       this.hold.update(1);
+      if (this.road) this.tuck.update(this.road);
       return;
     }
     m.t += dt;

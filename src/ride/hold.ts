@@ -5,6 +5,7 @@
 import * as THREE from 'three';
 import type { Fox } from '../fox/compose';
 import type { BikeRig } from './bikes';
+import { RiderBones } from './bones';
 
 const X = new THREE.Vector3(1, 0, 0), Y = new THREE.Vector3(0, 1, 0);
 const SIDES = [['L', 1], ['R', -1]] as const;
@@ -26,9 +27,7 @@ const FOLLOW = 0.5;
 /** the most of an arm's length it stretches to before it leans in instead, 0..1, and the most it leans, radians */
 const STRETCH = 0.97, LEAN_IN = 0.7;
 
-export class Hold {
-  private bones: Record<string, THREE.Bone>;
-  private bike: THREE.Object3D;
+export class Hold extends RiderBones {
   /** the part that turns with the bars; none on the Chopper */
   private bars: THREE.Object3D | null;
   /** per hand: its wrist and its turn on the bars at rest */
@@ -36,8 +35,7 @@ export class Hold {
 
   /** `fox`: a child of `bike`, as mountFox() left it. `rest`: its head's turn before that. */
   constructor(fox: Fox, bike: THREE.Object3D, rig: BikeRig, rest: { head: THREE.Quaternion }) {
-    this.bones = fox.userData.bones;
-    this.bike = bike;
+    super(fox.userData.bones, bike);
     this.bars = (rig.steer && bike.getObjectByName(rig.steer.node)) || null;
     this.set('Head', this.turnOf('Head').slerp(rest.head, 1 - NOD));
     for (const [b, to, way] of TAIL) this.point(this.bones[b], this.bones[to], this.at(b).add(way));
@@ -83,41 +81,10 @@ export class Hold {
     }
     for (const { h, upper, fore, hand, to } of arms) {
       const arm = [upper, fore, hand], was = arm.map((b) => b.quaternion.clone());
-      this.reach(upper, fore, hand, to, h.sign);
+      this.reach(upper, fore, hand, to, new THREE.Vector3(0.6 * h.sign, -0.6, -0.4)); // the elbow out and down
       this.set(hand, turn.clone().multiply(h.turn));
       if (k < 1) arm.forEach((b, i) => b.quaternion.copy(was[i].slerp(b.quaternion, k)));
     }
-  }
-
-  /** two-bone IK, the elbow out and down */
-  private reach(upper: THREE.Bone, fore: THREE.Bone, hand: THREE.Bone, to: THREE.Vector3, sign: number) {
-    const a = this.at(upper), b = this.at(fore), l1 = a.distanceTo(b), l2 = b.distanceTo(this.at(hand));
-    const way = to.clone().sub(a), far = Math.min(way.length(), (l1 + l2) * 0.999);
-    way.normalize();
-    const bend = Math.acos(Math.min(1, Math.max(-1, (l1 * l1 + far * far - l2 * l2) / (2 * l1 * far))));
-    const out = new THREE.Vector3(0.6 * sign, -0.6, -0.4);
-    out.addScaledVector(way, -out.dot(way)).normalize();
-    const elbow = a.clone().addScaledVector(way, Math.cos(bend) * l1).addScaledVector(out, Math.sin(bend) * l1);
-    this.point(upper, fore, elbow);
-    this.point(fore, hand, a.addScaledVector(way, far));
-  }
-  private point(b: THREE.Bone, child: THREE.Bone, to: THREE.Vector3) {
-    const at = this.at(b), from = this.at(child).sub(at).normalize();
-    this.set(b, new THREE.Quaternion().setFromUnitVectors(from, to.clone().sub(at).normalize()).multiply(this.turnOf(b)));
-  }
-
-  // ---- bones in the bike's space
-
-  private at(b: string | THREE.Object3D) {
-    return this.bike.worldToLocal((typeof b === 'string' ? this.bones[b] : b).getWorldPosition(new THREE.Vector3()));
-  }
-  private turnOf(b: string | THREE.Object3D) {
-    const q = (typeof b === 'string' ? this.bones[b] : b).getWorldQuaternion(new THREE.Quaternion());
-    return this.bike.getWorldQuaternion(new THREE.Quaternion()).invert().multiply(q);
-  }
-  private set(b: string | THREE.Object3D, turn: THREE.Quaternion) {
-    const o = typeof b === 'string' ? this.bones[b] : b;
-    o.quaternion.copy(this.turnOf(o.parent!).invert().multiply(turn));
   }
 }
 

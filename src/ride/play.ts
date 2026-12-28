@@ -16,6 +16,7 @@ import { clamp01, leftOf, lerp, rad, wrap, yawOf, yawQuat } from './math';
 import type { RiderMode } from './rider';
 import { RideSession, type Actor } from './session';
 import { StillFox } from './still';
+import { Tuck } from './tuck';
 import { BikeModel } from './view';
 
 /** #19's runtime and its baked clips, when this build has them: nothing here changes on the day they merge */
@@ -33,7 +34,7 @@ async function actorFor(fox: Fox, model: BikeModel, bike: GuestBike, scene: THRE
   const anim = new a.FoxAnimator(fox, a.createAnimLibrary(m.default));
   await anim.ready(['core', 'ride']);
   scene.add(fox);
-  return new FoxActor(anim, new a.RideController(anim, model.chassis, bike.rig, bike.ride.class), scene);
+  return new FoxActor(anim, new a.RideController(anim, model.chassis, bike.rig, bike.ride.class), scene, new Tuck(fox, model.chassis));
 }
 
 /** where a bike waits: in the right lane of the nearest road that is on solid ground, facing along it (the way nearer `heading`) */

@@ -5,6 +5,8 @@ import type { Pose, Vec3 } from '../engine/physics/protocol';
 import type { RiderPose } from './feel';
 import type { Face } from './rider';
 import type { Actor } from './session';
+import type { Tuck } from './tuck';
+import type { Road } from './under';
 
 /** #19's FoxAnimator */
 export interface Animator {
@@ -39,22 +41,30 @@ export class FoxActor implements Actor {
   private scene: THREE.Object3D;
   /** the ride has the fox: from the hop on until it is off again */
   private aboard = false;
+  /** its feet are on the pegs: from the end of the hop on until it gets off */
+  private seated = false;
+  private tuck: Tuck;
+  private road: Road | null = null;
 
-  constructor(anim: Animator, rider: Rider, scene: THREE.Object3D) {
+  constructor(anim: Animator, rider: Rider, scene: THREE.Object3D, tuck: Tuck) {
     this.anim = anim;
     this.rider = rider;
     this.scene = scene;
+    this.tuck = tuck;
   }
 
-  mount() { this.aboard = true; return this.rider.mount(); }
-  async dismount() { await this.rider.dismount(); this.aboard = false; }
-  ride(pose: RiderPose) { this.rider.set(pose); }
-  bail() { this.aboard = false; this.rider.bail(); }
+  async mount() { this.aboard = true; await this.rider.mount(); this.seated = this.aboard; }
+  async dismount() { this.seated = false; await this.rider.dismount(); this.aboard = false; }
+  ride(pose: RiderPose, road: Road) { this.rider.set(pose); this.road = road; }
+  bail() { this.aboard = this.seated = false; this.rider.bail(); }
   fall() { void this.anim.play('airborne', { fade: 0.06 }).catch(() => {}); }
   walk(speed: number) { this.anim.locomote(speed); }
   knockdown(face: Face) { void this.anim.play(`knockdown_${face}`, { hold: true }).catch(() => {}); }
   getUp(face: Face) { return this.anim.play(`getup_${face}`); }
-  update(dt: number) { this.anim.update(dt); }
+  update(dt: number) {
+    this.anim.update(dt);
+    if (this.seated && this.road) this.tuck.update(this.road);
+  }
   place(p: Vec3, q: Pose['q']) {
     // a hop on or off that failed or never ended: the ride would go on moving a fox that stands on its own feet
     if (this.aboard) this.bail();
