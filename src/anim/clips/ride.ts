@@ -31,6 +31,7 @@ function rideBase(style: RideStyle): KeyedClip {
   const at = (k: number): Pose => ({ turn: { Spine1: [s1, 0, 0], Spine2: [s2 + k * 1.6, 0, 0], Neck: [n - k * 0.8, 0, 0], Head: [h, k * 2.5, 0] } });
   return {
     name: `ride_${style}`,
+    floor: false, // on the seat: the feet are on the pegs (RideController)
     about: `riding, ${style} seat: spine and head (breathing), tail flowing; limbs by IK`,
     duration: 3.2,
     loop: true,
@@ -75,6 +76,7 @@ export const RIDE_CLIPS: KeyedClip[] = [
 
   {
     name: 'hop_on',
+    floor: false,
     about: 'hop on from the bike\'s left: grab the bars, swing the right leg over, sit, settle',
     duration: 1.25,
     base: STAND,
@@ -104,6 +106,7 @@ export const RIDE_CLIPS: KeyedClip[] = [
   },
   {
     name: 'hop_off',
+    floor: false,
     about: 'hop off to the bike\'s left: left foot down, swing the right leg back over, let go, step away',
     duration: 1.3,
     // seated legs and relaxed arms under the keys (IK holds hands and feet on the bike until the curves let go)
@@ -131,6 +134,7 @@ export const RIDE_CLIPS: KeyedClip[] = [
   },
   {
     name: 'bail',
+    floor: false, // in the air: the game moves the body
     about: 'thrown off the bike: arms fly up, body pitches forward and curls (the game moves the body)',
     duration: 0.9,
     keys: [
@@ -147,6 +151,7 @@ export const RIDE_CLIPS: KeyedClip[] = [
   },
   {
     name: 'airborne',
+    floor: false,
     about: 'tumbling through the air after a bail (loop, arms and legs flail)',
     duration: 0.8,
     loop: true,

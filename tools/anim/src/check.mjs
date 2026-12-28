@@ -3,7 +3,8 @@
 //  2. baked sets (when built): a clip of clips.json missing from its set on either gender, NaN or non-unit quaternions,
 //     a duration that differs from clips.json
 //  3. riding: on all 11 bikes x both genders, through the real FoxAnimator and RideController (live keyed clips):
-//     hop on, then riding still, leaning, steering both ways, braking, tucking; the worst hand and foot miss after the
+//     hop on, then riding still, leaning, steering both ways, braking, tucking (the torso must stay within 70 degrees of
+//     upright: a reach solver that folds the rider over the bars to touch the grips fails); the worst hand and foot miss after the
 //     hands have settled must stay under 1 cm; hop off must end standing beside the bike
 //  4. weapons (when measured): every armed back part has its blades, dual ones two with a split plane
 // Warns (no fail) when a standing fight clip pushes a foot more than 3 cm through the floor.
@@ -105,7 +106,9 @@ for (const [id, bike] of Object.entries(bikes))
     }
     scene.add(fox);
     const ride = new RideController(anim, root, bike.rig, bike.ride.class);
-    const frames = async (n, input = {}) => {
+    const up = new THREE.Vector3(), a = new THREE.Vector3();
+    let stoop = 0, stoopAt = '';
+    const frames = async (n, input = {}, name = '') => {
       let worst = { hands: 0, feet: 0 };
       for (let i = 0; i < n; i++) {
         ride.set({ ...input });
@@ -113,6 +116,9 @@ for (const [id, bike] of Object.entries(bikes))
         anim.update(1 / 30);
         await tick();
         if (i > n / 2) worst = { hands: Math.max(worst.hands, ride.miss.hands), feet: Math.max(worst.feet, ride.miss.feet) };
+        const torso = up.copy(anim.bones.Neck.getWorldPosition(a)).sub(anim.bones.Pelvis.getWorldPosition(new THREE.Vector3())).normalize();
+        const deg = THREE.MathUtils.radToDeg(Math.acos(THREE.MathUtils.clamp(torso.y, -1, 1)));
+        if (deg > stoop) { stoop = deg; stoopAt = name; }
       }
       return worst;
     };
@@ -122,7 +128,7 @@ for (const [id, bike] of Object.entries(bikes))
     if (ride.state !== 'riding') { fail(`${id} (${g}): still ${ride.state} after 4 s of hop_on`); continue; }
     let worst = { hands: 0, feet: 0 }, where = '';
     for (const [name, input] of SCENES) {
-      const m = await frames(30, input);
+      const m = await frames(30, input, name);
       if (m.hands > worst.hands || m.feet > worst.feet) where = name;
       worst = { hands: Math.max(worst.hands, m.hands), feet: Math.max(worst.feet, m.feet) };
     }
@@ -132,9 +138,10 @@ for (const [id, bike] of Object.entries(bikes))
     for (let i = 0; i < 90 && ride.state !== 'off'; i++) { anim.update(1 / 30); await tick(); }
     await Promise.race([off, tick()]);
     if (ride.state !== 'off') fail(`${id} (${g}): still ${ride.state} after 3 s of hop_off`);
-    rows.push(`${id.padEnd(11)} ${g}  hands ${(worst.hands * 100).toFixed(2)} cm  feet ${(worst.feet * 100).toFixed(2)} cm  (worst: ${where})`);
+    rows.push(`${id.padEnd(11)} ${g}  hands ${(worst.hands * 100).toFixed(2)} cm  feet ${(worst.feet * 100).toFixed(2)} cm  (worst: ${where})  torso ${stoop.toFixed(0)}° (${stoopAt})`);
     if (worst.hands > 0.01) fail(`${id} (${g}): a hand misses its grip by ${(worst.hands * 100).toFixed(1)} cm (${where})`);
     if (worst.feet > 0.01) fail(`${id} (${g}): a foot misses its peg by ${(worst.feet * 100).toFixed(1)} cm (${where})`);
+    if (stoop > 70) fail(`${id} (${g}): the torso folds ${stoop.toFixed(0)} degrees from upright (${stoopAt})`);
     ride.dispose();
     anim.dispose();
   }

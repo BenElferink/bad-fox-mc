@@ -91,7 +91,8 @@ export class WeaponRig {
     const name = this.clips[kind];
     if (opts.moving) await this.anim.play(name, { layer: 'upper', fade: 0.06 });
     else await this.anim.play(name, { fade: 0.08 });
-    if (this.drawn) void this.anim.play(this.clips.idle, { layer: 'upper', fade: 0.2 });
+    // a standing swing ends on the guard, so the guard comes back at once (no dip while the base fades to locomotion)
+    if (this.drawn) void this.anim.play(this.clips.idle, { layer: 'upper', fade: opts.moving ? 0.2 : 0 });
   }
 
   /** World positions of each held blade's handle and tip (for hit tests and trails). Empty when holstered. */

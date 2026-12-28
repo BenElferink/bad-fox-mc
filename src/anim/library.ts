@@ -28,6 +28,15 @@ export interface ClipMeta {
   about?: string;
 }
 
+/**
+ * A loaded clip, ready to play: additive clips become deltas from their first frame. makeClipAdditive rewrites track
+ * arrays in place, and the bake dedups accessors, so a constant track can be the very array another clip plays (the
+ * rest pelvis of ride_lean_L and ride_scooter): it works on a copy.
+ */
+export function prepareClip(clip: THREE.AnimationClip, meta: Pick<ClipMeta, 'additive'> | undefined): THREE.AnimationClip {
+  return meta?.additive ? THREE.AnimationUtils.makeClipAdditive(clip.clone(), 0) : clip;
+}
+
 /** A blade of a back weapon, in the Spine2 bone's local space (where the weapon rides on the back), rig units. */
 export interface Blade {
   hand: 'L' | 'R';
@@ -81,9 +90,8 @@ export function createAnimLibrary(manifest: AnimManifest, opts: AnimLibraryOptio
     if (new URL(ref.url).origin !== base.origin) return Promise.reject(new Error(`set ${set} is not in the animation library`));
     p = loader.loadAsync(ref.url).then((gltf) => {
       const out = new Map<string, THREE.AnimationClip>();
-      for (const c of gltf.animations) {
-        const meta = manifest.clips[c.name];
-        if (meta?.additive) THREE.AnimationUtils.makeClipAdditive(c, 0);
+      for (const loaded of gltf.animations) {
+        const c = prepareClip(loaded, manifest.clips[loaded.name]);
         out.set(c.name, c);
       }
       return out;

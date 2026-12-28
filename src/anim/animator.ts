@@ -120,6 +120,9 @@ export class FoxAnimator {
     const meta = this.lib.meta(name);
     if (!meta) return Promise.reject(new Error(`no clip ${name}`));
     if (opts.layer === 'upper' || meta.mask === 'upper') return this.playOverlay(name, meta, opts);
+    // a full-body one-shot (a standing swing, a hit, a knockdown) owns the arms too: the upper layer (a weapon's guard)
+    // steps aside while it plays; whoever needs it back plays it again (WeaponRig does after a swing)
+    if (!meta.loop) this.stopUpper(opts.fade ?? 0.18);
     const clip = this.clip(name);
     const a = this.mixer.clipAction(clip);
     a.reset();

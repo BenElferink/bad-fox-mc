@@ -18,8 +18,8 @@
 // between keys by default. tools/anim bakes every clip per gender to sampled quaternions (bake: keyed.ts sampleClip).
 import * as THREE from 'three';
 import { BONES, CHILD, mirrorName, type Skeleton, type V3 } from './rig';
-import { aimBone, rotateWorld } from './bone';
-import { gripFrame, limbLength, limbs, placeHand, type GripFrame } from './ik';
+import { aimBone, rotateWorld, setWorldQuaternion } from './bone';
+import { gripFrame, limbLength, limbs, placeHand, solveTwoBone, type GripFrame } from './ik';
 
 export type Ease = 'smooth' | 'linear' | 'hold' | 'in' | 'out' | 'inOut' | 'back' | 'snap';
 export interface Channels {
@@ -58,6 +58,11 @@ export interface KeyedClip {
   additive?: boolean;
   /** runtime curves that are not bone channels (hop on/off: path 0..1 from the stand spot to the seat, lift in metres) */
   curves?: Record<string, [t: number, v: number][]>;
+  /**
+   * Keep the balls of the feet on or above the floor (the rest pose's), bending the knees by IK where a key would push a
+   * foot through it. On by default for full-body clips; off for clips played somewhere else than the floor (riding).
+   */
+  floor?: boolean;
   /** what the clip is for, in a few words (docs and the viewer) */
   about?: string;
 }
@@ -295,6 +300,45 @@ export interface Sampled {
   pelvis?: number[];
 }
 
+const floors = new WeakMap<Skeleton, number>();
+/** The height of the balls of the feet at rest (fox space): the floor a standing clip keeps its feet on. */
+function floorOf(sk: Skeleton): number {
+  let y = floors.get(sk);
+  if (y === undefined) {
+    skeletonContext(sk); // leaves the skeleton at rest
+    for (const k in sk.rest) sk.bones[k].quaternion.copy(sk.rest[k]);
+    sk.bones.Pelvis.position.copy(sk.restPos.Pelvis);
+    sk.root.updateMatrixWorld(true);
+    y = Math.min(sk.bones['L Toe0'].getWorldPosition(_v).y, sk.bones['R Toe0'].getWorldPosition(_v).y);
+    floors.set(sk, y);
+  }
+  return y;
+}
+
+/** Lifts any foot whose ball is below `floor` back onto it: the knee bends (two-bone IK), the sole keeps its angle. */
+export function keepFeetOnFloor(bones: Record<string, THREE.Bone>, floor: number) {
+  for (const side of ['L', 'R'] as const) {
+    const ball = bones[`${side} Toe0`];
+    if (!ball) continue;
+    const { leg } = limbs(bones, side);
+    for (let pass = 0; pass < 3; pass++) {
+      const under = floor - ball.getWorldPosition(_v).y;
+      if (under <= 5e-4) break;
+      const sole = leg.end.getWorldQuaternion(new THREE.Quaternion());
+      const hip = leg.root.getWorldPosition(new THREE.Vector3()), knee = leg.mid.getWorldPosition(new THREE.Vector3());
+      const ankle = leg.end.getWorldPosition(new THREE.Vector3());
+      // bend the way the knee already points (out from the hip-ankle line), forward if the leg is straight
+      const line = ankle.clone().sub(hip).normalize();
+      const out = knee.clone().sub(hip);
+      out.sub(line.clone().multiplyScalar(out.dot(line)));
+      if (out.lengthSq() < 1e-8) out.set(0, 0, 1);
+      solveTwoBone(leg, ankle.clone().setY(ankle.y + under), knee.clone().add(out.normalize()), 1);
+      setWorldQuaternion(leg.end, sole);
+      leg.end.updateMatrixWorld(true);
+    }
+  }
+}
+
 /** Samples a keyed clip on a skeleton at fps: local rotations of every bone in its mask. */
 export function sampleClip(sk: Skeleton, clip: KeyedClip, fps = 30, maskOf: (m: Mask) => Set<string> | null = () => null): Sampled {
   const c = compile(clip, skeletonContext(sk).restHeight);
@@ -306,8 +350,10 @@ export function sampleClip(sk: Skeleton, clip: KeyedClip, fps = 30, maskOf: (m: 
   const moves = [clip.base, ...clip.keys].some((k) => k && (k.root || k.height !== undefined));
   const pelvis: number[] = [];
   const prev: Record<string, THREE.Quaternion> = {};
+  const floor = (clip.floor ?? (!clip.additive && (clip.mask ?? 'full') === 'full')) ? floorOf(sk) : null;
   for (const t of times) {
     poseAt(sk, c, t);
+    if (floor !== null) keepFeetOnFloor(sk.bones, floor);
     for (const b of names) {
       const q = sk.bones[b].quaternion.clone();
       if (prev[b] && prev[b].dot(q) < 0) q.set(-q.x, -q.y, -q.z, -q.w); // keep one hemisphere: no flips between frames

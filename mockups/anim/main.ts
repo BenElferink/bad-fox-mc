@@ -236,9 +236,20 @@ Object.assign(window, { viewer: {
     }
     for (let k = 0; k < t - 1e-6; ) { const d = Math.min(1 / 60, t - k); for (const a of actors) a.anim.update(d); k += d; }
   },
+  /** frozen: draw (if `draw`), then `attack` ('light' | 'heavy'), stepped to t seconds into the attack */
+  async swing(attack: 'light' | 'heavy' | null, t: number) {
+    frozen = true;
+    const tick = () => new Promise((r) => setTimeout(r, 0));
+    // frame by frame, letting promise continuations run between frames as they would between animation frames
+    const run = async (sec: number) => { for (let k = 0; k < sec - 1e-6; ) { const d = Math.min(1 / 60, sec - k); for (const a of actors) a.anim.update(d); k += d; for (let i = 0; i < 4; i++) await null; } };
+    for (const a of actors) { a.fox.position.copy(a.home); void a.anim.play('idle', { fade: 0 }); }
+    if (actors.some((a) => !a.weapon.drawn)) { for (const a of actors) void a.weapon.draw(); await tick(); await run(2); }
+    if (attack) { for (const a of actors) void a.weapon.attack(attack); await tick(); }
+    await run(t);
+  },
   cam(p: [number, number, number], target: [number, number, number] = [0, 0.8, 0]) { camera.position.set(...p); controls.target.set(...target); controls.update(); },
   /** a contact sheet over the page: the clip at each time, `cols` across (viewer.sheet(null) removes it) */
-  sheet(clip: string | null, times: number[] = [], cols = 4, speed = 0) {
+  async sheet(clip: string | ((t: number) => void | Promise<void>) | null, times: number[] = [], cols = 4, speed = 0, label = '') {
     document.getElementById('sheet')?.remove();
     if (!clip) { frozen = false; return; }
     const W = renderer.domElement.width, H = renderer.domElement.height, rows = Math.ceil(times.length / cols);
@@ -246,13 +257,13 @@ Object.assign(window, { viewer: {
     Object.assign(cv.style, { position: 'fixed', inset: '0', width: '100%', height: '100%', zIndex: '5', background: '#000' });
     const ctx = cv.getContext('2d')!;
     const cw = W / cols, ch = H / rows, sc = Math.min(cw / W, ch / H);
-    times.forEach((t, i) => {
-      (window as any).viewer.pose(clip, t, speed);
+    for (const [i, t] of times.entries()) {
+      if (typeof clip === 'function') { frozen = true; await clip(t); } else (window as any).viewer.pose(clip, t, speed);
       renderer.render(scene, camera);
       const x = (i % cols) * cw, y = Math.floor(i / cols) * ch;
       ctx.drawImage(renderer.domElement, x + (cw - W * sc) / 2, y + (ch - H * sc) / 2, W * sc, H * sc);
-      ctx.fillStyle = '#fff'; ctx.font = `${Math.round(H / 40)}px monospace`; ctx.fillText(`${clip} ${t.toFixed(2)}s`, x + 8, y + H / 32);
-    });
+      ctx.fillStyle = '#fff'; ctx.font = `${Math.round(H / 40)}px monospace`; ctx.fillText(`${typeof clip === 'string' ? clip : label} ${t.toFixed(2)}s`, x + 8, y + H / 32);
+    }
     document.body.append(cv);
   },
 } });

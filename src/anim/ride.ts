@@ -302,9 +302,14 @@ export class RideController {
         peg = peg.add(new THREE.Vector3(0, Math.sin(a) * PEDAL_R, Math.cos(a) * PEDAL_R));
       }
       const pegW = this.bike.localToWorld(peg);
-      // a peg at the end of the leg's reach: point the toe (the ankle rises above the ball of the foot)
-      const stretch = THREE.MathUtils.clamp((pegW.distanceTo(leg.root.getWorldPosition(new THREE.Vector3())) - 0.93 * limbLength(leg)) / 0.08, 0, 1);
-      const toe = new THREE.Vector3(0.1 * sx, THREE.MathUtils.lerp(-0.25, -1.4, stretch), 1).normalize().applyQuaternion(bq);
+      // a peg at the end of the leg's reach: point the toe, then turn it down and back (the ankle rises over the ball of
+      // the foot, and behind it for pegs set far back), as little as gets the ankle within a nearly straight leg
+      const hipW = leg.root.getWorldPosition(new THREE.Vector3()), legLen = limbLength(leg);
+      const footLen = this.foot[s].ball.clone().multiply(leg.end.getWorldScale(new THREE.Vector3())).length();
+      const toeAt = (u: number) => new THREE.Vector3(0.1 * sx, THREE.MathUtils.lerp(-0.25, -1.4, Math.min(u, 1)), THREE.MathUtils.lerp(1, -0.6, Math.max(0, u - 1))).normalize().applyQuaternion(bq);
+      let u = 0;
+      for (; u < 2; u += 0.1) if (pegW.clone().addScaledVector(toeAt(u), -footLen).distanceTo(hipW) <= 0.95 * legLen) break;
+      const toe = toeAt(Math.min(u, 2));
       const k = s === 'L' ? st.knee : mirror(st.knee);
       const pole = leg.root.getWorldPosition(new THREE.Vector3()).add(V(k).applyQuaternion(bq));
       const fw = s === 'L' ? w.footL : w.footR, pw = s === 'L' ? w.plantL : w.plantR;
@@ -343,18 +348,32 @@ export class RideController {
       apply(a);
       const dl = gripW.L.distanceTo(b['L UpperArm'].getWorldPosition(new THREE.Vector3())) / lenL;
       const dr = gripW.R.distanceTo(b['R UpperArm'].getWorldPosition(new THREE.Vector3())) / lenR;
-      return (dl + dr) / 2 - reach;
+      return Math.max(dl, dr) - reach; // the farther arm: an average lets a near grip hide an over-stretched arm
     };
-    const lo = THREE.MathUtils.degToRad(-25), hi = THREE.MathUtils.degToRad(55);
-    let a0 = this.lean, a1 = this.lean + 0.05, e0 = err(a0), e1 = err(a1);
-    for (let i = 0; i < 4 && Math.abs(e1) > 0.005; i++) {
-      const d = e1 - e0;
-      if (Math.abs(d) < 1e-6) break;
-      const a2 = THREE.MathUtils.clamp(a1 - (e1 * (a1 - a0)) / d, lo, hi);
-      a0 = a1; e0 = e1; a1 = a2; e1 = err(a1);
+    // The reach is not monotonic in the lean: far enough forward the shoulders pass over the grips and the arms reach
+    // again, which folds the rider in half. So take the most upright lean that gives the reach: walk out from upright
+    // (forward when the grips are too far, back when they are too close) to the first crossing, then bisect it. With no
+    // crossing, the lean on that side that comes closest (grips too close and no lean helps: stay upright, elbows bend).
+    const lo = THREE.MathUtils.degToRad(-25), hi = THREE.MathUtils.degToRad(55), step = THREE.MathUtils.degToRad(5);
+    const e0 = err(0);
+    let lean = 0;
+    if (Math.abs(e0) > 0.005) {
+      const dir = e0 > 0 ? 1 : -1, end = dir > 0 ? hi : lo;
+      let pa = 0, pe = e0, best = 0, bestE = Math.abs(e0), found = false;
+      for (let a = dir * step; dir * a <= dir * end + 1e-9; a += dir * step) {
+        const e = err(a);
+        if (Math.abs(e) < bestE) { best = a; bestE = Math.abs(e); }
+        if (Math.sign(e) !== Math.sign(pe)) {
+          let x0 = pa, x1 = a, f0 = pe;
+          for (let i = 0; i < 8; i++) { const m = (x0 + x1) / 2, fm = err(m); if (Math.sign(fm) === Math.sign(f0)) { x0 = m; f0 = fm; } else x1 = m; }
+          lean = (x0 + x1) / 2; found = true; break;
+        }
+        pa = a; pe = e;
+      }
+      if (!found) lean = e0 < 0 ? 0 : best;
     }
-    this.lean = a1;
-    apply(a1 * weight);
+    this.lean = lean;
+    apply(lean * weight);
 
     // turn the chest toward the far grip (the bars turned, one grip went forward): Spine1 and Spine2 about the bike's
     // up axis until both shoulders sit the same fraction of an arm from their grips

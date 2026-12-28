@@ -3,6 +3,8 @@ import { compile, mirrorClip, sampleChannel, sampleClip, type KeyedClip, type Ma
 import { buildSkeleton, UPPER, LOWER, type Q4 } from './rig';
 import { KEYED_CLIPS } from './clips';
 import { syntheticRig } from './fixtures/rig';
+import * as THREE from 'three';
+import { applySampled } from './measure';
 
 const maskOf = (m: Mask) => (m === 'upper' ? UPPER : m === 'lower' ? LOWER : null);
 
@@ -74,4 +76,20 @@ describe('every hand-keyed clip samples cleanly on both rigs', () => {
         for (const e of clip.events ?? []) expect(e.t).toBeLessThanOrEqual(clip.duration);
       });
   }
+});
+
+describe('feet on the floor', () => {
+  const sk = buildSkeleton(syntheticRig('M'));
+  const ballY = () => Math.min(sk.bones['L Toe0'].getWorldPosition(new THREE.Vector3()).y, sk.bones['R Toe0'].getWorldPosition(new THREE.Vector3()).y);
+  applySampled(sk, { name: 'rest', duration: 0, fps: 30, times: [0], rot: {} }, 0);
+  const floor = ballY();
+  const lowest = (s: ReturnType<typeof sampleClip>) => Math.min(...s.times.map((_, i) => (applySampled(sk, s, i), ballY())));
+  // straight legs and the hips dropped 12 cm: without the floor pass both feet would go about 12 cm through it
+  const squat: KeyedClip = { name: 'sink', duration: 1, keys: [{ t: 0 }, { t: 1, height: -0.12, aim: { 'L Thigh': [0, -1, 0], 'R Thigh': [0, -1, 0], 'L Calf': [0, -1, 0], 'R Calf': [0, -1, 0] } }] };
+  it('bends the knees instead of pushing a foot through', () => {
+    expect(floor - lowest(sampleClip(sk, squat, 30, maskOf))).toBeLessThan(0.001);
+  });
+  it('leaves clips that ask for no floor alone', () => {
+    expect(floor - lowest(sampleClip(sk, { ...squat, floor: false }, 30, maskOf))).toBeGreaterThan(0.05);
+  });
 });
