@@ -17,7 +17,7 @@ const raw = path.join(out, 'raw');
 fs.rmSync(raw, { recursive: true, force: true });
 fs.mkdirSync(raw, { recursive: true });
 
-const server = await chromium.launchServer({ headless: true, ...(process.env.CHROMIUM_PATH && { executablePath: process.env.CHROMIUM_PATH }), args: ['--mute-audio', '--autoplay-policy=user-gesture-required'] });
+const server = await chromium.launchServer({ headless: true, ...(process.env.CHROMIUM_PATH && { executablePath: process.env.CHROMIUM_PATH }), args: ['--mute-audio', '--autoplay-policy=user-gesture-required', '--use-angle=metal', '--ignore-gpu-blocklist'] });
 const pid = server.process().pid;
 const kill = () => {
   try { process.kill(pid, 'SIGTERM'); } catch { return; }
@@ -30,9 +30,15 @@ try {
   const page = await ctx.newPage();
   page.on('console', (m) => m.type() === 'error' && console.log('page error:', m.text()));
   await page.goto(`${base}/mockups/anim/index.html?tour=1${baked}`);
-  await page.waitForFunction(() => document.title === 'tour done', null, { timeout: 15 * 60e3, polling: 1000 });
+  // the tour's progress every 10 s (the HUD's first line), so a stall shows where it is
+  for (const t0 = Date.now(); (await page.title()) !== 'tour done'; await page.waitForTimeout(10e3)) {
+    if (Date.now() - t0 > 15 * 60e3) throw new Error('the tour did not finish in 15 minutes');
+    console.log(`${Math.round((Date.now() - t0) / 1000)} s: ${await page.evaluate(() => document.getElementById('hud')?.textContent?.split('\n')[0] ?? '')}`);
+  }
   await page.waitForTimeout(800);
+  const video = page.video(); // recorded by the browser server: copied out once the context closes
   await ctx.close();
+  await video.saveAs(path.join(raw, 'tour.webm'));
   await browser.close();
 } finally {
   await server.close().catch(() => {});
