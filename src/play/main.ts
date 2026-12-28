@@ -377,14 +377,17 @@ const ready = (async () => {
 
 /** the frame-rate check's sample (`__play.frames`): every frame's time while it runs, the camera orbiting the target */
 interface FrameStats { frames: number; medianMs: number; p95Ms: number; p99Ms: number; maxMs: number; fps: number; drawCalls: number; triangles: number }
-let sample: { until: number; ms: number[]; orbit: number; done: (s: FrameStats) => void } | null = null;
+let sample: { until: number; ms: number[]; orbit: number; draws: number; tris: number; done: (s: FrameStats) => void } | null = null;
+const counts = () => {
+  const r = renderer.info.render as unknown as { drawCalls?: number; calls?: number; triangles: number };
+  return { draws: r.drawCalls ?? r.calls ?? 0, tris: r.triangles };
+};
 function endSample() {
   const s = sample!, ms = s.ms.slice().sort((a, b) => a - b), at = (q: number) => ms[Math.min(ms.length - 1, Math.floor(q * ms.length))] ?? 0;
-  const r = renderer.info.render as unknown as { drawCalls?: number; calls?: number; triangles: number };
   sample = null;
   s.done({
     frames: ms.length, medianMs: at(0.5), p95Ms: at(0.95), p99Ms: at(0.99), maxMs: ms[ms.length - 1] ?? 0,
-    fps: ms.length / (ms.reduce((a, b) => a + b, 0) / 1000 || 1), drawCalls: r.drawCalls ?? r.calls ?? 0, triangles: r.triangles,
+    fps: ms.length / (ms.reduce((a, b) => a + b, 0) / 1000 || 1), drawCalls: s.draws, triangles: s.tris, // the most any one frame drew
   });
 }
 
@@ -425,9 +428,11 @@ renderer.setAnimationLoop(() => {
   for (const h of huds) h.update?.(dt);
   renderer.info.reset();
   pipeline.render();
+  // (read right after the frame's render: by the next frame's start other work may have reset the counters)
+  const c = counts();
+  if (sample) sample.draws = Math.max(sample.draws, c.draws), sample.tris = Math.max(sample.tris, c.tris);
   if (acc > 1) {
-    const r = renderer.info.render as unknown as { drawCalls?: number; calls?: number; triangles: number };
-    info = { ...info, fps: frames / acc, drawCalls: r.drawCalls ?? r.calls ?? 0, triangles: r.triangles };
+    info = { ...info, fps: frames / acc, drawCalls: c.draws, triangles: c.tris };
     acc = frames = 0;
     describe();
   }
@@ -471,6 +476,6 @@ window.__play = {
   // the frame-rate check (tools/play/src/budget.mjs): each frame's time over `seconds`, orbiting the target
   frames: (seconds, orbitDegPerS = 0) => {
     if (sample) return Promise.reject(new Error('a sample is already running'));
-    return new Promise((done) => { sample = { until: performance.now() + seconds * 1000, ms: [], orbit: orbitDegPerS, done }; });
+    return new Promise((done) => { sample = { until: performance.now() + seconds * 1000, ms: [], orbit: orbitDegPerS, draws: 0, tris: 0, done }; });
   },
 };
