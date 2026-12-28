@@ -100,19 +100,25 @@ export function groundPaint(world: CountyWorld) {
 export type Coarser = { n?: number; e?: number; s?: number; w?: number };
 
 /** a ground tile's height at (x, z) for a tile of `step` metre cells */
-function tileHeight(world: CountyWorld, x: number, z: number, step: number) {
+export function tileHeight(world: CountyWorld, x: number, z: number, step: number) {
   let y = world.height(x, z);
   // a tile's straight edges would cut across a road's graded bed and poke over the deck's edge in teeth: near a
   // road it stays under the deck, for every road that close (at a junction the land must stay under the narrower
   // road's deck too, or it pokes through it in a step). A coarse tile drops every corner within 1.5 cells; a fine
-  // one only holds its corners to the bed (already a few centimetres under the deck) a little past the verge, since
-  // its bed is flat there anyway. (A ditch under the verge left the verge's outer edge standing proud of the land,
-  // and the ambient occlusion drew that lip as a dark crease along every road.)
+  // one holds its corners to the bed (already a few centimetres under the deck) across the verge, and past it under a
+  // cap that rises from the bed as u²/4, so it lets go of the land smoothly. (A ditch under the verge left the verge's
+  // outer edge standing proud of the land, and the ambient occlusion drew that lip as a dark crease along every road.
+  // Holding corners to the bed out to a fixed distance and letting go there left a step where a road is cut into rising
+  // land, the graded height's rise at that distance: on the 4 m grid a steep cell along the road, notched where corners
+  // fell either side of it, which the AO drew as a dark crease beside the road.)
   for (const r of world.roadsNear(x, z, step * 1.5 + 12)) {
     if (r.road.bridge[r.i]) continue;
     const half = r.road.width / 2;
     if (step > 4) { if (r.d < half + step * 1.5) y = Math.min(y, r.y - 0.3); }
-    else if (r.d < half + VERGE + 1.5) y = Math.min(y, r.y - BED);
+    else {
+      const u = Math.max(0, r.d - half - VERGE);
+      y = Math.min(y, r.y - BED + (u * u) / 4);
+    }
   }
   return y;
 }

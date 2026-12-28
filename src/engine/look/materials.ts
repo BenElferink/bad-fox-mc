@@ -2,7 +2,7 @@
 // weathering, rippling water, painted terrain with rock strata, and banks of mist. Sunlit builds on these; the lab's
 // Grit style uses them as they are.
 import * as THREE from 'three/webgpu';
-import { attribute, cameraPosition, color as tslColor, float, fract, materialColor, mix, mx_noise_float, normalWorld, positionWorld, smoothstep, texture, transformNormalToView, uv, vec2, vec3, vertexColor } from 'three/tsl';
+import { attribute, cameraPosition, color as tslColor, float, fract, materialColor, mix, mx_noise_float, normalMap, normalWorld, positionWorld, smoothstep, texture, transformNormalToView, uv, vec2, vec3, vertexColor } from 'three/tsl';
 import { textureSet, type TexSet } from '../assets';
 import { fbm } from '../noise';
 import type { Surface } from './surface';
@@ -184,6 +184,18 @@ const tiled = (t: THREE.Texture, tile: number) => {
   return c;
 };
 
+/**
+ * A texture read in world space as two scans of it, the second turned 37° and half as large again, blended by a broad
+ * noise: a road deck reads its asphalt so, so the asphalt runs on unbroken from a road onto its junction's apron with no
+ * seam at the mouth, and its cracks don't repeat along the road like ladder rungs (as they did from the deck's own uv)
+ */
+function worldScan(tile: number) {
+  const pw = positionWorld.xz, q = pw.div(tile);
+  const q2 = vec2(pw.x.mul(0.799).sub(pw.y.mul(0.602)), pw.x.mul(0.602).add(pw.y.mul(0.799))).div(tile * 1.6).add(vec2(0.37, 0.71));
+  const other = smoothstep(0.3, 0.7, mx_noise_float(vec3(pw.mul(0.045), 1.7)).mul(0.5).add(0.5));
+  return (tx: THREE.Texture) => mix(texture(tx, q), texture(tx, q2), other);
+}
+
 /** loads the texture sets `surfaces` name, so `pbrMaterial` can build their materials */
 export async function loadSurfaceTextures(surfaces: Surface[]) {
   const ids = [...new Set(surfaces.flatMap((s) => [s.tex, ...(s.splat ?? []).map((t) => t.tex), ...(s.splat?.length ? [ROCK] : [])]).filter(Boolean) as string[])];
@@ -223,27 +235,29 @@ export function pbrMaterial(s: Surface): THREE.Material {
   if (t) {
     const tile = s.tile ?? 2;
     if (s.grain) {
-      // (a road deck takes its scan in world space, so the asphalt runs on unbroken from a road onto its junction's
-      // apron, with no seam at the mouth)
-      const q = s.dust ? positionWorld.xz.div(tile) : uv().div(tile), mean = texture(t.diff, vec2(0.5, 0.5)).level(float(16)).rgb.max(vec3(0.03));
-      m.colorNode = texture(t.diff, q).rgb.div(mean).mul(tslColor(new THREE.Color(s.color)));
+      const q = uv().div(tile), mean = texture(t.diff, vec2(0.5, 0.5)).level(float(16)).rgb.max(vec3(0.03));
+      const scan: (tx: THREE.Texture) => THREE.Node<'vec4'> = s.dust ? worldScan(tile) : (tx) => texture(tx, q);
+      m.colorNode = scan(t.diff).rgb.div(mean).mul(tslColor(new THREE.Color(s.color)));
       if (s.dust) {
         // dust drifted over the deck's edges: the vertex alpha says how much lies there, fading in softly and wandering in
         // broad drifts (no fine noise: it read as ragged teeth along the edge)
         const v = attribute<'vec4'>('color', 'vec4'), pw = positionWorld.xz;
         const drift = smoothstep(0.25, 0.95, v.a.mul(0.85).add(mx_noise_float(vec3(pw.mul(0.08), 3.3)).mul(0.3)).add(mx_noise_float(vec3(pw.mul(0.4), 5.1)).mul(0.08)));
-        m.colorNode = mix(m.colorNode, v.rgb.mul(texture(t.diff, q).rgb.div(mean).mul(0.25).add(0.75)), drift.mul(v.a.sign()));
+        m.colorNode = mix(m.colorNode, v.rgb.mul(scan(t.diff).rgb.div(mean).mul(0.25).add(0.75)), drift.mul(v.a.sign()));
       }
       m.color.set('#ffffff');
     } else m.map = tiled(t.diff, tile);
-    m.normalMap = tiled(t.nor, tile);
     const arm = tiled(t.arm, tile);
     if (s.dust) {
-      const a = texture(arm, positionWorld.xz.div(tile));
+      // (its relief, roughness and AO from the same world-space scans: from the deck's uv its cracks' relief made the rungs)
+      const scan = worldScan(tile);
+      m.normalNode = normalMap(scan(t.nor).rgb);
+      const a = scan(t.arm);
       m.roughnessNode = a.g.mul(m.roughness);
       m.metalnessNode = a.b.mul(m.metalness);
       m.aoNode = mix(float(1), a.r, 0.8);
     } else {
+      m.normalMap = tiled(t.nor, tile);
       m.roughnessMap = arm;
       m.metalnessMap = arm;
       m.aoMap = arm;

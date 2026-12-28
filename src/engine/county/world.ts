@@ -98,6 +98,12 @@ export interface CountyWorld {
   waterLevel(id: string, x?: number, z?: number): number;
 }
 
+/** like smooth(), but with no jump in curvature where it starts and ends (6t⁵ - 15t⁴ + 10t³) */
+function smoother(a: number, b: number, x: number) {
+  const t = Math.min(1, Math.max(0, (x - a) / (b - a)));
+  return t * t * t * (t * (6 * t - 15) + 10);
+}
+
 /** a smooth minimum: like Math.min, but rounding the crease where a and b cross over about `k` metres */
 function smin(a: number, b: number, k: number) {
   const h = Math.max(k - Math.abs(a - b), 0) / k;
@@ -537,7 +543,8 @@ export function buildWorld(county: County, rules: Rules, surfaces: SurfaceTable)
       const near = nearB.get(r)!;
       if (Number.isNaN(near)) continue;
       const bed = Math.min(near, underB.get(r) ?? Infinity);
-      const half = r.width / 2, s = smooth(half + VERGE, half + SHOULDER, d), w = 1 - s;
+      // (a smootherstep: a smoothstep's curvature jumps where it starts and ends, a fold in the land along the verge)
+      const half = r.width / 2, s = smoother(half + VERGE, half + SHOULDER, d), w = 1 - s;
       W += w;
       pull += w * bed;
       // (rising past the verge at up to 1 in 2, eased in over 2 m: a sudden change of slope is a fold in the land)
