@@ -78,7 +78,7 @@ export interface RidePlugin {
 /** touch controls from a HUD (#30) to the ride session (#22): the HUD's own control object, sent as a 'ride-control'
  *  CustomEvent on ctx.hud (or anything inside it: it bubbles) */
 export const RIDE_CONTROL = 'ride-control';
-export type RideControl = { control: 'l' | 'r' | 'gas' | 'brake'; down: boolean } | { tap: 'swing' | 'hop' };
+export type RideControl = { control: 'l' | 'r' | 'gas' | 'brake' | 'boost'; down: boolean } | { tap: 'swing' | 'hop' };
 export function sendRideControl(from: HTMLElement, c: RideControl) {
   from.dispatchEvent(new CustomEvent<RideControl>(RIDE_CONTROL, { detail: c, bubbles: true }));
 }

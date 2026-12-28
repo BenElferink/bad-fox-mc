@@ -324,7 +324,7 @@ interface RideSession { focus(): [number, number]; update(dt: number): void; rea
 interface View { name: string; pos: Vec3; look: Vec3; fov: number }
 
 // touch controls, HUD → ride session: a 'ride-control' CustomEvent on ctx.hud carrying the HUD's control object
-type RideControl = { control: 'l' | 'r' | 'gas' | 'brake'; down: boolean } | { tap: 'swing' | 'hop' };
+type RideControl = { control: 'l' | 'r' | 'gas' | 'brake' | 'boost'; down: boolean } | { tap: 'swing' | 'hop' };
 sendRideControl(from: HTMLElement, c: RideControl): void;            // #30: from ctx.hud or anything in it (it bubbles)
 onRideControl(layer: HTMLElement, fn: (c: RideControl) => void): () => void; // #22: on ctx.hud; returns the unsubscribe
 ```
