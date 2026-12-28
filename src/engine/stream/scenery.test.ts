@@ -37,7 +37,7 @@ describe('scenery from the worker', () => {
     }));
     expect(after).toEqual(before);
     expect(before.some((b) => b.map > 0)).toBe(true); // a road's markings went over as pixels
-  });
+  }, 30_000); // every road and the water in the county: ~6 s
 
   it('gives meshes of one surface one Surface object, and keeps a surface the page already has', () => {
     const ground: Surface = { key: 'ground', color: '#ffffff' };
