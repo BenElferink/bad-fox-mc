@@ -2,9 +2,12 @@
 // the viewer holds weapons before anything is uploaded):
 // handle (where the palm sits), tip and edge per blade, in the Spine2 bone's space (rig units), and the two-handed
 // support distance. Each back mesh is skinned 100 % to Spine2, so its bind-pose vertices in Spine2 space are the weapon.
-//  - axis: the principal axis of the vertices; which end is the tip: the class default ('wide': the end with the larger
-//    cross-section, as a bat's barrel, a sword's blade, a flag; 'narrow': a rifle's muzzle; 'up': the end higher on the
-//    fox, as a sword's blade hanging hilt down), or 'flip' in weapons.json
+//  - axis: fitted through the shaft (the narrowest third of the length: prongs, guards, cloth and curved blades don't
+//    skew it); with `shaft: "piece"`, on the most elongated connected piece (a flag's pole under its cloth)
+//  - handle end: declared per part in weapons.json (`handle`: up or down as the part hangs on the back, per hand for a
+//    pair), checked in a close-up: no shape rule held (a sword's guard and pommel make its hilt end the wide one)
+//  - check: the bake fails when a palm (the handle point) is off the weapon's surface (more than 6 % of its length from
+//    the nearest triangle) or a pair splits into blades of unequal length
 //  - edge: the second principal axis (the blade's width), turned by 'roll'
 //  - dual: the one mesh is split by its connected pieces, each to the nearer blade's line (a pair can hang crossed);
 //    the blade on the fox's left goes to the left hand

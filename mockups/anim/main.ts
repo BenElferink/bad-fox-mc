@@ -163,21 +163,46 @@ foxesIn.onchange = () => void spawn(foxesIn.value.split(/[\s,]+/).map(Number).fi
 // ---- the proof tour ---------------------------------------------------------------------------------------------------
 const wait = (s: number) => new Promise((r) => setTimeout(r, s * 1000));
 let caption = '';
+/** the tour's sample in groups of three (a last group of one joins the one before) */
+function tourGroups() {
+  const sample = sampleFoxes(), groups: number[][] = [];
+  for (let i = 0; i < sample.length; i += 3) groups.push(sample.slice(i, i + 3));
+  if (groups.length > 1 && groups[groups.length - 1].length < 2) groups[groups.length - 2].push(...groups.pop()!);
+  return groups;
+}
 async function tour() {
   const all = (n: string, o = {}) => Promise.all(actors.map((a) => play(a, n, { fade: 0.15, ...o })));
+  const groups = tourGroups();
+  let shown = '';
+  // a few foxes at a time, close, from the front three-quarter side: the camera follows them (follow, the render loop)
+  const show = async (ids: number[]) => {
+    if (ids.join() === shown) return;
+    await spawn(ids);
+    shown = ids.join();
+    const f = frameActors(FRONT_3Q);
+    camera.position.copy(f.pos); controls.target.copy(f.target);
+  };
+  follow = FRONT_3Q;
+  await show(groups[0]);
   caption = 'idle'; await wait(2);
   if (useBaked) for (const s of [1.4, 3.5, 6]) { caption = `locomotion ${s} m/s`; actors.forEach((a) => a.anim.locomote(s)); await wait(3); }
   actors.forEach((a) => a.anim.locomote(0));
-  caption = 'draw'; await Promise.all(actors.map((a) => a.weapon.draw())); await wait(0.6);
-  for (const k of ['light', 'heavy', 'light'] as const) { caption = `${k} attack`; await Promise.all(actors.map((a) => a.weapon.attack(k))); await wait(0.4); }
-  caption = 'holster'; await Promise.all(actors.map((a) => a.weapon.holster())); await wait(0.5);
   if (useBaked) {
     for (const h of ['hit_front', 'hit_back']) { caption = h; await all(h); await wait(0.3); }
     for (const [hit, getup] of [['knockdown_back', 'getup_back'], ['knockdown_front', 'getup_front']]) { caption = hit; await all(hit, { hold: true }); await wait(0.4); caption = getup; await all(getup); await wait(0.3); actors.forEach((a) => a.fox.position.copy(a.home)); }
   }
   else for (const g of ['getup_back', 'getup_front']) { caption = g; await all(g); }
-  await wait(0.5);
-  for (const id of Object.keys(bikes)) {
+  // every weapon class, both genders: draw, light, heavy, light, holster
+  for (const g of groups) {
+    await show(g);
+    const what = actors.map((a) => a.weapon.cls).join(', ');
+    caption = `${what}: draw`; await Promise.all(actors.map((a) => a.weapon.draw())); await wait(0.6);
+    for (const k of ['light', 'heavy', 'light'] as const) { caption = `${what}: ${k} attack`; await Promise.all(actors.map((a) => a.weapon.attack(k))); await wait(0.4); }
+    caption = `${what}: holster`; await Promise.all(actors.map((a) => a.weapon.holster())); await wait(0.5);
+  }
+  // every bike, three riders each (the groups in turn, three bikes a group)
+  for (const [i, id] of Object.keys(bikes).entries()) {
+    await show(groups[Math.floor(i / 3) % groups.length]);
     caption = `${bikes[id].name}: hop on`; await mountAll(id);
     const t0 = performance.now();
     while (performance.now() - t0 < 4000) {
@@ -196,6 +221,49 @@ async function tour() {
   caption = 'done';
   document.title = 'tour done';
 }
+
+// ---- framing: the camera on the foxes (and their weapons and bikes), from a direction ----------------------------------
+/**
+ * Where the camera goes to fill a frame of `aspect` with every actor, seen from `dir` (towards the camera, any length):
+ * the bones (a margin for the fur, the ears above the head), held weapons and bikes, `pad` of breathing room.
+ */
+function frameActors(dir: THREE.Vector3Like, aspect = camera.aspect, pad = 1.12) {
+  const pts: THREE.Vector3[] = [], box = new THREE.Box3(), M = 0.09;
+  for (const a of actors) {
+    a.fox.updateMatrixWorld(true);
+    a.fox.traverse((o) => {
+      if ((o as THREE.Bone).isBone) {
+        const p = o.getWorldPosition(new THREE.Vector3());
+        for (const [x, y, z] of [[M, M, M], [-M, -M, -M], [M, -M, -M], [-M, M, M]]) pts.push(p.clone().add(new THREE.Vector3(x, y, z)));
+        if (/HeadNub$/.test(o.name) && o.parent) pts.push(p.clone().addScaledVector(p.clone().sub(o.parent.getWorldPosition(new THREE.Vector3())).normalize(), 0.2));
+      } else if ((o as THREE.Mesh).isMesh && !(o as THREE.SkinnedMesh).isSkinnedMesh) pts.push(...corners(box.setFromObject(o)));
+    });
+    if (a.bike) pts.push(...corners(box.setFromObject(a.bike)));
+  }
+  const back = new THREE.Vector3().copy(dir).normalize();
+  const right = new THREE.Vector3(0, 1, 0).cross(back).normalize(), up = back.clone().cross(right);
+  const tanV = Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2), tanH = tanV * aspect;
+  const centre = box.setFromPoints(pts).getCenter(new THREE.Vector3());
+  // centre the extents across the view, then back off until every point is inside the frustum
+  for (let it = 0; it < 2; it++) {
+    let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
+    for (const p of pts) { const q = p.clone().sub(centre); const x = q.dot(right), y = q.dot(up); x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
+    centre.addScaledVector(right, (x0 + x1) / 2).addScaledVector(up, (y0 + y1) / 2);
+  }
+  let d = 0;
+  for (const p of pts) {
+    const q = p.clone().sub(centre);
+    d = Math.max(d, q.dot(back) + (Math.abs(q.dot(right)) * pad) / tanH, q.dot(back) + (Math.abs(q.dot(up)) * pad) / tanV);
+  }
+  return { pos: centre.clone().addScaledVector(back, d), target: centre };
+}
+function corners(b: THREE.Box3) {
+  return [0, 1, 2, 3, 4, 5, 6, 7].map((i) => new THREE.Vector3(i & 1 ? b.max.x : b.min.x, i & 2 ? b.max.y : b.min.y, i & 4 ? b.max.z : b.min.z));
+}
+/** the front three-quarter view (from the fox's left front, a little above) */
+const FRONT_3Q = new THREE.Vector3(0.75, 0.32, 1);
+/** in the tour the camera follows the foxes, eased */
+let follow: THREE.Vector3 | null = null;
 
 // ---- stepping by hand (the stills and the tuning helpers below) --------------------------------------------------------
 /** steps every fox `sec` seconds at 30 fps, letting promise continuations run between frames as between animation frames */
@@ -225,6 +293,12 @@ renderer.setAnimationLoop(() => {
       }
     }
   }
+  if (follow) {
+    const f = frameActors(follow);
+    const k = 1 - Math.exp(-dt / 0.35);
+    camera.position.lerp(f.pos, k);
+    controls.target.lerp(f.target, k);
+  }
   controls.update();
   renderer.render(scene, camera);
   const miss = actors.filter((a) => a.ride).map((a) => `${a.label}: hands ${(a.ride!.miss.hands * 100).toFixed(1)} cm, feet ${(a.ride!.miss.feet * 100).toFixed(1)} cm`);
@@ -232,7 +306,7 @@ renderer.setAnimationLoop(() => {
 });
 
 const ids = (params.get('foxes') ?? '').split(',').map(Number).filter((n) => n >= 1 && n <= traits.foxes.length);
-await spawn(ids.length ? ids : sampleFoxes());
+await spawn(ids.length ? ids : TOUR ? tourGroups()[0] : sampleFoxes());
 foxesIn.value = actors.map((a) => a.fox.userData.traits.id).join(',');
 if (TOUR) void tour();
 
@@ -253,10 +327,17 @@ Object.assign(window, { viewer: {
     for (let k = 0; k < t - 1e-6; ) { const d = Math.min(1 / 60, t - k); for (const a of actors) a.anim.update(d); k += d; }
   },
   /** a contact sheet of labelled cells: each cell's function poses the scene (frozen), then it is drawn */
-  async cells(list: [label: string, pose: () => void | Promise<void>, cam?: [number, number, number], target?: [number, number, number]][], cols = 4) {
+  /** a sheet of cells: each poses, then places the camera (a position and target, or { fit: direction } to frame the foxes) */
+  async cells(list: [label: string, pose: () => void | Promise<void>, cam?: [number, number, number] | { fit: [number, number, number]; pad?: number }, target?: [number, number, number]][], cols = 4) {
     const v = (window as any).viewer;
-    await v.sheet(async (i: number) => { const [, pose, p, t] = list[i]; await pose(); if (p) v.cam(p, t); }, list.map((_, i) => i), cols, 0, (i: number) => list[i][0]);
+    await v.sheet(async (i: number) => {
+      const [, pose, p, t] = list[i];
+      await pose();
+      if (p && 'fit' in p) { const f = frameActors(new THREE.Vector3(...p.fit), camera.aspect, p.pad); v.cam(f.pos.toArray(), f.target.toArray()); }
+      else if (p) v.cam(p, t);
+    }, list.map((_, i) => i), cols, 0, (i: number) => list[i][0]);
   },
+  frameActors,
   /** frozen: draw (if `draw`), then `attack` ('light' | 'heavy'), stepped to t seconds into the attack */
   async swing(attack: 'light' | 'heavy' | null, t: number) {
     frozen = true;
@@ -309,14 +390,23 @@ Object.assign(window, { viewer: {
     const cv = Object.assign(document.createElement('canvas'), { id: 'sheet', width: W, height: H });
     Object.assign(cv.style, { position: 'fixed', inset: '0', width: '100%', height: '100%', zIndex: '5', background: '#000' });
     const ctx = cv.getContext('2d')!;
-    const cw = W / cols, ch = H / rows, sc = Math.min(cw / W, ch / H);
+    const cw = Math.floor(W / cols), ch = Math.floor(H / rows), pr = renderer.getPixelRatio();
+    // each cell renders at its own size and aspect, so the picture fills it
+    renderer.setSize(cw / pr, ch / pr, false);
+    camera.aspect = cw / ch;
+    camera.updateProjectionMatrix();
     for (const [i, t] of times.entries()) {
       if (typeof clip === 'function') { frozen = true; await clip(t); } else (window as any).viewer.pose(clip, t, speed);
       renderer.render(scene, camera);
       const x = (i % cols) * cw, y = Math.floor(i / cols) * ch;
-      ctx.drawImage(renderer.domElement, x + (cw - W * sc) / 2, y + (ch - H * sc) / 2, W * sc, H * sc);
-      ctx.fillStyle = '#fff'; ctx.font = `${Math.round(H / 40)}px monospace`; ctx.fillText(typeof label === 'function' ? label(t) : `${typeof clip === 'string' ? clip : label} ${t.toFixed(2)}s`, x + 8, y + H / 32);
+      ctx.drawImage(renderer.domElement, x, y, cw, ch);
+      ctx.strokeStyle = '#000'; ctx.lineWidth = 2; ctx.strokeRect(x, y, cw, ch);
+      const text = typeof label === 'function' ? label(t) : `${typeof clip === 'string' ? clip : label} ${t.toFixed(2)}s`, fs = Math.round(H / 44);
+      ctx.font = `${fs}px monospace`;
+      ctx.fillStyle = 'rgba(0, 0, 0, 0.55)'; ctx.fillRect(x + 2, y + 2, ctx.measureText(text).width + 14, fs * 1.6);
+      ctx.fillStyle = '#fff'; ctx.fillText(text, x + 9, y + 2 + fs * 1.15);
     }
+    resize(); // back to the window's size and aspect
     document.body.append(cv);
   },
 } });

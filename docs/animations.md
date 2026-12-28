@@ -90,14 +90,18 @@ off (`path` from the stand spot to the seat, `lift`, IK weights, foot plants).
 | bat | Baseball Bat, Nail Bat, Hockey Stick | 960 | two hands |
 | polearm | Trident, Scythe, Blue Flag, White Flag | 644 | two hands, wide |
 | rifle | Rifle | 263 | two hands, butt strikes |
-| dual | Samurai Swords, Lightsabers | 236 | one blade per hand (the one back mesh is split in two) |
+| dual | Samurai Swords, Lightsabers | 236 | one blade per hand (the one back mesh is split by its connected pieces, each to the nearer blade: the pairs hang crossed) |
 | blade | Machete | 209 | one hand |
 | heavy | Big Sword (male only) | 137 | two hands |
 
 `tools/anim/src/weapons.json` holds the class of each Back value. `src/anim/weapons.ts` `CLASS_OF_BACK` mirrors it.
 `tools/anim/src/weapons.mjs` measures each armed part into `data/anim/weapons.json`: the handle (where the palm sits),
-the tip and the edge direction per blade, in `Spine2` space, plus the support-hand distance. Overrides per part
-(`flip`, `roll`, `grip`, `support`) go in `weapons.json` after a look in the viewer.
+the tip and the edge direction per blade, in `Spine2` space, plus the support-hand distance. The axis is fitted through
+the shaft (`shaft: "piece"` fits it on the pole of a flag). Which end is the handle is declared per part (`handle`: `up`
+or `down` as it hangs on the back, per hand for a pair) and checked in a close-up (`bun run stills`, `11-handles`): no
+shape rule held, since a sword's guard and pommel make its hilt the wide end. The bake fails when a palm is off the
+weapon's surface or a pair splits into unequal blades. Other overrides per part (`roll`, `grip`, `support`) go in
+`weapons.json` after a look in the viewer.
 
 ## Storage and loading
 
@@ -147,7 +151,11 @@ files) can be deleted; `bun run fetch` brings it back.
 The viewer (`/mockups/anim/index.html`) shows the uploaded library by default, `?baked=local` the local bake, and no
 `baked` the live keyed clips only. `?foxes=1,4` picks foxes, and `?tour=1` runs the proof tour. `window.viewer` has
 the tuning helpers: `pose`, `swing`, `rideShot`, `hopShot`, `sheet` and `cells` freeze the scene and step it by hand, so
-a contact sheet shows exact frames.
+a contact sheet shows exact frames. Each cell renders at its own size, and a cell's camera `{ fit: direction }`
+(`frameActors`) frames the foxes, their weapons and bikes from that side, so the picture fills the cell. The tour shows
+three foxes at a time, the camera following them from the front three-quarter side, with the readout at the top.
+`bun run stills` writes the contact sheets, including `11-handles`: a close-up of the hand on the handle for every
+armed Back part.
 
 The upload authenticates like the trait upload: link `tools/anim` to the Vercel project and pull its env right before
 uploading (`vercel link --project bad-fox-mc && vercel env pull .env.local --yes`). That writes a short-lived OIDC
@@ -217,6 +225,12 @@ ride.dispose();
   (`tools/traits/preview/ride.js`) put the wrist near the grip, solved once with a fixed lean, and ignored the
   steering; that is why hands missed the bars on some bikes.
 - The lean, tuck, brace and stand layers are additive, so they stack on the seat-style loop and on each other.
+- The tuck brings the chest down to the tank. At the tuck layer's weight the lean solver keeps at least the tuck's
+  lean (45°) and aims for a shorter reach, so the elbows bend and come in rather than the torso straightening back up.
+- The stand lifts the hips straight over the pegs, on the balls of the feet with the knees still bent (90 % of the leg
+  from hip to ankle), measured per bike and fox when it mounts. The foxes' legs are short against the bikes (seated,
+  they reach the pegs only by sinking into the seat), so the rise is about 7 cm on the Dirt Bike and 10 cm on the
+  Scrambler. A fixed lift would pull the feet off the pegs.
 
 **Fighting.**
 
@@ -234,8 +248,11 @@ Two-handed classes keep the support hand on the shaft by IK every frame, however
 post steps in order (ride IK 10, weapon support hand 20) → tail spring → look-at.
 
 - Before the mixer runs, the animator puts back the pose the mixer made last frame, and after it runs it saves the
-  result. So the layers on top never accumulate. The mixer also leaves alone a channel that did not change and a
-  paused or clamped action, so a held pose (a knockdown with `hold`) stays held.
+  result. So the layers on top never accumulate. A paused or clamped action holds its pose (a knockdown with `hold`).
+- three.js writes a channel only when its blend differs from the one it made the frame before. A channel that holds
+  still while a new clip takes over (curled fingers from the guard into a swing) was never written again, so the
+  layers and post steps in between left the fingers open. The animator clears the mixer's last blend before each
+  update (a private three.js buffer layout), so every bound channel is written every frame.
 - A full-body one-shot (an attack, a hit, a knockdown) fades the upper-body overlay out first, so a swing owns the arms
   instead of the guard holding them.
 - Keyed full-body clips keep both feet on the floor: after sampling, a two-bone IK pass lifts an ankle that went below
@@ -251,3 +268,5 @@ post steps in order (ride IK 10, weapon support hand 20) → tail spring → loo
 - Foot sliding while the gait blend is between two clips (walk to jog): the feet are phase-locked, but the blended
   stride does not exactly match the speed. It reads well up to a run, and was not measured in the game.
 - Finger contact on the grips: the fists close around the bars, but the fingers are not solved onto the bar's surface.
+- Standing on the pegs: the rise is limited by the foxes' leg length against the bikes' peg height (see Riding). A
+  higher stand needs higher pegs or smaller bikes, a decision outside this work.

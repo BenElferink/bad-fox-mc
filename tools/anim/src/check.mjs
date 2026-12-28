@@ -6,7 +6,8 @@
 //     hop on, then riding still, leaning, steering both ways, braking, tucking (the torso must stay within 70 degrees of
 //     upright: a reach solver that folds the rider over the bars to touch the grips fails); the worst hand and foot miss after the
 //     hands have settled must stay under 1 cm; hop off must end standing beside the bike
-//  4. weapons (when measured): every armed back part has its blades, dual ones two with a split plane
+//  4. weapons (when measured): every armed back part has its blades, dual ones two (weapons.mjs itself fails when a palm
+//     is off the weapon or a pair splits unevenly)
 // Warns (no fail) when a standing fight clip pushes a foot more than 3 cm through the floor.
 import fs from 'node:fs';
 import path from 'node:path';
@@ -153,7 +154,7 @@ if (fs.existsSync(WEAPONS)) {
   const w = readJSON(WEAPONS);
   for (const [slug, m] of Object.entries(w)) {
     if (!m.blades?.length) fail(`${slug}: no blades`);
-    if (m.class === 'dual' && (m.blades.length !== 2 || m.blades.some((b) => !b.split))) fail(`${slug}: dual needs two split blades`);
+    if (m.class === 'dual' && m.blades.length !== 2) fail(`${slug}: dual needs two blades`);
     for (const b of m.blades) if (bad([...b.handle, ...b.tip, ...b.edge])) fail(`${slug}: NaN in a blade`);
   }
   console.log(`weapons: ${Object.keys(w).length} armed back parts`);
