@@ -111,7 +111,10 @@ export function sunlitMaterial(s: Surface): THREE.Material {
     const p = positionWorld.xz, t = rippleMap();
     const r = mix(texture(t, p.div(7)), texture(t, vec2(p.x.mul(0.8).sub(p.y.mul(0.6)), p.x.mul(0.6).add(p.y.mul(0.8))).div(19)), 0.5);
     const calm = float(1).sub(smoothstep(40, 900, positionView.z.negate()));
-    m.normalNode = normalMap(r.rgb, vec2(0.55, 0.55).mul(calm));
+    // (the ripples flatten as the view grazes the water: a ripple tilted past the line of sight reflects the dark below
+    // the horizon, in specks)
+    const steep = smoothstep(0.02, 0.45, positionWorld.sub(cameraPosition).normalize().y.abs());
+    m.normalNode = normalMap(r.rgb, vec2(0.45, 0.45).mul(calm).mul(mix(float(0.12), float(1), steep)));
     // and seen at a grazing angle it shows the sky near the horizon (the environment map's horizon is the photo's own
     // land, which a calm sea would mirror as a dark band), and past a few kilometres it turns into the sky's own horizon
     // colour, sooner than the land does: the land stands up into the haze, the sea lies flat under it and would meet the

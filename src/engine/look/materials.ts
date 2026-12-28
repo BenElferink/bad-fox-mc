@@ -40,7 +40,7 @@ export function rippleMap() {
   for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
     const dx = h[y * N + ((x + 1) % N)] - h[y * N + ((x + N - 1) % N)];
     const dy = h[((y + 1) % N) * N + x] - h[((y + N - 1) % N) * N + x];
-    const n = new THREE.Vector3(-dx * 6, -dy * 6, 1).normalize();
+    const n = new THREE.Vector3(-dx * 3, -dy * 3, 1).normalize(); // (gentle: a steep ripple reflects the dark below the horizon)
     data.set([(n.x * 0.5 + 0.5) * 255, (n.y * 0.5 + 0.5) * 255, (n.z * 0.5 + 0.5) * 255, 255], (y * N + x) * 4);
   }
   const t = new THREE.DataTexture(data, N, N);

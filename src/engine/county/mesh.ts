@@ -824,7 +824,7 @@ export function waterMeshes(world: CountyWorld) {
 }
 
 /** river shallows to deep water: how the colour runs from its edges (sandy, the bed showing) to the channel (dark) */
-const SHALLOW = new THREE.Color('#8f9673'), DEEP = new THREE.Color('#2a5e5a');
+const SHALLOW = new THREE.Color('#62775c'), DEEP = new THREE.Color('#2a5e5a');
 
 /**
  * A river's surface as a ribbon a little wider than the water (its edges run into the banks), split across its
@@ -843,7 +843,7 @@ function river(world: CountyWorld, w: Water) {
     for (let k = 0; k <= across; k++) {
       const o = half - (2 * half * k) / across, px = x + nx * o, pz = z + nz * o;
       const depth = levels[i] - world.baseHeight(px, pz);
-      c.copy(SHALLOW).lerp(DEEP, smooth(0.2, 1.8, depth + 0.5 * fbm(px * 0.03, pz * 0.03, 2)));
+      c.copy(SHALLOW).lerp(DEEP, smooth(0.05, 1.1, depth + 0.4 * fbm(px * 0.03, pz * 0.03, 2)));
       pos.push(px, levels[i], pz);
       col.push(c.r, c.g, c.b, 1);
       if (i && k) {
