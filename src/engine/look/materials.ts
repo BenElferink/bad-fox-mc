@@ -56,12 +56,30 @@ export function rippleMap() {
 const texCache = new Map<string, TexSet>();
 
 /**
+ * The land's colour at a point before the scanned textures' grain: its own colour (`land`, linear) in patches at every
+ * scale, so a field never reads as one flat colour from near or far. On green ground, drier straw among the summer
+ * grass; on bare ground, paler and darker drifts; and a fine mottle of clumps, bare spots and shadowed tussocks.
+ * The ground and the grass on it (cover/grass.ts) both take it, so a blade is the colour of the ground it grows from.
+ */
+export function landTint(q: THREE.Node<'vec2'>, land: THREE.Node<'vec3'>) {
+  const field = mx_noise_float(vec3(q.mul(0.004), 0.3)).mul(0.5).add(mx_noise_float(vec3(q.mul(0.014), 1.7)).mul(0.3))
+    .add(mx_noise_float(vec3(q.mul(0.05), 4.1)).mul(0.14)).add(mx_noise_float(vec3(q.mul(0.2), 6.3)).mul(0.06));
+  const green = smoothstep(0.0, 0.04, land.g.sub(land.r.max(land.b)));
+  const dry = smoothstep(0.1, 0.38, field);
+  const straw = tslColor(new THREE.Color('#ab9c62')).mul(float(0.85).add(mx_noise_float(vec3(q.mul(0.09), 8.8)).mul(0.15)));
+  const patched = mix(land.mul(float(1).add(field.mul(0.22))), straw, dry.mul(green).mul(0.7));
+  // fine mottle between the texture's reach and the far distance (clumps, bare spots, shadowed tussocks)
+  const mottle = float(1).add(mx_noise_float(vec3(q.mul(0.35), 2.2)).mul(0.1)).add(mx_noise_float(vec3(q.mul(1.1), 5.5)).mul(0.06));
+  return patched.mul(mottle);
+}
+
+/**
  * Open ground at the lab's quality: each scanned set's colour grain, normal, roughness and AO blended by the vertex
  * weights `splat`; bare rock on steep faces, projected from the side (triplanar) so it never stretches down a cliff;
  * wide, slow patches of tint so a field is never one flat colour; and a finer normal up close. The vertex colour
  * keeps the hue (the surface table's colour); the textures add what a colour can't.
  */
-function groundNodes(m: THREE.MeshStandardNodeMaterial, s: Surface) {
+function groundNodes(m: THREE.MeshPhysicalNodeMaterial, s: Surface) {
   const splat = s.splat!, w = attribute<'vec4'>('splat', 'vec4'), ws = [w.x, w.y, w.z, w.w].slice(0, splat.length);
   const p = positionWorld, N = normalWorld.normalize();
   const sets = splat.map((t) => ({ ...t, set: texCache.get(t.tex) })).filter((t) => t.set);
@@ -121,18 +139,7 @@ function groundNodes(m: THREE.MeshStandardNodeMaterial, s: Surface) {
     rockBump = vec3(0, nx.y, nx.x).mul(wx).add(vec3(ny.x, 0, ny.y).mul(wy)).add(vec3(nz.x, nz.y, 0).mul(wz)).mul(0.4);
     rockRough = ax.g.mul(wx).add(ay.g.mul(wy)).add(az.g.mul(wz));
   }
-  // the land's cover in patches at every scale, so a field never reads as one flat colour from near or far: on green
-  // ground, drier straw among the summer grass; on bare ground, paler and darker drifts
-  const q = p.xz;
-  const field = mx_noise_float(vec3(q.mul(0.004), 0.3)).mul(0.5).add(mx_noise_float(vec3(q.mul(0.014), 1.7)).mul(0.3))
-    .add(mx_noise_float(vec3(q.mul(0.05), 4.1)).mul(0.14)).add(mx_noise_float(vec3(q.mul(0.2), 6.3)).mul(0.06));
-  const green = smoothstep(0.0, 0.04, land.g.sub(land.r.max(land.b)));
-  const dry = smoothstep(0.1, 0.38, field);
-  const straw = tslColor(new THREE.Color('#ab9c62')).mul(float(0.85).add(mx_noise_float(vec3(q.mul(0.09), 8.8)).mul(0.15)));
-  const patched = mix(land.mul(float(1).add(field.mul(0.22))), straw, dry.mul(green).mul(0.7));
-  // fine mottle between the texture's reach and the far distance (clumps, bare spots, shadowed tussocks)
-  const mottle = float(1).add(mx_noise_float(vec3(q.mul(0.35), 2.2)).mul(0.1)).add(mx_noise_float(vec3(q.mul(1.1), 5.5)).mul(0.06));
-  const ground = patched.mul(mottle).mul(mix(grain, rockGrain, steep));
+  const ground = landTint(p.xz, land).mul(mix(grain, rockGrain, steep));
   // the cliffs: bands of uneven thickness (two layerings that never line up), a dark lip under each harder layer where
   // it stands out as a ledge, weathering streaks running down the face, and the grain of the rock
   const yw = p.y.add(mx_noise_float(vec3(p.x.mul(0.004), 0.7, p.z.mul(0.004))).mul(9)).add(mx_noise_float(p.mul(0.035)).mul(1.6));
@@ -161,7 +168,12 @@ function groundNodes(m: THREE.MeshStandardNodeMaterial, s: Surface) {
   m.normalNode = transformNormalToView(nWorld);
   m.roughnessNode = mix(mix(rough, rockRough, steep), float(0.9), cliffs).clamp(0.45, 1);
   m.aoNode = mix(float(1), ao, 0.7);
+  // grass, soil and sand reflect little: at full strength the sky's reflection at a grazing angle lays a milky sheen over
+  // the land toward the sun
+  m.specularIntensityNode = float(SPECULAR);
 }
+/** open ground's and grass's specular strength (1 is a standard material's) */
+export const SPECULAR = 0.3;
 /** the scanned rock on steep ground (triplanar), loaded with the ground's own sets */
 export const ROCK = 'dry_riverbed_rock';
 
@@ -191,9 +203,14 @@ export function pbrMaterial(s: Surface): THREE.Material {
   if (s.glass) return new THREE.MeshStandardMaterial({ color: s.color, roughness: s.rough ?? 0.06, metalness: 0.65, envMapIntensity: 1.4 });
   if (s.water) return new THREE.MeshPhysicalMaterial({ color: s.color, roughness: 0.05, metalness: 0, clearcoat: 1, clearcoatRoughness: 0.05, envMapIntensity: 1.3, normalMap: rippleMap(), normalScale: new THREE.Vector2(0.55, 0.55) });
   const t = s.tex ? texCache.get(s.tex) : undefined;
+  if (s.vcol && s.splat?.length) {
+    // (open ground: a physical material only for its weaker specular; see groundNodes)
+    const g = new THREE.MeshPhysicalNodeMaterial({ color: '#ffffff', roughness: s.rough ?? 1, metalness: 0 });
+    groundNodes(g, s);
+    return g;
+  }
   const m = new THREE.MeshStandardNodeMaterial({ color: t ? (s.tint ?? '#ffffff') : s.color, roughness: s.rough ?? (t ? 1 : 0.8), metalness: s.metal ?? 0 });
-  if (s.vcol && s.splat?.length) groundNodes(m, s);
-  else if (s.vcol) m.colorNode = terrainColor(s);
+  if (s.vcol) m.colorNode = terrainColor(s);
   if (s.detail && !t) m.map = s.detail;
   if (s.grime) {
     // weathering: rising damp at the foot of the wall, rain streaks, a patchy tone
