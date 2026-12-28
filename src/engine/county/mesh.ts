@@ -290,6 +290,15 @@ function frames(r: Roadway, start?: [number, number], end?: [number, number]) {
 }
 
 /** the unit direction a road leaves a node by */
+/** a road's point and direction `d` metres from one of its ends, along it */
+function at(r: Roadway, node: string, d: number): { x: number; z: number; ux: number; uz: number } {
+  const L = r.cum[r.cum.length - 1], s = r.from === node ? Math.min(d, L) : Math.max(0, L - d);
+  let i = 0;
+  while (i < r.cum.length - 2 && r.cum[i + 1] < s) i++;
+  const a = r.pts[i], b = r.pts[i + 1], len = r.cum[i + 1] - r.cum[i] || 1, u = (s - r.cum[i]) / len, sg = r.from === node ? 1 : -1;
+  return { x: a[0] + (b[0] - a[0]) * u, z: a[1] + (b[1] - a[1]) * u, ux: (sg * (b[0] - a[0])) / len, uz: (sg * (b[1] - a[1])) / len };
+}
+
 function away(r: Roadway, node: string): [number, number] {
   const [a, b] = r.from === node ? [r.pts[0], r.pts[1]] : [r.pts[r.pts.length - 1], r.pts[r.pts.length - 2]];
   const L = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
@@ -481,8 +490,10 @@ export function roadMeshes(world: CountyWorld, keep?: (r: Roadway) => boolean) {
     const m = meeting.get(id)!;
     if (m.length < 3 || UNPAVED.has(w.surface)) continue;
     const n = nodes.get(id)!, R = Math.min(9, 3 + w.width * 0.4), base = w.width / 2 + 0.6;
+    // (each arm's line is its chord out to where the apron will end, about 12 m: a road that curves near the node
+    // then meets the apron's sides instead of stepping out from them)
     const arms = m.map((r) => {
-      const [ux, uz] = away(r, id);
+      const c = at(r, id, 12), cx = c.x - n.x, cz = c.z - n.z, L = Math.hypot(cx, cz) || 1, ux = cx / L, uz = cz / L;
       return { r, ux, uz, h: r.width / 2, a: Math.atan2(uz, ux) };
     }).sort((p, q) => p.a - q.a);
     const mouth = new Map<Roadway, number>(arms.map((a) => [a.r, base]));
@@ -524,8 +535,9 @@ export function roadMeshes(world: CountyWorld, keep?: (r: Roadway) => boolean) {
     });
     const poly: XZ[] = [];
     arms.forEach((A, k) => {
-      const t = mouth.get(A.r)!, nx = -A.uz, nz = A.ux, x = n.x + A.ux * t, z = n.z + A.uz * t;
-      poly.push([x - nx * A.h, z - nz * A.h], [x + nx * A.h, z + nz * A.h], ...arcs[k]);
+      // (the mouth's corners on the road's own edges where its deck begins, so the two join with no step)
+      const c = at(A.r, id, mouth.get(A.r)! + 0.25), nx = -c.uz, nz = c.ux;
+      poly.push([c.x - nx * A.h, c.z - nz * A.h], [c.x + nx * A.h, c.z + nz * A.h], ...arcs[k]);
     });
     aprons.set(id, { poly, mouth });
   }
