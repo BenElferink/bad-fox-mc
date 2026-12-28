@@ -62,5 +62,7 @@ body {
 
 @media (max-width: 640px) {
   .play-bar { padding-bottom: 12px; }
+  .play-seg { max-width: 100%; overflow-x: auto; scrollbar-width: none; }
+  .play-seg::-webkit-scrollbar { display: none; }
   .play-seg button { padding: 6px 9px; }
 }

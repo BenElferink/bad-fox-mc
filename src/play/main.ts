@@ -44,12 +44,14 @@ const node = (id: string) => C.nodes.find((n) => n.id === id)!;
 const ground = (x: number, z: number) => world.ground(x, z).y;
 
 /** camera views: where the camera is and what it looks at, from the county's own data */
-const VIEWS: Record<string, { name: string; at: () => { pos: THREE.Vector3; look: THREE.Vector3; fov: number } }> = {
+// (subject: what must stay in frame on a portrait screen, where the camera turns to it and widens to a horizontal fov
+// of `fov`; a landscape view keeps its own composition)
+const VIEWS: Record<string, { name: string; at: () => { pos: THREE.Vector3; look: THREE.Vector3; fov: number; subject?: THREE.Vector3 } }> = {
   forks: {
     name: 'Three Forks',
     at: () => {
       const n = node('forks');
-      return { pos: new THREE.Vector3(n.x + 38, ground(n.x + 38, n.z + 46) + 7, n.z + 46), look: new THREE.Vector3(n.x - 20, ground(n.x, n.z) + 2, n.z - 10), fov: 55 };
+      return { pos: new THREE.Vector3(n.x + 38, ground(n.x + 38, n.z + 46) + 7, n.z + 46), look: new THREE.Vector3(n.x - 20, ground(n.x, n.z) + 2, n.z - 10), fov: 55, subject: new THREE.Vector3(n.x, ground(n.x, n.z), n.z) };
     },
   },
   rider: {
@@ -66,7 +68,7 @@ const VIEWS: Record<string, { name: string; at: () => { pos: THREE.Vector3; look
     name: 'Harbour',
     at: () => {
       const n = node(C.nodes.find((n) => n.id.startsWith('s_gull'))?.id ?? 'forks');
-      return { pos: new THREE.Vector3(n.x + 160, ground(n.x + 160, n.z + 120) + 40, n.z + 120), look: new THREE.Vector3(n.x - 150, 0, n.z), fov: 55 };
+      return { pos: new THREE.Vector3(n.x + 160, ground(n.x + 160, n.z + 120) + 40, n.z + 120), look: new THREE.Vector3(n.x - 150, 0, n.z), fov: 55, subject: new THREE.Vector3(n.x - 40, ground(n.x, n.z), n.z) };
     },
   },
   ironbridge: {
@@ -74,7 +76,11 @@ const VIEWS: Record<string, { name: string; at: () => { pos: THREE.Vector3; look
     at: () => {
       const r = world.roads.find((r) => r.id === 'iron_bridge_n')!, i = Math.floor(r.pts.length / 2);
       const [x, z] = r.pts[i];
-      return { pos: new THREE.Vector3(x + 110, r.y[i] + 22, z + 70), look: new THREE.Vector3(x, r.y[i] - 4, z), fov: 50 };
+      // the bridge itself: the middle of the road's spans
+      const on = r.pts.map((_, j) => j).filter((j) => r.bridge[j]), b = on.length ? on[Math.floor(on.length / 2)] : i;
+      const subject = new THREE.Vector3(r.pts[b][0], r.y[b] - 4, r.pts[b][1]);
+      // (landscape: the bridge in the left third, the river running out of the frame below it)
+      return { pos: new THREE.Vector3(x + 110, r.y[i] + 22, z + 70), look: new THREE.Vector3(x, r.y[i] - 4, z).lerp(subject, 0.6), fov: 50, subject };
     },
   },
   drywash: {
@@ -85,7 +91,7 @@ const VIEWS: Record<string, { name: string; at: () => { pos: THREE.Vector3; look
       const m = C.landmarks.find((l) => l.id === 'mesa_1')!, r = world.roads.find((r) => r.id === 'airstrip_rd_s')!;
       const [x, z] = r.pts.reduce((a, p) => (Math.hypot(p[0] - m.x, p[1] - m.z) < Math.hypot(a[0] - m.x, a[1] - m.z) ? p : a));
       const L = Math.hypot(x - m.x, z - m.z), px = x + ((x - m.x) / L) * 60, pz = z + ((z - m.z) / L) * 60;
-      return { pos: new THREE.Vector3(px, ground(px, pz) + 4, pz), look: new THREE.Vector3(m.x - 120, ground(m.x, m.z) * 0.55, m.z), fov: 62 };
+      return { pos: new THREE.Vector3(px, ground(px, pz) + 4, pz), look: new THREE.Vector3(m.x - 120, ground(m.x, m.z) * 0.55, m.z), fov: 62, subject: new THREE.Vector3(m.x - 40, ground(m.x, m.z) * 0.55, m.z) };
     },
   },
   overview: {
@@ -112,10 +118,18 @@ controls.maxPolarAngle = Math.PI * 0.495;
 controls.minDistance = 3;
 controls.maxDistance = 6000;
 
+// a portrait screen keeps the view's horizontal field instead of its vertical one (capped at 90° tall)
+const fovFor = (fov: number) => {
+  if (camera.aspect >= 1) return fov;
+  const t = Math.tan(THREE.MathUtils.degToRad(fov / 2)) / camera.aspect;
+  return Math.min(90, THREE.MathUtils.radToDeg(2 * Math.atan(t)));
+};
+let viewFov = 55;
 function resize() {
   const w = canvas.clientWidth || innerWidth, h = canvas.clientHeight || innerHeight;
   renderer.setSize(w, h, false);
   camera.aspect = w / h;
+  camera.fov = fovFor(viewFov);
   camera.updateProjectionMatrix();
 }
 addEventListener('resize', resize);
@@ -126,15 +140,23 @@ const viewButtons = viewIds.map((id) => {
   views.append(b);
   return b;
 });
+// on a phone the switcher scrolls: keep the chosen view's button in sight, also once the bar is laid out or resized
+function centreChosen() {
+  const b = viewButtons[viewIds.indexOf(view)];
+  if (b) views.scrollLeft = b.offsetLeft - views.offsetLeft - (views.clientWidth - b.offsetWidth) / 2;
+}
+new ResizeObserver(centreChosen).observe(views);
 function go(id: string) {
   view = id;
   const v = VIEWS[id].at();
   camera.position.copy(v.pos);
-  camera.fov = v.fov;
+  viewFov = v.fov;
+  camera.fov = fovFor(v.fov);
   camera.updateProjectionMatrix();
-  controls.target.copy(v.look);
+  controls.target.copy(camera.aspect < 1 && v.subject ? v.subject : v.look);
   controls.update();
   viewButtons.forEach((b, i) => b.setAttribute('aria-pressed', String(viewIds[i] === id)));
+  centreChosen();
   const u = new URL(location.href);
   u.searchParams.set('view', id);
   history.replaceState(null, '', u);
