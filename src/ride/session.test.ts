@@ -199,6 +199,13 @@ describe('a ride, start to finish', () => {
     await g.step({}, 0.1);
     expect(g.afoot()[0].spec.at[1]).toBeGreaterThan(1.3);
     expect(g.s.where()[1]).toBeGreaterThanOrEqual(1.3);
+    // on a crest the solid ground is under the land's own height
+    const crest = setup('hog', 2, () => -0.5);
+    await crest.mount();
+    crest.fox.p = [1, -0.5, 0];
+    await crest.step({ hop: true });
+    await crest.step({}, 0.1);
+    expect(crest.afoot()[0].spec.at[1]).toBeLessThan(-0.3);
   });
   it('finds its bike where it left it, though the ground under it was gone for a while', async () => {
     const g = setup();

@@ -168,8 +168,8 @@ export class RideSession {
 
   /** what to stand on near a point: a bridge's deck when on it, the ground when under it */
   private floor = (p: Vec3) => {
-    const land = this.o.solid?.(p[0], p[2]) ?? this.o.world.height(p[0], p[2]), deck = this.o.world.ground(p[0], p[2]).y;
-    return deck > land && deck <= p[1] + 1 ? deck : land;
+    const g = this.o.world.ground(p[0], p[2]), land = this.o.solid?.(p[0], p[2]) ?? this.o.world.height(p[0], p[2]);
+    return g.road && g.y > land && g.y <= p[1] + 1 ? g.y : land;
   };
   private water = (p: Vec3) => {
     const w = this.o.world.ground(p[0], p[2]).water;
