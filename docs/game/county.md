@@ -199,6 +199,7 @@ sooner. It's preview-only and not part of the site build.
 | File | What |
 |---|---|
 | `data/county/county.json` | The map: districts, water, clubs, nodes, roads (polylines), turfs, landmarks, objective placements |
+| `data/surfaces.json` | What the ground is made of (grip, rolling, bumps, look), shared by the engine ([engine.md](engine.md)) |
 | `data/county/rules.json` | The numbers: road classes, hold, decay, crew, counter-attacks, club styles, strongholds, scoring, objective types |
 | `js/graph.js` | The graph: smoothed roads, nearest-road lookup, routing, turf links. No DOM: the engine can take it as is |
 | `js/sim.js` | The holding rules and objectives, running live |

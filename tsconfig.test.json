@@ -19,5 +19,5 @@
     "erasableSyntaxOnly": true,
     "noFallthroughCasesInSwitch": true
   },
-  "include": ["src/**/*.test.ts", "api/**/*.test.ts"]
+  "include": ["src/**/*.test.ts", "api/**/*.test.ts", "vite.preview.test.ts"]
 }

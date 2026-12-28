@@ -35,6 +35,10 @@
     {
       "source": "/lab/art",
       "destination": "/lab/art/index.html"
+    },
+    {
+      "source": "/play",
+      "destination": "/play/index.html"
     }
   ]
 }

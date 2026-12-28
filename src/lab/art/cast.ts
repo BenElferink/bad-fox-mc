@@ -4,7 +4,7 @@ import * as THREE from 'three/webgpu';
 import { disposeFox, type Fox } from '../../fox/compose';
 import { pose, POSES } from '../../fox/pose';
 import { loadLibrary } from '../library';
-import { bikeScene } from './assets';
+import { bikeScene } from '../../engine/assets';
 import { mountFox, type BikeRig } from './ride';
 
 type Aim = [string, string, [number, number, number]];
