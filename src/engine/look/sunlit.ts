@@ -5,7 +5,7 @@
 import * as THREE from 'three/webgpu';
 import {
   attribute, cameraPosition, color as tslColor, dot, float, fog, fract, hash, luminance, materialColor, max, mix, mrt, mx_noise_float, normalMap, normalView, output, pass,
-  positionView, positionWorld, positionWorldDirection, renderOutput, perspectiveDepthToViewZ, screenCoordinate, screenUV, smoothstep, texture, time, uint, uniform, vec2, vec3, vec4,
+  positionView, positionWorld, positionWorldDirection, renderOutput, screenCoordinate, screenUV, smoothstep, texture, time, uint, vec2, vec3, vec4,
 } from 'three/tsl';
 import { ao } from 'three/addons/tsl/display/GTAONode.js';
 import { bloom } from 'three/addons/tsl/display/BloomNode.js';
@@ -184,7 +184,9 @@ export async function sunlitStage(ctx: LookCtx): Promise<{ pipeline: THREE.Rende
   addPointLights(ctx.lights, 0.6, ctx.points);
 
   const scenePass = pass(scene, camera);
-  scenePass.setMRT(mrt({ output, normal: normalView }));
+  // (the normal target's spare alpha carries how near each pixel is, 1 within 60 m to 0 past 160 m, for fading the AO;
+  // reading the pass's depth in the output pass instead changed what the AO read and drew creases in the ground)
+  scenePass.setMRT(mrt({ output, normal: vec4(normalView, float(1).sub(smoothstep(60, 160, positionView.z.negate()))) }));
   const color = scenePass.getTextureNode('output');
   let lit: THREE.Node<'vec3'> = color.rgb;
   if (quality.aoScale > 0) {
@@ -193,12 +195,9 @@ export async function sunlitStage(ctx: LookCtx): Promise<{ pipeline: THREE.Rende
     aoPass.radius.value = 0.6;
     aoPass.distanceExponent.value = 1.4;
     aoPass.thickness.value = 1.2;
-    // (the scene camera's own near and far: in this pass cameraNear/cameraFar are the screen quad's; and a sample of
-    // its own, since the pass's shared depth node read by getViewZNode() changed what the AO read)
-    const camNear = uniform(1).onRenderUpdate(() => camera.near), camFar = uniform(1).onRenderUpdate(() => camera.far);
     // (faded out past 60–160 m: far off, over the sea and the haze, its sparse samples left a faint dotted grid, and
     // there is no contact shade to see at that distance anyway)
-    const occ = aoPass.getTextureNode().sample(screenUV).r, near = float(1).sub(smoothstep(60, 160, perspectiveDepthToViewZ(scenePass.getTextureNode('depth').sample(screenUV).r, camNear, camFar).negate()));
+    const occ = aoPass.getTextureNode().sample(screenUV).r, near = scenePass.getTextureNode('normal').sample(screenUV).a;
     lit = color.rgb.mul(mix(float(1), occ, near.mul(0.6)));
   }
   const hdr = quality.bloom ? lit.add(bloom(color, 0.06, 0.3, 1.2).rgb) : lit;
