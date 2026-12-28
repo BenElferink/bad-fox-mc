@@ -3,7 +3,7 @@
 import type { CountyWorld } from '../../engine/county/world';
 import { kitOf } from '../kit';
 import { clearOf } from '../kit/kit';
-import { contains, joined, land, owner, plane, roadEdge, samples, touch, type Placement } from './place';
+import { contains, joined, land, owner, pavingTop, plane, roadEdge, samples, touch, type Placement } from './place';
 import type { Resolved, Sown } from './resolve';
 
 export function checkPlacements(world: CountyWorld, r: Resolved): string[] {
@@ -46,8 +46,8 @@ export function checkPlacements(world: CountyWorld, r: Resolved): string[] {
       if (Math.abs(up) > 0.02 || g.off > 0.12) say(p, `its wheels are ${Math.max(Math.abs(up), g.off).toFixed(2)} m off the ground`);
       continue;
     }
-    const under = Math.max(p.w, p.d) <= 4 ? r.paved.over(p.x, p.z) : undefined, lift = under ? (kitOf(under.kit).lift ?? 0) : 0;
-    if (lift && p.y < land(world, p.x, p.z) + lift - 0.06) say(p, `sunk into ${under!.id}`);
+    const under = Math.max(p.w, p.d) <= 4 ? r.paved.over(p.x, p.z) : undefined, top = under ? pavingTop(world, kitOf(under.kit), p.x, p.z) : -Infinity;
+    if (p.y < top - 0.06) say(p, `sunk into ${under!.id}`);
     if (p.y - low > (kit.foundation ?? 0.3) + 0.15) say(p, `floats ${(p.y - low).toFixed(1)} m above the ground at a corner; its foundation is ${kit.foundation ?? 0.3}`);
     if (hi - p.y > 0.6) say(p, `buried ${(hi - p.y).toFixed(1)} m`);
   }
@@ -83,6 +83,7 @@ export function checkSown(world: CountyWorld, r: Resolved, sown: Sown[]): string
   return sown.flatMap((s) => {
     const g = world.ground(s.x, s.z), where = `${s.kit} at ${s.x.toFixed(0)}, ${s.z.toFixed(0)}`;
     if (g.road) return [`${where}: on ${g.road.name}`];
+    if (roadEdge(world, s.x, s.z, 1) < 0) return [`${where}: on a junction`];
     if (g.water) return [`${where}: in the water`];
     const off = s.y - land(world, s.x, s.z);
     if (Math.abs(off) > 0.1) return [`${where}: ${off.toFixed(1)} m off the ground`];

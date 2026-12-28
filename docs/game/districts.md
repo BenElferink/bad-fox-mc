@@ -27,15 +27,16 @@ The types, with a comment on each field, are in `src/districts/layout/types.ts`.
 | `rows` | Buildings side by side along a road, facing it, picked by weight, with clutter (`with`) round each | It moves on 2 m and tries again |
 | `scatters` | Plants and litter over a polygon, by surface, height and clumping | Left out |
 
-Placed in this order: sites, signposts and stop signs at every junction of three or more roads, lines, rows. Earlier things win
-their ground. Signposts take their road names, places and distances from `county.json`, so they can't disagree with the map.
+Placed in this order: sites, paving, signposts and stop signs at every junction of three or more roads, the other lines, rows.
+Earlier things win their ground. Where the sidewalks of two streets meet at a junction, they run to its kerb arc and on round
+the corner by themselves; a sidewalk lies on the road's bed, not on the land beside it. Signposts take their road names, places and distances from `county.json`, so they can't disagree with the map.
 Scatters are worked out last, per chunk.
 
 ## The rules of standing
 
 `place.ts` holds them once. The resolver places by them and `check.ts` reads the finished district back and measures it again:
 
-- no footprint nearer a road's edge than its kit's `clear`;
+- no footprint nearer a road's edge than its kit's `clear`; a junction's plate, out to its kerb arcs, is road too;
 - land kits not in water, and with the ground under every corner within reach of their foundation;
 - vehicles and wagons (`tilt`) lean with the ground, all four corners on it, and not on a steep slope;
 - boats and ships wholly over water deep enough for their `draft`;
@@ -49,7 +50,7 @@ The result depends only on the data and its seeds, so the page, the worker and t
 ## Kits
 
 A kit is a function from parameters to a mesh at three levels of detail, with no three.js in it (it runs in the worker and in
-tests). It declares its footprint, solids for the physics, where it may stand, and the distances its detail steps down at.
+tests). The layout takes the junctions' plates from the engine's `county/mesh.ts`, which does import three.js. It declares its footprint, solids for the physics, where it may stand, and the distances its detail steps down at.
 
 - `shape.ts` builds the mesh. `weather()` paints wear into vertex colours: dirt at the foot, sun-bleached tops, patches, and
   a tint per seed. Vary by `seed`, not by copying a kit.

@@ -3,6 +3,7 @@
 import { describe, expect, it } from 'bun:test';
 import { redtail } from '../../engine/county/redtail';
 import { polySigned } from '../../engine/county/geom';
+import { junctions } from '../../engine/county/mesh';
 import { TILE } from '../../engine/stream/chunks';
 import { KITS, kitOf } from '../kit';
 import { buildKit, LODS, modelKey, rangeOf } from '../kit/kit';
@@ -11,6 +12,7 @@ import { bounds, triangles, type Part } from '../kit/shape';
 import { SignSheet } from '../kit/signs';
 import { DistrictBuilder } from '../layout/build';
 import { checkPlacements, checkSown, deckSteps } from '../layout/check';
+import { local, type Placement } from '../layout/place';
 import { resolve, scatterChunk } from '../layout/resolve';
 import { layout } from './layout';
 
@@ -63,6 +65,27 @@ describe('Saltmarsh Point: its junctions', () => {
         const p = r.from === n.id ? r.pts : [...r.pts].reverse(), k = Math.min(p.length - 1, Math.ceil(30 / (r.length / (r.pts.length - 1)))), a = Math.atan2(p[k][0] - n.x, p[k][1] - n.z);
         expect(boards.some((b) => b.road === r.name && Math.cos(b.yaw - a) > 0.9)).toBe(true);
       }
+    }
+  });
+});
+
+describe('Saltmarsh Point: its corners', () => {
+  const J = junctions(world);
+  it('leave the junction plates clear, out to the kerb arcs', () => {
+    const on = all.filter((p) => !p.deck && !KITS.get(p.kit)!.overhead && p.kit !== 'vehicle' && J.apronsNear(p.x, p.z).some((a) => polySigned(p.x, p.z, a.poly) > 0));
+    expect(on.map((p) => p.id)).toEqual([]);
+  });
+  it('have a sidewalk round each, from one street to the next without a gap', () => {
+    const walks = of('sidewalk'), corners = new Map<string, Placement[]>();
+    for (const p of walks) if (p.id.startsWith('corner/')) { const k = p.id.split('/')[1]; corners.set(k, [...(corners.get(k) ?? []), p]); }
+    // the front and back of a length's end (e: -1 or 1)
+    const edge = (p: Placement, e: number) => { const cut = ((p.p.cut as number[] | undefined) ?? [0, 0])[e < 0 ? 0 : 1], w = p.w / 2; return [local(p, e * w, p.d / 2), local(p, e * (w - cut), -p.d / 2)]; };
+    const apart = (a: Placement, e: number, b: Placement, f: number) => { const [p, q] = [edge(a, e), edge(b, f)]; return Math.max(...[0, 1].map((k) => Math.hypot(p[k][0] - q[k][0], p[k][1] - q[k][1]))); };
+    expect([...corners.keys()].map((k) => k.split('-')[0]).sort()).toEqual(['s_gull', 's_harbor', 's_market', 's_market', 's_market']);
+    for (const list of corners.values()) {
+      for (let i = 1; i < list.length; i++) expect(apart(list[i - 1], 1, list[i], -1)).toBeLessThan(0.03);
+      const straight = walks.filter((p) => !p.id.startsWith('corner/'));
+      for (const [p, e] of [[list[0], -1], [list[list.length - 1], 1]] as const) expect(Math.min(...straight.flatMap((q) => [apart(p, e, q, -1), apart(p, e, q, 1)]))).toBeLessThan(0.1);
     }
   });
 });

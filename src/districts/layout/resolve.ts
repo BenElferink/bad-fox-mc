@@ -2,7 +2,8 @@
 // rules of place.ts refuse is never placed: rows and lines move on to the next spot, clutter is left out, and a site's
 // own item that doesn't fit is listed in `dropped` (a mistake in the data; the district's test expects none).
 import { fbm } from '../../engine/noise';
-import { polySigned } from '../../engine/county/geom';
+import { polylineNearest, polySigned } from '../../engine/county/geom';
+import { junctions } from '../../engine/county/mesh';
 import type { CountyWorld, Roadway } from '../../engine/county/world';
 import type { XZ } from '../../engine/county/types';
 import { chunkKey, TILE, type ChunkKey } from '../../engine/stream/chunks';
@@ -11,7 +12,7 @@ import type { Params } from '../kit/kit';
 import { hash, Random, seedOf } from '../kit/shape';
 import type { BoardSpec } from '../kit/street';
 import { along } from './along';
-import { land, local, Occupancy, roadEdge, stand, type Foot, type Placement } from './place';
+import { land, local, Occupancy, pavingTop, roadEdge, stand, type Foot, type Placement } from './place';
 import type { Choice, Item, Layout, Line, Row, Scatter } from './types';
 
 export interface Resolved {
@@ -36,6 +37,8 @@ class Resolver {
   occupied = new Occupancy();
   paved = new Occupancy();
   dropped: Resolved['dropped'] = [];
+  /** `${node} ${road} ${side}` of every sidewalk that runs up to a junction */
+  private walks = new Map<string, { line: Line; off: number }>();
   private names: string[];
 
   constructor(world: CountyWorld, layout: Layout) {
@@ -61,7 +64,7 @@ class Resolver {
       if (typeof g === 'string') return g;
       ({ y, low, tilt } = g);
       const under = !kit.drape && (kit.tilt || Math.max(w, d) <= 4) ? this.paved.over(x, z) : undefined;
-      if (under) y += kitOf(under.kit).lift ?? 0; // on the sidewalk, not in it
+      if (under) y += pavingTop(this.world, kitOf(under.kit), x, z) - land(this.world, x, z); // on the sidewalk, not in it
       if (o.y !== undefined) y = Math.max(y, o.y);
     }
     if (!kit.ghost && !kit.overhead) {
@@ -125,10 +128,59 @@ class Resolver {
     }
   }
 
+  /** a junction's kerb arcs, each with the two road sides it joins and how far from the node it leaves them */
+  arcs(node: string) {
+    return (junctions(this.world).aprons.get(node)?.kerbs ?? []).map(({ a, b, pts }) => {
+      const end = (road: Roadway, p: XZ, left: boolean) => {
+        const s = polylineNearest(p[0], p[1], road.pts, road.cum).s, out = road.from === node;
+        return { road, side: (out === left ? 'r' : 'l') as 'r' | 'l', d: out ? s : road.length - s };
+      };
+      return { pts, ends: [end(a, pts[0], true), end(b, pts[pts.length - 1], false)] };
+    });
+  }
+
+  /** how far from a junction a sidewalk on this side of a road may start: where the kerb arc (or, on a side with none, the plate) leaves its edge */
+  leaves(node: string, road: Roadway, side: 'r' | 'l') {
+    const ap = junctions(this.world).aprons.get(node);
+    return ap ? (this.arcs(node).flatMap((a) => a.ends).find((e) => e.road === road && e.side === side)?.d ?? (ap.mouth.get(road) ?? 0) + 0.25) : null;
+  }
+
+  /** the sidewalks that run up to a junction, by node, road and side: found before any is laid, so each knows its neighbours */
+  findWalks() {
+    for (const l of this.layout.lines) if (kitOf(l.kit).kerbside && 'road' in l.along) {
+      const road = this.road(l.along.road), { side, off } = l.along, [s0, s1] = span(road.length, l.along.from, l.along.to);
+      for (const node of [road.from, road.to]) {
+        const d = this.leaves(node, road, side);
+        // (one that stops well short of the junction stays as it is)
+        if (d !== null && (node === road.from ? s0 : road.length - s1) < d + 12) this.walks.set(`${node} ${road.id} ${side}`, { line: l, off });
+      }
+    }
+  }
+  /** whether sidewalks reach both ends of an arc, so one runs on round the corner */
+  round(node: string, arc: { ends: { road: Roadway; side: string }[] }) { return arc.ends.every((e) => this.walks.has(`${node} ${e.road.id} ${e.side}`)); }
+
+  /** the sidewalks round the corners: one short length per chord of each kerb arc, mitred to the next */
+  corners() {
+    const turn = (a: number, b: number) => Math.abs(Math.atan2(Math.sin(b - a), Math.cos(b - a))), mm = (v: number) => Math.round(v * 1000) / 1000;
+    for (const node of junctions(this.world).aprons.keys()) this.arcs(node).forEach((arc, n) => {
+      if (!this.round(node, arc)) return;
+      const { line, off } = this.walks.get(`${node} ${arc.ends[0].road.id} ${arc.ends[0].side}`)!, { d } = kitOf(line.kit).size(line.p ?? {});
+      const P = arc.pts, way = P.slice(1).map((p, i) => Math.atan2(p[1] - P[i][1], p[0] - P[i][0]));
+      // the arc comes in along the first road's edge and goes out along the second's
+      const [inn, out] = arc.ends.map((e, k) => { const o = e.road.from === node, q = along(e.road, o ? e.d : e.road.length - e.d), v = o === (k === 1) ? 1 : -1; return Math.atan2(q.tz * v, q.tx * v); });
+      way.forEach((a, i) => {
+        // the land is on the arc's (tz, -tx) side and the plate on the other, where the kerb faces; its +x runs along the arc
+        const [p, q] = [P[i], P[i + 1]], tx = Math.cos(a), tz = Math.sin(a);
+        const cut = [i ? Math.tan(turn(way[i - 1], a) / 2) : Math.tan(turn(inn, a)), i < way.length - 1 ? Math.tan(turn(a, way[i + 1]) / 2) : Math.tan(turn(a, out))].map((v) => mm(v * d));
+        this.put(`corner/${node}-${n}/${i}`, line.kit, { seed: 1, ...line.p, w: mm(Math.hypot(q[0] - p[0], q[1] - p[1])), cut }, (p[0] + q[0]) / 2 + tz * off, (p[1] + q[1]) / 2 - tx * off, Math.atan2(-tz, tx));
+      });
+    });
+  }
+
   line(l: Line) {
     const road = 'road' in l.along ? this.road(l.along.road) : null, a = l.along;
     // the line as points `step` apart, each with its direction
-    const spots: { x: number; z: number; yaw: number; w: number }[] = [];
+    const spots: { x: number; z: number; yaw: number; w: number }[] = [], open = [false, false];
     const face = (tx: number, tz: number, side: number) => {
       const f = l.face ?? (road ? 'road' : 'r');
       if (f === 'along') return Math.atan2(tx, tz);
@@ -137,7 +189,14 @@ class Resolver {
       return Math.atan2(-tz * k, tx * k);
     };
     if ('road' in a && road) {
-      const [s0, s1] = span(road.length, a.from, a.to), sgn = a.side === 'r' ? 1 : -1, n = Math.max(1, Math.floor((s1 - s0) / l.step));
+      let [s0, s1] = span(road.length, a.from, a.to);
+      // a sidewalk ends where the junction's kerb arc begins, whatever the data says, if one runs on round the corner
+      if (kitOf(l.kit).kerbside) for (const node of [road.from, road.to]) if (this.walks.has(`${node} ${road.id} ${a.side}`)) {
+        const first = node === road.from, d = this.leaves(node, road, a.side)!, on = this.arcs(node).some((c) => this.round(node, c) && c.ends.some((e) => e.road === road && e.side === a.side));
+        if (first) s0 = on ? d : Math.max(s0, d); else s1 = on ? road.length - d : Math.min(s1, road.length - d);
+        if (!on) open[first ? 0 : 1] = true;
+      } else open[node === road.from ? 0 : 1] = true;
+      const sgn = a.side === 'r' ? 1 : -1, n = Math.max(1, Math.floor((s1 - s0) / l.step));
       const offs = (s: number): XZ => { const q = along(road, s); return [q.x - q.tz * sgn * (road.width / 2 + a.off), q.z + q.tx * sgn * (road.width / 2 + a.off)]; };
       for (let i = 0; i < n; i++) {
         // a length of fence spans its own chord of the curve; things farther apart stand on the curve itself
@@ -155,7 +214,9 @@ class Resolver {
     spots.forEach((s, i) => {
       if (l.skip && hash(seedOf(l.id) + 11, i) < l.skip) return;
       const y = tops ? Math.ceil(Math.max(...tops.slice(Math.max(0, i - 3), i + 4)) * 10) / 10 : undefined;
-      const got = this.put(`${l.id}/${i}`, l.kit, params(i, s.w), s.x, s.z, s.yaw, { y });
+      // (the end of a sidewalk that stops there is closed: on a road's right side its +x runs back along the road)
+      const end = 'side' in a && ((open[0] && i === 0) || (open[1] && i === spots.length - 1)) ? ((i === 0) === (a.side === 'r') ? 1 : -1) : undefined;
+      const got = this.put(`${l.id}/${i}`, l.kit, { ...params(i, s.w), ...(end ? { end } : {}) }, s.x, s.z, s.yaw, { y });
       if (typeof got === 'string') return;
       if (l.wires && last && Math.hypot(got.x - last.x, got.z - last.z) < l.step * 1.6) {
         const dx = got.x - last.x, dz = got.z - last.z, c = Math.cos(last.yaw), sn = Math.sin(last.yaw);
@@ -210,7 +271,9 @@ export function resolve(world: CountyWorld, layout: Layout): Resolved {
   for (const s of layout.sites) r.items(s.id, { x: s.at[0], z: s.at[1], yaw: s.yaw * RAD }, s.items);
   // (the paving before the junctions: their signs stand on it)
   const paving = (l: Line) => !!kitOf(l.kit).drape;
+  r.findWalks();
   for (const l of layout.lines) if (paving(l)) r.line(l);
+  r.corners();
   r.junctions();
   for (const l of layout.lines) if (!paving(l)) r.line(l);
   for (const row of layout.rows) r.row(row);

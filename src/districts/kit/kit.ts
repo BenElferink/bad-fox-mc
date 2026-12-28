@@ -36,6 +36,8 @@ export interface Kit {
   ghost?: boolean;
   /** laid on the ground: every vertex follows the land under it (paving) */
   drape?: boolean;
+  /** laid along a road's edge (sidewalks): it follows the road's bed, not the land */
+  kerbside?: boolean;
   /** and this much above it: what small things standing on it are lifted by */
   lift?: number;
   /** it leans with the ground instead of standing level (vehicles, wagons); such kits are merged, not instanced */

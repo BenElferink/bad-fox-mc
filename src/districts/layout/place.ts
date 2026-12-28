@@ -1,6 +1,8 @@
 // The rules of standing somewhere: footprints, what they may touch, and the height they stand at. The resolver places by
 // these rules and the check (check.ts) reads the result back with them.
-import type { CountyWorld } from '../../engine/county/world';
+import { polySigned } from '../../engine/county/geom';
+import { junctions } from '../../engine/county/mesh';
+import { BED, type CountyWorld } from '../../engine/county/world';
 import { TILE } from '../../engine/stream/chunks';
 import { clearOf, type Kit, type Params } from '../kit/kit';
 
@@ -51,10 +53,11 @@ export function touch(a: Foot, b: Foot, slack = 0.02) {
   return axes.every(([ax, az]) => Math.abs((b.x - a.x) * ax + (b.z - a.z) * az) < reach(a, ax, az) + reach(b, ax, az) - slack);
 }
 
-/** metres from a point to the nearest road's edge (negative on the road), up to `max` */
+/** metres from a point to the nearest road's edge (negative on the road), up to `max`; a junction's plate, out to its kerb arcs, is road too */
 export function roadEdge(world: CountyWorld, x: number, z: number, max = 24) {
   let best = max;
   for (const r of world.roadsNear(x, z, max + 8)) best = Math.min(best, r.d - r.road.width / 2);
+  for (const j of junctions(world).apronsNear(x, z)) best = Math.min(best, -polySigned(x, z, j.poly));
   return best;
 }
 
@@ -107,6 +110,17 @@ export function land(world: CountyWorld, x: number, z: number) {
     ? h(i, j) * (1 - u - v) + h(i + 1, j) * u + h(i, j + 1) * v
     : h(i + 1, j + 1) * (u + v - 1) + h(i, j + 1) * (1 - u) + h(i + 1, j) * (1 - v);
 }
+
+/**
+ * What a sidewalk is laid on: the bed of the road beside it. Along a road the land is graded to that very height; at a
+ * junction another road's grading takes it up to 25 cm lower, and the sidewalk would dip under the plate's edge.
+ */
+export function roadBed(world: CountyWorld, x: number, z: number) {
+  const r = world.nearestRoad(x, z, 12);
+  return r ? r.y - BED : world.height(x, z);
+}
+/** the top of the paving a small thing stands on */
+export const pavingTop = (world: CountyWorld, kit: Kit, x: number, z: number) => (kit.kerbside ? roadBed(world, x, z) : land(world, x, z)) + (kit.lift ?? 0);
 
 /** the plane under a footprint's corners: its height in the middle, its slopes, and how far a corner is off it */
 export function plane(world: CountyWorld, f: Foot) {

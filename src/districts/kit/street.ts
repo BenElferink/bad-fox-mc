@@ -304,18 +304,27 @@ export const apron: Kit = {
   },
 };
 
-/** a length of raised sidewalk along x, its kerb toward the road (+z) */
+/**
+ * A length of raised sidewalk along x, its kerb toward the road (+z). Round a corner `cut` [at -x, at +x] draws its back
+ * edge in, so the next length meets it on a mitre; `end` (-1 or 1) closes the end where the sidewalk stops.
+ */
 export const sidewalk: Kit = {
   id: 'sidewalk',
-  on: 'land', clear: -0.35, ghost: true, drape: true, lift: 0.2, range: [80, 220, 900],
+  on: 'land', clear: -0.35, ghost: true, drape: true, kerbside: true, lift: 0.2, range: [80, 220, 900],
   size: (p) => ({ w: num(p, 'w', 6), d: num(p, 'd', 2.4), h: 0.2 }),
   build(m, p, lod) {
-    const w = num(p, 'w', 6) + 0.12, d = num(p, 'd', 2.4), y = 0.2, k = d / 2 - 0.18;
+    const cut = Array.isArray(p.cut) ? p.cut : null, w = num(p, 'w', 6) + (cut ? 0 : 0.12), d = num(p, 'd', 2.4), y = 0.2, k = d / 2 - 0.18, cell = lod ? 6 : 1.5;
+    // (its left and right edges at a depth z: straight, or drawn in toward the back)
+    const l = (z: number) => -w / 2 + (cut?.[0] ?? 0) * (0.5 - z / d), r = (z: number) => w / 2 - (cut?.[1] ?? 0) * (0.5 - z / d), f = d / 2 - 0.02, b = -d / 2;
     m.weather({ patch: 0.7, foot: 0, toward: '#6d6353' }, num(p, 'seed', 1));
-    m.quad('paving', [-w / 2, y, k], [w / 2, y, k], [w / 2, y, -d / 2], [-w / 2, y, -d / 2], { tint: '#d6cdbf', cell: lod ? 6 : 1.5 });
-    m.quad('concrete', [-w / 2, y, d / 2 - 0.02], [w / 2, y, d / 2 - 0.02], [w / 2, y, k], [-w / 2, y, k], { tint: '#cfc8ba', cell: lod ? 6 : 1.5 });
-    m.quad('concrete', [-w / 2, -0.15, d / 2], [w / 2, -0.15, d / 2], [w / 2, y, d / 2 - 0.02], [-w / 2, y, d / 2 - 0.02], { tint: '#b7afa1', cell: lod ? 6 : 1.5 });
-    m.quad('paving', [w / 2, -0.2, -d / 2], [-w / 2, -0.2, -d / 2], [-w / 2, y, -d / 2], [w / 2, y, -d / 2], { tint: '#b7afa1', cell: lod ? 6 : 1.5 });
+    m.quad('paving', [l(k), y, k], [r(k), y, k], [r(b), y, b], [l(b), y, b], { tint: '#d6cdbf', cell });
+    m.quad('concrete', [l(f), y, f], [r(f), y, f], [r(k), y, k], [l(k), y, k], { tint: '#cfc8ba', cell });
+    // (its faces go down past the land, which another road's grading can take 25 cm under the road's bed at a junction)
+    m.quad('concrete', [l(d / 2), -0.4, d / 2], [r(d / 2), -0.4, d / 2], [r(f), y, f], [l(f), y, f], { tint: '#b7afa1', cell });
+    m.quad('paving', [r(b), -0.4, b], [l(b), -0.4, b], [l(b), y, b], [r(b), y, b], { tint: '#b7afa1', cell });
+    const end = num(p, 'end', 0);
+    if (end > 0) m.quad('concrete', [r(f), -0.4, f], [r(b), -0.4, b], [r(b), y, b], [r(f), y, f], { tint: '#b7afa1', cell });
+    if (end < 0) m.quad('concrete', [l(b), -0.4, b], [l(f), -0.4, f], [l(f), y, f], [l(b), y, b], { tint: '#b7afa1', cell });
   },
 };
 

@@ -4,7 +4,7 @@
 //     footprints no ground cover grows in;
 //   - models: each repeated model's own geometry, sent the first time a chunk needs it;
 //   - signs: what to paint on the district's sign sheet, as signs are first used.
-// Plain arrays only (layout/worker.ts posts them), no three.js.
+// Plain arrays only (the district's worker posts them).
 import type { CountyWorld } from '../../engine/county/world';
 import { MASK_EDGE, type Footprint } from '../../engine/cover/mask';
 import { chunkKey, TILE, type ChunkKey } from '../../engine/stream/chunks';
@@ -13,7 +13,7 @@ import { buildKit, LODS, modelKey, rangeOf, type Params } from '../kit/kit';
 import { PLANTS } from '../kit/plants';
 import { hash, seedOf, type Part } from '../kit/shape';
 import { SignSheet, type Booked } from '../kit/signs';
-import { local, type Placement } from './place';
+import { local, roadBed, type Placement } from './place';
 import { resolve, scatterChunk, type Resolved } from './resolve';
 import type { Layout } from './types';
 
@@ -149,13 +149,13 @@ class Merge {
       const out: Part = { mat, position: new Float32Array(nv), normal: new Float32Array(nv), uv: new Float32Array((nv / 3) * 2), color: new Float32Array(nv), index: new Uint32Array(ni) };
       let v = 0, i = 0;
       for (const { part: q, at } of list) {
-        const drape = kitOf(at.kit).drape, c = Math.cos(at.yaw), s = Math.sin(at.yaw), dx = at.x - this.x, dz = at.z - this.z, [tx, tz] = at.tilt ?? [0, 0], n = q.position.length, shift = (hash(seedOf(at.id), 1) * 8);
+        const kit = kitOf(at.kit), laid = kit.kerbside ? roadBed : kit.drape ? (w: CountyWorld, x: number, z: number) => w.height(x, z) : null, c = Math.cos(at.yaw), s = Math.sin(at.yaw), dx = at.x - this.x, dz = at.z - this.z, [tx, tz] = at.tilt ?? [0, 0], n = q.position.length, shift = (hash(seedOf(at.id), 1) * 8);
         for (let k = 0; k < n; k += 3) {
           const px = q.position[k], pz = q.position[k + 2], ny = q.normal[k + 1];
           let nx = q.normal[k], nz = q.normal[k + 2], up = 1;
           if (at.tilt) { nx -= tx * ny; nz -= tz * ny; up = 1 / (Math.hypot(nx, ny, nz) || 1); nx *= up; nz *= up; }
           out.position[v + k] = px * c + pz * s + dx;
-          out.position[v + k + 1] = q.position[k + 1] + (drape ? this.world.height(px * c + pz * s + at.x, pz * c - px * s + at.z) : at.y + px * tx + pz * tz);
+          out.position[v + k + 1] = q.position[k + 1] + (laid ? laid(this.world, px * c + pz * s + at.x, pz * c - px * s + at.z) : at.y + px * tx + pz * tz);
           out.position[v + k + 2] = pz * c - px * s + dz;
           out.normal[v + k] = nx * c + nz * s;
           out.normal[v + k + 1] = ny * up;
