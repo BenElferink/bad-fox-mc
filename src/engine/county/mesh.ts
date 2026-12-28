@@ -432,15 +432,6 @@ function cut(r: Roadway, s0: number, s1: number): Roadway | null {
   return { ...r, pts, y, cum, bridge };
 }
 
-function disc(x: number, y: number, z: number, r: number) {
-  const g = new THREE.CircleGeometry(r, 24);
-  g.rotateX(-Math.PI / 2);
-  g.translate(x, y, z);
-  const uv = g.getAttribute('uv') as THREE.BufferAttribute, p = g.getAttribute('position') as THREE.BufferAttribute;
-  for (let i = 0; i < uv.count; i++) uv.setXY(i, p.getX(i), p.getZ(i));
-  return g;
-}
-
 /** the surfaces of the road network: one per road surface in the table, plus the bridges' concrete */
 export function roadSurface(world: CountyWorld, id: string): Surface {
   const s = world.surfaces.surfaces[id];
@@ -482,8 +473,68 @@ export function roadMeshes(world: CountyWorld, keep?: (r: Roadway) => boolean) {
     return L > 1e-6 ? [tx / L, tz / L] : undefined;
   };
   const all = () => true;
-  // painted lines stop at a junction's plate
-  const trimAt = (node: string) => (meeting.get(node)!.length >= 3 ? widest.get(node)!.width / 2 + 0.8 : 0.5);
+  // junction aprons: where three or more roads meet, one plate in the widest road's surface, its outline each road's
+  // edges joined to the next road's by an arc tangent to both (a kerb radius), so no corner shows a notch or a stub. Each
+  // road's mouth, straight across it, sits where its arcs leave its edges.
+  const aprons = new Map<string, { poly: XZ[]; mouth: Map<Roadway, number> }>();
+  for (const [id, w] of widest) {
+    const m = meeting.get(id)!;
+    if (m.length < 3 || UNPAVED.has(w.surface)) continue;
+    const n = nodes.get(id)!, R = Math.min(9, 3 + w.width * 0.4), base = w.width / 2 + 0.6;
+    const arms = m.map((r) => {
+      const [ux, uz] = away(r, id);
+      return { r, ux, uz, h: r.width / 2, a: Math.atan2(uz, ux) };
+    }).sort((p, q) => p.a - q.a);
+    const mouth = new Map<Roadway, number>(arms.map((a) => [a.r, base]));
+    const arcs: XZ[][] = arms.map((A, k) => {
+      const B = arms[(k + 1) % arms.length];
+      let gap = B.a - A.a;
+      if (gap <= 0) gap += Math.PI * 2;
+      const nA: XZ = [-A.uz, A.ux], nB: XZ = [B.uz, -B.ux];
+      if (gap > Math.PI * 0.94) {
+        // nearly straight on, or the outside of a bend: along A's edge to where it meets B's, then along B's
+        const det = -A.ux * B.uz + B.ux * A.uz, rx = nB[0] * B.h - nA[0] * A.h, rz = nB[1] * B.h - nA[1] * A.h;
+        const t = Math.abs(det) > 1e-3 ? (-rx * B.uz + B.ux * rz) / det : 0;
+        if (Math.abs(det) < 1e-3 || Math.abs(t) > 30) {
+          const mx = nA[0] + nB[0], mz = nA[1] + nB[1], L = Math.hypot(mx, mz);
+          return L > 1e-6 ? [[n.x + (mx / L) * Math.max(A.h, B.h), n.z + (mz / L) * Math.max(A.h, B.h)]] : [];
+        }
+        return [[n.x + nA[0] * A.h + A.ux * t, n.z + nA[1] * A.h + A.uz * t]];
+      }
+      // the arc's centre: R beyond A's left edge and R beyond B's right edge
+      // (between roads that part at a narrow angle a full radius would reach far down both: a smaller one keeps the arc
+      // within about 25 m of the node)
+      const Rk = Math.max(0.8, Math.min(R, 25 * Math.tan(gap / 2) - Math.max(A.h, B.h)));
+      const rx = nB[0] * (B.h + Rk) - nA[0] * (A.h + Rk), rz = nB[1] * (B.h + Rk) - nA[1] * (A.h + Rk);
+      const det = -A.ux * B.uz + B.ux * A.uz;
+      if (Math.abs(det) < 1e-6) return [];
+      const t = (-rx * B.uz + B.ux * rz) / det, sB = (A.ux * rz - A.uz * rx) / det;
+      if (!(t > 0 && sB > 0 && t < 60 && sB < 60)) return [];
+      const cx = n.x + nA[0] * (A.h + Rk) + A.ux * t, cz = n.z + nA[1] * (A.h + Rk) + A.uz * t;
+      let a0 = Math.atan2(-nA[1], -nA[0]), a1 = Math.atan2(-nB[1], -nB[0]);
+      while (a1 - a0 > Math.PI) a1 -= Math.PI * 2;
+      while (a0 - a1 > Math.PI) a1 += Math.PI * 2;
+      mouth.set(A.r, Math.max(mouth.get(A.r)!, t));
+      mouth.set(B.r, Math.max(mouth.get(B.r)!, sB));
+      const out: XZ[] = [], N = 10;
+      for (let j = 0; j <= N; j++) {
+        const a = a0 + ((a1 - a0) * j) / N;
+        out.push([cx + Math.cos(a) * Rk, cz + Math.sin(a) * Rk]);
+      }
+      return out;
+    });
+    const poly: XZ[] = [];
+    arms.forEach((A, k) => {
+      const t = mouth.get(A.r)!, nx = -A.uz, nz = A.ux, x = n.x + A.ux * t, z = n.z + A.uz * t;
+      poly.push([x - nx * A.h, z - nz * A.h], [x + nx * A.h, z + nz * A.h], ...arcs[k]);
+    });
+    aprons.set(id, { poly, mouth });
+  }
+  // painted lines stop at a junction's apron (from the node, along the road)
+  const trimAt = (node: string, road: Roadway) => {
+    const ap = aprons.get(node);
+    return ap ? ap.mouth.get(road)! + 0.25 : meeting.get(node)!.length >= 3 ? widest.get(node)!.width / 2 + 0.8 : 0.5;
+  };
   const marks = new Map<Surface, THREE.BufferGeometry[]>(), verges: THREE.BufferGeometry[] = [];
   // a verge is ground: painted like the ground round it, in the ground's own material, so the road's edge meets the land
   const groundAt = groundPaint(world), gc = new THREE.Color(), gw = [0, 0, 0, 0], fineMemo = new Map<number, number>(), fn = new THREE.Vector3();
@@ -555,8 +606,10 @@ export function roadMeshes(world: CountyWorld, keep?: (r: Roadway) => boolean) {
       }
       return s0;
     };
-    const r = cut(road, tuck(road.from), road.length - tuck(road.to));
+    const tf = tuck(road.from), tt = tuck(road.to), r = cut(road, tf, road.length - tt);
     if (!r) continue;
+    // (the trims along the cut road, which starts `tf` from its node)
+    const t0 = Math.max(0.5, trimAt(road.from, road) - tf), t1 = r.length - Math.max(0.5, trimAt(road.to, road) - tt);
     const f = frames(r, mitre(road, road.from), mitre(road, road.to));
     if (UNPAVED.has(r.surface)) {
       // a track: the deck in strips across, so the ruts, crown and fraying edges have vertices to live on, painted and
@@ -611,9 +664,9 @@ export function roadMeshes(world: CountyWorld, keep?: (r: Roadway) => boolean) {
         verges.push(painted(g, undefined, true));
       }
     }
-    lines(r, road.cls.markings, half, lift + 0.012, trimAt(road.from), r.length - trimAt(road.to));
+    lines(r, road.cls.markings, half, lift + 0.012, t0, t1);
     if (r.surface === 'ballast') {
-      const c = cut(r, trimAt(road.from), r.length - trimAt(road.to));
+      const c = cut(r, t0, t1);
       if (c) {
         const sf = railTrack(road.width), l = marks.get(sf) ?? [];
         l.push(strip(c, frames(c), -half, half, () => lift + 0.012, () => lift + 0.012, all));
@@ -650,15 +703,26 @@ export function roadMeshes(world: CountyWorld, keep?: (r: Roadway) => boolean) {
       }
     }
   }
-  // junction plates: a disc as wide as the widest road meeting there, just above every deck, so overlapping ends
-  // don't flicker
-  for (const [id, r] of widest) {
-    // (tracks meet as ground, with no plate of their own)
-    if ((keep && !keep(r)) || meeting.get(id)!.length < 3 || UNPAVED.has(r.surface)) continue;
-    const n = nodes.get(id)!, g = disc(n.x, 0, n.z, r.width / 2 + 0.6), p = g.getAttribute('position') as THREE.BufferAttribute;
-    // it follows the roads' slopes through the junction rather than lying flat at the node's height
-    for (let i = 0; i < p.count; i++) p.setY(i, (world.nearestRoad(p.getX(i), p.getZ(i), 40)?.y ?? (r.from === id ? r.y[0] : r.y[r.y.length - 1])) + 0.075);
+  // the aprons, just above every deck so overlapping ends don't flicker, following the roads' slopes through the
+  // junction rather than lying flat at the node's height
+  for (const [id, ap] of aprons) {
+    const r = widest.get(id)!;
+    if (keep && !keep(r)) continue;
+    const n = nodes.get(id)!, yAt = (x: number, z: number) => (world.nearestRoad(x, z, 40)?.y ?? (r.from === id ? r.y[0] : r.y[r.y.length - 1])) + 0.075;
+    const pos: number[] = [n.x, yAt(n.x, n.z), n.z], uv: number[] = [n.x, n.z], idx: number[] = [];
+    for (const [x, z] of ap.poly) pos.push(x, yAt(x, z), z), uv.push(x, z);
+    const P = ap.poly.length;
+    // (the outline runs anticlockwise seen from above when x is east and z south, so the fan faces up as (0, k + 1, k))
+    for (let k = 0; k < P; k++) idx.push(0, ((k + 1) % P) + 1, k + 1);
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+    g.setIndex(idx);
     g.computeVertexNormals();
+    if ((g.getAttribute('normal') as THREE.BufferAttribute).getY(0) < 0) {
+      g.setIndex(idx.map((_, i) => idx[i - (i % 3) + [0, 2, 1][i % 3]]));
+      g.computeVertexNormals();
+    }
     add(r.surface, g);
   }
   const out = new THREE.Group();
