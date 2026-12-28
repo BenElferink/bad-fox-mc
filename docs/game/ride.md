@@ -122,7 +122,7 @@ the plain bike and #0001's traits mid-ride: new model and new physics at the sam
 | Look, look back | `B` (back) | Right stick, its click | |
 | Boost | `Shift` | Left bumper | Boost (tap on, tap off) |
 | Champ's traits | `T` | Left stick click | |
-| Back on the road | `R` | | |
+| Back on the road | Backspace | | the HUD's tap |
 
 On foot the same controls walk, and boost (`Shift`, left bumper) runs. A tap of hop while rolling brakes to a stop first and the
 throttle cancels it; holding it above 4 m/s jumps off. Slides need no button: brake while turning.
