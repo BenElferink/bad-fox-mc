@@ -69,7 +69,7 @@ class Resolver {
       if (hit) return `stands in ${hit.id}`;
     }
     // a deck's piles, walls and fenders reach its lowest ground
-    const q = kitId === 'deck' ? { ...p, drop: Math.min(9, Math.ceil((y - low + 0.6) * 2) / 2) } : p;
+    const q = kitId === 'deck' ? { ...p, drop: Math.min(13, Math.ceil((y - low + 0.6) * 2) / 2) } : p;
     const made: Placement = { id, kit: kitId, p: q, x, y, z, yaw, w, d, h, ...(tilt ? { tilt } : {}), ...(o.deck ? { deck: o.deck } : {}) };
     this.out.push(made);
     this.byId.set(id, made);
@@ -208,8 +208,11 @@ export function resolve(world: CountyWorld, layout: Layout): Resolved {
   const r = new Resolver(world, layout);
   // what is placed by hand first, then the junctions, the lines along the roads, and the rows behind them
   for (const s of layout.sites) r.items(s.id, { x: s.at[0], z: s.at[1], yaw: s.yaw * RAD }, s.items);
+  // (the paving before the junctions: their signs stand on it)
+  const paving = (l: Line) => !!kitOf(l.kit).drape;
+  for (const l of layout.lines) if (paving(l)) r.line(l);
   r.junctions();
-  for (const l of layout.lines) r.line(l);
+  for (const l of layout.lines) if (!paving(l)) r.line(l);
   for (const row of layout.rows) r.row(row);
   const byChunk = new Map<ChunkKey, Placement[]>();
   for (const p of r.out) { const k = at(p), c = byChunk.get(k); if (c) c.push(p); else byChunk.set(k, [p]); }

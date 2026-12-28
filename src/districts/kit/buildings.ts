@@ -136,7 +136,8 @@ export interface Block {
 }
 
 /** four walls, their corners and a roof; the front is +z. The base plate sits a little proud as a plinth */
-export function block(m: Kitting, b: Block, lod: Lod, rnd: Random) {
+export function block(m: Kitting, b: Block, lod: Lod, chance: Random) {
+  const rnd = new Random(chance.int(0, 1e6)); // (its own: it draws more up close, and what the caller picks next must not change with distance)
   const { w, d, h } = b, side = (len: number, holes: Opening[], ry: number, x: number, z: number) => m.at([x, 0, z], { ry }, () => wall(m, len, h, b.foundation, b.look, holes, lod, rnd));
   side(w, b.front, 0, 0, d / 2);
   side(w, b.back ?? [], Math.PI, 0, -d / 2);
@@ -422,7 +423,7 @@ export const markethall: Kit = {
         if (i < n) for (const z of [-d / 4, d / 4]) { m.beam('steel', [x + 3, H - 0.2, z], [x + 3, H - 1.1, z], 0.02, { tint: '#444444' }); m.cyl('paint', 0.28, 0.22, x + 3, H - 1.35, z, 10, { tint: '#e8e4d8', rTop: 0.06 }); m.cyl('lamp', 0.1, 0.08, x + 3, H - 1.42, z, 8); }
       }
     }
-    if (lod < 2) for (let x = -w / 2 + 3.5; x < w / 2 - 2; x += 4.6) for (const z of [-d / 5, d / 5]) if (rnd.chance(0.88)) m.at([x, 0.18, z], { ry: z < 0 ? Math.PI : 0 }, () => stallTable(m, rnd, lod));
+    if (lod < 2) for (let x = -w / 2 + 3.5; x < w / 2 - 2; x += 4.6) for (const z of [-d / 5, d / 5]) { const stall = new Random(rnd.int(0, 1e6)); if (rnd.chance(0.88)) m.at([x, 0.18, z], { ry: z < 0 ? Math.PI : 0 }, () => stallTable(m, stall, lod)); }
     for (const s of [1, -1]) m.at([0, 0, 0], { ry: s > 0 ? 0 : Math.PI }, () => m.sign({ text: str(p, 'name', 'SALTMARSH FISH MARKET'), aspect: 12, bg: '#f1ead8', fg: '#1f4d5a', border: '#1f4d5a', style: 'board' }, 12, 1, 0, H + 0.35, d / 2 + 1.25));
   },
 };

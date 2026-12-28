@@ -89,7 +89,11 @@ export const fence: Kit = {
     if (kind === 'rail') { post(-w / 2, 1.2, 0.13); for (const y of [0.35, 0.7, 1.05]) m.beam('timber', [-w / 2, y + rnd.range(-0.02, 0.02), 0.06], [w / 2, y + rnd.range(-0.02, 0.02), 0.06], 0.05, { tint, h: 0.12 }); return; }
     post(-w / 2, kind === 'board' ? 1.75 : 1.05);
     for (const y of kind === 'board' ? [0.3, 1.4] : [0.25, 0.8]) m.beam('timber', [-w / 2, y, -0.05], [w / 2, y, -0.05], 0.05, { tint, h: 0.08 });
-    if (lod === 2) return m.quad('timber', [-w / 2, 0, 0.02], [w / 2, 0, 0.02], [w / 2, kind === 'board' ? 1.7 : 0.95, 0.02], [-w / 2, kind === 'board' ? 1.7 : 0.95, 0.02], { tint });
+    if (lod === 2) { // one panel, seen from both sides
+      const h = kind === 'board' ? 1.7 : 0.95;
+      m.quad('timber', [-w / 2, 0, 0.02], [w / 2, 0, 0.02], [w / 2, h, 0.02], [-w / 2, h, 0.02], { tint });
+      return m.quad('timber', [w / 2, 0, 0], [-w / 2, 0, 0], [-w / 2, h, 0], [w / 2, h, 0], { tint });
+    }
     const step = kind === 'board' ? 0.17 : 0.13, bw = kind === 'board' ? 0.155 : 0.07;
     for (let x = -w / 2 + step / 2; x < w / 2; x += step) {
       if (rnd.chance(0.012)) continue; // a missing one

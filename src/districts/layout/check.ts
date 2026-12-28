@@ -46,6 +46,8 @@ export function checkPlacements(world: CountyWorld, r: Resolved): string[] {
       if (Math.abs(up) > 0.02 || g.off > 0.12) say(p, `its wheels are ${Math.max(Math.abs(up), g.off).toFixed(2)} m off the ground`);
       continue;
     }
+    const under = Math.max(p.w, p.d) <= 4 ? r.paved.over(p.x, p.z) : undefined, lift = under ? (kitOf(under.kit).lift ?? 0) : 0;
+    if (lift && p.y < land(world, p.x, p.z) + lift - 0.06) say(p, `sunk into ${under!.id}`);
     if (p.y - low > (kit.foundation ?? 0.3) + 0.15) say(p, `floats ${(p.y - low).toFixed(1)} m above the ground at a corner; its foundation is ${kit.foundation ?? 0.3}`);
     if (hi - p.y > 0.6) say(p, `buried ${(hi - p.y).toFixed(1)} m`);
   }

@@ -22,19 +22,28 @@ mkdir -p "$WORK"
 export ASSETS="${ASSETS:-$WORK/art}" CACHE="${CACHE:-$WORK/blob-cache}"
 
 # limit <seconds> <command ...>: in a process group of its own, so that stopping it stops its children too
+JOB=""
 limit() {
+  CODE=0
   perl -e '
     my $s = shift; my $pid = fork; die "fork: $!" unless defined $pid;
     if (!$pid) { setpgrp(0, 0); exec @ARGV or exit 127 }
     my $stop = sub { my ($why, $code) = @_; print STDERR "$why\n"; kill "-TERM", $pid; sleep 5; kill "-KILL", $pid; exit $code };
     $SIG{ALRM} = sub { $stop->("stopped at its $s s deadline", 142) };
     $SIG{$_} = sub { $stop->("stopped", 130) } for qw(INT TERM HUP);
-    alarm $s; waitpid $pid, 0; exit($? & 127 ? 128 + ($? & 127) : $? >> 8)' "$@"
+    alarm $s; waitpid $pid, 0; exit($? & 127 ? 128 + ($? & 127) : $? >> 8)' "$@" &
+  JOB=$!
+  wait "$JOB" || CODE=$?
+  JOB=""
+  return "$CODE"
 }
 
 # serve: the built page, stopped by its PID when this script ends, however it ends
 SERVER=""
-stop() { if [ -n "$SERVER" ]; then kill -TERM "$SERVER" 2>/dev/null || true; wait "$SERVER" 2>/dev/null || true; SERVER=""; fi; }
+stop() {
+  for P in $JOB $SERVER; do kill -TERM "$P" 2>/dev/null || true; wait "$P" 2>/dev/null || true; done
+  JOB=""; SERVER=""
+}
 trap stop EXIT
 trap 'exit 130' INT TERM HUP
 serve() {
@@ -43,9 +52,10 @@ serve() {
   perl -e 'alarm shift; exec @ARGV' "$1" ./node_modules/.bin/vite preview --port "$PORT" --strictPort > "$WORK/preview.log" 2>&1 &
   SERVER=$!
   for _ in $(seq 1 40); do
-    if curl -sf -o /dev/null "http://localhost:$PORT/play"; then return; fi
-    kill -0 "$SERVER" 2>/dev/null || break
     sleep 0.5
+    kill -0 "$SERVER" 2>/dev/null || break # (the port is another server's)
+    # ours says it is up, and answers with the game's page, not the site's
+    if grep -q "localhost:" "$WORK/preview.log" && curl -sf "http://localhost:$PORT/play?ui=0" | grep -q 'Play (preview)'; then return; fi
   done
   echo "the preview did not start:" >&2; cat "$WORK/preview.log" >&2; exit 1
 }

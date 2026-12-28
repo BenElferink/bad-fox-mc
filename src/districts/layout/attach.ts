@@ -94,6 +94,7 @@ export class District {
     this.painter = painter;
     this.worker = o.worker(); // (started here, not before the materials: its first message must find us listening)
     this.worker.onmessage = (e: MessageEvent<FromDistrict>) => this.receive(e.data);
+    this.worker.onerror = (e) => { this.failed = new Error(`the district's worker failed: ${e.message || 'it did not load'}`); console.error(this.failed.message); this.settle(); };
     this.off = [o.streamer.on('load', (c) => this.load(c)), o.streamer.on('unload', (c) => this.unload(c))];
     for (const c of o.streamer.chunks()) this.load(c);
   }
@@ -138,7 +139,10 @@ export class District {
     return { cells: [...this.cells.values()].filter((c) => c.group).length, meshes, triangles, models: this.sets.size, instances: [...this.sets.values()].reduce((a, s) => a + (s[0]?.drawn ?? 0), 0), dropped: this.dropped };
   }
 
+  /** (its instanced sets stay, empty, until the engine's `Instances` go) */
   dispose() {
+    this.failed ??= new Error('the district was taken away');
+    this.settle();
     for (const f of this.off) f();
     this.worker.terminate();
     for (const c of this.cells.values()) this.clear(c);

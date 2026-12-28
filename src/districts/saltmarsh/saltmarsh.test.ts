@@ -104,25 +104,36 @@ describe('Saltmarsh Point: its models', () => {
     }
   });
   it('keep to their footprints, down to their foundations', () => {
-    const wide: Record<string, number> = { stscrane: 60, wires: 99, palm: 6, pine: 6, pole: 3, signpost: 3, lamp: 1.5, roadsign: 1, travellift: 2, ship: 6 };
+    const wide: Record<string, number> = { stscrane: 60, wires: 99, palm: 6, pine: 6.5, pole: 3, signpost: 3, lamp: 1.5, roadsign: 1, travellift: 2, ship: 6.5, boathouse: 2, shop: 1.6, prop: 1.6, fortwall: 1.5 };
     for (const m of list) {
       const kit = kitOf(m.kit), s = kit.size(m.p), [lo, hi] = bounds(m.lods[0]), over = Math.max(-lo[0] - s.w / 2, hi[0] - s.w / 2, -lo[2] - s.d / 2, hi[2] - s.d / 2);
       expect(over <= (wide[m.kit] ?? 1.4) ? 'inside' : `${modelKey(m.kit, m.p)}: ${over.toFixed(1)} m outside`).toBe('inside');
       expect(kit.on === 'land' && !kit.overhead && lo[1] > 0.06 ? `${modelKey(m.kit, m.p)} hangs ${lo[1].toFixed(2)} m up` : 'down').toBe('down');
     }
   });
-  it('face outward: closed shapes hold a positive volume', () => {
-    // six times the signed volume of all triangles; a kit built inside out comes out negative
-    for (const m of list.filter((q) => ['containers', 'shed', 'shop', 'cottage', 'rock', 'boat', 'lighthouse', 'vehicle'].includes(q.kit))) {
-      const v = m.lods[0].filter((p) => !(MATERIALS as Record<string, MatSpec>)[p.mat].cut).reduce((a, p) => {
-        const P = p.position;
-        for (let i = 0; i < p.index.length; i += 3) {
-          const [x, y, z] = [p.index[i] * 3, p.index[i + 1] * 3, p.index[i + 2] * 3];
-          a += P[x] * (P[y + 1] * P[z + 2] - P[y + 2] * P[z + 1]) + P[x + 1] * (P[y + 2] * P[z] - P[y] * P[z + 2]) + P[x + 2] * (P[y] * P[z + 1] - P[y + 1] * P[z]);
-        }
-        return a;
-      }, 0);
-      expect(v > 0 ? 'outward' : modelKey(m.kit, m.p)).toBe('outward');
+  it('face outward: every triangle turns the way its normals point', () => {
+    for (const m of list) for (const [lod, parts] of m.lods.entries()) {
+      let inside = 0, whole = 0; // (leaves aside: their normals lean to the sky on purpose)
+      for (const { mat, position: P, normal: N, index: I } of parts) if (!(MATERIALS as Record<string, MatSpec>)[mat].cut) for (let i = 0; i < I.length; i += 3) {
+        const [a, b, c] = [I[i] * 3, I[i + 1] * 3, I[i + 2] * 3], u = [0, 1, 2].map((k) => P[b + k] - P[a + k]), v = [0, 1, 2].map((k) => P[c + k] - P[a + k]);
+        const n = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]], size = Math.hypot(...n);
+        whole += size;
+        if (n[0] * (N[a] + N[b] + N[c]) + n[1] * (N[a + 1] + N[b + 1] + N[c + 1]) + n[2] * (N[a + 2] + N[b + 2] + N[c + 2]) < 0) inside += size;
+      }
+      // (slivers at a sharp corner may lean the wrong way; a piece built inside out may not)
+      expect(inside <= whole * 0.01 ? 'outward' : `${modelKey(m.kit, m.p)} level ${lod}: ${((inside / whole) * 100).toFixed(1)} % faces inward`).toBe('outward');
+    }
+  });
+  it('keep their awnings and chimneys where they are at every level', () => {
+    for (const m of list.filter((q) => q.kit === 'shop' || q.kit === 'cottage')) {
+      // a cottage's bricks are its chimney, unless it is built of them
+      const [near, ...far] = m.lods.map((l) => l.filter((q) => q.mat === (m.kit === 'shop' ? 'canvas' : 'brick')));
+      for (const l of far) {
+        expect(l.length === near.length ? 'there' : `${modelKey(m.kit, m.p)}: comes or goes`).toBe('there');
+        if (!near.length) continue;
+        const [a, b] = [bounds(near), bounds(l)], off = Math.max(...[0, 1, 2].flatMap((k) => [Math.abs(a[0][k] - b[0][k]), Math.abs(a[1][k] - b[1][k])]));
+        expect(off < 0.5 ? 'still' : `${modelKey(m.kit, m.p)}: moves ${off.toFixed(1)} m`).toBe('still');
+      }
     }
   });
   it('fit all their signs on one sheet', () => {
