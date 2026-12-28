@@ -28,7 +28,7 @@ export const MATERIALS = {
   // ground and structures
   concrete: { color: '#ffffff', tex: 'brushed_concrete', tile: 2.5 },
   paving: { color: '#ffffff', tex: 'concrete_pavement', tile: 2.2 },
-  asphalt: { color: '#ffffff', tex: 'worn_asphalt', tile: 4 },
+  asphalt: { color: '#ffffff', tex: 'asphalt_02', tile: 7 }, // (as the roads')
   timber: { color: '#ffffff', tex: 'weathered_planks', tile: 2 },
   rust: { color: '#ffffff', tex: 'rusty_metal_02', tile: 2 },
   rock: { color: '#ffffff', tex: 'dry_riverbed_rock', tile: 4 },

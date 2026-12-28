@@ -60,7 +60,7 @@ tests). It declares its footprint, solids for the physics, where it may stand, a
 
 The district's worker resolves the layout once. As the streamer loads a chunk, `attach.ts` asks the worker for it and adds:
 
-- **cells** of 128 m, merged into one mesh per material, at four levels by distance (0, 110, 320 and 900 m);
+- **cells** of 128 m, merged into one mesh per material, at four levels by distance (0, 80, 260 and 900 m);
 - **repeats** (any model used six times or more, and all scatters) through the engine's `Instances`;
 - **solids** on the finest chunks: boxes for walls, and decks with their surface so grip and sound follow. The first one
   starts the physics worker;

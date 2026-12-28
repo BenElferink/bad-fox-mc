@@ -1,6 +1,7 @@
 // The rules of standing somewhere: footprints, what they may touch, and the height they stand at. The resolver places by
 // these rules and the check (check.ts) reads the result back with them.
 import type { CountyWorld } from '../../engine/county/world';
+import { TILE } from '../../engine/stream/chunks';
 import { clearOf, type Kit, type Params } from '../kit/kit';
 
 /** a footprint: w along its own x, d along its z, turned yaw (radians) */
@@ -96,6 +97,17 @@ export const LIP = 0.03;
 /** a road's drawn surface is this much over its height (county/mesh.ts LIFT) */
 export const ROAD_TOP = 0.05;
 
+/** the finest ground tiles' cells (stream/chunks.ts DETAIL[0]): between their corners the land is drawn flat */
+const CELL_DRAWN = TILE / 64;
+/** the land's height as its finest tile draws it, so small things stand on what is seen: on a slope the two differ by up to 20 cm */
+export function land(world: CountyWorld, x: number, z: number) {
+  const C = CELL_DRAWN, i = Math.floor(x / C), j = Math.floor(z / C), u = x / C - i, v = z / C - j, h = (a: number, b: number) => world.height(a * C, b * C);
+  // (each cell is split from its north-east corner to its south-west one, as county/mesh.ts's fineGround reads it)
+  return u + v <= 1
+    ? h(i, j) * (1 - u - v) + h(i + 1, j) * u + h(i, j + 1) * v
+    : h(i + 1, j + 1) * (u + v - 1) + h(i, j + 1) * (1 - u) + h(i + 1, j) * (1 - v);
+}
+
 /** the plane under a footprint's corners: its height in the middle, its slopes, and how far a corner is off it */
 export function plane(world: CountyWorld, f: Foot) {
   const [a, b, c, d] = [[-1, -1], [1, -1], [-1, 1], [1, 1]].map(([i, j]) => {
@@ -140,7 +152,7 @@ export function stand(world: CountyWorld, kit: Kit, p: Params, f: Foot, minY = -
     if (Math.hypot(...tilt) > 0.14) return `on a slope of ${(Math.hypot(...tilt) * 100).toFixed(0)}%`;
     return { y, low, tilt };
   }
-  const mid = world.height(f.x, f.z), y = big > 4 ? hi + LIP : mid - 0.02;
+  const y = big > 4 ? hi + LIP : land(world, f.x, f.z) - 0.02;
   if (y - low > (kit.foundation ?? 0.3)) return `floats: the ground falls ${(y - low).toFixed(1)} m under it and its foundation is ${kit.foundation ?? 0.3}`;
   if (hi - y > 0.5) return `sunk ${(hi - y).toFixed(1)} m into a slope`;
   return { y, low };

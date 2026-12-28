@@ -1,5 +1,6 @@
 // The body of a district's worker: `serveDistrict(world, layout)`, called from the district's own worker.ts.
-// Chunks go before cells (they carry the solids), and it yields between jobs so a newer request can replace the queue.
+// Chunks and cells take turns, chunks first (they carry the solids), so the cells by the camera don't wait for the far
+// chunks behind them; it yields between jobs so a newer request can replace the queue.
 import type { CountyWorld } from '../../engine/county/world';
 import { DistrictBuilder, partBuffers, type Level } from './build';
 import type { FromDistrict, ToDistrict } from './protocol';
@@ -7,12 +8,13 @@ import type { Layout } from './types';
 
 export function serveDistrict(world: CountyWorld, layout: Layout) {
   const post = (m: FromDistrict, transfer: ArrayBuffer[] = []) => postMessage(m, { transfer });
-  let cells: { key: string; level: Level }[] = [], busy = false;
+  let cells: { key: string; level: Level }[] = [], busy = false, turn = false;
   const chunks: Extract<ToDistrict, { type: 'chunk' }>[] = [];
   let builder: DistrictBuilder | null = null;
 
   function next() {
-    const c = chunks.shift(), w = c ? undefined : cells.shift();
+    turn = !turn;
+    const c = turn || !cells.length ? chunks.shift() : undefined, w = c ? undefined : cells.shift();
     busy = !!(c || w);
     if (!busy || !builder) return;
     try {

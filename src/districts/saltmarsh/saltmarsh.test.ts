@@ -1,6 +1,5 @@
 // The whole of Saltmarsh Point, checked on the county's real ground: nothing on a road, in the water, aground, floating,
 // buried or standing in something else, and every model sound at every level of detail.
-// @ts-ignore: Bun's own test module; its types come with the Bun migration (#47)
 import { describe, expect, it } from 'bun:test';
 import { redtail } from '../../engine/county/redtail';
 import { polySigned } from '../../engine/county/geom';

@@ -84,7 +84,8 @@ export class District {
   private dirty = true;
   private listed = false;
   private failed: Error | null = null;
-  private waiters: { done: () => void; fail: (e: Error) => void }[] = [];
+  /** who waits for `ready()`: the chunks held when it was called, and whether an `update` has chosen levels since */
+  private waiters: { chunks: ChunkKey[]; seen: boolean; done: () => void; fail: (e: Error) => void }[] = [];
   private off: (() => void)[];
 
   constructor(o: DistrictOptions, materials: Map<string, THREE.Material>, painter: SignPainter) {
@@ -99,6 +100,7 @@ export class District {
 
   /** once a frame: picks each cell's level by its distance and drops what has left */
   update(camera: THREE.Camera) {
+    this.painter.flush();
     const { x, z } = camera.position;
     if (!this.listed || (!this.dirty && this.at && Math.hypot(x - this.at[0], z - this.at[1]) < RELEVEL)) return;
     this.at = [x, z];
@@ -117,13 +119,17 @@ export class District {
     }
     want.sort((a, b) => a.d - b.d);
     this.send({ type: 'cells', want: want.map(({ key, level }) => ({ key, level })) });
+    for (const w of this.waiters) w.seen = true;
     this.settle();
   }
 
-  /** resolves once everything wanted around the camera is in the scene, as the next `update` finds it */
+  /**
+   * resolves once what stands on the chunks held now is in the scene, at the levels the next `update` picks. Chunks
+   * that stream in while it waits don't hold it up: /play's first view asks for its near ring and no more.
+   */
   ready() {
     this.dirty = true;
-    return new Promise<void>((done, fail) => { this.waiters.push({ done, fail }); this.settle(); });
+    return new Promise<void>((done, fail) => { this.waiters.push({ chunks: [...this.held.keys()], seen: false, done, fail }); this.settle(); });
   }
 
   stats() {
@@ -260,9 +266,16 @@ export class District {
   }
 
   private settle() {
+    if (!this.waiters.length) return;
     if (this.failed) { for (const w of this.waiters.splice(0)) w.fail(this.failed); return; }
-    if (!this.listed || this.dirty || [...this.held.keys()].some((k) => !this.built.has(k)) || [...this.cells.values()].some((c) => c.want !== null && c.want !== c.level)) return;
-    for (const w of this.waiters.splice(0)) w.done();
+    const missing = new Set<ChunkKey>(); // chunks with a cell that is not at its level yet
+    for (const c of this.cells.values()) if (c.want !== null && c.want !== c.level) missing.add(c.chunk);
+    this.waiters = this.waiters.filter((w) => {
+      if (!w.seen || w.chunks.some((k) => this.held.has(k) && (!this.built.has(k) || missing.has(k)))) return true;
+      this.painter.flush(true);
+      w.done();
+      return false;
+    });
   }
 }
 

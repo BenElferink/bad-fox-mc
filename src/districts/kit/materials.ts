@@ -161,6 +161,8 @@ export class SignPainter {
   readonly texture: THREE.CanvasTexture;
   private g: Ctx;
   private k: number;
+  private stale = false;
+  private sentAt = 0;
 
   /** `scale` < 1 paints a smaller sheet (phones): the UVs are shares of it, so they stay true */
   constructor(scale = 1, width = 4096, height = 4096) {
@@ -176,7 +178,16 @@ export class SignPainter {
 
   paint(list: Booked[]) {
     for (const b of list) this.one(b);
-    if (list.length) this.texture.needsUpdate = true;
+    if (list.length) this.stale = true;
+  }
+
+  /** sends new signs to the GPU: the whole sheet goes each time, so at most once a second while a district streams in */
+  flush(now = false) {
+    const t = performance.now();
+    if (!this.stale || (!now && t - this.sentAt < 1000)) return;
+    this.stale = false;
+    this.sentAt = t;
+    this.texture.needsUpdate = true;
   }
 
   private one({ spec: s, rect: r }: Booked) {

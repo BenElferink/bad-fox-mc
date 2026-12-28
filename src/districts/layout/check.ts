@@ -3,7 +3,7 @@
 import type { CountyWorld } from '../../engine/county/world';
 import { kitOf } from '../kit';
 import { clearOf } from '../kit/kit';
-import { contains, joined, owner, plane, roadEdge, samples, touch, type Placement } from './place';
+import { contains, joined, land, owner, plane, roadEdge, samples, touch, type Placement } from './place';
 import type { Resolved, Sown } from './resolve';
 
 export function checkPlacements(world: CountyWorld, r: Resolved): string[] {
@@ -82,7 +82,8 @@ export function checkSown(world: CountyWorld, r: Resolved, sown: Sown[]): string
     const g = world.ground(s.x, s.z), where = `${s.kit} at ${s.x.toFixed(0)}, ${s.z.toFixed(0)}`;
     if (g.road) return [`${where}: on ${g.road.name}`];
     if (g.water) return [`${where}: in the water`];
-    if (Math.abs(s.y - g.y) > 0.1) return [`${where}: ${(s.y - g.y).toFixed(1)} m off the ground`];
+    const off = s.y - land(world, s.x, s.z);
+    if (Math.abs(off) > 0.1) return [`${where}: ${off.toFixed(1)} m off the ground`];
     return r.occupied.covered(s.x, s.z) ? [`${where}: under something`] : [];
   });
 }

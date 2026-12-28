@@ -11,7 +11,7 @@ import type { Params } from '../kit/kit';
 import { hash, Random, seedOf } from '../kit/shape';
 import type { BoardSpec } from '../kit/street';
 import { along } from './along';
-import { local, Occupancy, roadEdge, stand, type Foot, type Placement } from './place';
+import { land, local, Occupancy, roadEdge, stand, type Foot, type Placement } from './place';
 import type { Choice, Item, Layout, Line, Row, Scatter } from './types';
 
 export interface Resolved {
@@ -234,7 +234,7 @@ export function scatterChunk(world: CountyWorld, layout: Layout, done: Resolved,
       if (roadEdge(world, x, z, clear + 1) < clear || done.occupied.covered(x, z, 0.4) || done.paved.covered(x, z)) continue;
       let u = h(4) * total;
       const c = s.kits.find((k) => (u -= k.weight ?? 1) < 0) ?? s.kits[0], [lo, hi] = s.scale ?? [0.8, 1.25];
-      out.push({ kit: c.kit, p: { seed: 1 + Math.floor(h(5) * (c.vary ?? 3)), ...c.p }, x, y: g.y - 0.03, z, yaw: h(6) * Math.PI * 2, scale: lo + (hi - lo) * h(7) });
+      out.push({ kit: c.kit, p: { seed: 1 + Math.floor(h(5) * (c.vary ?? 3)), ...c.p }, x, y: land(world, x, z) - 0.03, z, yaw: h(6) * Math.PI * 2, scale: lo + (hi - lo) * h(7) });
     }
   }
   return out;

@@ -20,7 +20,7 @@ import type { Layout } from './types';
 /** the side of a merged cell, metres: half a chunk, so detail steps down close to the camera and cells cull well */
 export const CELL = TILE / 2;
 /** cells at each level are drawn from this distance out; level 3 keeps only what is a landmark from afar */
-export const LEVELS = [0, 110, 320, 900] as const;
+export const LEVELS = [0, 80, 260, 900] as const;
 export type Level = 0 | 1 | 2 | 3;
 /** models used at least this often are instanced; rarer ones merge into their cell */
 const REPEATS = 6;

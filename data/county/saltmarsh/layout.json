@@ -433,7 +433,8 @@
       "at": [-2185, 1105],
       "yaw": 90,
       "items": [
-        {"id": "yard", "kit": "apron", "at": [0, 0], "p": {"w": 60, "d": 60, "mat": "rock", "tint": "#cfc0a6", "seed": 5}},
+        {"id": "yard", "kit": "apron", "at": [0, -6.5], "p": {"w": 60, "d": 47, "mat": "rock", "tint": "#cfc0a6", "seed": 5}},
+        {"id": "yard2", "kit": "apron", "at": [6, 23.5], "p": {"w": 48, "d": 13, "mat": "rock", "tint": "#cfc0a6", "seed": 5}},
         {
           "id": "shed",
           "kit": "shed",
