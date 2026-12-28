@@ -9,7 +9,8 @@ export type Intent =
   | { t: 'pause' }                      // menu button: pause, or resume
   | { t: 'branch'; dir: Direction }     // choose a road at the fork
   | { t: 'tab'; delta: 1 | -1 }         // previous / next Burner app
-  | { t: 'focus'; delta: 1 | -1 };      // move focus within the screen
+  | { t: 'focus'; delta: 1 | -1 }
+  | { t: 'rally' };                     // Rally, inside the Crew app      // move focus within the screen
 
 export const isRoad = (s: Screen): boolean => ROAD_SCREENS.includes(s);
 export const isApp = (s: Screen): boolean => BURNER_APPS.includes(s);
@@ -24,6 +25,7 @@ export function keyIntent(key: string, screen: Screen, repeat = false): Intent |
   if (repeat) return null;
   if (screen === 'junction' && BRANCH[k]) return { t: 'branch', dir: BRANCH[k]! };
   if (OPEN[k]) return { t: 'open', screen: OPEN[k]! };
+  if (screen === 'crew' && k === 'r') return { t: 'rally' };
   if (isApp(screen) && screen !== 'pause') {
     if (k === 'q') return { t: 'tab', delta: -1 };
     if (k === 'e') return { t: 'tab', delta: 1 };
@@ -51,6 +53,7 @@ export function padIntents(prev: readonly boolean[], now: readonly boolean[], ax
     if (edge(12) || edge(14)) out.push({ t: 'focus', delta: -1 });
     if (edge(1)) out.push({ t: 'back' });
   }
+  if (screen === 'crew' && edge(3)) out.push({ t: 'rally' });
   if (isApp(screen) && screen !== 'pause') { if (edge(4)) out.push({ t: 'tab', delta: -1 }); if (edge(5)) out.push({ t: 'tab', delta: 1 }); }
   const [ax, ay] = axes, [px, py] = prevAxes, T = 0.6;
   if (screen === 'junction') {

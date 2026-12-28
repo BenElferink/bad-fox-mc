@@ -3,6 +3,9 @@
 // game system replaces its slice of it when it exists.
 import type { Branch, Club, County, CrewMember, HudState, Listing, MinimapView, Objective, ClubKey } from './state';
 
+/** the sample time of day, read here only: bright daylight, to match the Sunlit scene. The engine feeds the real one. */
+export const CLOCK = '13:20';
+
 export const CLUBS: Record<ClubKey, Club> = {
   bf: { name: 'Bad Fox MC', short: 'Bad Fox', color: '#F2672A', me: true },
   dk: { name: 'Dockside Kings', short: 'Dockside', color: '#3b7bd6' },
@@ -93,7 +96,7 @@ export const MINIMAP: MinimapView = {
 /** the base fixture: riding in Saltmarsh Point towards Gull Street, nothing else going on */
 export function sampleState(over: Partial<HudState> = {}): HudState {
   const base: HudState = {
-    clock: '21:47',
+    clock: CLOCK,
     week: { label: 'Week 50', day: 'Thu', ends: '2 days 9 h' },
     player: { handle: 'sidecar', club: 'bf' },
     clubs: CLUBS,

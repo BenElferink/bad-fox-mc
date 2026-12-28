@@ -68,7 +68,7 @@ export function countySVG(s: HudState, { labels = true, here = true, objectives 
   const hq = node('hq'), at = node(s.here);
   const hereX = at.x + (hq.x - at.x) * 0.22, hereY = at.y + (hq.y - at.y) * 0.22;
   const label = `County map: ${Object.values(C.districts).map((d) => d.name).join(', ')}, and who holds each turf`;
-  return `<svg class="county" id="${id}" viewBox="${view ?? `0 0 ${C.size[0]} ${C.size[1]}`}" preserveAspectRatio="xMidYMid meet" role="img" aria-label="${esc(label)}">
+  return `<svg class="county" id="${id}" viewBox="${view ?? `0 0 ${C.size[0]} ${C.size[1]}`}" preserveAspectRatio="xMidYMid meet" role="group" aria-label="${esc(label)}">
     <path class="sea" d="M0 0h70c-20 90 10 170-26 260s30 200-4 380H0z"/>
     <path class="river" d="M470 0c-20 80 40 140 10 220s-60 140-20 230 40 120 30 190"/>
     ${Object.entries(C.districts).map(([k, d]) => `<polygon class="d d-${esc(k)}${k === s.district.key ? ' here' : ''}" points="${poly(d.poly)}"/>`).join('')}
@@ -77,7 +77,7 @@ export function countySVG(s: HudState, { labels = true, here = true, objectives 
     ${C.turfs.map((t) => {
       const n = node(t), o = s.owners[t] ?? '', att = s.attack?.turf === t, col = s.clubs[o]?.color ?? '#888';
       return `<g class="t${att ? ' att' : ''}${t === s.turf.key ? ' cur' : ''}" data-o="${esc(o)}" style="--c:${esc(col)}" transform="translate(${n.x} ${n.y})">
-        ${att ? '<circle class="pulse" r="30"/>' : ''}<circle class="area" r="22"/><circle class="infl" r="22" pathLength="100" stroke-dasharray="${s.influence[t] ?? 0} 100" transform="rotate(-90)"/><circle class="core" r="7"/>
+        ${att ? '<circle class="pulse" r="30"/>' : ''}<circle class="area" r="22"/><circle class="infl" r="22" pathLength="100" stroke-dasharray="${s.influence[t] ?? 0} 100" transform="rotate(-90)"/><circle class="core" r="7"/><circle class="hit" r="30" data-cmd="route" data-turf="${esc(t)}" role="button" tabindex="0" aria-label="Route to ${esc(n.name)}"/>
         ${labels ? `<text class="tl" y="38" text-anchor="middle">${esc(n.name)}</text>` : ''}</g>`;
     }).join('')}
     <g class="hq" transform="translate(${hq.x} ${hq.y})"><rect x="-11" y="-11" width="22" height="22" rx="4" transform="rotate(45)"/>${labels ? '<text class="tl" y="34" text-anchor="middle">Clubhouse</text>' : ''}</g>

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'bun:test';
 import { COUNTY, OBJECTIVES, sampleState, stagedState } from './fixture';
-import { ACTIONS, accessibleName, esc, glyph, prompt } from './input';
+import { ACTIONS, SCREEN_ACTIONS, accessibleName, esc, glyph, prompt } from './input';
 import type { ActionId } from './input';
 import { applyIntent, isRoad, keyIntent, padIntents, stepFocus } from './nav';
 import { SCREENS, clamp, crewLabel, fill, mmss, pad4, roadScreen, standings } from './state';
@@ -177,6 +177,36 @@ describe('the ten screens', () => {
       const pause = render('pause', sampleState(), { input, compact: false });
       for (const a of ['gas', 'brake', 'steer', 'boost', 'hop', 'swing', 'call', 'map', 'jobs', 'crew', 'garage', 'phone', 'pause'] as ActionId[]) expect(pause).toContain(`<dt>${esc(ACTIONS[a].label)}</dt>`);
     }
+  });
+  it('no screen binds one key or button to two meanings', () => {
+    expect(Object.keys(SCREEN_ACTIONS).sort()).toEqual([...SCREENS].sort());
+    for (const [screen, actions] of Object.entries(SCREEN_ACTIONS)) {
+      for (const field of ['key', 'pad'] as const) {
+        const seen = new Map<string, string>();
+        for (const a of actions) {
+          // Esc is one key for pause and back; they are the same step
+          for (const k of ACTIONS[a][field]) {
+            const prev = seen.get(k);
+            if (prev && !(k === 'Esc' && (a === 'pause' || prev === 'pause'))) throw new Error(`${screen}: ${field} ${k} is ${prev} and ${a}`);
+            seen.set(k, a);
+          }
+        }
+      }
+    }
+  });
+  it('rallies with R in the Crew app, and the Burner legend says Switch app', () => {
+    expect(keyIntent('r', 'crew')).toEqual({ t: 'rally' });
+    expect(keyIntent('q', 'crew')).toEqual({ t: 'tab', delta: -1 });
+    const html = render('crew', sampleState(), { input: 'kb', compact: false });
+    expect(html).toContain('Switch app'); expect(html).toContain('<kbd>R</kbd>');
+    expect(render('crew', sampleState(), { input: 'touch', compact: false })).not.toContain('g-touch" role="img" aria-label="Rally"');
+  });
+  it('the map swatch is the holder\'s colour, jobs show the place once, the sample clock is daytime', () => {
+    const s = sampleState(), map = render('map', s, { input: 'kb', compact: false });
+    expect(map).toContain(`background:${s.clubs[s.owners[s.attack!.turf]!]!.color}`); expect(map).toContain('Yours');
+    const jobs = render('jobs', s, { input: 'kb', compact: false });
+    expect(jobs).not.toContain('Bluff Road · Bluff Road'); expect(jobs).toContain('+15 influence on Bluff Road');
+    expect(s.clock).toBe('13:20');
   });
   it('the map lists every turf and the standings, and sets a route', () => {
     const s = sampleState(), html = render('map', s, { input: 'kb', compact: false });

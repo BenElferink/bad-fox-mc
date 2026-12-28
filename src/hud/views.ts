@@ -50,7 +50,7 @@ export function phone(app: string, s: HudState, c: Ctx, inner: string, mode: 'fu
     ${inner}
     ${mode === 'peek' ? '' : `<nav class="dock" aria-label="Burner apps">${dock}</nav>`}
   </div></div>
-  <div class="ph-keys no-touch">${glyph('tabL', c.input)}<span>apps</span>${glyph('tabR', c.input)}<i></i>${glyph('back', c.input)}<span>put away</span></div></div>`;
+  <div class="ph-keys no-touch">${glyph('tabL', c.input)}${glyph('tabR', c.input)}<span>Switch app</span><i></i>${glyph('back', c.input)}<span>put away</span></div></div>`;
 }
 
 // ---------- road screens ----------
@@ -77,7 +77,7 @@ function junction(s: HudState, c: Ctx): string {
 }
 
 function note(n: Note, s: HudState): string {
-  const clock = n.urgent && s.attack ? `<div class="clock"><span>Hold for</span><b data-hud="attack-left">${mmss(s.attack.left)}</b></div>` : '';
+  const clock = n.urgent && s.attack ? `<div class="clock"><span>Hold for</span><b data-hud="attack-left">${mmss(s.attack.left)}</b></div><button class="a-answer touch" data-go="burner">Answer</button>` : '';
   return `<div class="note${n.urgent ? ' urgent' : ''}"><header><i${n.color ? ` style="background:${esc(n.color)}"` : ''}></i><span>${esc(n.from)}</span><time>${esc(n.time)}</time></header>${n.title ? `<b>${esc(n.title)}</b>` : ''}<p>${esc(n.text)}</p>${clock}</div>`;
 }
 
@@ -85,29 +85,29 @@ function alert(s: HudState, c: Ctx): string {
   if (!s.attack) return ride(s, c); // nothing is hitting a turf: there is nothing to buzz about
   return `${frame(s, c, { peek: false })}<div class="a-buzz" role="alert">${phone('home', s, c, `<div class="ph-lock"><b data-hud="clock">${esc(s.clock)}</b><span>${esc(s.week.day)}, ${esc(s.week.label.toLowerCase())}</span>
       ${s.inbox.map((n) => note(n, s)).join('')}</div>`, 'half')}
-      <button class="a-answer touch" data-go="burner">Answer</button><div class="a-acts-k no-touch">${prompt('phone', c.input, 'Answer')}${prompt('call', c.input, 'Send the crew')}</div></div>`;
+      <div class="a-acts-k no-touch">${prompt('phone', c.input, 'Answer')}${prompt('call', c.input, 'Send the crew')}</div></div>`;
 }
 
 // ---------- Burner apps ----------
 function mapApp(s: HudState, c: Ctx): string {
-  const a = s.attack, club = a ? s.clubs[a.club]! : null, node = a ? s.county.nodes[a.turf]! : null;
-  const sheet = a && club && node
-    ? `<div class="row"><i class="sw" style="background:${esc(club.color)}"></i><div><b>${esc(node.name)}</b><small>Yours · under attack · <span data-hud="attack-left">${mmss(a.left)}</span></small></div><button class="btn" data-cmd="route" data-turf="${esc(a.turf)}">Set route</button></div>`
+  const a = s.attack, node = a ? s.county.nodes[a.turf]! : null, holder = a ? s.clubs[s.owners[a.turf] ?? s.player.club]! : null;
+  const sheet = a && holder && node
+    ? `<div class="row"><i class="sw" style="background:${esc(holder.color)}"></i><div><b>${esc(node.name)}</b><small>${s.owners[a.turf] === s.player.club || !s.owners[a.turf] ? 'Yours' : esc(holder.short)} · under attack · <span data-hud="attack-left">${mmss(a.left)}</span></small></div><button class="btn" data-cmd="route" data-turf="${esc(a.turf)}">Set route</button></div>`
     : `<div class="row"><i class="sw" style="background:${esc(s.clubs[s.player.club]!.color)}"></i><div><b>${esc(s.district.name)}</b><small class="calm">No turf under attack</small></div></div>`;
   return `<div class="a-dim"></div>${phone('map', s, c, `<div class="app map"><header><b>Map</b><span>${esc(s.district.name)}</span></header>
-    <div class="mapwrap">${countySVG(s, { id: 'hud-county', view: c.compact ? null : '-10 60 640 640' })}</div>
+    <div class="mapwrap">${countySVG(s, { id: 'hud-county' })}</div>
     <div class="sheet"><i class="grab"></i>${sheet}<div class="legend" role="list" aria-label="Turf held by club">${standings(s).map((t) => `<span role="listitem"><i style="background:${esc(t.color)}"></i>${esc(t.short)} ${t.n}</span>`).join('')}</div></div></div>`)}`;
 }
 
 function jobsApp(s: HudState, c: Ctx): string {
-  return `<div class="a-dim"></div>${phone('jobs', s, c, `<div class="app jobs"><header><b>Jobs</b><span>${s.objectives.length} open</span></header><ul>${s.objectives.map((o) => `<li class="${o.urgent ? 'urgent' : ''}${o.live ? ' live' : ''}"><i class="k k-${esc(o.kind.toLowerCase().replace(' ', ''))}">${esc(o.kind)}</i><b>${esc(fill(o.title, s))}</b><p>${esc(fill(o.sub, s))}</p><small>${esc(o.reward)}${o.at !== 'slice' ? ' · ' + esc(s.county.nodes[o.at]!.name) : ''}</small></li>`).join('')}</ul></div>`)}`;
+  return `<div class="a-dim"></div>${phone('jobs', s, c, `<div class="app jobs"><header><b>Jobs</b><span>${s.objectives.length} open</span></header><ul>${s.objectives.map((o) => `<li class="${o.urgent ? 'urgent' : ''}${o.live ? ' live' : ''}"><i class="k k-${esc(o.kind.toLowerCase().replace(' ', ''))}">${esc(o.kind)}</i><b>${esc(fill(o.title, s))}</b><p>${esc(fill(o.sub, s))}</p><small>${esc(o.reward)}${o.at !== 'slice' && !o.reward.includes(s.county.nodes[o.at]!.name) ? ' · ' + esc(s.county.nodes[o.at]!.name) : ''}</small></li>`).join('')}</ul></div>`)}`;
 }
 
 function crewApp(s: HudState, c: Ctx): string {
   return `<div class="a-dim"></div>${phone('crew', s, c, `<div class="app crew"><header><div class="faces" aria-hidden="true">${s.crew.map((u) => `<img data-fox="${u.n}" alt="">`).join('')}</div><b>${esc(s.clubs[s.player.club]!.name)} · road crew</b><span>${s.crew.length} riding</span></header>
     <ul class="roster">${s.crew.map((u, i) => `<li class="mem"><img data-fox="${u.n}" alt=""><div><b>${esc(crewLabel(u))}${u.kind === 'prospect' ? '<em>prospect</em>' : u.kind === 'own' && !u.you ? '<em>yours</em>' : ''}</b><small data-hud="crew-state-${i}">${esc(crewState(u))}</small></div><span class="hpr" role="progressbar" aria-label="Health" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${u.hp}"><i data-hud="crew-hp-${i}" style="width:${u.hp}%"></i></span></li>`).join('')}</ul>
     <div class="chat" role="log" aria-label="Crew chat">${s.chat.map((x) => `<p class="${x.from === 'you' ? 'me' : ''}"><small>${esc(x.from)}</small>${esc(x.text)}</p>`).join('')}</div>
-    <button class="cta" data-cmd="rally">${prompt('call', c.input, 'Rally: everyone to me')}</button></div>`)}`;
+    <button class="cta" data-cmd="rally">${c.input === 'touch' ? '<span class="prompt"><span>Rally: everyone to me</span></span>' : prompt('rally', c.input, 'Rally: everyone to me')}</button></div>`)}`;
 }
 
 function marketApp(s: HudState, c: Ctx): string {

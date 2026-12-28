@@ -137,6 +137,7 @@ export function mountHud(parent: HTMLElement, opts: HudOptions): HudHandle {
   function apply(i: Intent): void {
     if (i.t === 'branch') { choose(i.dir); return; }
     if (i.t === 'focus') { moveFocus(i.delta); return; }
+    if (i.t === 'rally') { emit({ type: 'rally' }); return; }
     const next = applyIntent(current(), i);
     if (next === undefined) return;
     go(next);

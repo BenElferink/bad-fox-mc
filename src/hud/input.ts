@@ -5,7 +5,7 @@ import type { InputMode } from './state';
 export interface Binding { label: string; key: string[]; pad: string[]; touch: string }
 export type ActionId =
   | 'gas' | 'brake' | 'steer' | 'boost' | 'hop' | 'swing' | 'confirm' | 'back' | 'map' | 'phone' | 'crew' | 'jobs' | 'garage'
-  | 'call' | 'pause' | 'left' | 'right' | 'straight' | 'turnback' | 'tabL' | 'tabR';
+  | 'call' | 'rally' | 'pause' | 'left' | 'right' | 'straight' | 'turnback' | 'tabL' | 'tabR';
 
 export const ACTIONS: Record<ActionId, Binding> = {
   gas: { label: 'Throttle', key: ['W'], pad: ['RT'], touch: 'Right thumb up' },
@@ -21,7 +21,9 @@ export const ACTIONS: Record<ActionId, Binding> = {
   crew: { label: 'Crew', key: ['C'], pad: ['DL'], touch: 'Crew' },
   jobs: { label: 'Objectives', key: ['O'], pad: ['DR'], touch: 'Jobs' },
   garage: { label: 'Garage', key: ['G'], pad: ['DD'], touch: 'Garage' },
-  call: { label: 'Rally the crew', key: ['Q'], pad: ['RB'], touch: 'Rally' },
+  call: { label: 'Rally the crew', key: ['R'], pad: ['RB'], touch: 'Rally' },
+  /** the same call inside the Crew app, where RB already means next app */
+  rally: { label: 'Rally', key: ['R'], pad: ['north'], touch: 'Rally' },
   pause: { label: 'Pause', key: ['Esc'], pad: ['menu'], touch: 'Pause' },
   left: { label: 'Take the left', key: ['A'], pad: ['LS←'], touch: 'Steer left' },
   right: { label: 'Take the right', key: ['D'], pad: ['LS→'], touch: 'Steer right' },
@@ -81,3 +83,18 @@ export function accessibleName(action: ActionId, input: InputMode): string {
 
 export const prompt = (action: ActionId, input: InputMode, label: string = ACTIONS[action].label): string =>
   `<span class="prompt">${glyph(action, input)}<span>${esc(label)}</span></span>`;
+
+/** the actions that are live on each screen, so a test can prove no screen binds one key to two meanings.
+ *  The junction's four roads stand in for steering, and Esc is one key for pause and back. */
+export const SCREEN_ACTIONS: Record<string, ActionId[]> = {
+  ride: ['gas', 'brake', 'steer', 'boost', 'hop', 'map', 'jobs', 'crew', 'garage', 'phone', 'call', 'pause'],
+  junction: ['left', 'right', 'straight', 'turnback', 'boost', 'map', 'jobs', 'crew', 'garage', 'phone', 'call', 'pause'],
+  turf: ['gas', 'brake', 'steer', 'boost', 'hop', 'swing', 'map', 'jobs', 'crew', 'garage', 'phone', 'call', 'pause'],
+  alert: ['gas', 'brake', 'steer', 'boost', 'map', 'jobs', 'crew', 'garage', 'phone', 'call', 'pause'],
+  map: ['tabL', 'tabR', 'map', 'jobs', 'crew', 'garage', 'phone', 'confirm', 'pause'],
+  jobs: ['tabL', 'tabR', 'map', 'jobs', 'crew', 'garage', 'phone', 'confirm', 'pause'],
+  crew: ['tabL', 'tabR', 'map', 'jobs', 'crew', 'garage', 'phone', 'confirm', 'rally', 'pause'],
+  burner: ['tabL', 'tabR', 'map', 'jobs', 'crew', 'garage', 'phone', 'confirm', 'pause'],
+  garage: ['tabL', 'tabR', 'map', 'jobs', 'crew', 'garage', 'phone', 'confirm', 'pause'],
+  pause: ['confirm', 'pause'],
+};
