@@ -1,5 +1,5 @@
 import * as THREE from 'three/webgpu';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it } from 'bun:test';
 import { Instances, ITEM_STRIDE } from './instances';
 
 const items = (pts: [number, number][]) => {

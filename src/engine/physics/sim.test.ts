@@ -1,4 +1,4 @@
-import { beforeAll, describe, expect, it } from 'vitest';
+import { beforeAll, describe, expect, it } from 'bun:test';
 import { redtail } from '../county/redtail';
 import { chunkKey, TILE } from '../stream/chunks';
 import { decodeState, STEP, type Pose, type VehicleSpec } from './protocol';

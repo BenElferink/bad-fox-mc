@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it } from 'bun:test';
 import type { CoverMap } from './map';
 import { covered, maskCover } from './mask';
 

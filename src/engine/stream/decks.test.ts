@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it } from 'bun:test';
 import { redtail } from '../county/redtail';
 import { chunkDecks } from './build';
 import { chunkKey, TILE } from './chunks';
