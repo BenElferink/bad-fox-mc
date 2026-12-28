@@ -85,7 +85,7 @@ reaches every screen.
 
 - **Fonts.** `src/hud/fonts.css` has the `@font-face` rules for the self-hosted Latin subsets (Oswald, Barlow, Barlow Condensed,
   Pirata One). `bun tools/hud/fonts.ts` fetches the files into `src/assets/fonts/hud/` and each licence into `public/fonts/`, and
-  refuses any family that google/fonts does not list as OFL. It has not been run yet, so the files are not in the repo.
+  refuses any family that google/fonts does not list as OFL. The seven files (about 100 KB) are committed.
 - **Wiring.** `src/play/plugins/hud.ts` registers the HUD in `/play` (sample state; `?hudscreen=<screen>&hudinput=<kb|pad|touch>`)
   until the engine writes a real `HudState`.
 
