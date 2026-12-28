@@ -3,9 +3,10 @@
 // the road decks, verges and bridges (parapets and piers too) as they are drawn. Plain arrays only, so a worker can
 // build them and transfer their buffers.
 import * as THREE from 'three/webgpu';
+import { polylineNearest } from '../county/geom';
 import { groundTile, roadMeshes } from '../county/mesh';
-import type { CountyWorld } from '../county/world';
-import { chunkKey, TILE, type ChunkKey, type ChunkPlan } from './chunks';
+import type { CountyWorld, Roadway } from '../county/world';
+import { chunkKey, DETAIL, TILE, type ChunkKey, type ChunkPlan } from './chunks';
 
 /** a fixed collider's triangles, in world space; surface: the road's surface key, 'verge' or 'bridge' */
 export interface DeckData { surface: string; vertices: Float32Array; indices: Uint32Array }
@@ -37,13 +38,40 @@ export function countyRoads(world: CountyWorld) {
 }
 export const releaseRoads = (world: CountyWorld) => void roadsOf.delete(world);
 
+// The worker builds the roads in two parts: first those the first view's finest ground collides with and shows, then,
+// once that ground is built, the rest. The two parts together are the very meshes roadMeshes builds in one go (each road
+// is built from the county alone, never from another road's mesh).
+/** the first view's finest tiles: every point of them within this of the focus (a finest tile's centre is nearer than
+ * the finest ring, its farthest corner half a diagonal farther) */
+export const NEAR_TILES = DETAIL[0].within + (TILE / 2) * Math.SQRT2;
+/** the farthest a road's triangles lie from its own line: its verges, and the junction plates it carries (built with the
+ * widest road at the node, whose arcs end within 60 m of it) */
+const ROAD_SPREAD = 80;
+/** whether every point of the tile lies within NEAR_TILES of the focus */
+export const nearTile = (focus: [number, number], ix: number, iz: number) => {
+  const dx = Math.max(Math.abs(ix * TILE - focus[0]), Math.abs((ix + 1) * TILE - focus[0]));
+  const dz = Math.max(Math.abs(iz * TILE - focus[1]), Math.abs((iz + 1) * TILE - focus[1]));
+  return Math.hypot(dx, dz) <= NEAR_TILES;
+};
+/** the roads the first part builds: any triangle in a near tile is one of theirs */
+export const nearRoad = (focus: [number, number]) => (r: Roadway) => polylineNearest(focus[0], focus[1], r.pts, r.cum).d < NEAR_TILES + ROAD_SPREAD;
+
 /** every road mesh's triangles, binned by the chunk their centre falls in: built once per county, per thread */
 const bins = new WeakMap<CountyWorld, Map<ChunkKey, Map<string, number[]>>>();
 export function deckBins(world: CountyWorld) {
   let b = bins.get(world);
   if (b) return b;
-  b = new Map();
-  const roads = countyRoads(world);
+  bins.set(world, (b = new Map()));
+  addBins(b, countyRoads(world));
+  return b;
+}
+/** bins a part of the roads as the worker builds it (deckBins then holds only the parts binned so far) */
+export function binRoads(world: CountyWorld, roads: THREE.Group) {
+  let b = bins.get(world);
+  if (!b) bins.set(world, (b = new Map()));
+  addBins(b, roads);
+}
+function addBins(b: Map<ChunkKey, Map<string, number[]>>, roads: THREE.Group) {
   roads.updateMatrixWorld(true);
   for (const o of roads.children) {
     const m = o as THREE.Mesh;
@@ -63,8 +91,6 @@ export function deckBins(world: CountyWorld) {
       for (const v of [a, c, d]) tri.push(pos.getX(v), pos.getY(v), pos.getZ(v));
     }
   }
-  bins.set(world, b);
-  return b;
 }
 
 /** the decks, verges and bridges a chunk collides with */

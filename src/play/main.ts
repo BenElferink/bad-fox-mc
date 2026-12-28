@@ -322,22 +322,35 @@ const ready = (async () => {
     worker.addEventListener('error', (e) => failed(new Error(`the chunk worker failed: ${e.message || 'it did not load'}`)));
     const late = setTimeout(() => failed(new Error('the roads and water did not arrive within 90 s')), 90000);
     void posted.then(() => clearTimeout(late), () => clearTimeout(late));
+    let nearIn = false;
     streamer = new Streamer(world, {
       surface, material: made.get(surface.key)!, parent: built.group, worker,
       onCover: (map) => { grass!.setMap(map); coverC = [map.x0 + (map.res * map.texel) / 2, map.z0 + (map.res * map.texel) / 2]; },
-      onScenery: (m, err) => (m ? arrived(m) : failed(new Error(`the roads and water: ${err}`))),
+      // (the roads round the first focus, the water and the horizon come first, and the start waits for them; the other
+      // roads follow once the finest ground round the focus is built)
+      onScenery: (m, err, part) => {
+        if (!m) return nearIn ? console.error(`the roads: ${err}`) : failed(new Error(`the roads and water: ${err}`));
+        if (part !== 'rest') {
+          nearIn = true;
+          return arrived(m);
+        }
+        void sceneryIn.then(() => addScenery(m, 'scenery rest')).then(() => mark('roadsRest'));
+      },
     });
-    const sceneryIn = posted.then(async (data) => {
-      mark('scenery');
+    const addScenery = async (data: MeshData[], name: string) => {
       // (the verges and the horizon wear the ground's own surface, so they take the streamed ground's material)
       const meshes = sceneryMeshes(data, new Map([[surface.key, surface]]));
       await prepareSunlit([...new Set(meshes.map((m) => m.userData.surface as Surface))]);
       const g = new THREE.Group();
-      g.name = 'scenery';
+      g.name = name;
       g.add(...meshes);
       skin(g, sunlitMaterial, made);
       debugLooks(g);
       built.group.add(g);
+    };
+    const sceneryIn = posted.then(async (data) => {
+      mark('scenery');
+      await addScenery(data, 'scenery');
       mark('sceneryIn');
     });
     // (look-dev paints the streamed ground too)

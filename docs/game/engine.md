@@ -129,7 +129,7 @@ Sunlit, never paler or sparser than `/lab/art`.
 | Thread | Owns | Never does |
 |---|---|---|
 | Main | three.js scene, materials, input, camera, the render loop, the streamer's bookkeeping; the county's data and ground function (for the camera and the plugins) | Builds geometry or steps physics |
-| Chunk worker | `buildWorld` (its own copy), chunk geometry, collider heights, the cover map, the roads, water and horizon (once, at the start), scatter placement | Posts anything but plain objects and typed arrays |
+| Chunk worker | `buildWorld` (its own copy), chunk geometry, collider heights, the cover map, the roads (in two parts: round the first focus, then the rest), water and horizon (once, at the start), scatter placement | Posts anything but plain objects and typed arrays |
 | Physics worker | Rapier, a fixed 60 Hz step, colliders, bodies, vehicles, surface lookups | Renders, or reads the scene |
 
 The ground function (`county/world.ts`) has no three.js in it, so both workers import it as is and agree with the renderer to
@@ -153,8 +153,11 @@ cross-origin isolation headers).
 | `src/engine/cover/` | Ground cover: grass blades drawn on the GPU around the camera | three (TSL) |
 
 `county/scene.ts`'s one-shot build stays for tests and for `/play?stream=0`; `/play` streams. Its main thread builds nothing
-at the start: the worker sends the roads, water and horizon, then the ground nearest first, and the first view shows once
-the finest ring (420 m) is in; the rest of the county streams in while it shows. `__play.info().stages` says when each
+at the start: the worker sends the roads round the first focus (any whose triangles can reach the finest ring's tiles)
+with the water and horizon, then the finest ground nearest first, then the other roads, then the rest of the ground; the
+first view shows once the finest ring (420 m) is in, and the rest streams in while it shows. The two parts of the roads
+are the very meshes one build of them makes (`stream/split.test.ts`); no finest chunk beyond the first ring is built
+before the rest of the roads, whose decks it may collide with. `__play.info().stages` says when each
 start-up stage ended and `worker` where the worker's time went.
 
 ### Interfaces

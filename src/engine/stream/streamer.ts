@@ -35,10 +35,11 @@ export interface StreamerOptions {
   /** a new ground-cover map around the focus (cover/map.ts), for the grass */
   onCover?: (map: CoverMap) => void;
   /**
-   * asks the worker for the county's roads, water and horizon, once (scenery.ts's sceneryMeshes makes them meshes);
-   * null and the worker's message if it couldn't build them
+   * asks the worker for the county's roads, water and horizon, once, at the first focus (scenery.ts's sceneryMeshes
+   * makes them meshes): first the roads round it with the water and horizon ('near'), then the other roads ('rest'),
+   * once the finest ground round it is built; null and the worker's message if it couldn't build them
    */
-  onScenery?: (meshes: MeshData[] | null, error?: string) => void;
+  onScenery?: (meshes: MeshData[] | null, error?: string, part?: 'near' | 'rest') => void;
 }
 
 /** where the worker's time went, ms: its stages (load, world, roads, decks, water, horizon) and the chunks it built */
@@ -64,7 +65,7 @@ export class Streamer {
       if (m.type === 'error' && m.key === 'scenery') return this.o.onScenery?.(null, m.message);
       if (m.type === 'error') return console.error(`chunk ${m.key}: ${m.message}`);
       if (m.type === 'cover') return this.o.onCover?.(m.map);
-      if (m.type === 'scenery') return this.o.onScenery?.(m.meshes);
+      if (m.type === 'scenery') return this.o.onScenery?.(m.meshes, undefined, m.part);
       if (m.type === 'timing') return void (this.stats.stages[m.stage] = m.ms);
       this.stats.chunks++;
       this.stats.chunkMs += m.data.ms;
@@ -72,12 +73,13 @@ export class Streamer {
       // a chunk the plan has moved on from is dropped
       if (want && same(want, m.data.plan)) this.built.push(m.data);
     };
-    if (o.onScenery) o.worker.postMessage({ type: 'scenery' } satisfies ToChunkWorker);
   }
 
   /** the rider, or the camera's target; says whether the plan was made again (and a new cover map asked for) */
   setFocus(x: number, z: number): boolean {
     if (this.focus && Math.hypot(x - this.focus[0], z - this.focus[1]) < REPLAN) return false;
+    // (the roads round the first focus come first)
+    if (!this.focus && this.o.onScenery) this.o.worker.postMessage({ type: 'scenery', x, z } satisfies ToChunkWorker);
     this.focus = [x, z];
     this.wanted.clear();
     const d = (p: ChunkPlan) => Math.hypot((p.ix + 0.5) * TILE - x, (p.iz + 0.5) * TILE - z);

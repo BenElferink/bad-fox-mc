@@ -637,23 +637,32 @@ export function roadMeshes(world: CountyWorld, keep?: (r: Roadway) => boolean) {
   const dust = new THREE.Color();
   // a verge is ground: painted like the ground round it, in the ground's own material, so the road's edge meets the land
   const groundAt = groundPaint(world), gc = new THREE.Color(), gw = [0, 0, 0, 0], fineMemo = new Map<number, number>(), fn = new THREE.Vector3();
+  // (a road's strips share their edges, each strip's vertices there the very same points as the next one's: each point's
+  // ground paint and normal are worked out once a road, the most expensive part of building the roads)
+  const paintMemo = new Map<string, number[]>();
   const painted = (g: THREE.BufferGeometry, track?: { half: number; surface: string }, fine = false) => {
     const p = g.getAttribute('position'), uvs = g.getAttribute('uv'), col = new Float32Array(p.count * 4), sp = new Float32Array(p.count * 4), nrm = new Float32Array(p.count * 3);
     for (let i = 0; i < p.count; i++) {
-      const st = groundAt(p.getX(i), p.getZ(i), 1, gc, gw);
-      if (track) dirt(p.getX(i), p.getZ(i), uvs.getX(i) / track.half, uvs.getY(i), track.surface, gc, gw);
-      col.set([gc.r, gc.g, gc.b, st], i * 4);
-      sp.set(gw, i * 4);
-      // and shaded like it: the ground's own normal there, so where the land's mesh cuts through the verge no seam shows
-      // (a verge takes the fine tile's own interpolated normal, the very one the land beside it is shaded with)
-      const x = p.getX(i), z = p.getZ(i), e = 1.5;
-      if (fine) {
-        fineGround(world, fineMemo, x, z, fn);
-        nrm.set([fn.x, fn.y, fn.z], i * 3);
-        continue;
+      const x = p.getX(i), z = p.getZ(i), key = `${fine ? 'f' : 'c'}${x},${z}`;
+      let m = paintMemo.get(key);
+      if (!m) {
+        const st = groundAt(x, z, 1, gc, gw);
+        // and shaded like it: the ground's own normal there, so where the land's mesh cuts through the verge no seam
+        // shows (a verge takes the fine tile's own interpolated normal, the very one the land beside it is shaded with)
+        const e = 1.5;
+        if (fine) fineGround(world, fineMemo, x, z, fn);
+        else {
+          const nx = world.height(x - e, z) - world.height(x + e, z), nz = world.height(x, z - e) - world.height(x, z + e), L = Math.hypot(nx, 2 * e, nz);
+          fn.set(nx / L, (2 * e) / L, nz / L);
+        }
+        paintMemo.set(key, (m = [st, gc.r, gc.g, gc.b, ...gw, fn.x, fn.y, fn.z]));
       }
-      const nx = world.height(x - e, z) - world.height(x + e, z), nz = world.height(x, z - e) - world.height(x, z + e), L = Math.hypot(nx, 2 * e, nz);
-      nrm.set([nx / L, (2 * e) / L, nz / L], i * 3);
+      gc.setRGB(m[1], m[2], m[3], THREE.LinearSRGBColorSpace);
+      for (let k = 0; k < 4; k++) gw[k] = m[4 + k];
+      if (track) dirt(x, z, uvs.getX(i) / track.half, uvs.getY(i), track.surface, gc, gw);
+      col.set([gc.r, gc.g, gc.b, m[0]], i * 4);
+      sp.set(gw, i * 4);
+      nrm.set([m[8], m[9], m[10]], i * 3);
     }
     g.setAttribute('color', new THREE.BufferAttribute(col, 4));
     g.setAttribute('splat', new THREE.BufferAttribute(sp, 4));
@@ -685,6 +694,7 @@ export function roadMeshes(world: CountyWorld, keep?: (r: Roadway) => boolean) {
   };
   for (const road of world.roads) {
     if (keep && !keep(road)) continue;
+    paintMemo.clear();
     const half = road.width / 2, lift = LIFT[road.class] ?? 0.05;
     // a road narrower than the junction's widest starts inside that road's plate, square across, its corners tucked
     // under the plate (radius: the wider road's half width plus 0.6 m)
