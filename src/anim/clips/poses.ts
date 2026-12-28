@@ -38,10 +38,10 @@ export const STANCE: Pose = {
   root: [0, -0.05, 0],
 };
 
-/** Fists up. */
+/** Fists up: a boxer's guard, both fists at the chin (the lead one further out), palms in, elbows down and tucked. */
 export const GUARD_ARMS: Pose = {
-  grip: { L: G([0.14, 0.12, 0.52], [0.1, 1, 0.35], [0, 0.25, 1]), R: G([-0.16, 0.08, 0.36], [-0.1, 1, 0.3], [0, 0.25, 1]) },
-  elbow: { L: [0.5, -1, 0], R: [-0.5, -1, 0] },
+  grip: { L: G([0.27, 0.24, 0.52], [0.15, 0.95, 0.25], [0, 0.45, 0.9]), R: G([-0.25, 0.22, 0.38], [-0.15, 0.95, 0.25], [0, 0.45, 0.9]) },
+  elbow: { L: [0.25, -1, 0.1], R: [-0.25, -1, 0.1] },
   curl: { L: 1, R: 1 },
 };
 

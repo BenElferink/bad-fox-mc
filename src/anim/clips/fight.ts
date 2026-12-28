@@ -49,8 +49,8 @@ const LOW = [0, -0.05, 0] as V3, DIP = (y: number, z = 0) => [0, -0.05 - y, z] a
 
 // ---- per class: the grips of the guard and the key frames of each attack ------------------------------------------------
 
-const UNARMED_GUARD_L = G([0.14, 0.12, 0.52], [0.1, 1, 0.35], [0, 0.25, 1]);
-const UNARMED_GUARD_R = G([-0.16, 0.08, 0.36], [-0.1, 1, 0.3], [0, 0.25, 1]);
+const UNARMED_GUARD_L = GUARD_ARMS.grip!.L!;
+const UNARMED_GUARD_R = GUARD_ARMS.grip!.R!;
 
 const GUARDS: Record<Exclude<WeaponClass, 'unarmed'>, { R: Grip; L?: Grip }> = {
   bat: { R: G([-0.2, -0.05, 0.3], [-0.15, 0.85, -0.5], [-0.3, 0.2, 1]) },
@@ -101,36 +101,38 @@ function idle(cls: WeaponClass): KeyedClip {
 
 const ATTACKS: Record<WeaponClass, { light: [number, Beat[], number[]]; heavy: [number, Beat[], number[]]; about: [string, string] }> = {
   unarmed: {
-    about: ['left jab', 'right hook, hips first'],
+    // Straight punches: the arm all but straight at the hit, the fist turned palm down, the other fist back at the chin.
+    // The hit frame is a beat after the key, when the lagging hand arrives.
+    about: ['left jab, the lead shoulder forward', 'right cross: load the rear leg, the hips and chest turn through, full reach'],
     light: [0.45, [
       { t: 0, R: UNARMED_GUARD_R, L: UNARMED_GUARD_L, body: body(0, 0) },
-      { t: 0.08, ease: 'in', L: G([0.13, 0.1, 0.42], [0.1, 1, 0.3], [0, 0.25, 1]), body: body(-4, -2) },
-      { t: 0.16, ease: 'snap', L: G([0.06, 0.12, 0.98], [-1, 0.05, 0.1], [0, 0.1, 1]), body: body(8, 10, 4), root: DIP(0.01, 0.04) },
-      { t: 0.3, L: G([0.12, 0.12, 0.6], [-0.3, 0.9, 0.3], [0, 0.2, 1]), body: body(3, 3) },
+      { t: 0.07, ease: 'in', L: G([0.13, 0.18, 0.42], [0.2, 0.95, 0.2], [0, 0.45, 0.9]), body: body(2, 2) },
+      { t: 0.15, ease: 'snap', L: G([0.49, 0.28, 1.01], [-0.9, 0.05, 0.44], [0.44, 0.1, 0.9]), body: body(-8, -14, 3), root: DIP(0.01, 0.06) },
+      { t: 0.27, L: G([0.3, 0.25, 0.75], [-0.6, 0.6, 0.4], [0.3, 0.3, 0.9]), body: body(-3, -5) },
       { t: 0.45, ease: 'back', L: UNARMED_GUARD_L, body: body(0, 0), root: LOW },
-    ], [0.16]],
+    ], [0.18]],
     heavy: [0.85, [
       { t: 0, R: UNARMED_GUARD_R, L: UNARMED_GUARD_L, body: body(0, 0) },
-      { t: 0.26, ease: 'in', R: G([-0.32, 0.08, 0.22], [-0.2, 1, 0.1], [-0.3, 0.2, 1]), body: body(-26, -14, 2), root: DIP(0.04) },
-      { t: 0.42, ease: 'snap', R: G([0.06, 0.15, 0.8], [0, 1, 0.1], [0.55, 0, 1]), body: body(30, 18, 6), root: DIP(0.05, 0.06) },
-      { t: 0.6, R: G([0.3, 0.08, 0.55], [0.2, 1, 0], [0.8, 0, 0.5]), body: body(38, 22, 6) },
+      { t: 0.22, ease: 'in', R: G([-0.18, 0.15, 0.26], [-0.2, 0.95, 0.2], [0, 0.45, 0.9]), body: body(-20, -14, 2), root: DIP(0.04, -0.02) },
+      { t: 0.38, ease: 'snap', R: G([-0.73, 0.42, 0.88], [0.77, 0.08, 0.64], [-0.64, 0.1, 0.77]), body: body(22, 18, 6), root: DIP(0.05, 0.11) },
+      { t: 0.55, R: G([-0.6, 0.38, 0.76], [0.77, 0.08, 0.64], [-0.64, 0.1, 0.77]), body: body(24, 18, 6), root: DIP(0.05, 0.11) },
       { t: 0.85, ease: 'back', R: UNARMED_GUARD_R, L: UNARMED_GUARD_L, body: body(0, 0), root: LOW },
-    ], [0.42]],
+    ], [0.41]],
   },
   bat: {
     about: ['short level swing', 'big wind-up, step in, full swing through'],
     light: [0.62, [
       { t: 0, R: GUARDS.bat.R, body: body(0, 0) },
       { t: 0.13, ease: 'in', R: G([-0.36, 0.05, 0.15], [-0.5, 0.55, -0.65], [-0.4, 0.3, 0.8]), body: body(-18, -10) },
-      { t: 0.27, ease: 'snap', R: G([-0.1, -0.1, 0.6], [0.15, 0.05, 1], [0, 1, 0]), body: body(14, 8, 4), root: DIP(0.02, 0.03) },
-      { t: 0.42, R: G([0.36, -0.05, 0.35], [0.9, 0.1, -0.3], [0, 1, 0]), body: body(30, 16, 4) },
+      { t: 0.27, ease: 'snap', R: G([-0.1, -0.14, 0.8], [0.3, 0.05, 1], [0, 1, 0]), body: body(14, 8, 4), root: DIP(0.02, 0.05) },
+      { t: 0.42, R: G([0.4, -0.05, 0.55], [0.95, 0.1, -0.1], [0, 1, 0]), body: body(30, 16, 4) },
       { t: 0.62, ease: 'back', R: GUARDS.bat.R, body: body(0, 0), root: LOW },
     ], [0.27]],
     heavy: [1.15, [
       { t: 0, R: GUARDS.bat.R, body: body(0, 0) },
       { t: 0.42, ease: 'inOut', R: G([-0.45, 0.25, 0.0], [-0.4, 0.6, -0.7], [-0.5, 0.3, 0.6]), body: merge(body(-42, -22, -4), STEP_L), root: DIP(0.05) },
-      { t: 0.6, ease: 'snap', R: G([-0.05, -0.05, 0.7], [0.2, 0, 1], [0, 1, 0.1]), body: merge(body(24, 12, 8), { aim: { 'L Thigh': [0.12, -1, 0.38], 'L Calf': [0.05, -1, -0.1] } }), root: DIP(0.07, 0.1) },
-      { t: 0.8, R: G([0.45, 0.0, 0.25], [0.85, 0.25, -0.45], [0, 1, 0]), body: body(44, 24, 6) },
+      { t: 0.6, ease: 'snap', R: G([-0.06, -0.1, 0.84], [0.3, 0, 1], [0, 1, 0.1]), body: merge(body(24, 12, 8), { aim: { 'L Thigh': [0.12, -1, 0.38], 'L Calf': [0.05, -1, -0.1] } }), root: DIP(0.07, 0.1) },
+      { t: 0.8, R: G([0.48, 0.0, 0.5], [0.95, 0.2, -0.15], [0, 1, 0]), body: body(44, 24, 6) },
       { t: 1.15, ease: 'out', R: GUARDS.bat.R, body: body(0, 0), root: LOW },
     ], [0.6]],
   },
@@ -156,8 +158,8 @@ const ATTACKS: Record<WeaponClass, { light: [number, Beat[], number[]]; heavy: [
     light: [0.85, [
       { t: 0, R: GUARDS.heavy.R, body: body(0, 0) },
       { t: 0.28, ease: 'in', R: G([-0.4, 0.1, 0.12], [-0.6, 0.45, -0.65], [-0.5, 0.4, 0.6]), body: body(-34, -16, -2), root: DIP(0.03) },
-      { t: 0.45, ease: 'snap', R: G([-0.08, -0.12, 0.62], [0.1, 0, 1], [0, 1, 0]), body: body(18, 10, 6), root: DIP(0.05, 0.05) },
-      { t: 0.62, R: G([0.42, -0.1, 0.28], [0.9, 0.05, -0.4], [0, 1, 0]), body: body(40, 20, 6) },
+      { t: 0.45, ease: 'snap', R: G([-0.08, -0.15, 0.8], [0.3, 0, 1], [0, 1, 0]), body: body(18, 10, 6), root: DIP(0.05, 0.07) },
+      { t: 0.62, R: G([0.46, -0.1, 0.5], [0.95, 0.05, -0.15], [0, 1, 0]), body: body(40, 20, 6) },
       { t: 0.85, ease: 'out', R: GUARDS.heavy.R, body: body(0, 0), root: LOW },
     ], [0.45]],
     heavy: [1.45, [
@@ -191,14 +193,14 @@ const ATTACKS: Record<WeaponClass, { light: [number, Beat[], number[]]; heavy: [
     light: [0.62, [
       { t: 0, R: GUARDS.polearm.R, body: body(0, 0) },
       { t: 0.15, ease: 'in', R: G([-0.3, -0.25, 0.0], [0.08, 0.3, 0.95], [-0.2, 0.3, 1]), body: body(-10, -6, -2), root: DIP(0.02, -0.03) },
-      { t: 0.3, ease: 'snap', R: G([-0.1, -0.15, 0.55], [0.05, 0.12, 1], [-0.2, 0.3, 1]), body: merge(body(8, 4, 8), STEP_L), root: DIP(0.04, 0.1) },
+      { t: 0.3, ease: 'snap', R: G([-0.1, -0.12, 0.72], [0.05, 0.12, 1], [-0.2, 0.3, 1]), L: support(G([-0.1, -0.12, 0.72], [0.05, 0.12, 1], [-0.2, 0.3, 1]), 0.28), body: merge(body(8, 4, 8), STEP_L), root: DIP(0.04, 0.12) },
       { t: 0.62, ease: 'out', R: GUARDS.polearm.R, body: body(0, 0), root: LOW },
     ], [0.3]],
     heavy: [1.2, [
       { t: 0, R: GUARDS.polearm.R, body: body(0, 0) },
       { t: 0.4, ease: 'inOut', R: G([-0.45, -0.1, -0.1], [-0.8, 0.1, -0.5], [0, 1, 0]), body: body(-46, -20, 0), root: DIP(0.06) },
-      { t: 0.6, ease: 'snap', R: G([-0.05, -0.35, 0.45], [0.1, -0.3, 1], [0, 1, 0]), body: body(14, 6, 12), root: DIP(0.12, 0.04) },
-      { t: 0.8, R: G([0.35, -0.2, 0.2], [0.9, -0.2, 0.3], [0, 1, 0]), body: body(46, 20, 8), root: DIP(0.1) },
+      { t: 0.6, ease: 'snap', R: G([-0.06, -0.36, 0.68], [0.3, -0.3, 1], [0, 1, 0]), L: support(G([-0.06, -0.36, 0.68], [0.3, -0.3, 1], [0, 1, 0]), 0.28), body: body(14, 6, 12), root: DIP(0.12, 0.06) },
+      { t: 0.8, R: G([0.4, -0.2, 0.45], [0.95, -0.2, 0.2], [0, 1, 0]), body: body(46, 20, 8), root: DIP(0.1) },
       { t: 1.2, ease: 'out', R: GUARDS.polearm.R, body: body(0, 0), root: LOW },
     ], [0.6]],
   },

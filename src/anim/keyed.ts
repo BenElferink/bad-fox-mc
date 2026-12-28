@@ -167,7 +167,9 @@ function valuesAt(c: Compiled, t: number) {
 const D2R = Math.PI / 180;
 /** fingers bend about their local Z; -1 curls them into the palm on this rig (verify in mockups/anim when changing) */
 export const FINGER_BEND = -1;
-const CURL_DEG = { thumb: [25, 30, 25], finger: [75, 95, 60] };
+// degrees per joint at a full curl (times FINGER_BEND). The thumb folds the other way about its Z, over the fingers:
+// with the fingers' sign it stuck up out of the fist (a thumbs-up guard; seen in the viewer).
+const CURL_DEG = { thumb: [-25, -12, -12], finger: [75, 95, 60] };
 
 const _q = new THREE.Quaternion();
 const _v = new THREE.Vector3(), _v2 = new THREE.Vector3(), _e = new THREE.Euler();
