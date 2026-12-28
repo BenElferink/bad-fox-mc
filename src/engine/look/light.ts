@@ -32,7 +32,9 @@ export const sunDir = (l: Light) => {
 };
 
 /** distance from the shadow area's centre to the sun light, along the sun's direction */
-const SUN_DISTANCE = 80;
+export const SUN_DISTANCE = 80;
+/** the shadow camera's depth, metres from the sun light along its direction */
+export const SHADOW_DEPTH = { near: 1, far: 220 };
 
 /** A shadow-casting sun over `area`. Move it with `followSun` when the area moves (the game's camera follows the rider). */
 export function addSun(
@@ -42,7 +44,7 @@ export function addSun(
   s.castShadow = true;
   s.shadow.mapSize.set(size, size);
   const c = s.shadow.camera;
-  c.left = -area.extent; c.right = area.extent; c.top = area.extent; c.bottom = -area.extent; c.near = 1; c.far = 220;
+  c.left = -area.extent; c.right = area.extent; c.top = area.extent; c.bottom = -area.extent; c.near = SHADOW_DEPTH.near; c.far = SHADOW_DEPTH.far;
   s.shadow.bias = -0.0004;
   s.shadow.normalBias = 0.03;
   s.shadow.radius = radius;

@@ -5,7 +5,7 @@ import * as THREE from 'three/webgpu';
 import type { Surface } from '../look/surface';
 import type { CountyWorld } from '../county/world';
 import { chunkGeometry, type ChunkData, type DeckData } from './build';
-import { DETAIL, planChunks, TILE, type ChunkKey, type ChunkPlan, type Detail } from './chunks';
+import { DETAIL, planChunks, REPLAN, TILE, type ChunkKey, type ChunkPlan, type Detail } from './chunks';
 import type { FromChunkWorker, ToChunkWorker } from './worker';
 import type { CoverMap } from '../cover/map';
 import type { Footprint } from '../cover/mask';
@@ -21,8 +21,6 @@ export interface Chunk {
 }
 type Listener = (c: Chunk) => void;
 
-/** the focus moves this far before the plan is made again, metres */
-const REPLAN = 64;
 const same = (a: ChunkPlan, b: ChunkPlan) =>
   a.cells === b.cells && a.coarser.n === b.coarser.n && a.coarser.s === b.coarser.s && a.coarser.w === b.coarser.w && a.coarser.e === b.coarser.e;
 

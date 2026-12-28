@@ -13,7 +13,7 @@ import { countyScene, skin } from '../engine/county/scene';
 import type { Surface } from '../engine/look/surface';
 import { sceneryMeshes, type MeshData } from '../engine/stream/scenery';
 import { groundSurface } from '../engine/county/mesh';
-import { DETAIL, TILE } from '../engine/stream/chunks';
+import { DETAIL, SHADOW_EXTENT, TILE } from '../engine/stream/chunks';
 import { Streamer } from '../engine/stream/streamer';
 import { grassField } from '../engine/cover/grass';
 import { followSun } from '../engine/look/light';
@@ -41,8 +41,8 @@ const pick = (() => {
 })();
 const tier: Tier = q.get('tier') === 'phone' || (q.get('tier') !== 'desktop' && matchMedia('(max-width: 640px), (pointer: coarse)').matches) ? 'phone' : 'desktop';
 const QUALITY: Record<Tier, LookQuality & { pixelRatio: number; shadowExtent: number }> = {
-  desktop: { shadowSize: 2048, aoScale: 0.75, bloom: true, pixelRatio: 2, shadowExtent: 70 },
-  phone: { shadowSize: 1024, aoScale: 0.5, bloom: true, pixelRatio: 1.5, shadowExtent: 45 },
+  desktop: { shadowSize: 2048, aoScale: 0.75, bloom: true, pixelRatio: 2, shadowExtent: SHADOW_EXTENT.desktop },
+  phone: { shadowSize: 1024, aoScale: 0.5, bloom: true, pixelRatio: 1.5, shadowExtent: SHADOW_EXTENT.phone },
 };
 const quality = { ...QUALITY[tier] };
 // look-dev switches, for telling apart what draws a defect: &ao=0 turns the ambient occlusion off, &shadows=0 the sun's

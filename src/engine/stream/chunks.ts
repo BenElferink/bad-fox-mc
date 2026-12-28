@@ -16,6 +16,16 @@ export const DETAIL: Detail[] = [
   { within: Infinity, cells: 16 }, // 16 m
 ];
 
+/** the streamer makes its plan again once the focus has moved this far from the last plan's focus, metres */
+export const REPLAN = 64;
+/**
+ * Half the width of the sun's shadow area in /play, metres, per tier; the area follows the rider. It is kept here, by the
+ * rings, because the two are tied: the area must stay clear of every edge where the detail changes (there a skirt
+ * hangs, and a tile of the last plan can meet one of the new plan out of step), or a thin shadow line shows along the
+ * edge. The chunk tests check it, with the county's own sun and ground.
+ */
+export const SHADOW_EXTENT = { desktop: 70, phone: 45 } as const;
+
 /** a chunk's key on the tile grid */
 export type ChunkKey = string;
 export interface ChunkPlan {
