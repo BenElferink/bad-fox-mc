@@ -2,7 +2,7 @@
 // weathering, rippling water, painted terrain with rock strata, and banks of mist. Sunlit builds on these; the lab's
 // Grit style uses them as they are.
 import * as THREE from 'three/webgpu';
-import { attribute, cameraPosition, color as tslColor, float, fract, materialColor, mix, mx_noise_float, normalMap, normalWorld, positionWorld, smoothstep, texture, transformNormalToView, uv, vec2, vec3, vertexColor } from 'three/tsl';
+import { attribute, cameraPosition, color as tslColor, float, fract, materialColor, mix, mx_noise_float, normalWorld, positionWorld, smoothstep, texture, transformNormalToView, uv, vec2, vec3, vertexColor } from 'three/tsl';
 import { textureSet, type TexSet } from '../assets';
 import { fbm } from '../noise';
 import type { Surface } from './surface';
@@ -193,7 +193,22 @@ function worldScan(tile: number) {
   const pw = positionWorld.xz, q = pw.div(tile);
   const q2 = vec2(pw.x.mul(0.799).sub(pw.y.mul(0.602)), pw.x.mul(0.602).add(pw.y.mul(0.799))).div(tile * 1.6).add(vec2(0.37, 0.71));
   const other = smoothstep(0.3, 0.7, mx_noise_float(vec3(pw.mul(0.045), 1.7)).mul(0.5).add(0.5));
-  return (tx: THREE.Texture) => mix(texture(tx, q), texture(tx, q2), other);
+  const scan = (tx: THREE.Texture) => mix(texture(tx, q), texture(tx, q2), other);
+  /**
+   * The normal map's relief, in world space: each scan's normal turned out of its own texture frame (the first's u along
+   * +x and v along +z; the second's turned 37° with it) about the surface's normal, then the two blended. (A normal map
+   * node takes its frame from the mesh's uv, which no longer runs with these scans: the relief was lit from the wrong
+   * side on any road not running along the uv axes.)
+   */
+  const relief = (nor: THREE.Texture) => {
+    const N = normalWorld;
+    const frame = (s: THREE.Node<'vec4'>, ux: number, uz: number, vx: number, vz: number) => {
+      const d = s.xyz.mul(2).sub(1), T = vec3(ux, 0, uz), B = vec3(vx, 0, vz);
+      return T.sub(N.mul(N.dot(T))).normalize().mul(d.x).add(B.sub(N.mul(N.dot(B))).normalize().mul(d.y)).add(N.mul(d.z));
+    };
+    return mix(frame(texture(nor, q), 1, 0, 0, 1), frame(texture(nor, q2), 0.799, -0.602, 0.602, 0.799), other).normalize();
+  };
+  return { scan, relief };
 }
 
 /** loads the texture sets `surfaces` name, so `pbrMaterial` can build their materials */
@@ -236,7 +251,7 @@ export function pbrMaterial(s: Surface): THREE.Material {
     const tile = s.tile ?? 2;
     if (s.grain) {
       const q = uv().div(tile), mean = texture(t.diff, vec2(0.5, 0.5)).level(float(16)).rgb.max(vec3(0.03));
-      const scan: (tx: THREE.Texture) => THREE.Node<'vec4'> = s.dust ? worldScan(tile) : (tx) => texture(tx, q);
+      const scan: (tx: THREE.Texture) => THREE.Node<'vec4'> = s.dust ? worldScan(tile).scan : (tx) => texture(tx, q);
       m.colorNode = scan(t.diff).rgb.div(mean).mul(tslColor(new THREE.Color(s.color)));
       if (s.dust) {
         // dust drifted over the deck's edges: the vertex alpha says how much lies there, fading in softly and wandering in
@@ -250,8 +265,8 @@ export function pbrMaterial(s: Surface): THREE.Material {
     const arm = tiled(t.arm, tile);
     if (s.dust) {
       // (its relief, roughness and AO from the same world-space scans: from the deck's uv its cracks' relief made the rungs)
-      const scan = worldScan(tile);
-      m.normalNode = normalMap(scan(t.nor).rgb);
+      const { scan, relief } = worldScan(tile);
+      m.normalNode = transformNormalToView(relief(t.nor));
       const a = scan(t.arm);
       m.roughnessNode = a.g.mul(m.roughness);
       m.metalnessNode = a.b.mul(m.metalness);

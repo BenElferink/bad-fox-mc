@@ -7,7 +7,7 @@ import { checkCounty, CountyDataError } from './load';
 import { polySigned } from './geom';
 import type { County, Rules, SurfaceTable } from './types';
 import { groundTile, horizonGround, roadMeshes, tileHeight } from './mesh';
-import { BED, buildWorld, lineLevels, lineTaper } from './world';
+import { BED, buildWorld, lineLevels, lineTaper, SHOULDER } from './world';
 
 const county = countyJson as unknown as County, rules = rulesJson as unknown as Rules, surfaces = surfacesJson as unknown as SurfaceTable;
 const textures = new Set(Object.keys((assetsJson as { files: Record<string, unknown> }).files).filter((k) => k.startsWith('tex/')).map((k) => k.split('/')[1]));
@@ -114,32 +114,37 @@ describe('the ground', () => {
       }
     expect(worst).toBeLessThan(0.3);
   });
-  it("has no fold beside a road where its grading lets go of the land (a crease along Three Forks' back road)", () => {
-    // across Quarry Road, clear of the junctions and of every other road: the graded ground and the fine tiles' corners
-    // (what the ground mesh draws) bend smoothly from the verge out to where the grading ends, in a cut or on fill
+  it("has no fold beside a road where its grading lets go of the land (a crease beside Three Forks' back road)", () => {
+    // across Quarry Road, at its points from 30 m out of Three Forks (a fold showed 9 to 9.5 m out at its 7th and 9th
+    // points), each cross-section stopping where another road's grading could reach: the graded ground and the fine
+    // tiles' corners (what the ground mesh draws) bend smoothly from the verge out to where the grading ends
     const r = road('quarry_rd_n'), half = r.width / 2, d = 0.25;
-    let worstH = 0, worstT = 0, where = '';
-    for (let i = 5; i < r.pts.length - 6; i += 2) {
+    const other = (x: number, z: number) => world.roadsNear(x, z, 40).some((o) => o.road !== r && o.d < o.road.width / 2 + SHOULDER + 1);
+    let worstH = 0, worstT = 0, whereH = '', whereT = '', points = 0;
+    for (let i = 5; i < r.pts.length - 6; i++) {
       const [ax, az] = r.pts[i], [bx, bz] = r.pts[i + 1], L = Math.hypot(bx - ax, bz - az), nx = -(bz - az) / L, nz = (bx - ax) / L;
       if (r.bridge[i] || r.bridge[i + 1]) continue;
-      if (world.roadsNear(ax, az, half + 40).some((o) => o.road !== r)) continue;
       for (const side of [1, -1]) {
         const h: number[] = [], t: number[] = [];
-        for (let o = half; o <= half + 16; o += d) {
+        for (let o = half; o <= half + SHOULDER + 2; o += d) {
           const x = ax + nx * o * side, z = az + nz * o * side;
+          if (other(x, z)) break;
           h.push(world.height(x, z));
           t.push(tileHeight(world, x, z, 4));
         }
+        if (h.length > 2) points++;
         for (let k = 2; k < h.length; k++) {
           const ch = Math.abs(h[k] - 2 * h[k - 1] + h[k - 2]), ct = Math.abs(t[k] - 2 * t[k - 1] + t[k - 2]);
-          if (ch > worstH) worstH = ch;
-          if (ct > worstT) { worstT = ct; where = `point ${i}, side ${side}, ${(half + (k - 1) * d).toFixed(2)} m out`; }
+          const at = `point ${i}, side ${side}, ${(half + (k - 1) * d).toFixed(2)} m out`;
+          if (ch > worstH) { worstH = ch; whereH = at; }
+          if (ct > worstT) { worstT = ct; whereT = at; }
         }
       }
     }
-    // (a bend of 0.04 m over 0.25 m steps is a curvature of 0.64 /m²; the fold was 0.9 /m², the tiles' step far more)
-    expect(worstH).toBeLessThan(0.04);
-    expect(worstT, where).toBeLessThan(0.04);
+    expect(points).toBeGreaterThan(20);
+    // (a bend of 0.04 m over 0.25 m steps is a curvature of 0.64 /m²; the fold was 0.9 /m²)
+    expect(worstH, whereH).toBeLessThan(0.04);
+    expect(worstT, whereT).toBeLessThan(0.04);
   });
   it('has the sea below sea level and its beach above', () => {
     expect(world.height(-2500, 0)).toBeLessThan(-5);

@@ -17,7 +17,7 @@ import type { County, District, Road, RoadClass, Rules, SurfaceTable, Water, XZ 
 /** sea level, metres */
 export const SEA = 0;
 /** how far the ground is graded to a road beyond its edge, metres */
-const SHOULDER = 14;
+export const SHOULDER = 14;
 /** the road bed sits this far under the road surface (the deck's own lift above it is the mesh's) */
 export const BED = 0.06;
 /** the ground stays flat at the bed this far past a road's edge: its verge */
@@ -520,13 +520,25 @@ export function buildWorld(county: County, rules: Rules, surfaces: SurfaceTable)
   // Then each road caps the ground: at its bed across the road and verge, so where roads meet the land stays under
   // every deck and a climbing road's shoulder never comes up through the road it leaves; rising gently past that.
 
-  // each road's nearest point to (x, z): its distance and its bed's height there (reused, so height() allocates nothing)
+  // Each road's distance from (x, z) and its bed there, as a soft nearest over its segments: each segment's distance and
+  // bed weighted by exp(-(its distance - the nearest's) / SOFT), a segment past either end weighing less as it gets
+  // farther past it. Where the nearest point jumps from one segment to another (on the inside of a bend, along the line
+  // where two of its segments are equally near) the plain nearest left a crease in the graded land: a ridge in a
+  // cutting, a notch beside the road's corner (beside Three Forks' back road); the soft one rounds it over a few metres.
+  // Along a straight road the two segments at a point weigh 1 between them, so it is the plain distance there.
+  // (Running sums rescaled as a nearer segment turns up, in maps reused, so height() allocates nothing.)
+  const SOFT = 1.5, ENDS = 1;
   const nearD = new Map<Roadway, number>(), nearB = new Map<Roadway, number>(), underB = new Map<Roadway, number>();
+  const sumW = new Map<Roadway, number>(), sumD = new Map<Roadway, number>(), sumBW = new Map<Roadway, number>(), sumB = new Map<Roadway, number>();
   function height(x: number, z: number) {
     const h = baseHeight(x, z);
     nearD.clear();
     nearB.clear();
     underB.clear();
+    sumW.clear();
+    sumD.clear();
+    sumBW.clear();
+    sumB.clear();
     for (const [r, i] of roadGrid.at(x, z)) {
       const a = r.pts[i], b = r.pts[i + 1], n = segDist(x, z, a[0], a[1], b[0], b[1]), half = r.width / 2;
       if (n.d > half + SHOULDER) continue;
@@ -534,15 +546,33 @@ export function buildWorld(county: County, rules: Rules, surfaces: SurfaceTable)
       const bed = r.bridge[i] && r.bridge[i + 1] ? NaN : r.y[i] + (r.y[i + 1] - r.y[i]) * n.u - BED;
       // (on the inside of a bend the deck's cross-sections overlap: the ground stays under the lowest one over it)
       if (n.d <= half && n.u > 0 && n.u < 1 && !Number.isNaN(bed)) underB.set(r, Math.min(underB.get(r) ?? Infinity, bed));
-      if (n.d >= (nearD.get(r) ?? Infinity)) continue;
-      nearD.set(r, n.d);
-      nearB.set(r, bed);
+      // how far (x, z) lies along the segment inside its nearer end, metres (negative past it)
+      const L = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, t = ((x - a[0]) * (b[0] - a[0]) + (z - a[1]) * (b[1] - a[1])) / L;
+      const ends = 1e-6 + smooth(-ENDS, ENDS, Math.min(t, L - t));
+      let m = nearD.get(r);
+      if (m === undefined || n.d < m) {
+        // a new nearest: it sets the scale, the sums so far shrink to it
+        const k = m === undefined ? 0 : Math.exp(-(m - n.d) / SOFT);
+        sumW.set(r, (sumW.get(r) ?? 0) * k);
+        sumD.set(r, (sumD.get(r) ?? 0) * k);
+        sumBW.set(r, (sumBW.get(r) ?? 0) * k);
+        sumB.set(r, (sumB.get(r) ?? 0) * k);
+        nearD.set(r, (m = n.d));
+        nearB.set(r, bed);
+      }
+      const w = ends * Math.exp(-(n.d - m) / SOFT);
+      sumW.set(r, sumW.get(r)! + w);
+      sumD.set(r, sumD.get(r)! + w * n.d);
+      if (!Number.isNaN(bed)) {
+        sumBW.set(r, sumBW.get(r)! + w);
+        sumB.set(r, sumB.get(r)! + w * bed);
+      }
     }
     let W = 0, pull = 0, cap = Infinity;
-    for (const [r, d] of nearD) {
-      const near = nearB.get(r)!;
-      if (Number.isNaN(near)) continue;
-      const bed = Math.min(near, underB.get(r) ?? Infinity);
+    for (const r of nearD.keys()) {
+      // (a road whose nearest point is on a bridge leaves the ground alone, as before)
+      if (Number.isNaN(nearB.get(r)!) || !sumBW.get(r)) continue;
+      const d = sumD.get(r)! / sumW.get(r)!, bed = Math.min(sumB.get(r)! / sumBW.get(r)!, underB.get(r) ?? Infinity);
       // (a smootherstep: a smoothstep's curvature jumps where it starts and ends, a fold in the land along the verge)
       const half = r.width / 2, s = smoother(half + VERGE, half + SHOULDER, d), w = 1 - s;
       W += w;
