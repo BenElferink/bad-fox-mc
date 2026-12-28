@@ -235,7 +235,7 @@ async function settlePlugins() {
   }
   instances?.update(camera);
 }
-const grass = streaming ? grassField(tier === 'desktop' ? { count: 150_000, radius: 22 } : { count: 25_000, radius: 15 }) : null;
+const grass = streaming ? grassField(tier === 'desktop' ? { count: 220_000, radius: 22 } : { count: 30_000, radius: 10 }) : null;
 /** swaps in streamed chunks until everything around the focus is in, and, when the plan moved, a newer cover map */
 async function settle(moved: boolean) {
   if (!streamer) return;

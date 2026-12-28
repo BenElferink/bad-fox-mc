@@ -42,8 +42,8 @@ export function grassField(o: GrassOptions) {
   g.setIndex(b.idx);
   const clumps = Math.floor(o.count / CLUMP), G = Math.ceil(Math.sqrt(clumps)), spacing = (2 * o.radius) / G;
   g.instanceCount = clumps * CLUMP;
-  // blades a square metre at the near edge; a sparser tier gets wider blades, so the near ground is hidden on both
-  const perM2 = (clumps * CLUMP) / (4 * o.radius * o.radius), widen = Math.min(2, Math.max(1, Math.sqrt(50 / perM2)));
+  // a hundred blades a square metre on desktop; a sparser tier gets wider blades, so the near ground is hidden on both
+  const perM2 = (clumps * CLUMP) / (4 * o.radius * o.radius), widen = Math.min(2, Math.max(1, Math.sqrt(100 / perM2)));
 
   const res = 256, tex = new THREE.DataTexture(new Float32Array(res * res * 4), res, res, THREE.RGBAFormat, THREE.FloatType);
   tex.magFilter = tex.minFilter = THREE.NearestFilter;
@@ -60,7 +60,7 @@ export function grassField(o: GrassOptions) {
 
   // the clump's centre and size, then this blade's spot in it
   const centre = vec2(ix.add(0.5).add(rc(0).sub(0.5).mul(0.8)), iz.add(0.5).add(rc(1).sub(0.5).mul(0.8))).mul(spacing);
-  const reach = float(spacing).mul(float(0.4).add(rc(2).mul(0.35)));
+  const reach = float(spacing).mul(float(0.55).add(rc(2).mul(0.35)));
   const ang = rb(0).mul(Math.PI * 2), out = vec2(cos(ang), sin(ang)), off = rb(1).sqrt();
   const spot = centre.add(out.mul(off.mul(reach)));
 
@@ -90,7 +90,7 @@ export function grassField(o: GrassOptions) {
   const gust = sin(time.mul(1.3).add(spot.x.mul(0.21)).add(spot.y.mul(0.13))).mul(0.5).add(0.5);
   const flutter = sin(time.mul(4.1).add(rb(6).mul(Math.PI * 2)));
   const sway = bend.mul(arc).add(vec2(0.8, 0.6).mul(gust.mul(0.18).add(flutter.mul(0.04)))).mul(y2).mul(tall);
-  const width = float(0.06).add(rb(6).mul(0.05)).mul(widen).mul(float(1).add(dist.mul(0.05)));
+  const width = float(0.035).add(rb(6).mul(0.035)).mul(widen).mul(float(1).add(dist.mul(0.05)));
   const world = vec3(
     spot.x.add(across.x.mul(own0.x).mul(width)).add(sway.x),
     s.x.add(y.mul(tall).mul(float(1).sub(arc.mul(y).mul(0.3)))),
