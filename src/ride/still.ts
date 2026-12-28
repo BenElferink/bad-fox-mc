@@ -1,5 +1,6 @@
 // A fox with no animations, so the bikes can be ridden before #19's clips are in: it stands, glides on and off the bike,
-// and sits still on it, in the lab's static mount. FoxActor (fox.ts) takes its place as soon as the clips load.
+// and sits still on it in the lab's static mount, with its hands on the bars (hold.ts). FoxActor (fox.ts) takes its place
+// as soon as the clips load.
 import * as THREE from 'three';
 import type { Pose, Vec3 } from '../engine/physics/protocol';
 import type { Fox } from '../fox/compose';
@@ -7,9 +8,10 @@ import { pose } from '../fox/pose';
 import { mountFox } from '../lab/art/ride';
 import type { BikeRig } from './bikes';
 import { placeFox, whereFox } from './fox';
+import { standSpot } from './foot';
+import { Hold } from './hold';
 import { smoothstep } from './math';
 import type { Actor } from './session';
-import { standSpot } from './foot';
 
 /** every bone's turn, and where the fox is on its bike */
 interface Still { at: THREE.Vector3; bones: Record<string, THREE.Quaternion> }
@@ -22,6 +24,11 @@ export class StillFox implements Actor {
   private scene: THREE.Object3D;
   private seated: Still;
   private stood: Still;
+  private hold: Hold;
+  /** 0..1: how firmly it has the bars */
+  private grip = 0;
+  /** thrown off, and still bent as it sat */
+  private bent = false;
   private move: { from: Still; to: Still; t: number; length: number; arc: number; done: () => void } | null = null;
 
   /** `fox`: just composed, in no scene yet. `bike`: BikeModel.chassis */
@@ -34,7 +41,10 @@ export class StillFox implements Actor {
     this.stood.at.set(...standSpot({ p: [0, 0, 0], q: [0, 0, 0, 1] }, rig).p);
     // the mount works from the rest pose, as compose() leaves it
     for (const k in fox.userData.rest) fox.userData.bones[k].quaternion.copy(fox.userData.rest[k]);
+    const { Head } = fox.userData.bones, head = Head.getWorldQuaternion(new THREE.Quaternion());
     mountFox(fox, rig as Parameters<typeof mountFox>[1]);
+    bike.add(fox);
+    this.hold = new Hold(fox, bike, rig, { head });
     this.seated = this.now();
     this.show(this.stood);
     scene.add(fox);
@@ -60,19 +70,25 @@ export class StillFox implements Actor {
     await this.go(this.seated, this.stood, HOP, 0.3);
     this.scene.attach(this.fox);
   }
-  bail() { this.move = null; this.scene.attach(this.fox); }
-  getUp() { return this.go(this.now(), this.stood, RISE, 0); }
+  bail() { this.move = null; this.grip = 0; this.bent = true; this.scene.attach(this.fox); }
+  getUp() { this.bent = false; return this.go(this.now(), this.stood, RISE, 0); }
   ride() {}
-  walk() {}
+  /** (put back on its feet without a getUp: it straightens as it goes) */
+  walk() { if (this.bent) void this.getUp(); }
   fall() {}
   knockdown() {}
 
-  place(p: Vec3, q: Pose['q']) { placeFox(this.fox, this.scene, p, q); }
+  place(p: Vec3, q: Pose['q']) { this.grip = 0; placeFox(this.fox, this.scene, p, q); }
   where() { return whereFox(this.fox); }
 
   update(dt: number) {
     const m = this.move;
-    if (!m) return;
+    if (!m) {
+      if (!this.grip) return;
+      this.show(this.seated);
+      this.hold.update(1);
+      return;
+    }
     m.t += dt;
     const k = smoothstep(0, m.length, m.t), { bones } = this.fox.userData;
     for (const b in m.to.bones) bones[b].quaternion.slerpQuaternions(m.from.bones[b], m.to.bones[b], k);
@@ -80,6 +96,8 @@ export class StillFox implements Actor {
     if (this.fox.parent === this.bike) {
       this.fox.position.lerpVectors(m.from.at, m.to.at, k);
       this.fox.position.y += Math.sin(k * Math.PI) * m.arc;
+      this.grip = m.to === this.seated ? k : 1 - k;
+      if (this.grip) this.hold.update(this.grip);
     }
     if (m.t < m.length) return;
     this.move = null;

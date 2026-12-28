@@ -4,6 +4,7 @@ import * as THREE from 'three/webgpu';
 import { bikeScene } from '../engine/assets';
 import type { CountyWorld } from '../engine/county/world';
 import type { Pose } from '../engine/physics/protocol';
+import { DETAIL } from '../engine/stream/chunks';
 import { disposeFox, type Fox } from '../fox/compose';
 import { loadLibrary } from '../lab/library';
 import { onRideControl, type PlayContext, type RideSession as PlayRide } from '../play/plug';
@@ -51,6 +52,17 @@ function lit(o: THREE.Object3D) {
   return o;
 }
 
+/** waits until the ground a bike starts on is solid: a road far from the view may lie past what has streamed in so far */
+async function landAt({ streamer }: PlayContext, [x, , z]: Pose['p']) {
+  if (!streamer.setFocus(x, z)) return;
+  let here = false;
+  void streamer.ready(DETAIL[0].within).then(() => { here = true; });
+  for (const t0 = performance.now(); !here && performance.now() - t0 < 20_000;) {
+    streamer.update(30);
+    await new Promise((r) => setTimeout(r, 16));
+  }
+}
+
 export async function startRide(ctx: PlayContext, id: string): Promise<PlayRide> {
   const { scene, camera, world, hud } = ctx, physics = ctx.physics(), lod = ctx.tier === 'phone';
   const lib = await loadLibrary();
@@ -69,6 +81,7 @@ export async function startRide(ctx: PlayContext, id: string): Promise<PlayRide>
   const actor = await actorFor(lit(fox) as Fox, model, bike, scene);
 
   const at = startPose(world, ctx.controls.target.x, ctx.controls.target.z);
+  await landAt(ctx, at.p);
   const ride = new RideSession({ bike, physics, world, view: model, actor, at, calm: matchMedia('(prefers-reduced-motion: reduce)').matches });
   const input = new RideInput(), deaf = listen(input), untouched = onRideControl(hud, (c) => input.touch(c));
 

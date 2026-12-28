@@ -74,6 +74,8 @@ export type RiderEffect =
 export const STEP_OFF = 1.2;
 /** faster than this, holding the hop button jumps off */
 export const JUMP_OFF = 4;
+/** no hop on, hop off or getting up takes this long, seconds: one that never answers has failed */
+const LONGEST_WAIT = 6;
 const HOLD = 0.45, GRACE = 0.6, GIVE_UP_WALK = 5, LONGEST_FLIGHT = 5, SHORTEST_DOWN = 0.9, LONGEST_DOWN = 4;
 
 export function stepRider(s: RiderState, i: RiderSense, dt: number): { state: RiderState; effects: RiderEffect[] } {
@@ -93,7 +95,7 @@ export function stepRider(s: RiderState, i: RiderSense, dt: number): { state: Ri
       if (i.arrived) return go('mounting', { type: 'mount' });
       return i.blocked || i.hop || t > GIVE_UP_WALK ? go('foot', { type: 'foot' }) : stay;
     case 'mounting':
-      if (i.failed) return go('foot', { type: 'foot' });
+      if (i.failed || t > LONGEST_WAIT) return go('foot', { type: 'foot' });
       return i.done ? { state: { ...s, mode: 'riding', t: 0, seated: 0 }, effects: [] } : stay;
     case 'riding':
     case 'stopping': {
@@ -109,7 +111,7 @@ export function stepRider(s: RiderState, i: RiderSense, dt: number): { state: Ri
       return Math.abs(i.speed) <= STEP_OFF ? go('dismounting', { type: 'dismount' }) : here;
     }
     case 'dismounting':
-      return i.done || i.failed ? go('foot', { type: 'foot' }) : stay;
+      return i.done || i.failed || t > LONGEST_WAIT ? go('foot', { type: 'foot' }) : stay;
     case 'thrown': {
       if (!i.grounded && t < LONGEST_FLIGHT) return stay;
       const face: Face = i.faceDown ? 'front' : 'back';
@@ -118,7 +120,7 @@ export function stepRider(s: RiderState, i: RiderSense, dt: number): { state: Ri
     case 'down':
       return (i.atRest && t > SHORTEST_DOWN) || t > LONGEST_DOWN ? go('rising', { type: 'getup', face: s.face }) : stay;
     case 'rising':
-      return i.done || i.failed ? go('foot', { type: 'foot' }) : stay;
+      return i.done || i.failed || t > LONGEST_WAIT ? go('foot', { type: 'foot' }) : stay;
   }
 }
 

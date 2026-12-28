@@ -86,11 +86,14 @@ export class OnFoot implements Walker {
   /** what is left of the last step up or down, metres */
   private step = 0;
 
-  constructor(physics: Pick<Physics, 'addWalker' | 'remove'>, at: Vec3, yaw: number, ignore?: number[]) {
+  /** `lift`: how far above `at` its body starts and drops from, unseen, so it never starts inside the ground */
+  constructor(physics: Pick<Physics, 'addWalker' | 'remove'>, at: Vec3, yaw: number, ignore?: number[], lift = 0) {
     this.physics = physics;
-    this.p = this.at = at;
+    this.p = at;
+    this.at = [at[0], at[1] + lift, at[2]];
+    this.step = -lift;
     this.yaw = yaw;
-    this.body = physics.addWalker({ ...CAPSULE, at, ignore });
+    this.body = physics.addWalker({ ...CAPSULE, at: this.at, ignore });
   }
   get id() { return this.body.id; }
 

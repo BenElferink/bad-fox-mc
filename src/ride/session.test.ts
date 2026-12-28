@@ -149,6 +149,14 @@ describe('a ride, start to finish', () => {
     expect(g.s.rider.mode).toBe('riding');
     expect(g.bike().p[0]).toBe(0);
   });
+  it('gets off on a deck built over the land, not on the land under it', async () => {
+    const g = setup();
+    await g.mount();
+    g.fox.p = [1, 3, 0];
+    await g.step({ hop: true });
+    await g.step({}, 0.1);
+    expect(g.afoot()[0].spec.at[1]).toBeGreaterThanOrEqual(3);
+  });
   it('has its own body on foot, none on the bike, and one again when it gets off', async () => {
     const g = setup();
     expect(g.afoot().length).toBe(1);
@@ -237,6 +245,18 @@ describe('the Champ toggle', () => {
       expect(m).toBeLessThan(each * 2);
     }
     expect(Math.abs(g.shown[g.shown.length - 1].body.pitch)).toBeLessThan(0.1);
+  });
+  it('on foot, the fox may walk out through the new bike as it could through the old one', async () => {
+    const g = setup('champ');
+    g.fox.p = [0, 0, 0];
+    await g.mount();
+    g.fox.p = [0.1, 0, 0]; // gets off where the bike itself stands
+    await g.step({ hop: true });
+    await g.step({}, 0.2);
+    expect(g.afoot()[0].spec.ignore).toEqual([g.vehicles[0].id]);
+    await g.step({ variant: true });
+    expect(g.afoot().length).toBe(1);
+    expect(g.afoot()[0].spec.ignore).toEqual([g.vehicles[1].id]);
   });
   it('waits while the fox is in the air: it passes through this very bike', async () => {
     const g = setup('champ');
