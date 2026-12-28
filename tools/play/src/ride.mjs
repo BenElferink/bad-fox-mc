@@ -1,6 +1,6 @@
 // Rides the bikes of /play in one muted headless Chromium and checks what they do: gets on, pulls away, turns, brakes and
 // gets off, from the keyboard, a gamepad (faked) or the HUD's touch controls (their events). Fails (exit 1) when a bike
-// doesn't, or the page logs an error. Needs a running preview (BASE).
+// doesn't, or the page logs an error. Needs a running preview (BASE), which has the page at /play/ only: /play is the landing page.
 // Usage: BASE=http://localhost:5198 OUT=/scratch/rides bun src/ride.mjs <part ...>
 //   keys[:bike,…]   desktop, keyboard (all 11 by default); the Champ also swaps its traits, riding and on foot
 //   Every bike but the pad's also goes back on the road; hog, champ, pad and touch have a menu open and close mid-ride.
@@ -103,7 +103,7 @@ async function open(size, bike, query = '') {
   page.on('pageerror', (e) => errors.push(e.message));
   page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text().slice(0, 300)); });
   const t0 = Date.now();
-  await page.goto(`${BASE}/play?ride=${bike}&view=forks&tier=${size === 'phone' ? 'phone' : 'desktop'}&ui=0${query}`, { waitUntil: 'load' });
+  await page.goto(`${BASE}/play/?ride=${bike}&view=forks&tier=${size === 'phone' ? 'phone' : 'desktop'}&ui=0${query}`, { waitUntil: 'load' });
   await page.waitForFunction(() => window.__play, null, { timeout: 30000 });
   await page.evaluate(() => window.__play.ready);
   await page.waitForFunction(() => window.__ride, null, { timeout: 10000 });
