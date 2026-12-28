@@ -327,8 +327,10 @@ interface HudHandle { update?(dt: number): void; dispose?(): void }
 interface RideSession { focus(): [number, number]; update(dt: number): void; ready?(): Promise<void>; dispose?(): void }
 interface View { name: string; pos: Vec3; look: Vec3; fov: number }
 
-// touch controls, HUD → ride session: a 'ride-control' CustomEvent on ctx.hud carrying the HUD's control object
-type RideControl = { control: 'l' | 'r' | 'gas' | 'brake' | 'boost'; down: boolean } | { tap: 'swing' | 'hop' };
+// touch controls, HUD → ride session: a 'ride-control' CustomEvent on ctx.hud carrying the HUD's control object.
+// tap 'recover' puts the player back on the road. menu: true means a HUD screen has the controls, so the ride reads every
+// control as let go; menu: false gives them back. The HUD sends menu whenever it moves between a road screen and any other.
+type RideControl = { control: 'l' | 'r' | 'gas' | 'brake' | 'boost'; down: boolean } | { tap: 'swing' | 'hop' | 'recover' } | { menu: boolean };
 sendRideControl(from: HTMLElement, c: RideControl): void;            // #30: from ctx.hud or anything in it (it bubbles)
 onRideControl(layer: HTMLElement, fn: (c: RideControl) => void): () => void; // #22: on ctx.hud; returns the unsubscribe
 ```

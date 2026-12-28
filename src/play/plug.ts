@@ -76,9 +76,11 @@ export interface RidePlugin {
 }
 
 /** touch controls from a HUD (#30) to the ride session (#22): the HUD's own control object, sent as a 'ride-control'
- *  CustomEvent on ctx.hud (or anything inside it: it bubbles) */
+ *  CustomEvent on ctx.hud (or anything inside it: it bubbles). `tap: 'recover'` puts the player back on the road.
+ *  `menu: true` says a HUD screen has the controls, so the ride reads every control as let go; `menu: false` gives them
+ *  back. The HUD sends `menu` whenever it moves between a road screen and any other screen. */
 export const RIDE_CONTROL = 'ride-control';
-export type RideControl = { control: 'l' | 'r' | 'gas' | 'brake' | 'boost'; down: boolean } | { tap: 'swing' | 'hop' };
+export type RideControl = { control: 'l' | 'r' | 'gas' | 'brake' | 'boost'; down: boolean } | { tap: 'swing' | 'hop' | 'recover' } | { menu: boolean };
 export function sendRideControl(from: HTMLElement, c: RideControl) {
   from.dispatchEvent(new CustomEvent<RideControl>(RIDE_CONTROL, { detail: c, bubbles: true }));
 }

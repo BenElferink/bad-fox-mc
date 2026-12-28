@@ -211,7 +211,9 @@ let pipeline: THREE.RenderPipeline | null = null;
 const streaming = q.get('stream') !== '0' || pick.districts.length > 0 || !!pick.ride;
 /** the first view waits for the ground within this of the focus (the finest ring); the rest streams in while it shows */
 const NEAR = DETAIL[0].within;
-let streamer: Streamer | null = null, coverAt = 0;
+let streamer: Streamer | null = null;
+/** the centre of the cover map the grass reads, metres */
+let coverC: [number, number] | null = null;
 let instances: Instances | null = null, physics: Physics | null = null, ctx: PlayContext | null = null;
 let districts: { id: string; h: DistrictHandle }[] = [], huds: HudHandle[] = [], ride: RideSession | null = null;
 /** the ground streams around the ride's focus while one runs, around the orbit camera's target otherwise */
@@ -253,16 +255,22 @@ async function settlePlugins() {
 }
 const grass = streaming ? grassField(tier === 'desktop' ? { count: 400_000, radius: 22, near: 7 } : { count: 64_000, radius: 9, near: 4.5 }) : null;
 /**
- * swaps in streamed chunks until everything around the focus is in (with `within`, everything that near it), and,
- * when the plan moved, a newer cover map
+ * Moves the streaming focus to `at` and swaps in chunks until everything around it is in (with `within`, everything
+ * that near it), and the grass reads a cover map centred there. (Waiting for any newer cover map was not enough: one
+ * centred on the old spot, rebuilt for a district's footprints, could arrive first, so a ride starting far from the view
+ * showed the old spot's grass in its first frame.)
  */
-async function settle(moved: boolean, within = Infinity) {
+async function settle(at: [number, number], within = Infinity) {
   if (!streamer) return;
+  const s = streamer, moved = s.setFocus(...at);
+  const centred = () => !grass || (!!coverC && Math.hypot(coverC[0] - at[0], coverC[1] - at[1]) <= 2);
+  // (a new plan asks for a map round its focus itself)
+  if (!moved && !centred()) s.coverAround(...at);
   const t0 = performance.now();
   let done = false;
-  void streamer.ready(within).then(() => (done = true));
-  while ((!done || (moved && grass && coverAt < t0)) && performance.now() - t0 < 20000) {
-    streamer.update(30);
+  void s.ready(within).then(() => (done = true));
+  while ((!done || !centred()) && performance.now() - t0 < 20000) {
+    s.update(30);
     await new Promise((r) => setTimeout(r, 16));
   }
 }
@@ -305,7 +313,7 @@ const ready = (async () => {
     void posted.then(() => clearTimeout(late), () => clearTimeout(late));
     streamer = new Streamer(world, {
       surface, material: made.get(surface.key)!, parent: built.group, worker,
-      onCover: (map) => { grass!.setMap(map); coverAt = performance.now(); },
+      onCover: (map) => { grass!.setMap(map); coverC = [map.x0 + (map.res * map.texel) / 2, map.z0 + (map.res * map.texel) / 2]; },
       onScenery: (m, err) => (m ? arrived(m) : failed(new Error(`the roads and water: ${err}`))),
     });
     const sceneryIn = posted.then(async (data) => {
@@ -324,7 +332,7 @@ const ready = (async () => {
     // (look-dev paints the streamed ground too)
     streamer.on('load', (c) => debugLooks(c.ground));
     scene.add(grass!.mesh);
-    await Promise.all([settle(streamer.setFocus(controls.target.x, controls.target.z), NEAR), sceneryIn]);
+    await Promise.all([settle([controls.target.x, controls.target.z], NEAR), sceneryIn]);
     mark('near');
     instances = new Instances(scene);
     const s = streamer;
@@ -337,7 +345,8 @@ const ready = (async () => {
     if (pick.ride) {
       ride = await pick.ride.start(ctx);
       controls.enabled = false;
-      await settle(streamer.setFocus(...focus()), NEAR);
+      // (the ride's own spot: its ground and a cover map round it before the first view)
+      await settle(focus(), NEAR);
     }
     await settlePlugins();
   }
@@ -440,7 +449,7 @@ window.__play = {
   async view(id) {
     if (!(id in VIEWS)) throw new Error(`unknown view ${id}: ${Object.keys(VIEWS).join(', ')}`);
     go(id);
-    if (streamer) await settle(streamer.setFocus(...focus()));
+    if (streamer) await settle(focus());
     await settlePlugins();
     await new Promise((r) => setTimeout(r, 600)); // shadows, AO and bloom settle
   },

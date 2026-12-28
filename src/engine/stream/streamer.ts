@@ -121,6 +121,11 @@ export class Streamer {
     this.settle();
   }
 
+  /** asks for a new ground-cover map centred on (x, z) now, whether or not the plan moved */
+  coverAround(x: number, z: number) {
+    if (this.o.onCover) this.o.worker.postMessage({ type: 'cover', x, z } satisfies ToChunkWorker);
+  }
+
   /** where no ground cover grows in a chunk (decks, buildings, paving), from the district that places them; [] clears */
   setCoverMask(key: ChunkKey, shapes: Footprint[]) {
     this.o.worker.postMessage({ type: 'mask', key, shapes } satisfies ToChunkWorker);
