@@ -21,6 +21,8 @@ export interface SurfaceSpec {
   tile?: number;
   /** colour of the dust wheels kick up, if any */
   dust?: string;
+  /** loose enough to drift over the edges of the paved roads through it (in its dust colour) */
+  drifts?: boolean;
 }
 export interface SurfaceTable { version: number; surfaces: Record<string, SurfaceSpec> }
 

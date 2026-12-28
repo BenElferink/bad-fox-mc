@@ -14,6 +14,8 @@ export interface Surface {
   tint?: string;
   /** keep `color` as the colour and take only the texture's grain (its light and dark over its own average) */
   grain?: boolean;
+  /** a road deck whose vertex colour is dust lying on it (rgb) and how much (alpha), blended in drifts */
+  dust?: boolean;
   rough?: number;
   metal?: number;
   /** emissive colour and intensity (signs, lit windows, lamps) */

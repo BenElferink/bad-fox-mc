@@ -225,6 +225,12 @@ export function pbrMaterial(s: Surface): THREE.Material {
     if (s.grain) {
       const q = uv().div(tile), mean = texture(t.diff, vec2(0.5, 0.5)).level(float(16)).rgb.max(vec3(0.03));
       m.colorNode = texture(t.diff, q).rgb.div(mean).mul(tslColor(new THREE.Color(s.color)));
+      if (s.dust) {
+        // dust drifted over the deck's edges: the vertex alpha says how much lies there, broken up in drifts and specks
+        const v = attribute<'vec4'>('color', 'vec4'), pw = positionWorld.xz;
+        const drift = smoothstep(0.52, 0.75, v.a.mul(0.9).add(mx_noise_float(vec3(pw.mul(0.12), 3.3)).mul(0.55)).add(mx_noise_float(vec3(pw.mul(0.6), 5.1)).mul(0.25)).add(mx_noise_float(vec3(pw.mul(3.1), 7.7)).mul(0.12)));
+        m.colorNode = mix(m.colorNode, v.rgb.mul(texture(t.diff, q).rgb.div(mean).mul(0.25).add(0.75)), drift.mul(v.a.sign()));
+      }
       m.color.set('#ffffff');
     } else m.map = tiled(t.diff, tile);
     m.normalMap = tiled(t.nor, tile);

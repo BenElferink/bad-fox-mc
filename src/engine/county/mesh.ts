@@ -5,7 +5,7 @@ import * as THREE from 'three/webgpu';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { fbm, smooth } from '../noise';
 import type { Surface } from '../look/surface';
-import { BED, lineLevels, SEA, VERGE, type CountyWorld, type Roadway } from './world';
+import { BED, lineLevels, lineTaper, SEA, VERGE, type CountyWorld, type Roadway } from './world';
 import { polylineNearest } from './geom';
 import type { RoadClass, Water, XZ } from './types';
 
@@ -437,7 +437,7 @@ export function roadSurface(world: CountyWorld, id: string): Surface {
   const s = world.surfaces.surfaces[id];
   // (the table's colour is the deck's colour; the scan adds only its grain, so a reddish or brown scan never turns
   // worn asphalt or ballast into a chocolate strip)
-  return { key: `road-${id}`, color: s.color, tex: s.tex, tile: s.tile, rough: 0.9, grain: true };
+  return { key: `road-${id}`, color: s.color, tex: s.tex, tile: s.tile, rough: 0.9, grain: true, dust: true };
 }
 const BRIDGE: Surface = { key: 'bridge-concrete', color: '#a7a299', tex: 'brushed_concrete', tile: 3, grime: 0.6 };
 
@@ -536,6 +536,7 @@ export function roadMeshes(world: CountyWorld, keep?: (r: Roadway) => boolean) {
     return ap ? ap.mouth.get(road)! + 0.25 : meeting.get(node)!.length >= 3 ? widest.get(node)!.width / 2 + 0.8 : 0.5;
   };
   const marks = new Map<Surface, THREE.BufferGeometry[]>(), verges: THREE.BufferGeometry[] = [];
+  const dust = new THREE.Color();
   // a verge is ground: painted like the ground round it, in the ground's own material, so the road's edge meets the land
   const groundAt = groundPaint(world), gc = new THREE.Color(), gw = [0, 0, 0, 0], fineMemo = new Map<number, number>(), fn = new THREE.Vector3();
   const painted = (g: THREE.BufferGeometry, track?: { half: number; surface: string }, fine = false) => {
@@ -617,7 +618,23 @@ export function roadMeshes(world: CountyWorld, keep?: (r: Roadway) => boolean) {
       const across = [-1, -0.8, -0.6, -0.45, -0.3, -0.12, 0.12, 0.3, 0.45, 0.6, 0.8, 1];
       for (let k = 0; k < across.length - 1; k++)
         verges.push(painted(strip(r, f, across[k] * half, across[k + 1] * half, () => lift, () => lift, all), { half, surface: r.surface }));
-    } else add(r.surface, strip(r, f, -half, half, () => lift, () => lift, all));
+    } else {
+      // a paved deck in columns across, its edge columns carrying the district's dust (rgb) and how much of it lies
+      // there (alpha), so where the ground drifts (sand, desert) it creeps over the edges and thins toward the middle
+      const across = [-1, -0.8, -0.45, 0.45, 0.8, 1], wear = [1, 0.5, 0.05, 0.05, 0.5, 1];
+      for (let k = 0; k < across.length - 1; k++) {
+        const g = strip(r, f, across[k] * half, across[k + 1] * half, () => lift, () => lift, all), p = g.getAttribute('position');
+        const col = new Float32Array(p.count * 4);
+        for (let v = 0; v < p.count; v++) {
+          const w = wear[k + (v % 2)], o = w > 0 ? S[world.groundDistrict(p.getX(v), p.getZ(v)).offroad] : undefined, d = o?.drifts ? o.dust : undefined;
+          if (!d) continue;
+          dust.set(d);
+          col.set([dust.r, dust.g, dust.b, w], v * 4);
+        }
+        g.setAttribute('color', new THREE.BufferAttribute(col, 4));
+        add(r.surface, g);
+      }
+    }
     // verges: the deck's edges slope down to the graded ground in the class's verge surface (gravel beside asphalt),
     // so the road sits in the land with no slab side showing; on bridges the deck's own sides take over
     const on = (i: number) => r.bridge[i] || r.bridge[Math.max(0, i - 1)] || r.bridge[Math.min(r.bridge.length - 1, i + 1)];
@@ -728,7 +745,8 @@ export function roadMeshes(world: CountyWorld, keep?: (r: Roadway) => boolean) {
   const out = new THREE.Group();
   out.name = 'roads';
   for (const [id, gs] of decks) {
-    const m = tag(new THREE.Mesh(merge(gs)), roadSurface(world, id), false);
+    for (const g of gs) if (!g.getAttribute('color')) g.setAttribute('color', new THREE.Float32BufferAttribute(new Float32Array(g.getAttribute('position').count * 4), 4));
+    const m = tag(new THREE.Mesh(merge(gs, ['color'])), roadSurface(world, id), false);
     m.name = `roads-${id}`;
     out.add(m);
   }
@@ -813,9 +831,13 @@ const SHALLOW = new THREE.Color('#8f9673'), DEEP = new THREE.Color('#2a5e5a');
  * width so the colour follows the depth beneath it: sandy where the bed shelves up, dark over the channel.
  */
 function river(world: CountyWorld, w: Water) {
-  const { pts, levels } = lineLevels(world, w), half = w.width! / 2 + 3, across = 10;
+  const { pts, levels } = lineLevels(world, w), across = 10;
   const pos: number[] = [], col: number[] = [], idx: number[] = [], c = new THREE.Color();
+  const cum = pts.map(() => 0);
+  for (let i = 1; i < pts.length; i++) cum[i] = cum[i - 1] + Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]);
   pts.forEach(([x, z], i) => {
+    // (as wide as its channel there: a river rises from a trickle)
+    const half = Math.max(0.6, (w.width! / 2) * lineTaper(w.kind, cum[i], cum[cum.length - 1])) + 3;
     const a = pts[Math.max(0, i - 1)], b = pts[Math.min(pts.length - 1, i + 1)], L = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
     const nx = -(b[1] - a[1]) / L, nz = (b[0] - a[0]) / L;
     for (let k = 0; k <= across; k++) {

@@ -105,6 +105,15 @@ function smin(a: number, b: number, k: number) {
 }
 
 /** interpolates a per-point array at `s` metres along a polyline */
+/**
+ * How much of a river's or wash's width it has `s` metres along it (`len` long): a river rises from a trickle over its
+ * first 220 m, a wash narrows and shallows into the land over 160 m at both ends, so neither starts or stops in a cut.
+ */
+export function lineTaper(kind: Water['kind'], s: number, len: number) {
+  if (kind === 'wash') return smooth(0, 160, s) * smooth(0, 160, len - s);
+  return 0.12 + 0.88 * smooth(0, 220, s);
+}
+
 function along(cum: number[], v: number[], s: number) {
   if (s <= 0) return v[0];
   const n = cum.length - 1;
@@ -324,17 +333,13 @@ export function buildWorld(county: County, rules: Rules, surfaces: SurfaceTable)
   // that shelves up to the water's edge, a low bank, a floodplain whose width wanders along the river, then valley sides
   // that start gentle and steepen into the hills.
   function riverProfile(lv: number, half: number, d: number, s: number) {
-    // (the channel shelves up through the water's edge and on into the bank with no step, so the land's mesh crosses the
-    // water level along a smooth line: a step there let each grid triangle cut the edge its own way, into a sawtooth)
-    const shore = Math.min(6, half * 0.6);
-    if (d < half - shore) return lv - 3.2 * Math.pow(1 - (d / half) ** 2, 0.7);
+    // (a narrow river, toward its source, is shallow too; the bed shelves up to the water's edge at about 1 in 3, so the
+    // ground meets the water at a slant the ground's mesh follows evenly)
+    if (d < half) return Math.max(lv - 3.2 * Math.min(1, half / 8) * Math.pow(1 - (d / half) ** 2, 0.7), lv - (half - d) * 0.3);
     const plain = 18 + 30 * (fbm(s / 260, 7.3, 2) + 0.5), e = d - half;
-    if (d < half + shore) {
-      // a smooth blend from the channel's slope to the bank's, through the water's edge at `half`
-      const inner = lv - 3.2 * Math.pow(1 - ((half - shore) / half) ** 2, 0.7), outer = lv + 0.35 + 1.1 * smooth(0, 7, shore);
-      return inner + (outer - inner) * smooth(half - shore, half + shore, d);
-    }
-    const bank = lv + 0.35 + 1.1 * smooth(0, 7, e);
+    // the bank rises from the water's edge with no step: a step there let each ground triangle cut the waterline its own
+    // way, into a sawtooth along both banks
+    const bank = lv + 0.35 * smooth(0, 4, e) + 1.1 * smooth(0, 7, e);
     if (e < plain) return bank;
     const out = e - plain;
     return bank + out * 0.14 + out * out * 0.0016;
@@ -359,13 +364,14 @@ export function buildWorld(county: County, rules: Rules, surfaces: SurfaceTable)
     for (const L of lines) {
       const n = nearLine(L, x, z, L.width / 2 + VALLEY_REACH);
       if (!n) continue;
-      const lv = along(L.cum, L.level, n.s), half = L.width / 2;
+      const t = lineTaper(L.w.kind, n.s, L.cum[L.cum.length - 1]), lv = along(L.cum, L.level, n.s), half = (L.width / 2) * t;
       if (L.w.kind === 'wash') {
-        // a dry wash: a flat gravel bed and low cut banks
-        h = Math.min(h, lv - 0.5 + Math.max(0, n.d - half + 6) * 0.32);
+        // a dry wash: a flat gravel bed and low cut banks, easing out into the land toward its ends
+        const bed = lv - 0.5 + Math.max(0, n.d - half + 6) * 0.32;
+        if (bed < h) h += (bed - h) * Math.min(1, t * 1.5);
         continue;
       }
-      h = smin(h, riverProfile(lv, half, n.d, n.s), 4);
+      h = smin(h, riverProfile(lv, Math.max(0.6, half), n.d, n.s), 4);
     }
     return h;
   }
@@ -378,7 +384,7 @@ export function buildWorld(county: County, rules: Rules, surfaces: SurfaceTable)
     for (const L of lines) {
       if (L.w.kind !== 'river') continue;
       const n = nearLine(L, x, z, L.width / 2);
-      if (n) return { id: L.w.id, level: along(L.cum, L.level, n.s) };
+      if (n && n.d < Math.max(0.6, (L.width / 2) * lineTaper('river', n.s, L.cum[L.cum.length - 1]))) return { id: L.w.id, level: along(L.cum, L.level, n.s) };
     }
     return null;
   }
@@ -392,16 +398,32 @@ export function buildWorld(county: County, rules: Rules, surfaces: SurfaceTable)
     return [n.id, w ? w.level + BRIDGE_CLEARANCE : -Infinity];
   }));
   const nodeY = new Map(county.nodes.map((n) => [n.id, Math.max(baseHeight(n.x, n.z), minY.get(n.id)!)]));
-  // where exactly two roads meet, each bends through the node along the other's line, so the two join with one
+  // a road bends through a node along the line of the road that carries on from it (the only other road there, or,
+  // where tracks join a pair of paved roads, the other of the pair unless it turns back on it), so the two join with one
   // tangent instead of at a corner
   const ctrlOf = (r: Road): XZ[] => [[nodes.get(r.from)!.x, nodes.get(r.from)!.z], ...(r.via ?? []), [nodes.get(r.to)!.x, nodes.get(r.to)!.z]];
   const roadsAt = new Map<string, Road[]>();
   for (const r of county.roads) for (const id of [r.from, r.to]) roadsAt.set(id, [...(roadsAt.get(id) ?? []), r]);
+  const next = (r: Road, node: string) => { const c = ctrlOf(r); return r.from === node ? c[1] : c[c.length - 2]; };
+  const unpaved = (r: Road) => ['dirt', 'gravel'].includes(rules.roadClasses[r.class].surface ?? '');
+  const ahead = (r: Road, node: string): Road | undefined => {
+    const at = roadsAt.get(node)!;
+    if (at.length === 2) return at.find((q) => q !== r);
+    if (unpaved(r) || at.filter((q) => !unpaved(q)).length !== 2) return undefined; // (a junction of paved roads keeps its corners)
+    const n = nodes.get(node)!, [ax, az] = next(r, node), a = Math.atan2(az - n.z, ax - n.x);
+    let best: Road | undefined, bend = Infinity;
+    for (const q of at) {
+      if (q === r || unpaved(q)) continue;
+      const [bx, bz] = next(q, node), d = Math.abs(Math.PI - Math.abs(((Math.atan2(bz - n.z, bx - n.x) - a + 3 * Math.PI) % (2 * Math.PI)) - Math.PI));
+      if (d < bend) { bend = d; best = q; }
+    }
+    return bend < (5 * Math.PI) / 9 ? best : undefined; // (a turn of more than 100° stays a corner)
+  };
   const onward = (r: Road, node: string): XZ | undefined => {
-    const at = roadsAt.get(node)!, o = at.length === 2 ? at.find((q) => q !== r) : undefined;
+    const o = ahead(r, node);
     if (!o) return undefined;
-    const c = ctrlOf(o);
-    return o.from === node ? c[1] : c[c.length - 2];
+    if (roadsAt.get(node)!.length > 2 && ahead(o, node) !== r) return undefined;
+    return next(o, node);
   };
   const shapes = county.roads.map((r: Road) => {
     const cls = rules.roadClasses[r.class];
@@ -490,22 +512,28 @@ export function buildWorld(county: County, rules: Rules, surfaces: SurfaceTable)
   // every deck and a climbing road's shoulder never comes up through the road it leaves; rising gently past that.
 
   // each road's nearest point to (x, z): its distance and its bed's height there (reused, so height() allocates nothing)
-  const nearD = new Map<Roadway, number>(), nearB = new Map<Roadway, number>();
+  const nearD = new Map<Roadway, number>(), nearB = new Map<Roadway, number>(), underB = new Map<Roadway, number>();
   function height(x: number, z: number) {
     const h = baseHeight(x, z);
     nearD.clear();
     nearB.clear();
+    underB.clear();
     for (const [r, i] of roadGrid.at(x, z)) {
-      const a = r.pts[i], b = r.pts[i + 1], n = segDist(x, z, a[0], a[1], b[0], b[1]);
-      if (n.d > r.width / 2 + SHOULDER || n.d >= (nearD.get(r) ?? Infinity)) continue;
-      nearD.set(r, n.d);
+      const a = r.pts[i], b = r.pts[i + 1], n = segDist(x, z, a[0], a[1], b[0], b[1]), half = r.width / 2;
+      if (n.d > half + SHOULDER) continue;
       // open water under a bridge stays open
-      nearB.set(r, r.bridge[i] && r.bridge[i + 1] ? NaN : r.y[i] + (r.y[i + 1] - r.y[i]) * n.u - BED);
+      const bed = r.bridge[i] && r.bridge[i + 1] ? NaN : r.y[i] + (r.y[i + 1] - r.y[i]) * n.u - BED;
+      // (on the inside of a bend the deck's cross-sections overlap: the ground stays under the lowest one over it)
+      if (n.d <= half && n.u > 0 && n.u < 1 && !Number.isNaN(bed)) underB.set(r, Math.min(underB.get(r) ?? Infinity, bed));
+      if (n.d >= (nearD.get(r) ?? Infinity)) continue;
+      nearD.set(r, n.d);
+      nearB.set(r, bed);
     }
     let W = 0, pull = 0, cap = Infinity;
     for (const [r, d] of nearD) {
-      const bed = nearB.get(r)!;
-      if (Number.isNaN(bed)) continue;
+      const near = nearB.get(r)!;
+      if (Number.isNaN(near)) continue;
+      const bed = Math.min(near, underB.get(r) ?? Infinity);
       const half = r.width / 2, s = smooth(half + VERGE, half + SHOULDER, d), w = 1 - s;
       W += w;
       pull += w * bed;
@@ -527,7 +555,9 @@ export function buildWorld(county: County, rules: Rules, surfaces: SurfaceTable)
       if (!w.surface) continue;
       if (w.polygon && polySigned(x, z, w.polygon) >= 0) return { y, surface: w.surface, road: null, water: null };
       const L = lines.find((l) => l.w === w);
-      if (L && nearLine(L, x, z, L.width / 2)) return { y, surface: w.surface, road: null, water: null };
+      // (its bed is as wide as its channel there, so it narrows out with it)
+      const n = L ? nearLine(L, x, z, L.width / 2) : null;
+      if (n && n.d <= (L!.width / 2) * lineTaper(w.kind, n.s, L!.cum[L!.cum.length - 1])) return { y, surface: w.surface, road: null, water: null };
     }
     const d = groundDistrict(x, z);
     if (d.shore && shore(x, z) > 0.5) return { y, surface: d.shore.surface, road: null, water: null };

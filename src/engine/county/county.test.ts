@@ -7,7 +7,7 @@ import { checkCounty, CountyDataError } from './load';
 import { polySigned } from './geom';
 import type { County, Rules, SurfaceTable } from './types';
 import { groundTile, horizonGround, roadMeshes } from './mesh';
-import { BED, buildWorld, lineLevels } from './world';
+import { BED, buildWorld, lineLevels, lineTaper } from './world';
 
 const county = countyJson as unknown as County, rules = rulesJson as unknown as Rules, surfaces = surfacesJson as unknown as SurfaceTable;
 const textures = new Set(Object.keys((assetsJson as { files: Record<string, unknown> }).files).filter((k) => k.startsWith('tex/')).map((k) => k.split('/')[1]));
@@ -158,10 +158,13 @@ describe('the ground', () => {
     expect(worst).toBeLessThanOrEqual(-BED + 0.01);
   });
   it('gives the river natural banks: the water meets the ground at its level, and the sides rise gently', () => {
-    const river = county.water.find((w) => w.id === 'river')!, half = river.width! / 2;
+    const river = county.water.find((w) => w.id === 'river')!;
     let steepest = 0, edgeOff = 0;
-    const { pts, levels } = lineLevels(world, river);
+    const { pts, levels } = lineLevels(world, river), cum = [0];
+    for (let k = 1; k < pts.length; k++) cum.push(cum[k - 1] + Math.hypot(pts[k][0] - pts[k - 1][0], pts[k][1] - pts[k - 1][1]));
     for (let k = 2; k < pts.length - 12; k += 3) {
+      // (as wide as it is there: it rises from a trickle)
+      const half = Math.max(0.6, (river.width! / 2) * lineTaper('river', cum[k], cum[cum.length - 1]));
       const [ax, az] = pts[k - 1], [bx, bz] = pts[k + 1], L = Math.hypot(bx - ax, bz - az);
       const [x, z] = pts[k], nx = -(bz - az) / L, nz = (bx - ax) / L, lv = levels[k];
       for (const side of [-1, 1]) {
