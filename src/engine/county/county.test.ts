@@ -311,6 +311,26 @@ describe('the ground', () => {
 });
 
 describe('lakes and mesas', () => {
+  it('shapes the marsh flats broadly enough for a far tile\'s 16 m cells: they draw the same pools as the 4 m cells', () => {
+    // (flats with bumps finer than the cells came out as ragged patches of mud standing in the far water)
+    const lv = world.waterLevel('marsh'), shore = world.shoreline('marsh')!;
+    let n = 0, wrong = 0;
+    for (let z = -620; z < -330; z += 16)
+      for (let x = -2180; x < -1500; x += 16) {
+        // a 16 m cell's two triangles (split on the b-c diagonal), against the ground at 4 m inside it
+        const h00 = world.baseHeight(x, z), h10 = world.baseHeight(x + 16, z), h01 = world.baseHeight(x, z + 16), h11 = world.baseHeight(x + 16, z + 16);
+        for (let v = 2; v < 16; v += 4)
+          for (let u = 2; u < 16; u += 4) {
+            if (polySigned(x + u, z + v, shore) < 20) continue;
+            const a = u / 16, b = v / 16, coarse = a + b <= 1 ? h00 + (h10 - h00) * a + (h01 - h00) * b : h11 + (h01 - h11) * (1 - a) + (h10 - h11) * (1 - b);
+            n++;
+            if (coarse > lv !== world.baseHeight(x + u, z + v) > lv) wrong++;
+          }
+      }
+    expect(n).toBeGreaterThan(1000);
+    // (not calibrated yet: the share of the marsh where the far cells put mud for water or water for mud)
+    expect(wrong / n).toBeLessThan(0.1);
+  });
   it('gives the reservoir and the marsh natural shores: no straight runs, wandering off the data outline', () => {
     for (const id of ['reservoir', 'marsh']) {
       const sh = world.shoreline(id)!, poly = county.water.find((w) => w.id === id)!.polygon!;

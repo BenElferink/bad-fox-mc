@@ -361,7 +361,9 @@ export function buildWorld(county: County, rules: Rules, surfaces: SurfaceTable)
     }
     for (const w of marsh) {
       const s = lakeSigned(w, x, z, 45);
-      if (s > -40) h += (0.22 + 0.32 * fbm(x * 0.035, z * 0.035, 3) - h) * smooth(-40, 40, s);
+      // mud flats a little above and below the pools' level, in broad shapes: their finest bumps (once 7 m across) were
+      // finer than a far ground tile's cells, which sampled them into ragged dark patches standing in the water
+      if (s > -40) h += (0.22 + 0.32 * fbm(x * 0.012, z * 0.012, 2) - h) * smooth(-40, 40, s);
     }
     for (const r of reservoirs) {
       // the bed shelves gently down from the shore, which stands just above the water and eases up into the land
