@@ -324,8 +324,16 @@ export function buildWorld(county: County, rules: Rules, surfaces: SurfaceTable)
   // that shelves up to the water's edge, a low bank, a floodplain whose width wanders along the river, then valley sides
   // that start gentle and steepen into the hills.
   function riverProfile(lv: number, half: number, d: number, s: number) {
-    if (d < half) return lv - 3.2 * Math.pow(1 - (d / half) ** 2, 0.7);
+    // (the channel shelves up through the water's edge and on into the bank with no step, so the land's mesh crosses the
+    // water level along a smooth line: a step there let each grid triangle cut the edge its own way, into a sawtooth)
+    const shore = Math.min(6, half * 0.6);
+    if (d < half - shore) return lv - 3.2 * Math.pow(1 - (d / half) ** 2, 0.7);
     const plain = 18 + 30 * (fbm(s / 260, 7.3, 2) + 0.5), e = d - half;
+    if (d < half + shore) {
+      // a smooth blend from the channel's slope to the bank's, through the water's edge at `half`
+      const inner = lv - 3.2 * Math.pow(1 - ((half - shore) / half) ** 2, 0.7), outer = lv + 0.35 + 1.1 * smooth(0, 7, shore);
+      return inner + (outer - inner) * smooth(half - shore, half + shore, d);
+    }
     const bank = lv + 0.35 + 1.1 * smooth(0, 7, e);
     if (e < plain) return bank;
     const out = e - plain;

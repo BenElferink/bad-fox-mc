@@ -46,6 +46,9 @@ export function addSun(
   s.shadow.bias = -0.0004;
   s.shadow.normalBias = 0.03;
   s.shadow.radius = radius;
+  // (a shadow keeps an eighth of the sun, as the bright sky and the sunlit ground around it light the shade: under a
+  // bridge or a deck the shade reads as shade, not as a black hole)
+  s.shadow.intensity = 0.875;
   s.userData.dir = sunDir(l);
   // a fixed place (a lab corner) keeps the light where it always was; the game moves it with followSun
   s.position.copy(sunDir(l).multiplyScalar(SUN_DISTANCE));
