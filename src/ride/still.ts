@@ -90,10 +90,12 @@ export class StillFox implements Actor {
   place(p: Vec3, q: Pose['q']) {
     this.grip = 0;
     placeFox(this.fox, this.scene, p, q);
+    // put somewhere else while it got up: it stands there
+    if (this.up && this.up.p.distanceTo(this.fox.position) > 2) this.up = null;
     if (!this.up) return;
     const k = smoothstep(0, RISE, this.up.t), { position, quaternion } = this.fox;
     position.lerpVectors(this.up.p, position, k);
-    quaternion.slerpQuaternions(this.up.q, quaternion, k);
+    quaternion.slerp(this.up.q, 1 - k);
   }
   where() { return whereFox(this.fox); }
 

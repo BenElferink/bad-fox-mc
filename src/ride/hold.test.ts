@@ -90,7 +90,14 @@ describe('the stand-in rider', () => {
     void s.actor.getUp();
     s.actor.place([0, 0, 0], yawQuat(0));
     expect(head()).toBeLessThan(0.7); // not on its feet in one frame
-    for (let t = 0; t < 1.2; t += DT) { s.actor.update(DT); s.actor.place([0, 0, 0], yawQuat(0)); }
+    const rise = (seconds: number) => { for (let t = 0; t < seconds; t += DT) { s.actor.update(DT); s.actor.place([0, 0, 0], yawQuat(0)); } };
+    rise(0.45);
+    expect(s.fox.quaternion.angleTo(new THREE.Quaternion())).toBeGreaterThan(0.4);
+    expect(s.fox.quaternion.angleTo(new THREE.Quaternion())).toBeLessThan(1.2);
+    rise(0.75);
     expect(head()).toBeCloseTo(1.188, 2);
+    void s.actor.getUp();
+    s.actor.place([50, 0, 0], yawQuat(0)); // back on the road meanwhile
+    expect(s.fox.position.x).toBe(50);
   });
 });
