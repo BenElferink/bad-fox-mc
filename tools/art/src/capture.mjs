@@ -1,6 +1,6 @@
 // Proof screenshots of /lab/art: every corner in every style, at desktop and phone size, from one muted headless
 // Chromium (playwright-core with its cached browser). Needs a running dev server or preview (BASE).
-// Usage: BASE=http://localhost:5199 OUT=/scratch/shots node src/capture.mjs [desktop|phone] [district:style ...]
+// Usage: BASE=http://localhost:5199 OUT=/scratch/shots bun src/capture.mjs [desktop|phone] [district:style ...]
 // Stills only: no timing, no frame-rate measurement (that is a separate, heavy job).
 import { createHash } from 'node:crypto';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';

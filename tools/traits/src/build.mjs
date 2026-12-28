@@ -1,4 +1,4 @@
-// Rebuild the whole trait library from the raw folder: node src/build.mjs [--from <step>]
+// Rebuild the whole trait library from the raw folder: bun src/build.mjs [--from <step>]
 // Steps: dump (Blender) -> minted -> spec -> tex -> parts (Blender) -> refit -> squeeze. Publish and check are separate.
 import fs from 'node:fs';
 import path from 'node:path';

@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it } from 'bun:test';
 import manifest from '../../data/audio/manifest.json';
 import { decoderLead, layerGains, loopBars, loopWindow, slotTracks, type TrackEntry } from './loops';
 
@@ -25,7 +25,7 @@ describe('audio manifest', () => {
   it.each(loops)('%s keeps its loop points inside the file, with context either side', (_id, t) => {
     expect(t.loopStart!).toBeGreaterThan(0);
     expect(t.loopEnd!).toBeLessThan(t.frames);
-    expect(t.frames - t.loopEnd!).toBe(t.loopStart);
+    expect(t.frames - t.loopEnd!).toBe(t.loopStart!);
   });
   it('layers of a slot share one length and start', () => {
     const layers = slotTracks(tracks, 'turf-fight');

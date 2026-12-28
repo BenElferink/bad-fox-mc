@@ -1,6 +1,6 @@
 // Download the CC0 assets the world-slice mockup uses into a scratch folder outside git.
 // Sources: Poly Haven (https://polyhaven.com, CC0) and ambientCG (https://ambientcg.com, CC0).
-// Usage: ASSETS=/some/scratch/dir node fetch-assets.mjs   (default: $TMPDIR/bfmc-world-assets)
+// Usage: ASSETS=/some/scratch/dir bun fetch-assets.mjs   (default: $TMPDIR/bfmc-world-assets)
 import { mkdir, writeFile, stat, readdir, rename, rm } from 'node:fs/promises';
 import { execFileSync } from 'node:child_process';
 import { join, dirname } from 'node:path';

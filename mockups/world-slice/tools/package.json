@@ -4,9 +4,9 @@
   "type": "module",
   "description": "Fetch and prepare the CC0 assets for the world-slice mockup. Assets live outside git.",
   "scripts": {
-    "fetch": "node fetch-assets.mjs",
-    "build": "node build-assets.mjs",
-    "serve": "node serve.mjs"
+    "fetch": "bun fetch-assets.mjs",
+    "build": "bun build-assets.mjs",
+    "serve": "bun serve.mjs"
   },
   "dependencies": {
     "@gltf-transform/core": "4.1.1",

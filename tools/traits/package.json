@@ -4,12 +4,12 @@
   "type": "module",
   "description": "Builds the Bad Fox trait library and the guest bikes from the raw files and publishes them to Vercel Blob.",
   "scripts": {
-    "build": "node --env-file-if-exists=.env.local src/build.mjs",
-    "bikes": "node src/bikes.mjs",
-    "upload": "node --env-file-if-exists=.env.local src/publish.mjs",
-    "check": "node --env-file-if-exists=.env.local src/check.mjs",
-    "check:bikes": "node src/check_bikes.mjs",
-    "preview": "node src/serve.mjs"
+    "build": "bun src/build.mjs",
+    "bikes": "bun src/bikes.mjs",
+    "upload": "bun src/publish.mjs",
+    "check": "bun src/check.mjs",
+    "check:bikes": "bun src/check_bikes.mjs",
+    "preview": "bun src/serve.mjs"
   },
   "dependencies": {
     "@gltf-transform/core": "^4.5.1",
@@ -19,9 +19,6 @@
     "meshoptimizer": "^0.25.0",
     "sharp": "^0.34.5",
     "three": "^0.170.0"
-  },
-  "engines": {
-    "node": ">=22"
   },
   "overrides": {
     "sharp": "$sharp"

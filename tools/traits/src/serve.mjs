@@ -1,6 +1,6 @@
 // Local server for the preview pages: tools/traits files, /data -> data/, /ipfs/<cid> (cached minted images),
 // POST /save/<name> writes a rendered PNG to build/proof/<name>.
-// usage: node src/serve.mjs [port]
+// usage: bun src/serve.mjs [port]
 import fs from 'node:fs';
 import http from 'node:http';
 import path from 'node:path';

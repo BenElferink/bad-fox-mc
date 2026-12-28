@@ -1,4 +1,4 @@
-// Contact sheet of the capture.mjs shots: node src/grid.mjs <shots dir> <desktop|phone> <out.jpg>
+// Contact sheet of the capture.mjs shots: bun src/grid.mjs <shots dir> <desktop|phone> <out.jpg>
 import sharp from 'sharp';
 const [dir, size, out] = process.argv.slice(2);
 const D = ['saltmarsh', 'millrace', 'drywash'], S = ['grit', 'sunlit', 'toy', 'ink'];

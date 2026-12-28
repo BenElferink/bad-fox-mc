@@ -32,19 +32,19 @@ are opaque), but the minted images show the lenses see-through.
 
 ## Rebuilding
 
-Needs Node 22+, Python 3.12+ and Blender 5.3 (`BLENDER` overrides the default macOS path). The raw folder
+Needs Bun 1.4+, Python 3.12+ and Blender 5.3 (`BLENDER` overrides the default macOS path). The raw folder
 (`Female.fbx`, `Male.fbx`, `Textures/`) is not in git; point `BFMC_TRAITS_DIR` at it.
 
 ```bash
-cd tools/traits && npm ci
-BFMC_TRAITS_DIR=/path/to/Traits npm run build    # ~30 min, Blender runs one gender at a time
+cd tools/traits && bun install --frozen-lockfile
+BFMC_TRAITS_DIR=/path/to/Traits bun run build    # ~30 min, Blender runs one gender at a time
 vercel link --project bad-fox-mc                  # once; then, right before uploading:
 vercel env pull .env.local --yes                  # OIDC token (about 12 h) + BLOB_STORE_ID, gitignored
-npm run upload
-npm run check                                     # every fox resolves and all 6,000 compose (full + lod), one at a time, from the Blob URLs
+bun run upload
+bun run check                                     # every fox resolves and all 6,000 compose (full + lod), one at a time, from the Blob URLs
 ```
 
-`npm run build -- --from <step>` resumes at a step. Steps, all writing to `tools/traits/build/` (gitignored):
+`bun run build --from <step>` resumes at a step. Steps, all writing to `tools/traits/build/` (gitignored):
 
 1. `dump` (Blender): list the meshes and bones of each raw FBX.
 2. `minted`: fetch from IPFS the few minted foxes listed in `src/minted.json` (build time only, cached in `.cache/`).
@@ -55,12 +55,12 @@ npm run check                                     # every fox resolves and all 6
 7. `squeeze`: `full` (pruned, deduplicated, quantized) and `lod` (welded, simplified, textures ÷ 4).
 
 `upload` names each file by its content hash (`traits/<slug>.<hash>.glb`, `traits/lod/…`, `bikes/<id>.<hash>.glb`,
-`bikes/lod/…`), uploads only what the store lacks (cached for a year, immutable) and rewrites the manifest. `upload -- --dry`
+`bikes/lod/…`), uploads only what the store lacks (cached for a year, immutable) and rewrites the manifest. `bun run upload --dry`
 writes the manifest without uploading. Parts come from `build/out` and bikes from `build/bikes`; whichever was not built
 stays as in the current manifest, so the bikes can be rebuilt and published without the 30-minute fox build.
-`traits.json` is regenerated from a snapshot of the on-chain metadata with `node src/chain_traits.mjs <fox_meta.json>`.
+`traits.json` is regenerated from a snapshot of the on-chain metadata with `bun src/chain_traits.mjs <fox_meta.json>`.
 
-`npm run preview` serves `preview/contact.html`: composed foxes next to their minted images
+`bun run preview` serves `preview/contact.html`: composed foxes next to their minted images
 (`?src=local` uses `build/out`, `?lod=1` the lod files, `?ids=1,2,3` other foxes, `?sheet=eyewear` one fox per eyewear
 value and gender, `?frame=bust` head and shoulders like the minted images, `?save=sheet.png` writes the sheet to `build/proof/`).
 
@@ -72,9 +72,9 @@ rider's anchors and a ride profile. The 11 base models: Champ (a cruiser bicycle
 Lowrider, Ninja, Scrambler, Steampunk, Tron and Vespa.
 
 ```bash
-BFMC_BIKES_DIR=/path/to/Base\ GLBs npm run bikes   # ~1 min, one bike at a time; `npm run bikes -- hog tron` rebuilds some
-npm run upload
-npm run check:bikes                                   # `-- --local` checks build/bikes before uploading
+BFMC_BIKES_DIR=/path/to/Base\ GLBs bun run bikes   # ~1 min, one bike at a time; `bun run bikes hog tron` rebuilds some
+bun run upload
+bun run check:bikes                                   # `--local` checks build/bikes before uploading
 ```
 
 **Bike space**: metres, +Y up, the bike faces +Z (as the foxes do), the rider's left is +X, the ground at y = 0, the
@@ -109,7 +109,7 @@ arm's reach from the grips, then poses arms and legs with two-bone IK. `check:bi
 female rest rigs: every bike must load (full and lod), keep its wheels on the ground at their radius, stay in size next
 to a 1.75 m fox, and let both reach the grips and pegs.
 
-`npm run preview` then `preview/bikes.html` is the contact sheet: a fox mounted on every bike with its ride profile
+`bun run preview` then `preview/bikes.html` is the contact sheet: a fox mounted on every bike with its ride profile
 (`?src=local` uses `build/bikes`, `?fox=<n>` another rider, `?marks=1` shows the anchors, `?view=measure` draws side and
 top views on a 10 cm grid for placing anchors, `?save=bikes.png` writes the sheet to `build/proof/`).
 

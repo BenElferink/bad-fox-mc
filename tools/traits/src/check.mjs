@@ -3,7 +3,7 @@
 //  2. composes every one of the 6,000 foxes, full and lod, one at a time (queued, never in parallel):
 //     fails on a missing part, a joint the skin's rig lacks, or a part whose bind pose is not the raw rest pose
 //     (each part joint's skin-bone x inverse-bind must place the mesh exactly where the skin's own bind does).
-// usage: node src/check.mjs [--local]   (--local reads build/out instead of the Blob URLs)
+// usage: bun src/check.mjs [--local]   (--local reads build/out instead of the Blob URLs)
 import fs from 'node:fs';
 import path from 'node:path';
 import { NodeIO } from '@gltf-transform/core';

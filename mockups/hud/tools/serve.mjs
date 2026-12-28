@@ -1,6 +1,6 @@
 // Local server for the HUD mockup: src/ at /, the world-slice modules at /ws/, the built world-slice assets
 // ($ASSETS/dist, see mockups/world-slice/README.md) at /assets and /parts, and PNG/WebM captures POSTed to /__capture.
-// Usage: ASSETS=/path/to/scratch PORT=5174 node mockups/hud/tools/serve.mjs
+// Usage: ASSETS=/path/to/scratch PORT=5174 bun mockups/hud/tools/serve.mjs
 import http from 'node:http';
 import { readFile, writeFile, mkdir, stat } from 'node:fs/promises';
 import { join, extname, normalize } from 'node:path';

@@ -1,5 +1,5 @@
 // Checks data/county/*.json: references, junction choices, connectivity, roads in water, crossings without a junction.
-// Prints the numbers docs/game/county.md quotes. Exits non-zero on an error. Usage: node mockups/county-greybox/tools/check.mjs
+// Prints the numbers docs/game/county.md quotes. Exits non-zero on an error. Usage: bun mockups/county-greybox/tools/check.mjs
 import { readFileSync } from 'node:fs';
 import { buildCounty, pointInPoly, dist } from '../js/graph.js';
 

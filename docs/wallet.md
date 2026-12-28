@@ -31,7 +31,7 @@ delegation part as the full reward-address bytes (header + credential hash), so 
 CBOR is decoded with `src/chain/` and kept only if its address really carries the stake key. The request asks only for each output's raw CBOR (`field_mask: native_bytes`) and follows `next_token` if a port ever pages (up to 10 pages, all within one 10 s deadline; past that the read fails rather than shows a partial list).
 
 Why UTxO RPC: it is Demeter's native, typed interface; Dolos answers "everything delegating to this stake key" as one indexed query,
-with no paging; and the SDK's gRPC client (HTTP/2) runs in a Vercel Node function. Kupo
+with no paging; and the SDK's gRPC client (HTTP/2) runs in a Vercel function (on Bun). Kupo
 would also work (`/matches/*/<stake key hash>?unspent&policy_id=…`) and is the fallback if the UTxO RPC port ever can't
 serve us. The Blockfrost-compatible port is only a migration path and pages through every asset an account holds.
 
@@ -61,6 +61,8 @@ included, has no `/lab`. `/api/holdings` is deployed wherever the code is.
 
 ## Local development
 
-`npm run dev` serves `/lab` and `/api/holdings` (the same function). Without the Demeter env in your shell the
+On Vercel the function runs on Bun (`bunVersion` in `vercel.json`). The Bun runtime does not trace its npm dependencies into the function on its own, so `functions."api/holdings.ts".includeFiles` lists the closure of `@utxorpc/sdk`; add a package there when that closure changes.
+
+`bun run dev` serves `/lab` and `/api/holdings` (the same function). Without the Demeter env in your shell the
 function answers `503` and the lab falls back to the wallet's balance; the demo wallet needs no extension and no key.
-`npm test` runs the CBOR, stake key and holdings tests against a mocked port, plus one over a local gRPC server.
+`bun test` runs the CBOR, stake key and holdings tests against a mocked port, plus one over a local gRPC server.

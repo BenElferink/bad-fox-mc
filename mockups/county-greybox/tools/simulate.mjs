@@ -1,6 +1,6 @@
 // Plays the county headless: the autopilot bot rides, takes and defends turf under the real rules for N minutes, and the
 // log shows how holding feels (how many turfs, how soon they're hit, how many fall). Used to tune data/county/rules.json.
-// Usage: node mockups/county-greybox/tools/simulate.mjs [minutes=20] [--quiet]   (the rules are deterministic)
+// Usage: bun mockups/county-greybox/tools/simulate.mjs [minutes=20] [--quiet]   (the rules are deterministic)
 import { readFileSync } from 'node:fs';
 import { buildCounty, pointInPoly, dist } from '../js/graph.js';
 import { createSim, PLAYER, fmt } from '../js/sim.js';

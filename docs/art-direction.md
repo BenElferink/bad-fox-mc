@@ -90,11 +90,11 @@ graffiti are canvas textures, so names and neon are free to change.
 (asphalt, brick, planks, sand, grass, mossy stone, river rocks and more) and 28 props (hydrant, lamp, manhole,
 bins, crates, barrels, propane tank, lifebuoy, bench, jerrycan, tyre, quiver tree, succulents, rooibos bush,
 boulders, coast rocks, mossy rocks, grass, covered car, potted plant, bucket and more).
-`npm run fetch && npm run build && npm run upload` in `tools/art` downloads, compresses (WebP textures,
+`bun run fetch && bun run build && bun run upload` in `tools/art` downloads, compresses (WebP textures,
 simplified meshopt GLBs) and uploads them to Vercel Blob under `art/`; only `src/lab/art/assets.json` (the URLs)
 is committed. Total: 34.0 MB (skies 4.1, textures 22.0, models 7.9).
 
-Blob URLs carry each file's content hash, so `node src/publish.mjs --plan` writes the manifest without any
+Blob URLs carry each file's content hash, so `bun src/publish.mjs --plan` writes the manifest without any
 credentials and lists the files that are not on Blob yet. Uploading needs the Blob token and is Ben's step; until
 then the capture tool serves those files from the local build (`LOCAL_ART`).
 

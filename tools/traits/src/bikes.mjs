@@ -1,5 +1,5 @@
 // Guest bikes: every base bike model, no traits, built from BFMC_BIKES_DIR (the folder of base GLBs) by src/bikes.json.
-//   node src/bikes.mjs [id ...]   -> build/bikes/{full,lod}/<id>.glb and build/bikes/rig.json
+//   bun src/bikes.mjs [id ...]   -> build/bikes/{full,lod}/<id>.glb and build/bikes/rig.json
 // Each bike is put in bike space (metres, +Y up, facing +Z like the foxes, rider's left +X, ground at y = 0, origin
 // between the wheel contact points) at its real length times the common scale. The scene is rebuilt as
 //   bike > body (static meshes), steer (pivot) > handlebar meshes, wheel_front / wheel_rear (pivot at the hub) > wheel mesh

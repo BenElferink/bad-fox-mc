@@ -9,7 +9,7 @@ const vercelEnv = process.env.VERCEL_ENV
 const withLab = vercelEnv === 'preview' || (!process.env.VERCEL && !vercelEnv && !process.env.CI)
 console.log(`[bfmc] /lab ${withLab ? 'included' : 'left out'} (VERCEL_ENV=${vercelEnv ?? 'unset'})`)
 
-/** `npm run dev` serves /lab and /api/holdings through the same function Vercel runs (503 without the Demeter env). */
+/** `bun run dev` serves /lab and /api/holdings through the same function Vercel runs (503 without the Demeter env). */
 function devApi(): Plugin {
   let handler: ((req: Request) => Promise<Response>) | null = null
   const load = async (server: ViteDevServer) => {

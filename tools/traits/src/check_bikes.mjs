@@ -5,7 +5,7 @@
 //     hubs at their radius (the hover bike's hull floats at its hover height); the measured bounds match the rig
 //  4. a fox mounts it: the male and female rest rigs (from the trait library, at 1.75 m) seated at the anchors reach the
 //     grips and pegs (preview/ride.js planMount, the same maths the contact sheet poses the fox with)
-// usage: node src/check_bikes.mjs [--local]   (--local reads build/bikes and build/bikes/rig.json instead of the Blob URLs)
+// usage: bun src/check_bikes.mjs [--local]   (--local reads build/bikes and build/bikes/rig.json instead of the Blob URLs)
 import fs from 'node:fs';
 import path from 'node:path';
 import { NodeIO, getBounds } from '@gltf-transform/core';

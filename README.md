@@ -8,17 +8,17 @@ Live at [badfoxmc.com](https://badfoxmc.com): a coming-soon page with the animat
 ## Develop
 
 ```bash
-npm ci
-npm run dev
+bun install --frozen-lockfile
+bun run dev
 ```
 
-`npm run lint` and `npm run build` are the checks. Add `?static` to the URL to see the no-WebGL / reduced-motion fallback.
+`bun run lint` and `bun run build` are the checks. Add `?static` to the URL to see the no-WebGL / reduced-motion fallback.
 See [AGENTS.md](AGENTS.md) for the repo rules.
 
 ## Deploy
 
-badfoxmc.com is deployed from the `release` branch on Vercel. Merges to `main` and pull requests only get preview
-deployments, so the live site stays on the coming-soon page until a release is approved.
+badfoxmc.com is deployed from the `release` branch on Vercel. Merges to `main` and pull requests do not deploy
+(`git.deploymentEnabled` in `vercel.json`), so the live site stays on the coming-soon page until a release is approved.
 
 ## Credits
 

@@ -23,11 +23,11 @@ Total about 3.9 MB. The race and crew-job slots were not picked, so they are not
 ## Encoding (`tools/audio`)
 
 ```bash
-cd tools/audio && npm ci
-BFMC_MUSIC_DIR="<Music Remixes folder>" npm run build   # encode, measure, write data/audio/manifest.json
-npm run seams                                            # seam measurement (must print OK)
+cd tools/audio && bun install --frozen-lockfile
+BFMC_MUSIC_DIR="<Music Remixes folder>" bun run build   # encode, measure, write data/audio/manifest.json
+bun run seams                                            # seam measurement (must print OK)
 # upload: vercel link --yes --project bad-fox-mc --scope yulegent && vercel env pull .env.local --yes
-BFMC_MUSIC_DIR="<Music Remixes folder>" npm run upload   # puts only the files the store lacks, then rewrites the manifest
+BFMC_MUSIC_DIR="<Music Remixes folder>" bun run upload   # puts only the files the store lacks, then rewrites the manifest
 ```
 
 - Source: the 24-bit 44.1 kHz WAV masters, encoded to AAC-LC 128 kbps `.m4a` (plays in Chrome, Firefox, Safari, iOS). An

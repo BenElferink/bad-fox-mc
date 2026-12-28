@@ -1,6 +1,6 @@
 // Seam measurement: play each loop the way the player does (decode the m4a, honour the stored loop points,
 // wrap loopEnd -> loopStart) and compare the step across the wrap with the music itself.
-//   node src/seams.mjs        (needs the encoded files in build/ and the masters, for the reference column)
+//   bun src/seams.mjs        (needs the encoded files in build/ and the masters, for the reference column)
 // seam step = |sample jump| across the wrap, max over both channels. interior = 99.99th percentile of the same
 // jump inside the loop. ratio <= 1 means the wrap is no harder a step than the music makes by itself (no click).
 import fs from 'node:fs';
