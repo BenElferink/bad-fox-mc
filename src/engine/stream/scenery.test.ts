@@ -20,16 +20,20 @@ describe('scenery from the worker', () => {
       count: m.geometry.getAttribute('position').count, index: m.geometry.index?.count ?? 0,
       attrs: Object.keys(m.geometry.attributes).sort(), sum: Array.from(m.geometry.getAttribute('position').array as Float32Array).reduce((a, b) => a + b, 0),
       map: (m.userData.surface as Surface).map ? ((m.userData.surface as Surface).map!.image as { width: number }).width : 0,
+      // (a mark's texture is placed on the road by its repeat and offset)
+      place: (m.userData.surface as Surface).map ? [...(m.userData.surface as Surface).map!.repeat.toArray(), ...(m.userData.surface as Surface).map!.offset.toArray()] : [],
     }));
     const data = sceneryData([roads, water]);
-    // (every buffer is listed once, so the post can transfer them)
-    const buffers = sceneryBuffers(data);
-    expect(new Set(buffers).size).toBe(buffers.length);
+    // (every array's buffer is in the transfer list)
+    const buffers = new Set(sceneryBuffers(data));
+    for (const d of data) for (const a of Object.values(d.attributes)) expect(buffers.has(a.array.buffer as ArrayBuffer)).toBe(true);
     const after = sceneryMeshes(structuredClone(data)).map((m) => ({
       name: m.name, key: (m.userData.surface as Surface).key, cast: m.castShadow, order: m.renderOrder,
       count: m.geometry.getAttribute('position').count, index: m.geometry.index?.count ?? 0,
       attrs: Object.keys(m.geometry.attributes).sort(), sum: Array.from(m.geometry.getAttribute('position').array as Float32Array).reduce((a, b) => a + b, 0),
       map: (m.userData.surface as Surface).map ? ((m.userData.surface as Surface).map!.image as { width: number }).width : 0,
+      // (a mark's texture is placed on the road by its repeat and offset)
+      place: (m.userData.surface as Surface).map ? [...(m.userData.surface as Surface).map!.repeat.toArray(), ...(m.userData.surface as Surface).map!.offset.toArray()] : [],
     }));
     expect(after).toEqual(before);
     expect(before.some((b) => b.map > 0)).toBe(true); // a road's markings went over as pixels

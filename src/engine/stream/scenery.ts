@@ -6,7 +6,12 @@ import * as THREE from 'three/webgpu';
 import type { Surface } from '../look/surface';
 
 type T = THREE.Texture;
-interface TextureData { data: Uint8Array; width: number; height: number; wrapS: T['wrapS']; wrapT: T['wrapT']; minFilter: T['minFilter']; magFilter: T['magFilter']; mipmaps: boolean; colorSpace: T['colorSpace']; anisotropy: number }
+interface TextureData {
+  data: Uint8Array; width: number; height: number; wrapS: T['wrapS']; wrapT: T['wrapT']; minFilter: T['minFilter']; magFilter: T['magFilter'];
+  mipmaps: boolean; colorSpace: T['colorSpace']; anisotropy: number; flipY: boolean;
+  /** its placement on the uvs: a mark's texture is scaled to the road's width and dash and centred on it */
+  repeat: [number, number]; offset: [number, number]; center: [number, number]; rotation: number;
+}
 type SurfaceData = Omit<Surface, 'map' | 'detail'> & { map?: TextureData; detail?: TextureData };
 
 export interface MeshData {
@@ -24,7 +29,11 @@ function textureData(t: THREE.Texture, where: string): TextureData {
   const img = t.image as { data?: unknown; width: number; height: number };
   if (!(t as THREE.DataTexture).isDataTexture || !(img.data instanceof Uint8Array)) throw new Error(`${where}: only a pixel texture can be posted`);
   const { data, width, height } = img as { data: Uint8Array; width: number; height: number };
-  return { data, width, height, wrapS: t.wrapS, wrapT: t.wrapT, minFilter: t.minFilter, magFilter: t.magFilter, mipmaps: t.generateMipmaps, colorSpace: t.colorSpace, anisotropy: t.anisotropy };
+  return {
+    data, width, height, wrapS: t.wrapS, wrapT: t.wrapT, minFilter: t.minFilter, magFilter: t.magFilter, mipmaps: t.generateMipmaps,
+    colorSpace: t.colorSpace, anisotropy: t.anisotropy, flipY: t.flipY,
+    repeat: [t.repeat.x, t.repeat.y], offset: [t.offset.x, t.offset.y], center: [t.center.x, t.center.y], rotation: t.rotation,
+  };
 }
 
 /** every mesh under `roots` as plain arrays (the caller transfers `sceneryBuffers`; the meshes are spent after) */
@@ -71,6 +80,11 @@ function texture(d: TextureData) {
   t.generateMipmaps = d.mipmaps;
   t.colorSpace = d.colorSpace;
   t.anisotropy = d.anisotropy;
+  t.flipY = d.flipY;
+  t.repeat.set(...d.repeat);
+  t.offset.set(...d.offset);
+  t.center.set(...d.center);
+  t.rotation = d.rotation;
   t.needsUpdate = true;
   return t;
 }

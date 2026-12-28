@@ -298,9 +298,13 @@ const ready = (async () => {
   if (streaming) {
     let arrived!: (m: MeshData[]) => void, failed!: (e: Error) => void;
     const posted = new Promise<MeshData[]>((ok, no) => { arrived = ok; failed = no; });
+    const worker = new Worker(new URL('../engine/stream/worker.ts', import.meta.url), { type: 'module' });
+    // (a worker that fails to load or throws, or scenery that never comes, ends the start with an error, not a hang)
+    worker.addEventListener('error', (e) => failed(new Error(`the chunk worker failed: ${e.message || 'it did not load'}`)));
+    const late = setTimeout(() => failed(new Error('the roads and water did not arrive within 90 s')), 90000);
+    void posted.then(() => clearTimeout(late), () => clearTimeout(late));
     streamer = new Streamer(world, {
-      surface, material: made.get(surface.key)!, parent: built.group,
-      worker: new Worker(new URL('../engine/stream/worker.ts', import.meta.url), { type: 'module' }),
+      surface, material: made.get(surface.key)!, parent: built.group, worker,
       onCover: (map) => { grass!.setMap(map); coverAt = performance.now(); },
       onScenery: (m, err) => (m ? arrived(m) : failed(new Error(`the roads and water: ${err}`))),
     });
@@ -317,6 +321,8 @@ const ready = (async () => {
       built.group.add(g);
       mark('sceneryIn');
     });
+    // (look-dev paints the streamed ground too)
+    streamer.on('load', (c) => debugLooks(c.ground));
     scene.add(grass!.mesh);
     await Promise.all([settle(streamer.setFocus(controls.target.x, controls.target.z), NEAR), sceneryIn]);
     mark('near');
