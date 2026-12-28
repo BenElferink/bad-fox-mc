@@ -1,6 +1,6 @@
 // /play (preview deployments only, #21): Redtail County built from its data and lit in Sunlit, the game's look.
 // URL: ?view=forks|rider|overview|harbor|ironbridge|drywash  &tier=desktop|phone  &backend=webgl  &ui=0
-//      look-dev: &ao=0  &shadows=0  &verges=mark
+//      look-dev: &ao=0  &shadows=0  &verges=mark  &normals=1
 import * as THREE from 'three/webgpu';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import './play.css';
@@ -164,6 +164,8 @@ const ready = (async () => {
   const built = countyScene(world, [controls.target.x, controls.target.z]);
   await prepareSunlit(built.surfaces);
   skin(built.group, sunlitMaterial);
+  // &normals=1 paints the land, roads and verges with their own normals, so a fold in the geometry shows as an edge
+  if (q.get('normals') === '1') built.group.traverse((o) => { if ((o as THREE.Mesh).isMesh) (o as THREE.Mesh).material = new THREE.MeshNormalNodeMaterial(); });
   if (q.get('verges') === 'mark') {
     const v = built.group.getObjectByName('verges') as THREE.Mesh | undefined;
     if (v) v.material = new THREE.MeshBasicNodeMaterial({ color: '#ff00ff' });
@@ -212,7 +214,13 @@ renderer.setAnimationLoop(() => {
 
 // capture hook for proof screenshots and checks
 declare global {
-  interface Window { __play?: { ready: Promise<void>; view: (id: string) => Promise<void>; info: () => unknown } }
+  interface Window {
+    __play?: {
+      ready: Promise<void>; view: (id: string) => Promise<void>; info: () => unknown;
+      look: (pos: [number, number, number], at: [number, number, number], fov?: number) => Promise<void>;
+      ground: (x: number, z: number) => number;
+    };
+  }
 }
 window.__play = {
   ready,
@@ -222,4 +230,14 @@ window.__play = {
     await new Promise((r) => setTimeout(r, 600)); // shadows, AO and bloom settle
   },
   info: () => ({ ...info, view, tier, artMB: loadedBytes() / 1e6 }),
+  // look-dev: any camera (for close-ups of a defect), and the land's height under a point
+  async look(pos, at, fov = 50) {
+    camera.position.set(...pos);
+    camera.fov = fov;
+    camera.updateProjectionMatrix();
+    controls.target.set(...at);
+    controls.update();
+    await new Promise((r) => setTimeout(r, 600));
+  },
+  ground,
 };

@@ -3,6 +3,8 @@
 // Usage: BASE=http://localhost:5199 OUT=/scratch/shots bun src/capture.mjs [desktop|phone ...] [view ...]
 // VARIANTS='ao=0|shadows=0|verges=mark' also shoots each view once per variant (its query added to the URL, its name
 // added to the file's), in the same browser run; '' in the list is the plain page.
+// LOOKS=<file.json> adds close-ups after the views: [{ name, x, z, h, ax, az, ah, fov }], the camera h metres above the
+// land at (x, z) looking at ah metres above it at (ax, az); each is shot as play-look-<name>-<size><variant>.png.
 // Stills only: no frame-rate measurement.
 import { createHash } from 'node:crypto';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
@@ -19,6 +21,7 @@ const VIEW = {
   phone: { viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, tier: 'phone', isMobile: true, hasTouch: true },
 };
 const backend = process.env.BACKEND ? `&backend=${process.env.BACKEND}` : '';
+const looks = process.env.LOOKS ? JSON.parse(await readFile(process.env.LOOKS, 'utf8')) : [];
 const variants = process.env.VARIANTS !== undefined ? process.env.VARIANTS.split('|') : [''];
 // Blob files come from a disk cache that keeps every file one run downloaded (shared with tools/art's captures)
 const CACHE = process.env.CACHE || path.join(OUT, '..', 'blob-cache');
@@ -73,6 +76,13 @@ try {
         await page.evaluate((id) => window.__play.view(id), id);
         await page.screenshot({ path: path.join(OUT, `play-${id}-${size}${tag}.png`) });
         console.log(size, id, JSON.stringify(await page.evaluate(() => window.__play.info())));
+      }
+      for (const l of looks) {
+        await page.evaluate((l) => {
+          const g = window.__play.ground;
+          return window.__play.look([l.x, g(l.x, l.z) + l.h, l.z], [l.ax, g(l.ax, l.az) + l.ah, l.az], l.fov);
+        }, l);
+        await page.screenshot({ path: path.join(OUT, `play-look-${l.name}-${size}${tag}.png`) });
       }
     }
     await page.evaluate(() => document.documentElement.classList.remove('noui'));

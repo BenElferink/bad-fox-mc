@@ -96,7 +96,7 @@ the wash, `water` in open water, the district's `shore` surface along the sea, a
 | `tier` | `desktop`, `phone` (default: picked from the device) |
 | `backend` | `webgl` forces the WebGL 2 fallback instead of WebGPU |
 | `ui` | `0` hides the bar and card, for screenshots |
-| `ao`, `shadows`, `verges` | Look-dev switches for telling apart what draws a defect: `ao=0` turns off the ambient occlusion, `shadows=0` the sun's shadows, `verges=mark` paints the road verges flat magenta |
+| `ao`, `shadows`, `verges`, `normals` | Look-dev switches for telling apart what draws a defect: `ao=0` turns off the ambient occlusion, `shadows=0` the sun's shadows, `verges=mark` paints the road verges flat magenta, `normals=1` paints every surface with its own normals (a fold in the geometry shows as an edge) |
 
 ```bash
 bun run dev
@@ -111,4 +111,7 @@ cd tools/play && bun install && BASE=http://localhost:5173 OUT=/tmp/play-shots b
 ```
 
 `VARIANTS='|ao=0|verges=mark'` shoots each view once per variant in the same browser run (`''` is the plain page), with the
-variant in the file name.
+variant in the file name. `LOOKS=<file.json>` adds close-ups after the views, for looking at a defect from near:
+`[{ "name", "x", "z", "h", "ax", "az", "ah", "fov" }]` puts the camera `h` metres above the land at (`x`, `z`), looking at `ah`
+metres above it at (`ax`, `az`). The page's `window.__play.look(pos, at, fov)` and `window.__play.ground(x, z)` do the same
+by hand.
