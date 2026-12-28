@@ -777,8 +777,11 @@ export function waterMeshes(world: CountyWorld) {
   // the sea: one sheet over its whole extent and a little beyond, so the coast is wherever the land comes up out of it
   // (past the county's edge the land's coast wanders; the sheet doesn't have to follow it)
   const gs: THREE.BufferGeometry[] = world.seaPolygons.map((p) => {
-    const xs = p.map((q) => q[0]), zs = p.map((q) => q[1]), m = 900;
-    return shape([[Math.min(...xs) - m, Math.min(...zs) - m], [Math.max(...xs) + m, Math.min(...zs) - m], [Math.max(...xs) + m, Math.max(...zs) + m], [Math.min(...xs) - m, Math.max(...zs) + m]], SEA);
+    // (out to the horizon seaward, west, and along the coast, so the far sea meets the sky in the horizon's haze with
+    // no edge of its own)
+    const xs = p.map((q) => q[0]), zs = p.map((q) => q[1]), m = 900, far = 30000;
+    const x0 = Math.min(...xs) - far, x1 = Math.max(...xs) + m, z0 = Math.min(...zs) - far, z1 = Math.max(...zs) + far;
+    return shape([[x0, z0], [x1, z0], [x1, z1], [x0, z1]], SEA);
   });
   for (const w of world.county.water) {
     if (w.kind === 'sea') continue;

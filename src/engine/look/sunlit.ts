@@ -4,7 +4,7 @@
 // One code path for WebGPU and the WebGL2 fallback (three.js TSL). The lab's /lab/art renders the same Sunlit.
 import * as THREE from 'three/webgpu';
 import {
-  attribute, color as tslColor, dot, float, fog, fract, hash, luminance, materialColor, max, mix, mrt, mx_noise_float, normalView, output, pass,
+  attribute, cameraPosition, color as tslColor, dot, float, fog, fract, hash, luminance, materialColor, max, mix, mrt, mx_noise_float, normalMap, normalView, output, pass,
   positionView, positionWorld, positionWorldDirection, renderOutput, screenCoordinate, screenUV, smoothstep, texture, time, vec2, vec3, vec4,
 } from 'three/tsl';
 import { ao } from 'three/addons/tsl/display/GTAONode.js';
@@ -104,12 +104,27 @@ export const prepareSunlit = loadSurfaceTextures;
 /** the Sunlit material of a surface */
 export function sunlitMaterial(s: Surface): THREE.Material {
   if (s.water) {
-    const opts = { color: richer('#2f9fb0', 1.1, 1), roughness: 0.05, metalness: 0, clearcoat: 1, clearcoatRoughness: 0.05, envMapIntensity: 0.8, normalMap: rippleMap(), normalScale: new THREE.Vector2(0.55, 0.55) };
-    if (!s.vcol) return new THREE.MeshPhysicalMaterial(opts);
+    const m = new THREE.MeshPhysicalNodeMaterial({ color: richer('#2f9fb0', 1.1, 1), roughness: 0.05, metalness: 0, clearcoat: 1, clearcoatRoughness: 0.05, envMapIntensity: 0.8 });
+    // ripples from two samples of the tile, the second larger and turned, so no grid of 7 m tiles shows; and calmer
+    // with distance, until far out the water is a mirror of the sky at the horizon (rippled normals at a grazing angle
+    // reflect the land below the horizon and lay a dark band across the far sea)
+    const p = positionWorld.xz, t = rippleMap();
+    const r = mix(texture(t, p.div(7)), texture(t, vec2(p.x.mul(0.8).sub(p.y.mul(0.6)), p.x.mul(0.6).add(p.y.mul(0.8))).div(19)), 0.5);
+    const calm = float(1).sub(smoothstep(40, 900, positionView.z.negate()));
+    m.normalNode = normalMap(r.rgb, vec2(0.55, 0.55).mul(calm));
+    // and seen at a grazing angle it shows the sky near the horizon (the environment map's horizon is the photo's own
+    // land, which a calm sea would mirror as a dark band), and past a few kilometres it turns into the sky's own horizon
+    // colour, sooner than the land does: the land stands up into the haze, the sea lies flat under it and would meet the
+    // sky in a hard line
+    const graze = float(1).sub(smoothstep(0.005, 0.07, positionWorld.sub(cameraPosition).normalize().y.abs())).mul(0.75);
+    const away = smoothstep(2500, 16000, positionView.z.negate());
+    m.outputNode = vec4(mix(output.rgb, tslColor(new THREE.Color(HORIZON)).mul(0.93), max(graze, away)), output.a);
     // water with its own colours (a river's shallows and channel): rgb is the colour, alpha how much of the look's
     // turquoise it replaces
-    const m = new THREE.MeshPhysicalNodeMaterial(opts), v = attribute<'vec4'>('color', 'vec4');
-    m.colorNode = mix(materialColor, v.rgb, v.a);
+    if (s.vcol) {
+      const v = attribute<'vec4'>('color', 'vec4');
+      m.colorNode = mix(materialColor, v.rgb, v.a);
+    }
     return m;
   }
   if (s.cut && s.map) {
