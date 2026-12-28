@@ -5,11 +5,13 @@
 // added to the file's), in the same browser run; '' in the list is the plain page.
 // LOOKS=<file.json> adds close-ups after the views: [{ name, x, z, h, ax, az, ah, fov }], the camera h metres above the
 // land at (x, z) looking at ah metres above it at (ax, az); each is shot as play-look-<name>-<size><variant>.png.
+// ART=<dir> shows models built here and not uploaded (local.mjs).
 // Stills only: the frame-rate budget is budget.mjs.
 import { createHash } from 'node:crypto';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { chromium } from 'playwright-core';
+import { localModels } from './local.mjs';
 
 const BASE = process.env.BASE || 'http://localhost:5199';
 const OUT = process.env.OUT || path.join(process.cwd(), 'shots');
@@ -62,6 +64,7 @@ try {
     const v = VIEW[size];
     const ctx = await browser.newContext({ viewport: v.viewport, deviceScaleFactor: v.deviceScaleFactor, isMobile: !!v.isMobile, hasTouch: !!v.hasTouch });
     await ctx.route('https://*.public.blob.vercel-storage.com/**', blob);
+    await localModels(ctx, BASE);
     const page = await ctx.newPage();
     page.on('console', (m) => { if (m.type() === 'error' || m.type() === 'warning') errors.push(`[${size}] ${m.type()}: ${m.text().slice(0, 300)}`); });
     page.on('pageerror', (e) => errors.push(`[${size}] pageerror: ${e.message}`));

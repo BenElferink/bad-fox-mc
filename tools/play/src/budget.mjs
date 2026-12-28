@@ -4,11 +4,13 @@
 // number is over tools/play/budget.json. Needs a running preview (BASE); measure on a quiet machine, alone.
 // Usage: BASE=http://localhost:5198 bun src/budget.mjs [desktop|phone ...]   (OUT=<file.json> also writes the numbers)
 // VIEWS=<id,id> measures those views instead of budget.json's; QUERY=district=saltmarsh is added to the page's URL.
+// ART=<dir> measures with the models built here and not uploaded (local.mjs).
 // CACHE=<dir> serves the Blob art from capture.mjs's disk cache, so the start-up times measure the page, not the network.
 import { createHash } from 'node:crypto';
 import { readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { chromium } from 'playwright-core';
+import { localModels } from './local.mjs';
 
 const BASE = process.env.BASE || 'http://localhost:5198';
 const budget = JSON.parse(await readFile(new URL('../budget.json', import.meta.url), 'utf8'));
@@ -50,6 +52,7 @@ try {
     const b = budget[tier], v = VIEW[tier];
     const ctx = await browser.newContext({ viewport: v.viewport, deviceScaleFactor: v.deviceScaleFactor, isMobile: !!v.isMobile, hasTouch: !!v.hasTouch });
     if (process.env.CACHE) await ctx.route('https://*.public.blob.vercel-storage.com/**', cached);
+    await localModels(ctx, BASE);
     const page = await ctx.newPage();
     const errors = [];
     page.on('pageerror', (e) => errors.push(e.message));
