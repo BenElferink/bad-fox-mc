@@ -66,14 +66,15 @@ export class BikeModel implements BikeView {
     const f = Math.max(0, sink(this.under.front, body.lean) - Math.max(0, up)), r = Math.max(0, sink(this.under.rear, body.lean) - Math.max(0, -up));
     const slope = Math.asin((f - r) / base), rise = r - rear.z * Math.sin(slope);
 
-    // the slide turns it about the front tyre; a wheelie about the back one, a stoppie about the front one; it leans
+    // the slide turns it about the front tyre; a wheelie about the back hub, a stoppie about the front one; it leans
     // and falls about the line under its tyres
     const yaw = new THREE.Quaternion().setFromAxisAngle(Y, body.yaw);
     const tip = new THREE.Quaternion().setFromAxisAngle(X, -slope);
     const lift = new THREE.Quaternion().setFromAxisAngle(X, -body.lift);
     const pitch = new THREE.Quaternion().setFromAxisAngle(X, -body.pitch);
-    const tyre = body.lift >= 0 ? rear : front;
-    const raised = tyre.clone().sub(tyre.clone().applyQuaternion(lift));
+    const hub = (body.lift >= 0 ? rear : front).clone();
+    hub.y = ((body.lift >= 0 ? wheels.rear : wheels.front)?.center[1] ?? 0) + this.rig.groundOffset;
+    const raised = hub.clone().sub(hub.clone().applyQuaternion(lift));
 
     // the springs move it along its own upright, and give no further than its frame touching the road
     const over = tip.clone().multiply(new THREE.Quaternion().setFromAxisAngle(Z, -body.lean)), whole = over.clone().multiply(lift).multiply(pitch);
@@ -98,9 +99,9 @@ export class BikeModel implements BikeView {
       if (m.steer) m.steer.node.quaternion.copy(m.steer.q).multiply(steer);
       for (const [w, r] of [[m.front, wheels.front], [m.rear, wheels.rear]] as const) {
         if (!w || !r) continue;
-        // the wheel stays on the road while the body rises and dips over it
-        const hub = r.center[1] + this.rig.groundOffset;
-        w.node.position.copy(w.p).y += (hub - heave - r.center[2] * Math.sin(body.pitch)) / Math.cos(body.pitch) - hub;
+        // the wheel keeps its height while the body rises and dips over it
+        const y = r.center[1] + this.rig.groundOffset, z = r.center[2], nose = body.lift + body.pitch;
+        w.node.position.copy(w.p).y += (y * Math.cos(body.lift) + z * Math.sin(body.lift) - heave - z * Math.sin(nose)) / Math.cos(nose) - y;
         w.node.quaternion.copy(w.q);
         if (w === m.front && m.steer) w.node.quaternion.multiply(steer);
         w.node.quaternion.multiply(new THREE.Quaternion().setFromAxisAngle(X, (this.spin / r.radius) % (Math.PI * 2)));

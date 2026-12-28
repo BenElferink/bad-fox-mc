@@ -200,7 +200,8 @@ async function check(part, size, kind, bike) {
 /** one take: road, dirt, crash, up, on again, back on the road. Recorded off the canvas, so nothing slows the ride down */
 async function film(bike) {
   // Up Airstrip Road at a set speed, off it into a wall of its cutting, and on along the road. The wall rises 4-6 m in
-  // 4 m (54°): the nose meets it before the tyre can roll up it, wherever in the lane and however late the bike turns.
+  // 4 m (54°): the nose nearly always meets it before the tyre can roll up it. About 1 try in 20 glances off and fails
+  // below (measured on the game's physics): take it again.
   // INTO is behind the wall, so it is never passed.
   const INTO = [2097, 694], TURN = 760, SPEED = 24, { ctx, page, errors, now } = await open('film', bike, '&at=2176,856,205'), h = hands(page, 'keys'), fails = [];
   const raw = path.join(OUT, `film-${bike}.webm`), mp4 = path.join(OUT, `film-${bike}.mp4`), beats = {};

@@ -396,13 +396,14 @@ describe('the bike you see', () => {
     expect(seen(m, [0, 1, 0]).x).toBeGreaterThan(0.9);
   });
   it('a wheelie keeps the back tyre down and a stoppie the front one', () => {
-    const { m } = make(), front: Vec3 = [0, 0, rig.wheels.front!.center[2]], rear: Vec3 = [0, 0, rig.wheels.rear!.center[2]];
+    const { m } = make(), front = rig.wheels.front!.center, rear = rig.wheels.rear!.center;
+    // the hub stays at its height, so the tyre round it stays on the road
     m.show(at, { ...still, lift: 0.5 }, 0, 0, 0);
-    expect(seen(m, rear).y).toBeCloseTo(0, 6);
-    expect(seen(m, front).y).toBeGreaterThan(0.3);
+    expect(seen(m, rear).y).toBeCloseTo(rear[1], 6);
+    expect(seen(m, front).y).toBeGreaterThan(front[1] + 0.3);
     m.show(at, { ...still, lift: -0.2 }, 0, 0, 0);
-    expect(seen(m, front).y).toBeCloseTo(0, 6);
-    expect(seen(m, rear).y).toBeGreaterThan(0.1);
+    expect(seen(m, front).y).toBeCloseTo(front[1], 6);
+    expect(seen(m, rear).y).toBeGreaterThan(rear[1] + 0.1);
   });
   it('in a left slide the back hangs out to the right', () => {
     const { m } = make();

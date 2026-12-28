@@ -107,9 +107,10 @@ reports 46° at most, so the Ninja's `leanLook` stretches that to its 56°. The 
 
 **Nothing goes through the road.** `under.ts` holds what of each bike comes near the road as it leans, measured on its model: the tyres'
 cross-sections and the low points of the frame. From it `view.ts` stands a leaning bike on the edge of its tyres, up to 4 cm higher, and stops
-the springs where the frame would touch. Where the frame scrapes before the lean limit, `leanLook` shows less of the lean (Tron 3°, Steampunk 13°,
-Chopper 26°, Champ 36°); the bike turns as before. The foot on the inside comes up off its peg to stay 1 cm clear (`tuck.ts`), up to 9 cm on the Vespa;
-it works on the bones after the rider has posed them, so it serves the stand-in and #19's rider alike. A new model of a bike needs new numbers in `under.ts`.
+the springs where the frame would touch. A wheelie or a stoppie turns it about the hub of the wheel that stays down. Where the frame scrapes
+before the lean limit, `leanLook` shows less of the lean (Tron 3°, Steampunk 13°, Chopper 26°, Champ 36°); the bike turns as before. The foot
+on the inside comes up off its peg to stay 1 cm clear (`tuck.ts`), up to 9 cm on the Vespa; it works on the bones after the rider has posed
+them, so it serves the stand-in and #19's rider alike. A new model of a bike needs new numbers in `under.ts`.
 
 **Ground.** How loose a surface is comes from its `rolling` in `data/surfaces.json`: up to 0.02 it is firm, from 0.04 it gives way.
 Loose ground lets the back slide on the throttle and pushes the bars about, less on a bike with more `offroadGrip`. Grip, rolling

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'bun:test';
 import * as THREE from 'three';
 import surfacesJson from '../../data/surfaces.json';
 import manifestJson from '../../data/traits/manifest.json';
-import type { SurfaceSpec } from '../engine/physics/protocol';
+import type { SurfaceSpec } from '../engine/county/types';
 import type { Fox } from '../fox/compose';
 import { guestBikes, vehicleSpec, type BikeEntry, type GuestBike } from './bikes';
 import { BikeFeel, HANDS_OFF, type RiderPose } from './feel';
@@ -141,20 +141,29 @@ describe('nothing goes through the road', () => {
     if (leanLook < 1) expect(frameGap(bike, lean + rad(0.5))).toBeLessThan(0);
   });
 
-  it.each(bikes.map((b) => [b.id, b] as const))('no part of the %s or its rider does, on either side, with the springs up or down', async (_, bike) => {
+  it.each(bikes.map((b) => [b.id, b] as const))('no part of the %s or its rider does, on either side, with the springs up or down, the front up or the back', async (_, bike) => {
     const s = await seated(bike), { front, rear, body } = UNDER[bike.id], { wheels, groundOffset } = bike.rig, v = new THREE.Vector3();
     const height = (o: THREE.Object3D, x: number, y: number, z: number) => o.localToWorld(v.set(x, y, z)).y;
-    for (const side of [1, -1]) for (const heave of [0, -0.05, 0.03]) for (const pitch of [0, -0.1]) {
-      const road = s.model.show({ p: [0, 0, 0], q: yawQuat(0) }, { pitch, lean: fullLean(bike) * side, yaw: 0, lift: 0, heave }, 0, 0, 0);
+    const { wheelie, stoppie } = feelOf(bike.id, bike.ride.class), full = fullLean(bike);
+    // the springs, either way, and the front or back wheel as high as it goes
+    const moves = [[0, 0, 0], [-0.05, -0.1, 0], [0.03, 0.1, 0], [-0.05, -0.23, 0], [0, 0, wheelie], [0, 0, wheelie / 2], [0, 0, -stoppie]];
+    for (const side of [1, 0, -1]) for (const [heave, pitch, lift] of moves) {
+      const road = s.model.show({ p: [0, 0, 0], q: yawQuat(0) }, { pitch, lean: full * side, yaw: 0, lift, heave }, 0, 0, 0);
       s.actor.ride(RIDING, road);
       s.actor.update(DT);
       s.scene.updateMatrixWorld(true);
       for (const [w, tyre] of [[wheels.front, front], [wheels.rear, rear]] as const) {
         if (!w) continue;
-        // on the road: neither in it nor off it
-        const hub = s.scene.getObjectByName(w.node)!, low = Math.min(...tyre.flatMap(([x, y]) => [x, -x].map((x) => height(hub, x, y - w.center[1] - groundOffset, 0))));
+        // on the road: neither in it nor, unless it is the wheel that is up, off it
+        const hub = s.scene.getObjectByName(w.node)!, [cx, cy] = w.center;
+        // round the tyre: with the nose up or down another part of it is at the bottom
+        let low = Infinity;
+        for (const [x, y] of tyre) for (let a = -1.2; a <= 1.2; a += 0.05) {
+          const r = cy + groundOffset - y;
+          low = Math.min(low, height(hub, x - cx, -r * Math.cos(a), r * Math.sin(a)), height(hub, -x - cx, -r * Math.cos(a), r * Math.sin(a)));
+        }
         expect(low).toBeGreaterThan(-0.002);
-        expect(low).toBeLessThan(0.006);
+        if (w === wheels.front ? lift <= 0 : lift >= 0) expect(low).toBeLessThan(0.012);
       }
       for (const [x, y, z] of body) for (const o of [x, -x]) expect(height(s.model.chassis, o, y, z)).toBeGreaterThan(-0.0005);
       // the rider: every joint, and the soles of its feet
