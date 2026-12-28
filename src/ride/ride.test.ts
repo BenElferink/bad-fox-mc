@@ -125,6 +125,11 @@ describe('every bike feels different', () => {
   it('steam and pedals come in pulses, and the Steampunk rolls on where the Tron stops', () => {
     expect(m('steampunk').pulse).toBeGreaterThan(0.1);
     expect(m('champ').pulse).toBeGreaterThan(0.1);
+    // the average is the bike's own acceleration: at full throttle the bicycle climbs a 14% dirt track, the county's steepest
+    const p = new Plain(bike('champ'), bike('champ').ride, surfaces, 'dirt', 2);
+    let sum = 0, n = 0;
+    p.run(10, { throttle: 1 }, ({ input }) => { p.speed = 2; sum += input.throttle * (input.boost ? BOOST : 1); n++; });
+    expect((sum / n) * bike('champ').ride.accel).toBeGreaterThan(G * (0.14 + surfaces.dirt.rolling));
     expect(m('ninja').pulse).toBeLessThan(0.01);
     expect(m('steampunk').roll).toBeGreaterThan(m('tron').roll * 1.2);
   });
@@ -157,7 +162,8 @@ describe('the feel', () => {
         most = Math.max(most, input.throttle * (input.boost ? BOOST : 1));
       });
       expect(most).toBeGreaterThan(1);
-      expect(most).toBeLessThanOrEqual(f.boost.push + 1e-9);
+      // a stroke of the pedals or a piston goes over its average by half its depth
+      expect(most).toBeLessThanOrEqual(f.boost.push * (1 + (f.surge?.depth ?? 0) / 2) + 1e-9);
       expect(m(b.id).boost).toBeGreaterThan(0.3);
       // it needs the throttle, and the brake ends it
       p.run(1, { boost: true });
@@ -337,6 +343,13 @@ describe('on foot', () => {
     expect(w.p[0]).toBeGreaterThan(2);
     expect(Math.abs(w.p[2])).toBeLessThan(0.5);
     expect(walk(w, { forward: 1, left: 0, run: true }, 0, () => true, DT)).toMatchObject({ vx: 0, vz: 0, pace: 0 });
+  });
+  it('gets on from where it stands when something keeps it from the spot', () => {
+    const at = { p: [0, 0, 0] as Vec3, q: yawQuat(0) }, b = bike('hog'), spot = standSpot(at, b.rig), go = new Approach(), stop = spot.p[0] + 0.4;
+    let w: Walker = { p: [stop + 0.8, 0, spot.p[2]], yaw: 0, pace: 0 }, arrived = false, t = 0;
+    for (; t < 4 && !arrived; t += DT) { const s = go.step(w, at, b.rig, DT); arrived = s.arrived; w = moved(w, s); w.p[0] = Math.max(stop, w.p[0]); }
+    expect(arrived).toBe(true);
+    expect(t).toBeLessThan(2.5);
   });
   it('gets to the left side of every bike from anywhere round it, facing the way the bike does', () => {
     const at = { p: [10, 0, -4] as Vec3, q: yawQuat(2.2) };

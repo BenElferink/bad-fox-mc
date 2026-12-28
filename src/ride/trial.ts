@@ -50,7 +50,7 @@ export class Trial {
   private t = 0;
   private last: Pose;
 
-  constructor(sim: Simulation, bike: GuestBike, ride: RideProfile, at: Pose = { p: [0, 0.05, 0], q: yawQuat(0) }) {
+  constructor(sim: Simulation, bike: GuestBike, ride: RideProfile, at: Pose = { p: [100.3, 0.05, 37.7], q: yawQuat(0) }) {
     this.sim = sim;
     const spec = vehicleSpec(bike, ride);
     this.feel = new BikeFeel(feelOf(bike.id, ride.class), spec, redtail().surfaces.surfaces);

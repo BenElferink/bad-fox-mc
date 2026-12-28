@@ -13,6 +13,8 @@ export interface Stride { vx: number; vz: number; yaw: number; pace: number }
 export const WALK = 1.7, RUN = 5;
 /** how far beside the bike the fox stands to hop on: the same as #19's STAND_OFF */
 const STAND_OFF = 0.32;
+/** no nearer for this long, seconds, is as near as it gets; and near enough to swing a leg over from there, metres */
+const STUCK = 0.8, ARM = 1.8;
 /** the capsule it walks as: as tall as a fox (1.72 m) */
 export const CAPSULE = { radius: 0.26, halfHeight: 0.6, maxSlope: rad(48), stepHeight: 0.35 } as const;
 
@@ -37,6 +39,9 @@ export function standSpot(bike: Pose, rig: Pick<BikeRig, 'width' | 'anchors'>): 
 export class Approach {
   private rear: boolean | null = null;
   private there = false;
+  /** the nearest it has been to where it is going, and how long ago, seconds */
+  private best = Infinity;
+  private stuck = 0;
 
   step(w: Walker, bike: Pose, rig: BikeRig, dt: number): Stride & { arrived: boolean } {
     const spot = standSpot(bike, rig), yaw = spot.yaw, l = leftOf(yaw), f = ahead(yaw);
@@ -46,11 +51,15 @@ export class Approach {
     // from the right it first walks back past the tail, then round it
     let to = spot.p;
     if (this.rear) {
-      if (z <= tail + 0.1) this.rear = false;
+      const round = z <= tail + 0.1;
       const side = Math.min(x, -rig.width / 2 - 0.2);
       to = [bike.p[0] + l[0] * side + f[0] * (tail - 0.2), bike.p[1], bike.p[2] + l[2] * side + f[2] * (tail - 0.2)];
+      if (round) { this.rear = false; this.best = Infinity; to = spot.p; }
     }
     const tx = to[0] - w.p[0], tz = to[2] - w.p[2], d = Math.hypot(tx, tz);
+    if (d < this.best - 0.05) { this.best = d; this.stuck = 0; } else this.stuck += dt;
+    // something is in the way, like the wall the bike stopped against: it gets on from where it stands
+    if (this.stuck > STUCK && Math.hypot(dx, dz) < ARM) return { vx: 0, vz: 0, yaw: dampAngle(w.yaw, yaw, 14, dt), pace: 0, arrived: true };
     if (!this.rear && d < (this.there ? 0.25 : 0.1)) {
       // creeps the last few centimetres while it turns to face the way the bike does
       this.there = true;

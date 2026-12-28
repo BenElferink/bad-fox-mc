@@ -67,7 +67,8 @@ export const RIDER_KG = 60;
 /** the body collider is this narrow at most (half, metres): bars and mirrors brush past what the frame would hit */
 const HALF_WIDTH = 0.22;
 
-const wheel = (w: Wheel, steered: boolean): WheelSpec => ({ center: w.center, radius: w.radius, width: w.width, steered, driven: !steered });
+// on the centre line: a model's wheel a millimetre to one side would pull the bike round under power
+const wheel = (w: Wheel, steered: boolean): WheelSpec => ({ center: [0, w.center[1], w.center[2]], radius: w.radius, width: w.width, steered, driven: !steered });
 
 /**
  * A bike's physics from its rig and ride profile. Suspension is per kilogram of the whole vehicle and per wheel, as

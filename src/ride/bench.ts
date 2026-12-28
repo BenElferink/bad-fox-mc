@@ -90,7 +90,7 @@ export function measure(bike: Pick<GuestBike, 'id' | 'rig'>, ride: RideProfile, 
   const at = (surface: string, speed: number) => new Plain(bike, ride, surfaces, surface, speed);
   const cruise = Math.min(12, (ride.topSpeedKmh / 3.6) * 0.9);
 
-  let wheelie = 0, dive = 0, slideRoad = 0, slideDirt = 0, shake = 0, wander = 0, lo = 1, hi = 0;
+  let wheelie = 0, dive = 0, slideRoad = 0, slideDirt = 0, shake = 0, wander = 0, lo = BOOST, hi = 0;
   let b = at('asphalt', 0);
   const launch = b.run(20, { throttle: 1 }, (f) => { wheelie = Math.max(wheelie, f.body.lift); return b.speed > 30 / 3.6; });
 
@@ -122,7 +122,8 @@ export function measure(bike: Pick<GuestBike, 'id' | 'rig'>, ride: RideProfile, 
   b = at('asphalt', cruise / 2);
   b.run(5, { throttle: 1 }, (f, t) => {
     b.speed = cruise / 2;
-    if (t > 4) { lo = Math.min(lo, f.input.throttle); hi = Math.max(hi, f.input.throttle); }
+    const drive = f.input.throttle * (f.input.boost ? BOOST : 1);
+    if (t > 4) { lo = Math.min(lo, drive); hi = Math.max(hi, drive); }
   });
 
   const gain = (boost: boolean) => { b = at('asphalt', cruise); b.run(2, { throttle: 1, boost }); return b.speed; };

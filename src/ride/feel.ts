@@ -122,7 +122,8 @@ export class BikeFeel {
     let throttle = this.throttle;
     if (f.surge) {
       this.pulse = (this.pulse + (f.surge.base + f.surge.perMetre * v) * dt) % TAU;
-      throttle *= 1 - f.surge.depth * (1 - 0.7 * fast) * (0.5 + 0.5 * Math.cos(this.pulse));
+      // about its average, so pedals and pistons climb what their bike's acceleration should
+      throttle *= 1 - f.surge.depth * (1 - 0.7 * fast) * 0.5 * Math.cos(this.pulse);
     }
     const boosting = c.boost && c.throttle > 0.1 && c.brake < 0.1;
     this.boost = damp(this.boost, boosting ? 1 : 0, 1 / (boosting ? f.boost.ramp : 0.15), dt);
