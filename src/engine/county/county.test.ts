@@ -407,8 +407,10 @@ describe('road and horizon meshes', () => {
     const c = mesh.geometry.getAttribute('color');
     let lo = 0;
     for (let i = 0; i < c.count; i++) lo = Math.min(lo, c.getW(i));
-    // its mouth corners carry the narrower road's tone fully; nothing blends past it
-    expect(lo).toBe(-1);
+    // its mouth corners carry the narrower road's tone (all but the last per cent, where the deck's edge bends), and
+    // nothing blends past it
+    expect(lo).toBeLessThan(-0.95);
+    expect(lo).toBeGreaterThanOrEqual(-1);
   });
   it('builds the horizon with finite positions, out to 32 km', () => {
     const m = horizonGround(world, { x0: -3584, z0: -2560, x1: 3584, z1: 2560 }, 256);

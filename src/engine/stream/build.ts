@@ -29,14 +29,13 @@ export interface ChunkData {
   ms: number;
 }
 
-/** the county's road meshes, built once per county, per thread, until `releaseRoads` (the worker posts them away) */
+/** the county's road meshes, built once per county, per thread (the tests' and the one-shot scene's decks) */
 const roadsOf = new WeakMap<CountyWorld, THREE.Group>();
 export function countyRoads(world: CountyWorld) {
   let r = roadsOf.get(world);
   if (!r) roadsOf.set(world, (r = roadMeshes(world)));
   return r;
 }
-export const releaseRoads = (world: CountyWorld) => void roadsOf.delete(world);
 
 // The worker builds the roads in two parts: first those the first view's finest ground collides with and shows, then,
 // once that ground is built, the rest. The two parts together are the very meshes roadMeshes builds in one go (each road
