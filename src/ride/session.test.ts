@@ -166,6 +166,18 @@ describe('a ride, start to finish', () => {
     await g.mount();
     expect(g.s.rider.mode).toBe('riding');
   });
+  it('keeps a bike left on a bridge up there while the fox is far away', async () => {
+    const g = setup();
+    g.bike().p[1] = 6; // a deck over the land at 0
+    await g.step({}, 0.5);
+    g.afoot()[0].p = [0, 0, -300];
+    await g.step({}, 0.2);
+    for (let n = 0; n < 5; n++) {
+      for (let y = 6; y > 5.2; y -= 0.05) { g.bike().p[1] = y; await g.step(); }
+      await g.step({}, 0.3);
+      expect(g.bike().p[1]).toBeCloseTo(6, 2);
+    }
+  });
   it('has its own body on foot, none on the bike, and one again when it gets off', async () => {
     const g = setup();
     expect(g.afoot().length).toBe(1);

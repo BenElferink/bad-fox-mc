@@ -45,7 +45,7 @@ const browser = await chromium.launch({
 const results = [];
 const save = () => writeFile(path.join(OUT, 'rides.json'), JSON.stringify(results, null, 1));
 // close our own browser before any outer deadline can orphan it
-const LIMIT = Number(process.env.LIMIT_S || 600) * 1000;
+const LIMIT = Number(process.env.LIMIT_S || 1200) * 1000;
 const guard = setTimeout(async () => {
   console.log(`stopping at the ${LIMIT / 1000} s limit`);
   await save();
@@ -244,8 +244,16 @@ try {
     const [part, ids] = arg.split(':');
     if (!DEFAULT[part]) throw new Error(`no part ${part}: ${Object.keys(DEFAULT).join(', ')}`);
     for (const bike of ids ? ids.split(',') : DEFAULT[part]) {
-      if (part === 'film') await film(bike);
-      else await check(part, part === 'touch' ? 'phone' : 'desktop', part, bike);
+      try {
+        if (part === 'film') await film(bike);
+        else await check(part, part === 'touch' ? 'phone' : 'desktop', part, bike);
+      } catch (e) {
+        // the page did not start: the other bikes still get their turn
+        const why = String(e.message ?? e).split('\n')[0];
+        results.push({ part, bike, ok: false, fails: [why] });
+        console.log(`FAIL ${part} ${bike}\n     ${why}`);
+        for (const c of browser.contexts()) await c.close().catch(() => {});
+      }
     }
   }
 } finally {

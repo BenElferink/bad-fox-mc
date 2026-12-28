@@ -72,6 +72,8 @@ const ON_ITS_SIDE = 1.32;
 const REMEMBER = 0.15;
 /** this far under the ground, metres, it has fallen out of the world */
 const UNDER = 4;
+/** the ground, solid only round the fox, can be gone from under a bike this far from it, metres (175 at the least) */
+const FAR = 150;
 /** the physics' answer to a new vehicle or a teleport is about this many seconds away, and never this many */
 const ROUND_TRIP = 2 / 60, LOST_TRIP = 0.15;
 /** what is left between the two when it lands somewhere else is eased out at this rate, unless it is this far, metres */
@@ -357,8 +359,10 @@ export class RideSession {
    */
   private park(pose: Pose) {
     if (this.held) return;
-    if (pose.p[1] < this.o.world.height(pose.p[0], pose.p[2]) - UNDER) this.put(this.parked);
-    else if (this.velocity[1] > -0.5) this.parked = pose;
+    // far off, any drop is the ground missing, on a bridge too, and nothing it does there says where it was left
+    const far = length(sub(this.where(), pose.p)) > FAR;
+    if (pose.p[1] < (far ? this.parked.p[1] - 0.5 : this.o.world.height(pose.p[0], pose.p[2]) - UNDER)) this.put(this.parked);
+    else if (!far && this.velocity[1] > -0.5) this.parked = pose;
   }
 
   /** waits for an animation; a newer wait makes this one stale */
