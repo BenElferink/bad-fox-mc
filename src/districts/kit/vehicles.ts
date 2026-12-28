@@ -1,8 +1,10 @@
 // Parked vehicles, built in code: a saloon, a hatchback, a pickup and a van, of no real make. They are what stands at
-// the kerb from a street's length away; the modelled close-range ones (docs/game/saltmarsh.md) replace level 0 later.
+// the kerb from a street's length away; up close the modelled ones (kit/closeups.ts) stand in for them, on
+// the same footprint, in the same paint, with the same lettering and load.
 // The front is +z. They tilt with the road (`tilt`), so all four wheels stand on it.
+import { VEHICLE_MODELS } from './closeups';
 import { flag, num, solidBox, str, type Kit, type Kitting, type Lod, type Params } from './kit';
-import { hash, Random, seedOf, type V2, type V3 } from './shape';
+import { hash, Random, seedOf, type V2, type V3, type Wear } from './shape';
 
 type Kind = 'car' | 'hatch' | 'pickup' | 'van';
 /** a slice across the body at z: half its width, the sill, the shoulder, and the middle of the top */
@@ -33,7 +35,8 @@ const SPECS: Record<Kind, Spec> = {
     cab: [],
   },
 };
-const PAINTS = ['#d9dcd8', '#e6e2d6', '#b8bcbd', '#2c3336', '#8f2f27', '#27496b', '#5b7f86', '#c7b48c', '#3f5a45', '#c77a35'];
+/** the ten paints a parked vehicle may have */
+export const PAINTS = ['#d9dcd8', '#e6e2d6', '#b8bcbd', '#2c3336', '#8f2f27', '#27496b', '#5b7f86', '#c7b48c', '#3f5a45', '#c77a35'];
 
 const rng = (p: Params, what: string) => new Random(seedOf(what) + num(p, 'seed', 1) * 977);
 /** its `kind`, or one its seed picks */
@@ -43,6 +46,20 @@ const kindOf = (p: Params): Kind => {
   const u = hash(seedOf('vehicle-kind'), num(p, 'seed', 1));
   return u < 0.38 ? 'car' : u < 0.65 ? 'hatch' : u < 0.86 ? 'pickup' : 'van';
 };
+
+/** its paint: the first thing its seed picks, so the load it carries comes out the same whoever asks */
+const paintOf = (p: Params, kind: Kind, rnd: Random) => str(p, 'tint', kind === 'van' && rnd.chance(0.6) ? '#e6e2d6' : rnd.pick(PAINTS));
+/** road dirt over the wheels and sills; the modelled ones get the same (kit/library.ts) */
+export const ROAD_DIRT: Wear = { foot: 0.55, footH: 0.7, patch: 0.25, streak: 0.15, toward: '#7a6a52' };
+
+/** boxes in a pickup's bed, on some */
+function load(m: Kitting, rnd: Random) {
+  if (rnd.chance(0.6)) for (let k = 0; k < 3; k++) m.box('boards', 0.52, 0.34, 0.46, -0.5 + k * 0.5, 0.78, -1 - rnd.range(0, 0.9), { tint: rnd.pick(['#2f6f8f', '#c9c4b4', '#d8b13c']), ry: rnd.range(-0.2, 0.2) });
+}
+/** a van's name on both flanks, x out from its middle, its top leaning in by `lean` radians */
+function lettering(m: Kitting, name: string, bg: string, x: number, lean = 0) {
+  for (const k of [1, -1]) m.at([k * x, 1.28, -0.95], { ry: (k * Math.PI) / 2, rx: -lean }, () => m.sign({ text: name, aspect: 3.4, bg, fg: '#274a6d', style: 'poster', px: 64 }, 2.2, 0.65, 0, 0, 0));
+}
 
 const mirror = (half: V2[], mid: number): V2[] => [...half, [0, mid], ...half.slice().reverse().map(([x, y]): V2 => [-x, y])];
 const bodySlice = ([, hw, sill, sh, top]: Slice, lod: Lod): V2[] => {
@@ -84,9 +101,17 @@ export const vehicle: Kit = {
   clearOf: (p) => (flag(p, 'kerb') ? -2.2 : 0.4),
   size: (p) => { const s = SPECS[kindOf(p)]; return { w: s.w, d: s.d, h: s.h }; },
   solids: (p) => { const s = SPECS[kindOf(p)]; return solidBox(s.w * 0.94, s.h * 0.92, s.d * 0.96); },
+  closeup: (p) => { const kind = kindOf(p); return { model: VEHICLE_MODELS[kind], tint: paintOf(p, kind, rng(p, 'vehicle')) }; },
+  dress(m, p) {
+    const kind = kindOf(p), rnd = rng(p, 'vehicle'), tint = paintOf(p, kind, rnd);
+    m.weather(ROAD_DIRT, num(p, 'seed', 1));
+    if (kind === 'pickup') load(m, rnd);
+    // (the modelled van's flank leans in above the belt, from 0.95 m out at the lettering's foot to 0.88 at its top)
+    if (kind === 'van' && typeof p.name === 'string') lettering(m, p.name, tint, 0.94, 0.108);
+  },
   build(m, p, lod) {
-    const kind = kindOf(p), s = SPECS[kind], rnd = rng(p, 'vehicle'), tint = str(p, 'tint', kind === 'van' && rnd.chance(0.6) ? '#e6e2d6' : rnd.pick(PAINTS)), L = s.d, hw = Math.max(...s.body.map((b) => b[1]));
-    m.weather({ foot: 0.55, footH: 0.7, patch: 0.25, streak: 0.15, toward: '#7a6a52' }, num(p, 'seed', 1));
+    const kind = kindOf(p), s = SPECS[kind], rnd = rng(p, 'vehicle'), tint = paintOf(p, kind, rnd), L = s.d, hw = Math.max(...s.body.map((b) => b[1]));
+    m.weather(ROAD_DIRT, num(p, 'seed', 1));
     if (lod === 2) {
       // two blocks and four dark corners
       const back = kind === 'pickup' ? 1.0 : s.body[1][4], roof = s.h - 0.03;
@@ -109,9 +134,9 @@ export const vehicle: Kit = {
       m.quad('glass', [-0.78, 1.15, 1.79], [0.78, 1.15, 1.79], [0.68, 1.81, 1.35], [-0.68, 1.81, 1.35]);
       for (const k of [1, -1]) {
         flank(m, 'glass', k, 0.965, 1.18, 1.72, 0.4, 1.2);
-        if (typeof p.name === 'string') m.at([k * 0.972, 1.28, -0.95], { ry: (k * Math.PI) / 2 }, () => m.sign({ text: p.name as string, aspect: 3.4, bg: tint, fg: '#274a6d', style: 'poster', px: 64 }, 2.2, 0.65, 0, 0, 0));
         if (near) for (const z of [0.28, 1.28]) flank(m, 'matte', k, 0.968, 0.42, 1.8, z - 0.008, z + 0.008, '#2a2d2e');
       }
+      if (typeof p.name === 'string') lettering(m, p.name, tint, 0.972);
       for (const x of [-0.4, 0.4]) m.quad('glass', [x + 0.3, 1.2, zb - 0.03], [x - 0.3, 1.2, zb - 0.03], [x - 0.3, 1.66, zb - 0.03], [x + 0.3, 1.66, zb - 0.03]);
       if (near) m.quad('matte', [0.008, 0.5, zb - 0.02], [-0.008, 0.5, zb - 0.02], [-0.008, 1.8, zb - 0.02], [0.008, 1.8, zb - 0.02], { tint: '#2a2d2e' });
     } else {
@@ -134,7 +159,7 @@ export const vehicle: Kit = {
       m.box('gloss', 1.9, 0.6, 0.08, 0, 0.42, -2.6, { tint, skip: '' });
       m.box('matte', 1.74, 0.06, 2.16, 0, 0.72, -1.5, { tint: '#2b2f30', skip: '' });
       m.box('steel', 1.86, 0.14, 0.12, 0, 0.42, -2.68 + 0.05, { tint: '#9a9d9c', skip: '' });
-      if (rnd.chance(0.6)) for (let k = 0; k < 3; k++) m.box('boards', 0.52, 0.34, 0.46, -0.5 + k * 0.5, 0.78, -1 - rnd.range(0, 0.9), { tint: rnd.pick(['#2f6f8f', '#c9c4b4', '#d8b13c']), ry: rnd.range(-0.2, 0.2) });
+      load(m, rnd);
     }
     wheels(m, s, hw, lod);
     // lights, bumpers, plates and mirrors

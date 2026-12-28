@@ -56,6 +56,9 @@ tests). The layout takes the junctions' plates from the engine's `county/mesh.ts
   a tint per seed. Vary by `seed`, not by copying a kit.
 - `palette.ts` names every material and its texture on Blob. A new texture goes there and in `tools/art/src/list.mjs`,
   in the district's set (`SETS`), which is fetched, built and published on its own.
+- `closeups.ts` lists the models from files (our own vehicles, scanned things and plants) that stand in for a kit's nearest level,
+  how near, and their triangle caps. A kit names its own with `closeup()`; `dress()` is what code still adds to it.
+  `library.ts` loads those that are published; one that is missing or doesn't fit its footprint is drawn in code.
 - `signs.ts` packs every sign of a district onto one sheet, so lettering costs one texture and one material.
 - Names on signs are invented. No real brands, and nothing recreated from another game.
 
@@ -65,6 +68,8 @@ The district's worker resolves the layout once. As the streamer loads a chunk, `
 
 - **cells** of 128 m, merged into one mesh per material, at four levels by distance (0, 80, 260 and 900 m);
 - **repeats** (any model used six times or more, and all scatters) through the engine's `Instances`;
+- **close-ups** (`layout/closeups.ts`): the modelled vehicles of the nearest cells, which leave them out, and the modelled repeats.
+  `layout/choose.ts` picks each one's level by distance and keeps the whole under the tier's cap;
 - **solids** on the finest chunks: boxes for walls, and decks with their surface so grip and sound follow. The first one
   starts the physics worker;
 - **bare ground**: the footprints of decks, buildings, paving and quays, which keep the engine's grass out

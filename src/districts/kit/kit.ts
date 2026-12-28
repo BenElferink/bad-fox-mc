@@ -16,6 +16,16 @@ export const LODS: Lod[] = [0, 1, 2];
 /** a solid the physics gets, in the model's own frame; `half` sizes, its centre at `at` */
 export interface Solid { half: V3; at: V3; ry?: number; /** what tyres feel on top of it (data/surfaces.json) */ surface?: string }
 
+/** a model from a file (kit/closeups.ts) that stands in for the code-built one up close, on the same footprint */
+export interface Closeup {
+  /** its id under models/ */
+  model: string;
+  /** the colour of what is painted on it (vehicles) */
+  tint?: string;
+  /** which of the pieces its file holds side by side; any whole number, it wraps round */
+  piece?: number;
+}
+
 export interface Kit {
   id: string;
   /** the ground it covers: width along its x, depth along its z, and its height, metres */
@@ -49,6 +59,10 @@ export interface Kit {
   /** the range where it depends on the parameters (a beach hut is seen from farther off than a coil of rope) */
   rangeOf?(p: Params): [number, number, number];
   build(m: Kitting, p: Params, lod: Lod): void;
+  /** the model drawn in its place up close, where that file is there */
+  closeup?(p: Params): Closeup;
+  /** what code still adds to that model (lettering, a load) */
+  dress?(m: Kitting, p: Params): void;
   solids?(p: Params): Solid[];
 }
 
@@ -71,6 +85,13 @@ export class Kitting extends Shape {
 export function buildKit(kit: Kit, p: Params, lod: Lod, signs: SignSheet): Part[] {
   const m = new Kitting(signs);
   kit.build(m, p, lod);
+  return m.parts();
+}
+
+/** what code adds to a kit's modelled close-up */
+export function dressing(kit: Kit, p: Params, signs: SignSheet): Part[] {
+  const m = new Kitting(signs);
+  kit.dress?.(m, p);
   return m.parts();
 }
 

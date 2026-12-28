@@ -42,7 +42,7 @@ export const palm: Kit = {
 };
 
 /** a tussock of blades drawn on crossing cards, leaning out from its middle; `mat` says which blades */
-function tussock(m: Kitting, mat: MatId, rnd: Random, r: number, h: number, cards: number, tints: string[]) {
+export function tussock(m: Kitting, mat: MatId, rnd: Random, r: number, h: number, cards: number, tints: string[]) {
   for (let k = 0; k < cards; k++) {
     const a = (k / cards) * Math.PI + rnd.range(-0.25, 0.25), w = r * rnd.range(0.85, 1.2), H = h * rnd.range(0.75, 1.15), lean = rnd.range(-0.22, 0.22), off = rnd.range(-0.2, 0.2) * r;
     m.at([Math.sin(a) * off, -0.06, Math.cos(a) * off], { ry: a }, () => m.patch(mat, 2, 2, (u, v) => [(u - 0.5) * 2 * w, H * v, (u - 0.5) ** 2 * 0.3 + lean * v * v * h], {

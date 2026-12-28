@@ -2,14 +2,18 @@
 // on them, draws it (merged cells by distance, repeats through the engine's instanced sets), keeps the grass off it
 // and gives the physics its solids on the finest chunks. Leaving a chunk frees all of it.
 import * as THREE from 'three/webgpu';
-import type { InstanceSet, Instances } from '../../engine/instance/instances';
+import { ITEM_STRIDE, type InstanceSet, type Instances } from '../../engine/instance/instances';
 import type { Physics } from '../../engine/physics/client';
 import type { Chunk, Streamer } from '../../engine/stream/streamer';
 import type { ChunkKey } from '../../engine/stream/chunks';
+import { CLOSE_TIERS, CLOSEUPS, type CloseTier } from '../kit/closeups';
+import { Library, type CloseLevel } from '../kit/library';
 import { kitMaterials, SignPainter } from '../kit/materials';
 import { MATERIALS, type MatSpec } from '../kit/palette';
 import type { Part } from '../kit/shape';
 import { LEVELS, type BuiltChunk, type CellInfo, type Level, type Model, type SolidBox } from './build';
+import { Closeups } from './closeups';
+import { ITEM, itemOf } from './choose';
 import type { FromDistrict, ToDistrict } from './protocol';
 
 export interface DistrictTier {
@@ -21,10 +25,12 @@ export interface DistrictTier {
   signs: number;
   /** instanced things cast shadows this far out, metres */
   shadowUntil: number;
+  /** the modelled close-ups */
+  close: CloseTier;
 }
 export const DISTRICT_TIERS: Record<'desktop' | 'phone', DistrictTier> = {
-  desktop: { scatter: 2500, reach: 1, signs: 1, shadowUntil: 70 },
-  phone: { scatter: 900, reach: 0.55, signs: 0.5, shadowUntil: 35 },
+  desktop: { scatter: 2500, reach: 1, signs: 1, shadowUntil: 70, close: CLOSE_TIERS.desktop },
+  phone: { scatter: 900, reach: 0.55, signs: 0.5, shadowUntil: 35, close: CLOSE_TIERS.phone },
 };
 
 const spec = (mat: string) => (MATERIALS as Record<string, MatSpec>)[mat];
@@ -72,6 +78,8 @@ export class District {
   private worker: Worker;
   private materials: Map<string, THREE.Material>;
   private painter: SignPainter;
+  private library: Library;
+  private closeups: Closeups;
   private cells = new Map<string, Cell>();
   private held = new Map<ChunkKey, Chunk>();
   private built = new Map<ChunkKey, BuiltChunk>();
@@ -88,13 +96,18 @@ export class District {
   private waiters: { chunks: ChunkKey[]; seen: boolean; done: () => void; fail: (e: Error) => void }[] = [];
   private off: (() => void)[];
 
-  constructor(o: DistrictOptions, materials: Map<string, THREE.Material>, painter: SignPainter) {
+  constructor(o: DistrictOptions, materials: Map<string, THREE.Material>, painter: SignPainter, library: Library) {
     this.o = o;
     this.materials = materials;
     this.painter = painter;
+    this.library = library;
+    this.closeups = new Closeups(o.parent, o.tier.close.most);
+    // (the vehicles' last level goes on as long as their cell is at level 0)
+    for (const id of library.ids) if (id.startsWith('vehicle_')) this.closeups.define(id, 'vehicle', library.of({ model: id }), o.tier.close.vehicles, 2);
     this.worker = o.worker(); // (started here, not before the materials: its first message must find us listening)
     this.worker.onmessage = (e: MessageEvent<FromDistrict>) => this.receive(e.data);
     this.worker.onerror = (e) => { this.failed = new Error(`the district's worker failed: ${e.message || 'it did not load'}`); console.error(this.failed.message); this.settle(); };
+    this.send({ type: 'open', models: library.ids });
     this.off = [o.streamer.on('load', (c) => this.load(c)), o.streamer.on('unload', (c) => this.unload(c))];
     for (const c of o.streamer.chunks()) this.load(c);
   }
@@ -102,6 +115,7 @@ export class District {
   /** once a frame: picks each cell's level by its distance and drops what has left */
   update(camera: THREE.Camera) {
     this.painter.flush();
+    this.closeups.update(camera);
     const { x, z } = camera.position;
     if (!this.listed || (!this.dirty && this.at && Math.hypot(x - this.at[0], z - this.at[1]) < RELEVEL)) return;
     this.at = [x, z];
@@ -136,7 +150,7 @@ export class District {
   stats() {
     let triangles = 0, meshes = 0;
     for (const c of this.cells.values()) for (const m of c.group?.children ?? []) { meshes++; triangles += ((m as THREE.Mesh).geometry.index?.count ?? 0) / 3; }
-    return { cells: [...this.cells.values()].filter((c) => c.group).length, meshes, triangles, models: this.sets.size, instances: [...this.sets.values()].reduce((a, s) => a + (s[0]?.drawn ?? 0), 0), dropped: this.dropped };
+    return { cells: [...this.cells.values()].filter((c) => c.group).length, meshes, triangles, models: this.sets.size, instances: [...this.sets.values()].reduce((a, s) => a + (s[0]?.drawn ?? 0), 0), dropped: this.dropped, closeups: { ...this.closeups.stats(), models: `${this.library.ids.length} of ${CLOSEUPS.length}`, failed: this.library.failed } };
   }
 
   /** (its instanced sets stay, empty, until the engine's `Instances` go) */
@@ -150,6 +164,7 @@ export class District {
     for (const k of [...this.solids.keys()]) this.soften(k);
     for (const k of this.masked) this.o.streamer.setCoverMask(k, []);
     this.masked.clear();
+    this.closeups.dispose();
   }
 
   private send(m: ToDistrict) { this.worker.postMessage(m); }
@@ -187,6 +202,8 @@ export class District {
           g.add(mesh);
         }
         this.o.parent.add(g);
+        // (in the same frame as the cell that leaves them out, and gone with it: never both, never neither)
+        this.closeups.put(`cell ${c.key}`, m.cell.close.map((l) => ({ key: l.model, items: l.items })));
         c.group = g;
         c.level = m.cell.level;
       }
@@ -214,6 +231,7 @@ export class District {
     if (!this.placed.has(key)) {
       this.placed.add(key);
       for (const i of b.items) for (const s of this.sets.get(i.model) ?? []) s.add(key, i.data);
+      this.closeups.put(`chunk ${key}`, b.items.filter((i) => this.closeups.has(i.model)).map((i) => ({ key: i.model, items: standing(i.data) })));
     }
     if (b.bare.length && !this.masked.has(key)) { this.masked.add(key); this.o.streamer.setCoverMask(key, b.bare); }
     if (c.heights && b.solids.length && this.o.physics && !this.solids.has(key)) this.harden(key, b.solids, this.o.physics());
@@ -222,6 +240,7 @@ export class District {
   private remove(key: ChunkKey) {
     if (!this.placed.delete(key)) return;
     for (const i of this.built.get(key)!.items) for (const s of this.sets.get(i.model) ?? []) s.drop(key);
+    this.closeups.drop(`chunk ${key}`);
   }
 
   /** solids that are ridden on go in as decks, which carry a surface; the rest are plain boxes */
@@ -248,6 +267,7 @@ export class District {
 
   /** a repeated model: one instanced set per material, its levels those of the model */
   private define(d: Model) {
+    if (d.closeup) return this.defineClose(d, this.library.of(d.closeup));
     const k = d.count ? 1 : this.o.tier.reach, budget = d.count || this.o.tier.scatter;
     const until = d.range.map((r) => r * k), mats = [...new Set(d.lods.flatMap((l) => l.map((p) => p.mat)))];
     const radius = reachOf(d.lods[0]) * (d.count ? 1 : 1.5); // (scattered ones are scaled up to half as big again)
@@ -261,10 +281,20 @@ export class District {
     }));
   }
 
+  /** one with a model from a file: that up close, then the kit's own second and third levels */
+  private defineClose(d: Model, near: CloseLevel[]) {
+    const code = d.lods.slice(1).map((parts, k): CloseLevel => ({
+      looks: parts.map((p) => ({ geometry: geometry(p), material: this.materials.get(p.mat)!, tinted: true, casts: k === 0 && !spec(p.mat).flat })),
+      triangles: parts.reduce((a, p) => a + p.index.length / 3, 0),
+    }));
+    this.closeups.define(d.key, 'thing', [...near, ...code], d.range.map((r) => r * this.o.tier.reach), 1);
+  }
+
   private clear(c: Cell) {
     if (!c.group) return;
     this.o.parent.remove(c.group);
     for (const m of c.group.children) (m as THREE.Mesh).geometry.dispose();
+    this.closeups.drop(`cell ${c.key}`);
     c.group = null;
     c.level = null;
   }
@@ -283,6 +313,17 @@ export class District {
   }
 }
 
+/** the engine's instanced items (engine/instance: x y z, yaw, scale, a step of brightness) as the close-ups' */
+function standing(data: Float32Array) {
+  const out = new Float32Array((data.length / ITEM_STRIDE) * ITEM);
+  for (let i = 0, j = 0; i < data.length; i += ITEM_STRIDE, j += ITEM) {
+    const b = 0.82 + 0.18 * data[i + 5];
+    out.set(itemOf({ x: data[i], y: data[i + 1], z: data[i + 2], yaw: data[i + 3] }, '#ffffff', data[i + 4]), j);
+    out.fill(b, j + 7, j + ITEM);
+  }
+  return out;
+}
+
 function boxMesh(s: SolidBox): [Float32Array, Uint32Array] {
   const v = new Float32Array(24), c = Math.cos(s.yaw), n = Math.sin(s.yaw);
   for (let i = 0; i < 8; i++) {
@@ -292,8 +333,9 @@ function boxMesh(s: SolidBox): [Float32Array, Uint32Array] {
   return [v, new Uint32Array([2, 6, 7, 2, 7, 3, 0, 1, 5, 0, 5, 4, 4, 5, 7, 4, 7, 6, 1, 0, 2, 1, 2, 3, 5, 1, 3, 5, 3, 7, 0, 4, 6, 0, 6, 2])];
 }
 
-/** loads the kits' materials and attaches a district; call `update(camera)` once a frame */
+/** loads the kits' materials and the close-up models there are, and attaches a district; call `update(camera)` once a frame */
 export async function attachDistrict(o: DistrictOptions): Promise<District> {
   const painter = new SignPainter(o.tier.signs);
-  return new District(o, await kitMaterials(painter.texture), painter);
+  const materials = await kitMaterials(painter.texture);
+  return new District(o, materials, painter, await new Library().load(materials));
 }

@@ -36,15 +36,27 @@ ground and the grass; roads and verges come on top, at most about 0.1 M triangle
 | the other thirteen, grass included | 1.78–2.34 M, 201–867 | 0.49–0.86 M, 166–622 |
 
 About 1.57 M of each desktop total and 0.35 M of each phone total is grass, which isn't drawn from high up: `sm_over` has
-none, and on phones `sm_docks`, `sm_boathouse` and `sm_pier` have none either. The modelled vehicles add up to 85,000
-triangles (`sm_gull`) on desktop and 16,000 on phones.
+none, and on phones `sm_docks`, `sm_boathouse` and `sm_pier` have none either. The numbers are from before the 21
+models were placed and the vehicles modelled. Up close the models are capped (`CLOSE_TIERS`), in view or not:
+
+| At most | Desktop | Phone |
+|---|---|---|
+| Modelled vehicles | 85,000 triangles | 52,000 |
+| Modelled things and plants | 50,000 | 10,000 |
+
+The nearest get the detail and the rest step down. On a phone up to 67 vehicles stand in the cells drawn in full; the
+code-built ones weigh 62,000 triangles there. Shadows come on top, and each model adds a few draws.
 
 `tools/play/saltmarsh.sh` holds the steps that need a machine to themselves, each at most 10 minutes: install, checks, test,
-shots, budget, art, art-build and vehicle. Run it with no step to see them.
+shots, art, art-build, vehicle, model-shots, budget and model-budget, in that order for a window. Run it with no step to see
+them. The `model-` steps show the vehicles and the 21 models straight from the folder `tools/art` built them into, before
+anything is uploaded: the shot tool answers the page's requests from disk (`tools/play/src/local.mjs`). `close` shoots the spots in
+`tools/play/saltmarsh-looks.json`, with and without the models from the same places.
 
 ## Art list
 
-Nothing here has been downloaded, and the vehicles' Blender scripts have not been run yet. The 21 models are approved;
+Nothing here has been downloaded, and the vehicles' Blender scripts have not been run yet. The 21 models have their places in
+the layout (kits `gear` and `wild`) and are drawn in code until their files are there. The 21 models are approved;
 the textures wait for their date. Every fetched item is **CC0 1.0 from [Poly Haven](https://polyhaven.com/license)**,
 through `tools/art` to Vercel Blob. "Download" is the size Poly Haven lists for the 1k files. "Shipped" is an estimate from
 the models and textures already on Blob, which came out at 0.07–0.55 MB and 0.15–1.2 MB each.
@@ -110,8 +122,9 @@ each, one kind per run, with a contact sheet to look at before anything is packe
 |---|---|---|---|
 | L0 | to 14 m, desktop only | 9,200–10,900 | Seats, dash and wheel behind clear glass; spokes, shut lines, handles, lamps |
 | L1 | to 40 m, on phones to 22 m | about 2,800 | Glass and plain seats, no small parts |
-| L2 | to 260 m | 650–690 | Dark windows, lamps, plain wheels |
-| code-built | beyond | 76 on average | Blocks |
+| L2 | beyond, while its 128 m cell is at its nearest level (80 m; phones 44 m) | 650–690 | Dark windows, lamps, plain wheels |
+| code-built | in cells farther off | about 630, then 80 | Blocks |
 
-Paint is white in the file and tinted per vehicle, in the kit's ten paints. Until the models are on Blob, the `vehicle` kit
-draws them all in code; after that it stays for the distance. Nothing is bought.
+Paint is white in the file and tinted per vehicle, in the kit's ten paints. A model stands on the code-built one's spot, leans
+with it, and keeps its lettering and load, which code still draws. Until the models are on Blob, the `vehicle` kit draws them all
+in code; after that it stays for the distance. Nothing is bought.

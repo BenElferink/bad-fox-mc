@@ -3,16 +3,18 @@
 //   - chunks: the items of repeated models and scattered plants for the engine's instanced sets, the solids, and the
 //     footprints no ground cover grows in;
 //   - models: each repeated model's own geometry, sent the first time a chunk needs it;
+//   - close: at level 0, the vehicles whose modelled close-ups the page has: it draws those, and the cell leaves them out;
 //   - signs: what to paint on the district's sign sheet, as signs are first used.
 // Plain arrays only (the district's worker posts them).
 import type { CountyWorld } from '../../engine/county/world';
 import { MASK_EDGE, type Footprint } from '../../engine/cover/mask';
 import { chunkKey, TILE, type ChunkKey } from '../../engine/stream/chunks';
 import { kitOf } from '../kit';
-import { buildKit, LODS, modelKey, rangeOf, type Params } from '../kit/kit';
+import { buildKit, dressing, LODS, modelKey, rangeOf, type Closeup, type Params } from '../kit/kit';
 import { PLANTS } from '../kit/plants';
 import { hash, seedOf, type Part } from '../kit/shape';
 import { SignSheet, type Booked } from '../kit/signs';
+import { itemOf } from './choose';
 import { local, roadBed, type Placement } from './place';
 import { resolve, scatterChunk, type Resolved } from './resolve';
 import type { Layout } from './types';
@@ -26,8 +28,8 @@ export type Level = 0 | 1 | 2 | 3;
 const REPEATS = 6;
 
 export interface CellInfo { key: string; chunk: ChunkKey; x: number; z: number }
-export interface BuiltCell { key: string; level: Level; /** the parts' origin */ x: number; z: number; parts: Part[] }
-export interface Model { key: string; range: [number, number, number]; /** how many the layout places; 0: scattered, any number */ count: number; lods: Part[][] }
+export interface BuiltCell { key: string; level: Level; /** the parts' origin */ x: number; z: number; parts: Part[]; /** modelled close-ups to draw beside the parts: items (layout/choose.ts) by the model's id */ close: { model: string; items: Float32Array }[] }
+export interface Model { key: string; range: [number, number, number]; /** how many the layout places; 0: scattered, any number */ count: number; lods: Part[][]; /** the page has this model to draw instead of the first level */ closeup?: Closeup }
 /** a box, by its centre; `surface`: what it is to ride on */
 export interface SolidBox { half: [number, number, number]; at: [number, number, number]; yaw: number; surface?: string }
 export interface BuiltChunk { key: ChunkKey; items: { model: string; data: Float32Array }[]; models: Model[]; solids: SolidBox[]; /** where no ground cover grows in this chunk, whichever chunk the thing itself is in */ bare: Footprint[] }
@@ -49,16 +51,21 @@ export class DistrictBuilder {
   private cells = new Map<string, Placement[]>();
   private bare = new Map<ChunkKey, Footprint[]>();
   private repeated = new Map<string, number>();
+  private models: ReadonlySet<string>;
   private sent = new Set<string>();
   private painted = 0;
 
-  constructor(world: CountyWorld, layout: Layout) {
+  /** `models`: the ids of the close-up models the page has loaded (kit/closeups.ts) */
+  constructor(world: CountyWorld, layout: Layout, models: ReadonlySet<string> = new Set()) {
     this.world = world;
+    this.models = models;
     this.layout = layout;
     this.resolved = resolve(world, layout);
     const count = new Map<string, number>();
-    for (const p of this.resolved.placements) if (kitOf(p.kit).instanced) { const k = modelKey(p.kit, p.p); count.set(k, (count.get(k) ?? 0) + 1); }
-    for (const [k, n] of count) if (n >= REPEATS) this.repeated.set(k, n);
+    // (one with a close-up is drawn by itself however rare it is: merged into a cell, it could not change levels alone)
+    const alone = new Set<string>();
+    for (const p of this.resolved.placements) if (kitOf(p.kit).instanced) { const k = modelKey(p.kit, p.p); count.set(k, (count.get(k) ?? 0) + 1); if (this.closeup(p.kit, p.p)) alone.add(k); }
+    for (const [k, n] of count) if (n >= REPEATS || alone.has(k)) this.repeated.set(k, n);
     for (const p of this.resolved.placements) if (bares(p)) {
       // the cover map reads only the masks of the chunks it overlaps, so a footprint is listed under every one it touches
       const c = Math.abs(Math.cos(p.yaw)), s = Math.abs(Math.sin(p.yaw)), ex = (p.w * c + p.d * s) / 2 + MASK_EDGE, ez = (p.w * s + p.d * c) / 2 + MASK_EDGE;
@@ -78,6 +85,12 @@ export class DistrictBuilder {
 
   private isRepeated(p: Placement) { return kitOf(p.kit).instanced && this.repeated.has(modelKey(p.kit, p.p)); }
 
+  /** the model the page has for it, if any */
+  private closeup(kit: string, p: Params): Closeup | undefined {
+    const c = kitOf(kit).closeup?.(p);
+    return c && this.models.has(c.model) ? c : undefined;
+  }
+
   /** the cells that hold something, with their centres */
   cellList(): CellInfo[] {
     return [...this.cells.keys()].map((key) => {
@@ -87,13 +100,18 @@ export class DistrictBuilder {
   }
 
   cell(key: string, level: Level): BuiltCell {
-    const [i, j] = key.split(',').map(Number), x = (i + 0.5) * CELL, z = (j + 0.5) * CELL, into = new Merge(x, z, this.world);
+    const [i, j] = key.split(',').map(Number), x = (i + 0.5) * CELL, z = (j + 0.5) * CELL, into = new Merge(x, z, this.world), close = new Map<string, number[]>();
     for (const p of this.cells.get(key) ?? []) {
       const kit = kitOf(p.kit);
       if (rangeOf(kit, p.p)[2] <= LEVELS[level]) continue;
-      into.add(buildKit(kit, p.p, Math.min(2, level) as 0 | 1 | 2, this.sheet), p);
+      const c = level === 0 ? this.closeup(p.kit, p.p) : undefined;
+      if (c) {
+        const l = close.get(c.model);
+        if (l) l.push(...itemOf(p, c.tint)); else close.set(c.model, itemOf(p, c.tint));
+        into.add(dressing(kit, p.p, this.sheet), p);
+      } else into.add(buildKit(kit, p.p, Math.min(2, level) as 0 | 1 | 2, this.sheet), p);
     }
-    return { key, level, x, z, parts: into.parts() };
+    return { key, level, x, z, parts: into.parts(), close: [...close].map(([model, l]) => ({ model, items: Float32Array.from(l) })) };
   }
 
   chunk(ix: number, iz: number): BuiltChunk {
@@ -102,7 +120,8 @@ export class DistrictBuilder {
       const k = modelKey(kitId, p), kit = kitOf(kitId);
       if (!this.sent.has(k)) {
         this.sent.add(k);
-        models.push({ key: k, range: rangeOf(kit, p), count, lods: LODS.map((l) => buildKit(kit, p, l, this.sheet)) });
+        const closeup = this.closeup(kitId, p);
+        models.push({ key: k, range: rangeOf(kit, p), count, lods: LODS.map((l) => buildKit(kit, p, l, this.sheet)), ...(closeup ? { closeup } : {}) });
       }
       let list = items.get(k);
       if (!list) items.set(k, (list = []));

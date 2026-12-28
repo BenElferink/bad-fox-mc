@@ -4,6 +4,8 @@ import type { Booked } from '../kit/signs';
 import type { BuiltCell, BuiltChunk, CellInfo, Level } from './build';
 
 export type ToDistrict =
+  /** first, once: the close-up models the page has loaded, by id; the worker works the layout out on it */
+  | { type: 'open'; models: string[] }
   /** the cells wanted now, nearest first: replaces whatever is still waiting */
   | { type: 'cells'; want: { key: string; level: Level }[] }
   | { type: 'chunk'; key: ChunkKey; ix: number; iz: number };
