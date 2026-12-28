@@ -98,14 +98,15 @@ function sampleCurve(k: [number, number][] | undefined, t: number) {
 let actors: Actor[] = [];
 
 async function spawn(ids: number[]) {
-  for (const a of actors) { a.ride?.dispose(); a.weapon.dispose(); a.anim.dispose(); if (a.bike) scene.remove(a.bike); scene.remove(a.fox); disposeFox(a.fox); }
-  actors = [];
+  // the new foxes load hidden and replace the old ones only once all are ready, so the scene never stands empty
+  const next: typeof actors = [];
   const cols = Math.min(ids.length, 7);
   for (const [i, n] of ids.entries()) {
     const fox = await composer.compose(n);
     const t = fox.userData.traits;
     const home = new THREE.Vector3((i % cols - (cols - 1) / 2) * 1.5, 0, -Math.floor(i / cols) * 2.2);
     fox.position.copy(home);
+    fox.visible = false;
     scene.add(fox);
     lib.attach?.(fox);
     const anim = new FoxAnimator(fox, lib);
@@ -113,8 +114,11 @@ async function spawn(ids: number[]) {
     const weapon = new WeaponRig(anim, lib.weaponOf(backSlug));
     await anim.ready(['core', 'ride', weapon.set]);
     anim.locomote(0);
-    actors.push({ fox, anim, weapon, ride: null, bike: null, home, label: `#${n} ${t.gender} ${weapon.cls}`, travel: null });
+    next.push({ fox, anim, weapon, ride: null, bike: null, home, label: `#${n} ${t.gender} ${weapon.cls}`, travel: null });
   }
+  for (const a of actors) { a.ride?.dispose(); a.weapon.dispose(); a.anim.dispose(); if (a.bike) scene.remove(a.bike); scene.remove(a.fox); disposeFox(a.fox); }
+  for (const a of next) a.fox.visible = true;
+  actors = next;
 }
 
 async function mountAll(bikeId: string) {
