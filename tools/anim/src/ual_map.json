@@ -29,11 +29,11 @@
   "L Toe0": ["ball_l", "lefttoebase", "toes_l", "toe_l"]
  },
  "fingerTips": {
-  "L Finger0Nub": ["thumb_04_l", "lefthandthumb4"],
-  "L Finger1Nub": ["index_04_l", "lefthandindex4"],
-  "L Finger2Nub": ["middle_04_l", "lefthandmiddle4"],
-  "L Finger3Nub": ["ring_04_l", "pinky_04_l", "lefthandring4", "lefthandpinky4"],
-  "L Toe0Nub": ["ball_l_end", "lefttoe_end", "toes_l_end"],
+  "L Finger0Nub": ["thumb_04_leaf_l", "thumb_04_l", "lefthandthumb4"],
+  "L Finger1Nub": ["index_04_leaf_l", "index_04_l", "lefthandindex4"],
+  "L Finger2Nub": ["middle_04_leaf_l", "middle_04_l", "lefthandmiddle4"],
+  "L Finger3Nub": ["ring_04_leaf_l", "ring_04_l", "pinky_04_l", "lefthandring4", "lefthandpinky4"],
+  "L Toe0Nub": ["ball_leaf_l", "ball_l_end", "lefttoe_end", "toes_l_end"],
   "HeadNub": ["head_end", "headtop_end"]
  }
 }

@@ -47,6 +47,7 @@ function pick(name, spec, sk) {
     chosen[name] = c;
     return { s, source: `ual${c.n}:${c.clip.name}` };
   }
+  if (spec.optional) { console.warn(`${name}: no UAL clip matches ${spec.try.join(' | ')}; skipped (optional)`); return null; }
   throw new Error(`${name}: no UAL clip matches ${spec.try.join(' | ')}${spec.ends ? ` and ends face ${spec.ends}` : ''} (see build/ual.txt)`);
 }
 
@@ -62,11 +63,19 @@ for (const g of GENDERS) {
   };
   if (!KEYED_ONLY)
     for (const [name, spec] of Object.entries(SOURCES)) {
-      const { s, source } = pick(name, spec, sk);
+      const got = pick(name, spec, sk);
+      if (!got) continue;
+      const { s, source } = got;
       s.name = name;
       const m = { set: spec.set, duration: +s.duration.toFixed(4), loop: spec.loop, mask: 'full', additive: false, source };
       if (LOCO.has(name)) { const l = measureLocomotion(sk, s); m.speed = +l.speed.toFixed(3); m.events = l.events; }
       if (spec.root === 'keep') m.rootOffset = round(s.rootOffset, 4);
+      // the travel as runtime curves (metres, fox space) at 15 Hz: the game moves the fox along them
+      if (s.rootMotion && Math.hypot(...s.rootOffset) > 1e-3) {
+        const step = Math.max(1, Math.round(FPS / 15)), at = (i, k) => +s.rootMotion[i * 3 + k].toFixed(4);
+        const idx = s.times.map((_, i) => i).filter((i) => i % step === 0 || i === s.times.length - 1);
+        m.curves = { rootX: idx.map((i) => [+s.times[i].toFixed(4), at(i, 0)]), rootZ: idx.map((i) => [+s.times[i].toFixed(4), at(i, 2)]) };
+      }
       add(spec.set, s, m);
     }
   for (const clip of KEYED_CLIPS) {

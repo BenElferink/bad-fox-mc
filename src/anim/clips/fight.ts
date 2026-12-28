@@ -276,8 +276,52 @@ export const GETUPS: KeyedClip[] = [
   },
 ];
 
+// ---- hits the source packs lack (hit_front, knockdown_back come from them: tools/anim/src/sources.json) ---------------
+
+const UPRIGHT = { Pelvis: [0, 0, 0] as V3, Spine1: [0, 0, 0] as V3, Spine2: [0, 0, 0] as V3, Neck: [0, 0, 0] as V3, Head: [0, 0, 0] as V3 };
+
+export const HITS: KeyedClip[] = [
+  {
+    name: 'hit_back',
+    about: 'struck from behind: hips shoved forward, chest and head whip back, arms fly back, then the body catches up',
+    duration: 0.62,
+    base: STAND,
+    keys: [
+      { t: 0, ...STAND, turn: UPRIGHT },
+      { t: 0.07, ease: 'snap', root: [0, 0, 0.07], turn: { Pelvis: [-6, 0, 0], Spine1: [-14, 0, 2], Spine2: [-10, 0, 0], Head: [-22, 0, 0] },
+        aim: sym({ UpperArm: [0.4, -0.75, -0.55], Forearm: [0.3, -0.8, -0.5] }), curl: { L: 0.1, R: 0.1 } },
+      { t: 0.24, ease: 'out', root: [0, -0.03, 0.04], turn: { Pelvis: [8, 0, 0], Spine1: [12, 0, -2], Spine2: [8, 0, 0], Head: [10, 0, 0] },
+        aim: { ...sym({ UpperArm: [0.3, -0.95, 0.15], Forearm: [0.2, -0.85, 0.45] }), 'R Thigh': [-0.12, -1, 0.2], 'R Calf': [-0.05, -1, -0.08] }, curl: { L: 0.5, R: 0.5 } },
+      { t: 0.62, ease: 'back', ...STAND, root: [0, 0, 0], turn: UPRIGHT },
+    ],
+    lag: { Head: 0.06, Neck: 0.04, 'L Forearm': 0.05, 'R Forearm': 0.05, 'L Hand': 0.07, 'R Hand': 0.07 },
+  },
+  {
+    name: 'knockdown_front',
+    about: 'struck from behind and thrown forward: stumble a step, knees go, hands catch the fall, flat on the front',
+    duration: 1.35,
+    base: STAND,
+    keys: [
+      { t: 0, ...STAND, turn: UPRIGHT },
+      { t: 0.08, ease: 'snap', root: [0, 0, 0.1], turn: { Pelvis: [-4, 0, 0], Spine1: [-16, 0, 0], Spine2: [-8, 0, 0], Head: [-25, 0, 0] },
+        aim: sym({ UpperArm: [0.45, -0.6, -0.65], Forearm: [0.3, -0.7, -0.6] }), curl: { L: 0.1, R: 0.1 } },
+      { t: 0.36, root: [0, 0, 0.3], height: -0.1, turn: { Pelvis: [28, 0, 0], Spine1: [18, 0, 0], Spine2: [8, 0, 0], Head: [-12, 0, 0] },
+        aim: { 'L Thigh': [0.1, -0.75, 0.65], 'L Calf': [0.05, -1, 0.05], 'L Foot': [0.1, -0.3, 1], 'R Thigh': [-0.12, -0.95, -0.35], 'R Calf': [-0.05, -0.7, -0.7],
+          ...sym({ UpperArm: [0.35, -0.45, 0.8], Forearm: [0.2, -0.4, 0.9] }) }, curl: { L: 0.2, R: 0.2 } },
+      { t: 0.66, ease: 'in', height: 0.34, root: [0, 0, 0.28], turn: { Pelvis: [55, 0, 0], Spine1: [14, 0, 0], Spine2: [6, 0, 0], Head: [-28, 0, 0] },
+        aim: { ...sym({ Thigh: [0.12, -0.75, 0.6], Calf: [0.05, 0.1, -1], Foot: [0.05, 0.3, -1], UpperArm: [0.3, -0.75, 0.6], Forearm: [0.15, -0.8, 0.55] }) } },
+      { t: 0.9, ease: 'in', height: 0.2, root: [0, 0, 0.12], turn: { Pelvis: [76, 0, 0], Spine1: [8, 0, 0], Spine2: [4, 0, 0], Head: [-34, 0, 0] },
+        aim: { ...sym({ Thigh: [0.14, -0.35, -0.9], Calf: [0.06, 0.1, -1], Foot: [0.1, -0.6, -0.8], UpperArm: [0.35, -0.85, 0.4], Forearm: [0.15, -0.6, 0.8] }) } },
+      { t: 1.1, ease: 'back', ...LIE_DOWN, root: [0, 0, 0] },
+      { t: 1.35, ...LIE_DOWN, root: [0, 0, 0] },
+    ],
+    lag: { Head: 0.07, Neck: 0.05, 'L Forearm': 0.04, 'R Forearm': 0.04, Tail: 0.1 },
+  },
+];
+
 export const FIGHT_CLIPS: KeyedClip[] = [
   ...WEAPON_CLASSES.flatMap((c) => [idle(c), ...attacks(c), ...(c === 'unarmed' ? [] : drawHolster(c))]),
+  ...HITS,
   ...GETUPS,
 ];
 

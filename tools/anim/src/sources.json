@@ -1,13 +1,64 @@
 {
- "about": "Retargeted clips: our name -> the UAL clips to try (case-insensitive regexes, first match wins, pack 1 before 2 unless 'pack' says), the root mode (inPlace: loops lose their drift, the game moves the fox; keep: the body travels, rootOffset says where it ends), an optional frame range and speed, and what the clip must end in ('up': lying face up, 'down': face down; candidates that don't are skipped). Clip names are unverified until the first fetch: `bun src/ual.mjs --list` prints them.",
+ "about": "Retargeted clips: our name -> the UAL clips to try (case-insensitive regexes, first match wins, pack 1 before 2 unless 'pack' says), the root mode (inPlace: loops lose their drift, the game moves the fox; keep: the body travels, rootOffset says where it ends), an optional frame range and speed, and what the clip must end in ('up': lying face up, 'down': face down; candidates that don't are skipped). Clip names are unverified until the first fetch: `bun src/ual.mjs --list` prints them. hit_back and knockdown_front have no source in UAL 1 or 2: they are hand-keyed (src/anim/clips/fight.ts HITS).",
  "clips": {
-  "idle":            { "set": "core", "loop": true,  "root": "inPlace", "try": ["^idle$", "^idle_?(loop|01|a)$", "^idle"] },
-  "walk":            { "set": "core", "loop": true,  "root": "inPlace", "try": ["^walk_?(loop|fwd|forward)?$", "^walk"] },
-  "jog":             { "set": "core", "loop": true,  "root": "inPlace", "try": ["^jog_?(loop|fwd|forward)?$", "^jog"] },
-  "run":             { "set": "core", "loop": true,  "root": "inPlace", "try": ["^sprint_?(loop|fwd)?$", "^run_?(loop|fwd|forward)?$", "^run"] },
-  "hit_front":       { "set": "core", "loop": false, "root": "keep", "try": ["hit.*(chest|front|head)", "^hit_?(a|01)?$", "hitreact.*front", "^hit"] },
-  "hit_back":        { "set": "core", "loop": false, "root": "keep", "try": ["hit.*back", "hitreact.*back"] },
-  "knockdown_back":  { "set": "core", "loop": false, "root": "keep", "ends": "up",   "try": ["knockback", "knockdown", "death.*back", "^death", "fall.*back", "lay.?face.?up"] },
-  "knockdown_front": { "set": "core", "loop": false, "root": "keep", "ends": "down", "try": ["knockdown.*front", "death.*front", "^death", "fall.*front"] }
+  "idle": {
+   "set": "core",
+   "loop": true,
+   "root": "inPlace",
+   "try": [
+    "^idle$",
+    "^idle_?(loop|01|a)$",
+    "^idle"
+   ]
+  },
+  "walk": {
+   "set": "core",
+   "loop": true,
+   "root": "inPlace",
+   "try": [
+    "^walk_?(loop|fwd|forward)?$",
+    "^walk"
+   ]
+  },
+  "jog": {
+   "set": "core",
+   "loop": true,
+   "root": "inPlace",
+   "try": [
+    "^jog_?(loop|fwd|forward)?$",
+    "^jog"
+   ]
+  },
+  "run": {
+   "set": "core",
+   "loop": true,
+   "root": "inPlace",
+   "try": [
+    "^sprint_?(loop|fwd)?$",
+    "^run_?(loop|fwd|forward)?$",
+    "^run"
+   ]
+  },
+  "hit_front": {
+   "set": "core",
+   "loop": false,
+   "root": "keep",
+   "try": [
+    "hit.*(chest|front|head)",
+    "^hit_?(a|01)?$",
+    "hitreact.*front",
+    "^hit"
+   ]
+  },
+  "knockdown_back": {
+   "set": "core",
+   "loop": false,
+   "root": "keep",
+   "ends": "up",
+   "pack": 2,
+   "try": [
+    "^hit_knockback$"
+   ]
+  }
  }
 }

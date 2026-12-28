@@ -38,8 +38,12 @@ describe('retarget', () => {
   it('keeps the drift of a knockdown and reports where it ends', () => {
     const sk = buildSkeleton(fox);
     const r = retarget(sk, source, clipOf(31, {}, (f) => [0, 1 - f * 0.02, -f * 0.03]), map, { root: 'keep' });
+    // the travel goes to the game (rootMotion); the drop stays in the pelvis, which ends over the spot it started on
     expect(r.rootOffset[2]).toBeCloseTo(-0.9, 2);
-    expect(r.rootOffset[1]).toBeCloseTo(-0.6, 2);
+    expect(r.rootOffset[1]).toBeCloseTo(0, 6);
+    expect(r.rootMotion!.length).toBe(31 * 3);
+    const first = r.pelvis!.slice(0, 3), last = r.pelvis!.slice(-3);
+    expect(Math.hypot(last[0] - first[0], last[2] - first[2])).toBeLessThan(1e-3);
   });
 
   it('refuses a source without the required bones', () => {

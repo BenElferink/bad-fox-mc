@@ -4,7 +4,7 @@
 // 1.75 m including its headwear, so tall hats make a fox a few percent smaller; clips are rotations, so they don't care).
 import path from 'node:path';
 import { DATA, TRAITS, readJSON, writeJSON, round } from './config.mjs';
-import { readGLB, apply } from './gltf.mjs';
+import { readGLB, apply, mul } from './gltf.mjs';
 import { canonical, BONES } from '../../../src/anim/rig.ts';
 
 const parts = readJSON(TRAITS).parts;
@@ -30,15 +30,22 @@ for (const g of ['F', 'M']) {
   const extra = list.filter((j) => !BONES.includes(j.name)).map((j) => j.name);
   // parents first, in BONES order (buildSkeleton adds each joint under its parent)
   list.sort((a, b) => BONES.indexOf(a.name) - BONES.indexOf(b.name));
-  // bare-fox height: the skinned meshes' bind-pose bounds in world space
+  // bare-fox height: the skinned meshes' bind-pose bounds in world space, the way three.js skins them: a vertex goes
+  // through its node's own matrix (the bind matrix), the joint's inverse bind matrix and the joint's world matrix
+  // (the same for every joint at rest, so the Pelvis' is used). The positions are quantized (KHR_mesh_quantization):
+  // accessor min/max are raw integers, so they are normalized here like the GPU does.
+  const pi = joints.indexOf(pelvis);
+  const bindWorld = mul(pelvis.getWorldMatrix(), Array.from(skin.getInverseBindMatrices().getElement(pi, [])));
+  const NORM = { 5120: 127, 5121: 255, 5122: 32767, 5123: 65535 };
   let lo = Infinity, hi = -Infinity;
   for (const n of root.listNodes()) {
     const m = n.getMesh();
-    if (!m || !n.getSkin()) continue;
-    const w = n.getWorldMatrix();
+    if (!m || n.getSkin() !== skin) continue;
+    const w = mul(bindWorld, n.getMatrix());
     for (const prim of m.listPrimitives()) {
       const pos = prim.getAttribute('POSITION');
-      const mn = pos.getMin([]), mx = pos.getMax([]);
+      const k = pos.getNormalized() ? 1 / NORM[pos.getComponentType()] : 1;
+      const mn = pos.getMin([]).map((v) => v * k), mx = pos.getMax([]).map((v) => v * k);
       for (let c = 0; c < 8; c++) {
         const y = apply(w, [c & 1 ? mx[0] : mn[0], c & 2 ? mx[1] : mn[1], c & 4 ? mx[2] : mn[2]])[1];
         lo = Math.min(lo, y); hi = Math.max(hi, y);

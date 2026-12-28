@@ -26,8 +26,11 @@ export interface SourceClip {
   fps: number;
   /** frames: joint -> local rotations (xyzw) per frame; joints without a track keep their rest rotation */
   rot: Record<string, number[]>;
-  /** local positions of the hips joint per frame (xyz), if it moves */
+  /** local positions of the hips joint per frame (xyz), if it moves, root motion included */
   hips?: number[];
+  /** the same without the root motion (the hips as the in-place take has them), when the source has root motion: the
+   *  difference is the clip's travel, which the game drives (rootMotion) while the pelvis animates in place */
+  hipsInPlace?: number[];
   frames: number;
 }
 
@@ -51,6 +54,9 @@ export interface Retargeted extends Sampled {
   speed: V3;
   /** where the root ends up relative to where it started, metres, fox space ('keep' clips) */
   rootOffset: V3;
+  /** 'keep' clips of a source with root motion: the travel per frame (xyz, metres, fox space, from the first frame).
+   *  The pelvis does not carry it: the game moves the fox along it, so a get-up starts where the knockdown ended. */
+  rootMotion?: number[];
 }
 
 interface Built { root: THREE.Object3D; joints: Record<string, THREE.Object3D>; rest: Record<string, THREE.Quaternion> }
@@ -133,6 +139,7 @@ export function retarget(sk: Skeleton, rig: SourceRig, clip: SourceClip, map: Bo
   const n = f1 - f0 + 1;
   const duration = (n - 1) / fps / speed;
   const baseW = wquat(sk.bones.Pelvis.parent!);
+  const travel: THREE.Vector3[] = [];
   const rot: Record<string, number[]> = Object.fromEntries(BONES.filter((b) => sk.bones[b]).map((b) => [b, [] as number[]]));
   const disp: THREE.Vector3[] = [];
   const prev: Record<string, THREE.Quaternion> = {};
@@ -144,7 +151,15 @@ export function retarget(sk: Skeleton, rig: SourceRig, clip: SourceClip, map: Bo
       const r = clip.rot[name];
       if (r) o.quaternion.fromArray(r, f * 4); else o.quaternion.copy(src.rest[name]);
     }
-    if (clip.hips) srcHips.position.fromArray(clip.hips, f * 3);
+    if (clip.hipsInPlace) {
+      // the travel: where the hips are with root motion minus where they are without it
+      srcHips.position.fromArray(clip.hips!, f * 3);
+      src.root.updateMatrixWorld(true);
+      const all = wpos(srcHips);
+      srcHips.position.fromArray(clip.hipsInPlace, f * 3);
+      src.root.updateMatrixWorld(true);
+      travel.push(all.sub(wpos(srcHips)).applyQuaternion(B).multiplyScalar(scale));
+    } else if (clip.hips) srcHips.position.fromArray(clip.hips, f * 3);
     src.root.updateMatrixWorld(true);
     const world: Record<string, THREE.Quaternion> = {};
     for (const b of BONES) {
@@ -168,21 +183,31 @@ export function retarget(sk: Skeleton, rig: SourceRig, clip: SourceClip, map: Bo
     disp.push(wpos(srcHips).sub(srcHipRest).applyQuaternion(B).multiplyScalar(scale));
   }
 
-  // root: drift out of loops, kept otherwise; then into the pelvis parent's space
-  const drift = disp[n - 1].clone().sub(disp[0]);
-  const vel = new THREE.Vector3(drift.x, 0, drift.z).divideScalar(Math.max(duration, 1e-6));
+  // root. Loops lose their horizontal drift (the game moves the fox at `speed`). 'keep' clips hand their travel to the
+  // game as rootMotion: the source's root motion if it has any, plus the pelvis' own horizontal drift, eased in, so the
+  // clip ends with the pelvis over the spot the fox stands on and a get-up starts where the knockdown ended.
+  // Vertical motion always stays in the pelvis.
+  const keep = opts.root === 'keep';
+  const moving = travel.length === n;
+  const flat = (v: THREE.Vector3) => new THREE.Vector3(v.x, 0, v.z);
+  const own = flat(disp[n - 1].clone().sub(disp[0]));
+  const loopDrift = moving ? flat(travel[n - 1].clone().sub(travel[0])) : own;
+  const vel = loopDrift.clone().divideScalar(Math.max(duration, 1e-6));
   const pelvis: number[] = [];
+  const motion: number[] = [];
   const parent = sk.bones.Pelvis.parent!;
   disp.forEach((d, i) => {
-    // start over the rest spot; a loop also loses its drift so it ends where it began (vertical motion stays)
-    const u = opts.root === 'keep' ? 0 : i / Math.max(1, n - 1);
-    const p = new THREE.Vector3(d.x - disp[0].x - drift.x * u, d.y, d.z - disp[0].z - drift.z * u);
+    const u = i / Math.max(1, n - 1);
+    const shift = keep ? own.clone().multiplyScalar(u * u * (3 - 2 * u)) : moving ? new THREE.Vector3() : loopDrift.clone().multiplyScalar(u);
+    const p = new THREE.Vector3(d.x - disp[0].x, d.y, d.z - disp[0].z).sub(shift);
     pelvis.push(...parent.worldToLocal(restPelvisW.clone().add(p)).toArray());
+    if (keep) motion.push(...(moving ? flat(travel[i].clone().sub(travel[0])) : new THREE.Vector3()).add(shift).toArray());
   });
   const times = Array.from({ length: n }, (_, i) => i / fps / speed);
   return {
     name: clip.name, duration, fps: fps * speed, times, rot, pelvis,
-    speed: [vel.x, 0, vel.z],
-    rootOffset: opts.root === 'keep' ? [drift.x, drift.y, drift.z] : [0, 0, 0],
+    speed: keep ? [0, 0, 0] : [vel.x, 0, vel.z],
+    rootOffset: keep ? (motion.slice(-3) as V3) : [0, 0, 0],
+    ...(keep && { rootMotion: motion }),
   };
 }

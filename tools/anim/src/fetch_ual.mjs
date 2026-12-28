@@ -23,9 +23,10 @@ const UA = 'bad-fox-mc-anim-fetch';
 
 const sha256 = (buf) => crypto.createHash('sha256').update(buf).digest('hex');
 
-// itch.io's free-download flow (unverified until the first run): the game page carries a CSRF token; POSTing it to
-// <page>/download_url returns a one-time download page; that page lists the uploads with their ids; POSTing to
-// <page>/file/<id>?source=game_download&key=<key> returns the CDN URL of that file.
+// itch.io's free-download flow (checked 2026-12-28): the game page carries a CSRF token; POSTing it to
+// <page>/download_url returns a one-time download page; that page lists the uploads with their ids; POSTing the token
+// to <page>/file/<id>?source=game_download&after_download_lightbox=1 returns the CDN URL of that file (sending the
+// download page's key there is refused as "invalid key").
 async function itchDownload(page, match) {
   const jar = [];
   const req = async (url, opts = {}) => {
@@ -40,13 +41,12 @@ async function itchDownload(page, match) {
   const form = (o) => ({ method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded', 'x-requested-with': 'XMLHttpRequest' }, body: new URLSearchParams(o).toString() });
   const { url: dl } = await (await req(`${page}/download_url`, form({ csrf_token: csrf }))).json();
   if (!dl || new URL(dl).origin !== new URL(page).origin) throw new Error(`unexpected download page ${dl}`);
-  const key = new URL(dl).pathname.split('/').pop();
   const dhtml = await (await req(dl)).text();
   // each upload: <div class="upload"> ... data-upload_id="123" ... <strong class="name" title="...">File name</strong>
   const uploads = [...dhtml.matchAll(/data-upload_id="(\d+)"[\s\S]*?class="name"[^>]*title="([^"]+)"/g)].map((m) => ({ id: m[1], name: m[2] }));
   const pick = uploads.filter((u) => match.test(u.name) && /\.zip$/i.test(u.name));
   if (pick.length !== 1) throw new Error(`expected one Standard zip on ${dl}, found: ${uploads.map((u) => u.name).join(', ') || 'none'}`);
-  const { url: cdn } = await (await req(`${page}/file/${pick[0].id}?source=game_download&key=${key}`, form({ csrf_token: csrf }))).json();
+  const { url: cdn } = await (await req(`${page}/file/${pick[0].id}?source=game_download&after_download_lightbox=1`, form({ csrf_token: csrf }))).json();
   if (!cdn || new URL(cdn).protocol !== 'https:') throw new Error(`unexpected file URL ${cdn}`);
   const r = await req(cdn);
   const len = +(r.headers.get('content-length') || 0);

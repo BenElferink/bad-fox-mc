@@ -15,7 +15,12 @@ const mirrorCand = (c) => c.replace(/_l(?=$|_end$)/, '_r').replace(/^left/, 'rig
 /** The pack's glTF files, converting FBX with Blender the first time. */
 function packFiles(n) {
   const dir = ualDir(n);
-  let files = walk(dir, ['.glb', '.gltf']);
+  // the clip files only (UAL<n>_Standard*.glb), not the extra mannequin mesh UAL 2 ships
+  // Each pack ships its clips twice: in place and with root motion (*_RM, the travel on the `root` joint). The root
+  // motion file is the one read: a knockdown keeps its travel, and loops lose theirs in the retarget anyway.
+  const clipFile = (f) => /^UAL\d_/i.test(path.basename(f));
+  let files = walk(dir, ['.glb', '.gltf']).filter(clipFile);
+  if (files.some((f) => /_RM\.gl/i.test(f))) files = files.filter((f) => /_RM\.gl/i.test(f));
   if (files.length) return files;
   const fbx = walk(dir, ['.fbx']);
   if (!fbx.length) throw new Error(`UAL ${n}: no .glb, .gltf or .fbx under ${dir}`);
@@ -64,11 +69,18 @@ function sampleAt(sampler, t, size, isQuat) {
   return o.map((v) => v / l);
 }
 
+const qinv = ([x, y, z, w]) => [-x, -y, -z, w];
+/** Rotates v by the unit quaternion q (xyzw). */
+function qrot([x, y, z, w], [vx, vy, vz]) {
+  const tx = 2 * (y * vz - z * vy), ty = 2 * (z * vx - x * vz), tz = 2 * (x * vy - y * vx);
+  return [vx + w * tx + (y * tz - z * ty), vy + w * ty + (z * tx - x * tz), vz + w * tz + (x * ty - y * tx)];
+}
+
 // ---- pack -------------------------------------------------------------------------------------------------------------
 
 /** Loads a pack: { rig, map, clips: SourceClip[] (with .file) }. All files must share one armature. */
 export async function loadPack(n) {
-  let rig = null, map = null, hipsName = null;
+  let rig = null, map = null, hipsName = null, rootName = null;
   const clips = [];
   for (const file of packFiles(n)) {
     const doc = await readGLB(file);
@@ -86,13 +98,15 @@ export async function loadPack(n) {
       rig = { joints, root: parent ? parent.getWorldMatrix() : undefined };
       map = boneMap(joints.map((j) => j.name));
       hipsName = map.Pelvis;
+      // the hips' parent, when it is a joint too (UE's `root`), carries the root motion
+      rootName = joints.find((x) => x.name === hipsName)?.parent ?? null;
     }
     for (const a of root.listAnimations()) {
       let end = 0;
       for (const s of a.listSamplers()) end = Math.max(end, s.getInput().getMax([])[0]);
       const frames = Math.max(2, Math.round(end * FPS) + 1);
       const rot = {};
-      let hips;
+      let hips, rootT, hipsInPlace;
       for (const ch of a.listChannels()) {
         const node = ch.getTargetNode(), p = ch.getTargetPath(), name = node?.getName();
         if (!name) continue;
@@ -108,9 +122,29 @@ export async function loadPack(n) {
         } else if (p === 'translation' && name === hipsName) {
           hips = [];
           for (let f = 0; f < frames; f++) hips.push(...sampleAt(ch.getSampler(), f / FPS, 3, false));
+        } else if (p === 'translation' && name === rootName) {
+          rootT = [];
+          for (let f = 0; f < frames; f++) rootT.push(...sampleAt(ch.getSampler(), f / FPS, 3, false));
         }
       }
-      clips.push({ name: a.getName(), fps: FPS, rot, hips, frames, file: path.relative(ualDir(n), file) });
+      // Root motion moves the hips' parent; fold it into the hips so the retarget (which moves only the hips) sees it.
+      // With the root held at rest (t0, r0), the hips' local position that puts them at the same spot is
+      // p' = r0^-1 (t - t0 + r p), r and p being this frame's root rotation and hips position.
+      if (rootT && rootName) {
+        const j = rig.joints.find((x) => x.name === rootName), hj = rig.joints.find((x) => x.name === hipsName);
+        const rr = rot[rootName];
+        const out = [];
+        for (let f = 0; f < frames; f++) {
+          const pf = hips ? hips.slice(f * 3, f * 3 + 3) : hj.t;
+          const r = rr ? rr.slice(f * 4, f * 4 + 4) : j.r;
+          const w = qrot(r, pf).map((v, k) => v + rootT[f * 3 + k] - j.t[k]);
+          out.push(...qrot(qinv(j.r), w));
+        }
+        hipsInPlace = hips ?? Array.from({ length: frames }, () => hj.t).flat();
+        hips = out;
+        delete rot[rootName];
+      }
+      clips.push({ name: a.getName(), fps: FPS, rot, hips, hipsInPlace, frames, file: path.relative(ualDir(n), file) });
     }
   }
   return { rig, map, clips };

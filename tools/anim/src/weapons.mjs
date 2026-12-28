@@ -122,8 +122,10 @@ for (const slug of Object.keys(parts).filter((s) => /^[FM]_Back_/.test(s)).sort(
   const si = joints.findIndex((j) => canonical(j.getName()) === 'Spine2');
   if (si < 0) throw new Error(`${slug}: not skinned to Spine2`);
   const ibm = Array.from(skin.getInverseBindMatrices().getElement(si, []));
-  // three.js binds with the mesh's world matrix: Spine2 space = IBM · meshWorld · v (src/anim/weapons.ts does the same)
-  const toS2 = mul(ibm, node.getWorldMatrix());
+  // three.js binds a skinned mesh with its node's own matrix (GLTFLoader binds before the node joins the scene, so the
+  // parents' transforms are not in it): Spine2 space = IBM · nodeLocal · v, as src/anim/weapons.ts computes from
+  // boneInverses and bindMatrix. getElement hands back the dequantized (normalized) positions.
+  const toS2 = mul(ibm, node.getMatrix());
   const pts = [];
   for (const prim of node.getMesh().listPrimitives()) {
     const pos = prim.getAttribute('POSITION');
