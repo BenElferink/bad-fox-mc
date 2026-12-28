@@ -69,6 +69,10 @@ export function grassField(o: GrassOptions) {
   const load = (dx: number, dz: number) => textureLoad(tex, ivec2(t0.x.add(dx).clamp(0, size.sub(1)).toInt(), t0.y.add(dz).clamp(0, size.sub(1)).toInt()));
   const s00 = load(0, 0), s10 = load(1, 0), s01 = load(0, 1), s11 = load(1, 1);
   const s = mix(mix(s00, s10, f.x), mix(s01, s11, f.x), f.y);
+  // (density from the thinnest of the four texels, so no blade grows within a texel of a road's deck; none off the
+  // map, which is centred on the view's focus and can lie away from the camera in an orbit view)
+  const inside = step(0, t.x).mul(step(0, t.y)).mul(step(t.x, size.sub(1))).mul(step(t.y, size.sub(1)));
+  const thin = s00.y.min(s10.y).min(s01.y).min(s11.y).mul(inside);
   const packed = mix(mix(s00.w, s10.w, step(0.5, f.x)), mix(s01.w, s11.w, step(0.5, f.x)), step(0.5, f.y));
   const enc = vec3(floor(packed.div(65536)), floor(packed.div(256)).mod(256), packed.mod(256)).div(255);
   const land = enc.mul(enc);
@@ -76,7 +80,7 @@ export function grassField(o: GrassOptions) {
   // thinning: the cover's own density, then fewer clumps and lower blades toward the edge of the radius
   const dist = spot.sub(cameraPosition.xz).length();
   const many = float(1).sub(smoothstep(o.radius * 0.25, o.radius * 0.95, dist));
-  const keep = step(rc(4), s.y.mul(many)).mul(step(rb(7), s.y.mul(0.4).add(0.6)));
+  const keep = step(rc(4), thin.mul(many)).mul(step(rb(7), thin.mul(0.4).add(0.6)));
   const low = float(1).sub(smoothstep(o.radius * 0.3, o.radius, dist));
   const tall = s.z.mul(float(0.65).add(rc(3).mul(0.55))).mul(float(0.75).add(rb(4).mul(0.45)))
     .mul(float(1).sub(off.mul(0.35))).mul(keep).mul(low);
