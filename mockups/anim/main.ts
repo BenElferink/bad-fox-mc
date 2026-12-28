@@ -11,7 +11,7 @@ import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { loadLibrary } from '../../src/lab/library';
 import { traitsOf, slugOf, disposeFox, type Fox, type TraitsFile } from '../../src/fox/compose';
 import traitsUrl from '../../data/traits/traits.json?url';
-import { FoxAnimator, RideController, WeaponRig, CLASS_OF_BACK, createAnimLibrary, createLiveLibrary, type AnimLibrary, type AnimManifest, type BikeRig } from '../../src/anim';
+import { FoxAnimator, RideController, RIDE_IDLE, WeaponRig, CLASS_OF_BACK, createAnimLibrary, createLiveLibrary, type AnimLibrary, type AnimManifest, type BikeRig, type RideInput } from '../../src/anim';
 import { KEYED_CLIPS } from '../../src/anim/clips';
 
 const params = new URLSearchParams(location.search);
@@ -122,7 +122,11 @@ async function mountAll(bikeId: string) {
   const scn = (await gltf.loadAsync(b.full)).scene;
   await Promise.all(actors.map(async (a) => {
     if (a.ride) { await a.ride.dismount(); a.ride.dispose(); if (a.bike) scene.remove(a.bike); }
-    const bike = scn.clone(true);
+    // the rider works in a ground-level holder; the bike's mesh rides groundOffset above it (the Hover Bike floats)
+    const bike = new THREE.Group();
+    const mesh = scn.clone(true);
+    mesh.position.y = b.rig.groundOffset;
+    bike.add(mesh);
     bike.position.copy(a.home);
     bike.traverse((o) => { o.castShadow = true; });
     scene.add(bike);
@@ -247,9 +251,24 @@ Object.assign(window, { viewer: {
     if (attack) { for (const a of actors) void a.weapon.attack(attack); await tick(); }
     await run(t);
   },
+  /** mounted on a bike (live hop on, then frozen), `t` seconds into riding with the given input */
+  async rideShot(bikeId: string, input: Partial<RideInput> = {}, t = 1) {
+    frozen = false;
+    if (!actors.every((a) => a.ride && a.bike?.userData.bikeId === bikeId && a.ride.state === 'riding')) {
+      await mountAll(bikeId);
+      for (const a of actors) if (a.bike) a.bike.userData.bikeId = bikeId;
+    }
+    frozen = true;
+    for (const a of actors) {
+      a.ride!.set({ ...RIDE_IDLE, ...input });
+      const n = a.bike!.getObjectByName(bikes[bikeId].rig.steer?.node ?? '');
+      if (n) n.rotation.set(0, input.steer ?? 0, 0);
+    }
+    for (let k = 0; k < t - 1e-6; k += 1 / 30) for (const a of actors) a.anim.update(1 / 30);
+  },
   cam(p: [number, number, number], target: [number, number, number] = [0, 0.8, 0]) { camera.position.set(...p); controls.target.set(...target); controls.update(); },
   /** a contact sheet over the page: the clip at each time, `cols` across (viewer.sheet(null) removes it) */
-  async sheet(clip: string | ((t: number) => void | Promise<void>) | null, times: number[] = [], cols = 4, speed = 0, label = '') {
+  async sheet(clip: string | ((t: number) => void | Promise<void>) | null, times: number[] = [], cols = 4, speed = 0, label: string | ((t: number) => string) = '') {
     document.getElementById('sheet')?.remove();
     if (!clip) { frozen = false; return; }
     const W = renderer.domElement.width, H = renderer.domElement.height, rows = Math.ceil(times.length / cols);
@@ -262,7 +281,7 @@ Object.assign(window, { viewer: {
       renderer.render(scene, camera);
       const x = (i % cols) * cw, y = Math.floor(i / cols) * ch;
       ctx.drawImage(renderer.domElement, x + (cw - W * sc) / 2, y + (ch - H * sc) / 2, W * sc, H * sc);
-      ctx.fillStyle = '#fff'; ctx.font = `${Math.round(H / 40)}px monospace`; ctx.fillText(`${typeof clip === 'string' ? clip : label} ${t.toFixed(2)}s`, x + 8, y + H / 32);
+      ctx.fillStyle = '#fff'; ctx.font = `${Math.round(H / 40)}px monospace`; ctx.fillText(typeof label === 'function' ? label(t) : `${typeof clip === 'string' ? clip : label} ${t.toFixed(2)}s`, x + 8, y + H / 32);
     }
     document.body.append(cv);
   },

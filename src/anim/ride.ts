@@ -96,8 +96,9 @@ export class RideController {
   private locks: { L: THREE.Vector3 | null; R: THREE.Vector3 | null } = { L: null, R: null };
   private crank = 0;
   private removePost: () => void;
-  private lean = 0;
-  /** chest twist toward the far grip, radians, kept between frames like the lean */
+  /** the torso's lean toward the bars this frame, radians (+ forward): the most upright that reaches the grips */
+  lean = 0;
+  /** chest twist toward the far grip, radians, kept between frames */
   private yaw = 0;
 
   readonly anim: FoxAnimator;
