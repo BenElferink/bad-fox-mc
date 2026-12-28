@@ -10,7 +10,7 @@ export interface Box { x0: number; y0: number; x1: number; y1: number }
 export const LABEL_FIT = 26;
 export const LABEL_PAN = 18;
 /** the tap circle round a turf node (map units, radius) */
-export const HIT_R = 48;
+export const HIT_R = 52;
 /** the pan window shows this many map units top to bottom, and is at least this many CSS px tall (so a label is never under MIN_LABEL_PX) */
 export const PAN_UNITS_H = 420;
 export const PAN_MIN_H_PX = 300;
@@ -26,13 +26,13 @@ export const labelBox = (p: Place, text: string, font = LABEL_FIT): Box => {
   return { x0, x1: x0 + w, y0: p.y - font * 0.8, y1: p.y + font * 0.25 };
 };
 
-const at = (n: { x: number; y: number }, side: Side, font: number): Place => {
-  switch (side) {
-    case 'below': return { x: n.x, y: n.y + DISC + font * 0.8 + 4, anchor: 'middle', side };
-    case 'above': return { x: n.x, y: n.y - DISC - 6, anchor: 'middle', side };
-    case 'right': return { x: n.x + DISC + 6, y: n.y + font * 0.3, anchor: 'start', side };
-    case 'left': return { x: n.x - DISC - 6, y: n.y + font * 0.3, anchor: 'end', side };
-  }
+/** a label on the ring `r` map units from the node, at `deg` degrees (0 = right, 90 = below) */
+const at = (n: { x: number; y: number }, deg: number, r: number, font: number): Place => {
+  const c = Math.cos((deg * Math.PI) / 180), sn = Math.sin((deg * Math.PI) / 180);
+  const anchor = c > 0.35 ? 'start' : c < -0.35 ? 'end' : 'middle';
+  const x = n.x + c * r, y = n.y + sn * r + (sn > 0.35 ? font * 0.8 : sn < -0.35 ? -6 : font * 0.3);
+  const side: Side = Math.abs(sn) >= Math.abs(c) ? (sn > 0 ? 'below' : 'above') : c > 0 ? 'right' : 'left';
+  return { x, y, anchor, side };
 };
 
 export const segHitsBox = (a: { x: number; y: number }, b: { x: number; y: number }, r: Box, pad = 3): boolean => {
@@ -56,16 +56,22 @@ const boxesHit = (a: Box, b: Box): boolean => a.x0 < b.x1 + 3 && b.x0 < a.x1 + 3
 export function placeLabels(C: County, keys: string[], font = LABEL_FIT): Record<string, Place> {
   const out: Record<string, Place> = {}, boxes: Box[] = [];
   const bounds = contentBounds(C, 0);
-  const order: Side[] = ['below', 'above', 'right', 'left'];
-  for (const k of keys) {
+  // beside the node first (below, above, right, left), then round the corners, then further out
+  const angles = [90, 270, 0, 180, 45, 135, 315, 225, 60, 120, 300, 240, 30, 150, 330, 210];
+  const order = [DISC + 4, DISC + 32, DISC + 60].flatMap((r) => angles.map((deg) => [deg, r] as const));
+  // the busiest crossroads choose first, so the quiet ends take what is left
+  const busy = (k: string): number => C.roads.filter((r) => r.includes(k)).length;
+  for (const k of [...keys].sort((a, b) => busy(b) - busy(a))) {
     const n = C.nodes[k]!;
     let best: { p: Place; cost: number } | null = null;
-    for (const side of order) {
-      const p = at(n, side, font), b = labelBox(p, n.name, font);
+    for (const [deg, r] of order) {
+      const p = at(n, deg, r, font), b = labelBox(p, n.name, font);
       let cost = 0;
       for (const [x, y] of C.roads) if (segHitsBox(C.nodes[x]!, C.nodes[y]!, b)) cost++;
       for (const m of Object.values(C.nodes)) if (discHitsBox(m, b)) cost++;
       for (const o of boxes) if (boxesHit(o, b)) cost++;
+      // the node's own pin (attack, route, fight) hangs at its upper right
+      if (b.x1 > n.x + 8 && b.x0 < n.x + 38 && b.y1 > n.y - 40 && b.y0 < n.y - 6) cost++;
       if (b.x0 < bounds.x0 || b.x1 > bounds.x1 || b.y0 < bounds.y0 || b.y1 > bounds.y1) cost += 5;
       if (!best || cost < best.cost) best = { p, cost };
       if (cost === 0) break;
@@ -78,7 +84,7 @@ export function placeLabels(C: County, keys: string[], font = LABEL_FIT): Record
 /** the nodes' own extent, padded: the walls labels must stay inside */
 export function contentBounds(C: County, pad = 20): Box {
   const ns = Object.values(C.nodes);
-  return { x0: Math.min(...ns.map((n) => n.x)) - 110 - pad, x1: Math.max(...ns.map((n) => n.x)) + 110 + pad, y0: Math.min(...ns.map((n) => n.y)) - 60 - pad, y1: Math.max(...ns.map((n) => n.y)) + 70 + pad };
+  return { x0: Math.min(...ns.map((n) => n.x)) - 130 - pad, x1: Math.max(...ns.map((n) => n.x)) + 130 + pad, y0: Math.min(...ns.map((n) => n.y)) - 60 - pad, y1: Math.max(...ns.map((n) => n.y)) + 70 + pad };
 }
 
 /** the whole map, tight: nodes, their discs and every label */
