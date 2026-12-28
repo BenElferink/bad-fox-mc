@@ -174,7 +174,7 @@
   .hud .a-prompts { right: 200px; bottom: max(14px, var(--sa-b)); gap: 6px; }
   .hud .prompt { font-size: 13px; }
   .hud .a-sign { scale: 0.72; }
-  .hud .a-sign .post { height: 150px; }
+  .hud .a-sign .post { height: 96px; }
   .hud .a-tell { bottom: 66px; font-size: 13px; }
   .hud .a-peek { right: max(18px, var(--sa-r)); bottom: -262px; }
   .hud .a-tphone { top: 186px; right: max(14px, var(--sa-r)); }
@@ -183,7 +183,7 @@
   .hud .a-throttle .tbtn { width: 64px; height: 54px; }
   .hud .a-acts { right: calc(max(14px, var(--sa-r)) + 80px); }
   .hud .a-acts .tbtn { width: 54px; height: 54px; }
-  .hud .a-buzz .burner.half { width: 262px; height: 430px; right: 214px; bottom: -110px; }
+  .hud .a-buzz .burner.half { width: 262px; height: 430px; right: 166px; bottom: -110px; }
   .hud .a-buzz .ph-lock > b, .hud .a-buzz .ph-lock > span { display: none; }
   .hud .a-acts-k { right: 330px; bottom: 20px; }
 }
@@ -206,3 +206,4 @@
 /* touch: a focus ring is for the keyboard and the gamepad; a finger needs none */
 .hud.in-touch :focus-visible { outline: none; box-shadow: none; }
 .hud .note .a-answer { display: block; width: 100%; min-height: var(--hit); margin-top: 10px; border: 0; border-radius: 99px; background: var(--org); color: var(--ink); font: 700 16px var(--f-display); letter-spacing: 0.1em; text-transform: uppercase; }
+.hud .a-tell { z-index: 2; }
