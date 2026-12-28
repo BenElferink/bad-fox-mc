@@ -9,7 +9,9 @@ function deckAt(world: ReturnType<typeof redtail>, x: number, z: number) {
   for (let dz = -1; dz <= 1; dz++)
     for (let dx = -1; dx <= 1; dx++)
       for (const d of chunkDecks(world, chunkKey(ix + dx, iz + dz))) {
-        if (d.surface === 'verge' || d.surface === 'bridge') continue;
+        // (not the bridge's parapets and piers; 'verge' counts, since an unpaved road's track is drawn with the verges,
+        // and the verges themselves stop at a bridge)
+        if (d.surface === 'bridge') continue;
         const v = d.vertices;
         for (let k = 0; k < v.length; k += 9) {
           const [ax, ay, az, bx, by, bz, cx, cy, cz] = v.subarray(k, k + 9);
@@ -40,5 +42,5 @@ describe('deck colliders', () => {
       return y === null || Math.abs(y - s.y) > 0.25;
     }).map((s) => `${s.road} at ${s.x.toFixed(0)},${s.z.toFixed(0)}`);
     expect(missed).toEqual([]);
-  });
+  }, 30_000); // every bridge in the county: ~6 s
 });

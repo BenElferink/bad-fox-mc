@@ -53,4 +53,27 @@ describe('physics simulation', () => {
     expect(decel).toBeGreaterThan(BIKE.brake * 0.75);
     expect(decel).toBeLessThan(BIKE.brake * 1.25);
   });
+
+  it('lays a chunk\'s heights on the right axes, and the camera probe returns the surface\'s normal', () => {
+    // a tilted plane, rising 0.05 m per metre along +X and 0.2 m per metre along +Z, so a swapped axis or a transposed
+    // matrix shows in both the height and the normal
+    const ix = 50, iz = 50, cells = 64, n = cells + 1, cell = TILE / cells, x0 = ix * TILE, z0 = iz * TILE;
+    const heights = new Float32Array(n * n);
+    for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) heights[j * n + i] = 0.05 * i * cell + 0.2 * j * cell;
+    handle({ type: 'chunk', key: chunkKey(ix, iz), x0, z0, size: TILE, cells, heights });
+    const spots = [[40, 200], [200, 40], [128, 128]];
+    spots.forEach(([lx, lz], k) => handle({ type: 'probe', probe: { id: 100 + k, from: [x0 + lx, 200, z0 + lz], to: [x0 + lx, -50, z0 + lz], radius: 0.01 } }));
+    step();
+    const hits = snapshot().probes.filter((h) => h.id >= 100);
+    const L = Math.hypot(0.05, 1, 0.2);
+    expect(hits.length).toBe(3);
+    hits.forEach((h, k) => {
+      const [lx, lz] = spots[k];
+      expect(h.hit).toBe(true);
+      expect(Math.abs(h.point![1] - (0.05 * lx + 0.2 * lz))).toBeLessThan(0.05);
+      expect(Math.abs(h.normal![0] - -0.05 / L)).toBeLessThan(0.01);
+      expect(Math.abs(h.normal![1] - 1 / L)).toBeLessThan(0.01);
+      expect(Math.abs(h.normal![2] - -0.2 / L)).toBeLessThan(0.01);
+    });
+  });
 });

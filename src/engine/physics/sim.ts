@@ -2,8 +2,8 @@
 // Ground per finest chunk as a heightfield, decks and props as fixed
 // colliders, vehicles (wheeled raycast vehicles, or hovering on four springs), free bodies (a thrown fox), wheel surface
 // lookups from the county's own ground function, impacts and camera probes. Each step makes a Snapshot
-// (physics/protocol.ts). Written against @dimforge/rapier3d-compat 0.14; the collider and vehicle tests check it once the
-// package is installed.
+// (physics/protocol.ts). On @dimforge/rapier3d-compat 0.21; sim.test.ts checks the heightfield's axes, the probe's
+// normal and the braking rate against it.
 import RAPIER from '@dimforge/rapier3d-compat';
 import { redtail } from '../county/redtail';
 import {
@@ -59,7 +59,7 @@ const feet = new Map<number, Foot>();
 const pairs = new Set<string>();
 const pk = (a: number, b: number) => (a < b ? `${a},${b}` : `${b},${a}`);
 const hooks = {
-  filterContactPair: (_c1: number, _c2: number, b1: number, b2: number) => (pairs.has(pk(b1, b2)) ? null : RAPIER.SolverFlags.COMPUTE_IMPULSES),
+  filterContactPair: (_c1: number, _c2: number, b1: number, b2: number) => (pairs.has(pk(b1, b2)) ? null : RAPIER.SolverFlags.COMPUTE_IMPULSE),
   filterIntersectionPair: () => true,
 };
 const bodyOf = (id: number) => cars.get(id)?.body ?? frees.get(id)?.body ?? feet.get(id)?.body ?? statics.get(id);
@@ -349,7 +349,8 @@ function collectImpacts() {
     if (impulse < IMPACT_MIN) return;
     let point: Vec3 = [0, 0, 0], normal: Vec3 = [0, 1, 0];
     world.contactPair(c1, c2, (manifold, flipped) => {
-      if (manifold.numSolverContacts() > 0) { const p = manifold.solverContactPoint(0); point = [p.x, p.y, p.z]; }
+      const p = manifold.numSolverContacts() > 0 ? manifold.solverContactPoint(0) : null;
+      if (p) point = [p.x, p.y, p.z];
       const n = manifold.normal(), s = flipped ? -1 : 1;
       normal = [n.x * s, n.y * s, n.z * s]; // from c1 towards c2
     });
