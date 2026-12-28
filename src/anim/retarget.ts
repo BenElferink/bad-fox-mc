@@ -82,7 +82,8 @@ const wquat = (o: THREE.Object3D) => o.getWorldQuaternion(new THREE.Quaternion()
 export function sourceBasis(src: Built, map: BoneMap): THREE.Quaternion {
   const p = (b: string) => wpos(src.joints[map[b]]);
   const left = p('L UpperArm').sub(p('R UpperArm')).normalize();
-  const up = p('Head').sub(p('Pelvis'));
+  // up runs from between the feet to the hips: a rest pose stands straight on its legs, while the head may sit forward
+  const up = p('Pelvis').sub(p('L Foot').add(p('R Foot')).multiplyScalar(0.5));
   up.sub(left.clone().multiplyScalar(up.dot(left))).normalize();
   const fwd = new THREE.Vector3().crossVectors(left, up);
   // rows of the source->fox matrix are the source's left, up and forward

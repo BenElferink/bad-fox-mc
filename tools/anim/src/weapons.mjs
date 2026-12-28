@@ -145,7 +145,7 @@ for (const slug of Object.keys(parts).filter((s) => /^[FM]_Back_/.test(s)).sort(
   out[slug] = {
     class: cls,
     mesh: node.getName(),
-    blades: blades.map(({ len, ...b }) => b),
+    blades: blades.map(({ len: _len, ...b }) => b),
     ...(support && { support: +(support * blades[0].len).toFixed(5) }),
   };
   console.log(`${slug}: ${cls}, ${blades.length} blade(s), ${blades[0].len.toFixed(3)} units long`);

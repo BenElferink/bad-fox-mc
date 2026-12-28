@@ -298,7 +298,7 @@ export interface Sampled {
 /** Samples a keyed clip on a skeleton at fps: local rotations of every bone in its mask. */
 export function sampleClip(sk: Skeleton, clip: KeyedClip, fps = 30, maskOf: (m: Mask) => Set<string> | null = () => null): Sampled {
   const c = compile(clip, skeletonContext(sk).restHeight);
-  const frames = Math.max(2, Math.round(clip.duration * fps) + 1);
+  const frames = Math.max(2, Math.ceil(clip.duration * fps - 1e-6) + 1); // the last frame lands on the duration
   const times = Array.from({ length: frames }, (_, i) => Math.min(clip.duration, i / fps));
   const keep = maskOf(clip.mask ?? 'full');
   const names = BONES.filter((b) => sk.bones[b] && (!keep || keep.has(b)));
