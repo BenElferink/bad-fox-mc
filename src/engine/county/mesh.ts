@@ -6,7 +6,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { fbm, smooth } from '../noise';
 import type { Surface } from '../look/surface';
 import { BED, lineLevels, lineTaper, SEA, VERGE, type CountyWorld, type Roadway } from './world';
-import { polylineNearest } from './geom';
+import { polylineNearest, polySigned } from './geom';
 import type { RoadClass, Water, XZ } from './types';
 
 const tag = (m: THREE.Mesh, s: Surface, cast = !s.flat) => {
@@ -116,6 +116,16 @@ export function tileHeight(world: CountyWorld, x: number, z: number, step: numbe
     if (step > 4) { if (r.d < half + step * 1.5) y = Math.min(y, r.y - 0.3); }
     else if (r.d < half + VERGE) y = Math.min(y, r.y - BED);
   }
+  // and under a junction's apron, out past its kerb arcs as under a deck's edge: round the arcs there is no verge, and
+  // the land's cells, standing above the plate where a junction sits in a cutting, cut its edge in teeth
+  for (const ap of junctions(world).apronsNear(x, z)) {
+    const reach = step > 4 ? step * 1.5 : VERGE;
+    if (polySigned(x, z, ap.poly) < -reach) continue;
+    // (under the lowest of the plate's roads there: the plate follows whichever road is nearest each of its points)
+    let top = Infinity;
+    for (const r of world.roadsNear(x, z, 40)) if (!r.road.bridge[r.i]) top = Math.min(top, r.y);
+    if (top < Infinity) y = Math.min(y, top - (step > 4 ? 0.3 : BED));
+  }
   // a coarse tile's corner next to a river stays under its water: a cell wider than the channel, spanning it from bank to
   // bank, drew the land over the river in ragged patches (a fine tile's cells follow the channel itself)
   if (step > 4) {
@@ -155,12 +165,11 @@ export function fineGround(world: CountyWorld, memo: Map<number, number>, x: num
 
 /**
  * A square ground tile: (x0, z0) its north-west corner, `size` metres a side, `cells` quads a side. Normals come from
- * the height function itself (one cell past the edge), so neighbouring tiles of any detail shade without seams; an
- * edge whose neighbour is coarser (`coarser`, by side) takes that neighbour's edge, so tiles of different detail meet
- * without a step, and a skirt hangs from it to hide any crack left, as from the outermost tiles' outer edges (`outer`:
- * any of 'n', 'e', 's', 'w').
+ * the height function itself (one cell past the edge), so neighbouring tiles of any detail shade without seams; a
+ * skirt hangs from the edges to hide any crack left, and an edge whose neighbour is coarser (`coarser`, by side) takes
+ * that neighbour's edge, so tiles of different detail meet without a step.
  */
-export function groundTile(world: CountyWorld, x0: number, z0: number, size: number, cells: number, coarser: Coarser = {}, outer = '') {
+export function groundTile(world: CountyWorld, x0: number, z0: number, size: number, cells: number, coarser: Coarser = {}) {
   const n = cells + 1, step = size / cells;
   // heights one cell past every edge, for normals
   const H = new Float32Array((n + 2) * (n + 2));
@@ -184,18 +193,7 @@ export function groundTile(world: CountyWorld, x0: number, z0: number, size: num
   stitch(coarser.w, (t) => [x0, z0 + t], (k, y) => put(0, k, y));
   stitch(coarser.e, (t) => [x0 + size, z0 + t], (k, y) => put(n - 1, k, y));
   const h = (i: number, j: number) => H[(j + 1) * (n + 2) + (i + 1)];
-  // a skirt hangs only from an edge that can show a crack: one stitched to a coarser neighbour (a T-junction there can
-  // leave pixel gaps) or the outermost tiles' outer edges (the horizon's land meets them a little lower). Between tiles
-  // of one detail the edges are the same vertices, so no skirt: a skirt there, a wall standing at the very edge, cast
-  // a thin straight shadow line along every tile edge in the sun's shadow area.
-  const sides: number[][] = [];
-  const side = (on: boolean | number | undefined, ks: number[]) => { if (on) sides.push(ks); };
-  const row = (f: (t: number) => number) => Array.from({ length: n }, (_, t) => f(t));
-  side(coarser.n || outer.includes('n'), row((i) => i));
-  side(coarser.e || outer.includes('e'), row((j) => j * n + n - 1));
-  side(coarser.s || outer.includes('s'), row((i) => (n - 1) * n + (n - 1 - i)));
-  side(coarser.w || outer.includes('w'), row((j) => (n - 1 - j) * n));
-  const skirt = sides.length * n;
+  const skirt = 4 * (n - 1); // the ring of edge vertices, again, hung below
   const pos = new Float32Array((n * n + skirt) * 3), nor = new Float32Array((n * n + skirt) * 3), col = new Float32Array((n * n + skirt) * 4), uv = new Float32Array((n * n + skirt) * 2);
   const splat = new Float32Array((n * n + skirt) * 4), paint = groundPaint(world), c = new THREE.Color(), sw = [0, 0, 0, 0], nv = new THREE.Vector3();
   for (let j = 0; j < n; j++)
@@ -209,27 +207,29 @@ export function groundTile(world: CountyWorld, x0: number, z0: number, size: num
       splat.set(sw, k * 4);
       col.set([c.r, c.g, c.b, st], k * 4);
     }
+  const ring: number[] = [];
+  for (let i = 0; i < n; i++) ring.push(i);
+  for (let j = 1; j < n; j++) ring.push(j * n + n - 1);
+  for (let i = n - 2; i >= 0; i--) ring.push((n - 1) * n + i);
+  for (let j = n - 2; j > 0; j--) ring.push(j * n);
+  ring.forEach((src, r) => {
+    const k = n * n + r;
+    pos.set([pos[src * 3], pos[src * 3 + 1] - Math.max(3, step * 0.75), pos[src * 3 + 2]], k * 3);
+    nor.set(nor.subarray(src * 3, src * 3 + 3), k * 3);
+    col.set(col.subarray(src * 4, src * 4 + 4), k * 4);
+    uv.set(uv.subarray(src * 2, src * 2 + 2), k * 2);
+    splat.set(splat.subarray(src * 4, src * 4 + 4), k * 4);
+  });
   const idx: number[] = [];
   for (let j = 0; j < cells; j++)
     for (let i = 0; i < cells; i++) {
       const a = j * n + i, b = a + 1, c2 = a + n, d = c2 + 1;
       idx.push(a, c2, b, b, c2, d);
     }
-  // each skirt: its edge's vertices again, hung below, joined to the edge in quads seen from either side
-  sides.forEach((ks, sIdx) => {
-    ks.forEach((src, r) => {
-      const k = n * n + sIdx * n + r;
-      pos.set([pos[src * 3], pos[src * 3 + 1] - Math.max(3, step * 0.75), pos[src * 3 + 2]], k * 3);
-      nor.set(nor.subarray(src * 3, src * 3 + 3), k * 3);
-      col.set(col.subarray(src * 4, src * 4 + 4), k * 4);
-      uv.set(uv.subarray(src * 2, src * 2 + 2), k * 2);
-      splat.set(splat.subarray(src * 4, src * 4 + 4), k * 4);
-    });
-    for (let r = 0; r + 1 < n; r++) {
-      const a = ks[r], b = ks[r + 1], A = n * n + sIdx * n + r, B = A + 1;
-      idx.push(a, b, A, b, B, A, a, A, b, b, A, B);
-    }
-  });
+  for (let r = 0; r < ring.length; r++) {
+    const a = ring[r], b = ring[(r + 1) % ring.length], A = n * n + r, B = n * n + ((r + 1) % ring.length);
+    idx.push(a, b, A, b, B, A, a, A, b, b, A, B); // both faces: skirts are seen from either side
+  }
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
   g.setAttribute('normal', new THREE.BufferAttribute(nor, 3));
@@ -472,13 +472,17 @@ const BRIDGE: Surface = { key: 'bridge-concrete', color: '#a7a299', tex: 'brushe
  * The road network as a few merged meshes: decks per surface, junction plates, and for bridges the deck's sides and
  * underside, parapets and piers. `keep` picks which roads to build, so the network can stream in pieces.
  */
-export function roadMeshes(world: CountyWorld, keep?: (r: Roadway) => boolean) {
-  const decks = new Map<string, THREE.BufferGeometry[]>(), bridge: THREE.BufferGeometry[] = [];
-  const add = (id: string, g: THREE.BufferGeometry) => {
-    let l = decks.get(id);
-    if (!l) decks.set(id, (l = []));
-    l.push(g);
-  };
+/**
+ * The county's junctions, once per world: the widest road at each node, the roads meeting there, and the aprons. The
+ * ground tiles read the aprons too (`tileHeight`), so the land stays under a junction's plate as it does under a deck.
+ */
+const junctionsOf = new WeakMap<CountyWorld, ReturnType<typeof findJunctions>>();
+export function junctions(world: CountyWorld) {
+  let j = junctionsOf.get(world);
+  if (!j) junctionsOf.set(world, (j = findJunctions(world)));
+  return j;
+}
+function findJunctions(world: CountyWorld) {
   // the widest road at each junction: its plate is that wide, in that surface, and narrower roads stop at its edge
   const widest = new Map<string, Roadway>();
   for (const r of world.roads)
@@ -489,17 +493,6 @@ export function roadMeshes(world: CountyWorld, keep?: (r: Roadway) => boolean) {
   const nodes = new Map(world.county.nodes.map((n) => [n.id, n]));
   const meeting = new Map<string, Roadway[]>();
   for (const r of world.roads) for (const n of [r.from, r.to]) meeting.set(n, [...(meeting.get(n) ?? []), r]);
-  // where just two roads join (a bend, or a bridge's two halves), both ends share the mean direction: no wedge, no plate
-  const mitre = (r: Roadway, node: string): [number, number] | undefined => {
-    const m = meeting.get(node)!;
-    if (m.length !== 2) return undefined;
-    const o = m[0] === r ? m[1] : m[0], [ax, az] = away(r, node), [bx, bz] = away(o, node);
-    // the tangent in this road's own direction of travel
-    const [tx, tz] = r.from === node ? [ax - bx, az - bz] : [bx - ax, bz - az];
-    const L = Math.hypot(tx, tz);
-    return L > 1e-6 ? [tx / L, tz / L] : undefined;
-  };
-  const all = () => true;
   // junction aprons: where three or more roads meet, one plate in the widest road's surface, its outline each road's
   // edges joined to the next road's by an arc tangent to both (a kerb radius), so no corner shows a notch or a stub. Each
   // road's mouth, straight across it, sits where its arcs leave its edges.
@@ -559,6 +552,39 @@ export function roadMeshes(world: CountyWorld, keep?: (r: Roadway) => boolean) {
     });
     aprons.set(id, { poly, mouth });
   }
+  // (each apron's box, grown by the reach any tile looks for it, in 64 m cells, for the tiles' lookups)
+  const cells = new Map<string, { poly: XZ[]; road: Roadway; node: string }[]>(), REACH = 40;
+  for (const [id, ap] of aprons) {
+    const xs = ap.poly.map((p) => p[0]), zs = ap.poly.map((p) => p[1]);
+    for (let cx = Math.floor((Math.min(...xs) - REACH) / 64); cx <= Math.floor((Math.max(...xs) + REACH) / 64); cx++)
+      for (let cz = Math.floor((Math.min(...zs) - REACH) / 64); cz <= Math.floor((Math.max(...zs) + REACH) / 64); cz++) {
+        const k = `${cx},${cz}`;
+        cells.set(k, [...(cells.get(k) ?? []), { poly: ap.poly, road: widest.get(id)!, node: id }]);
+      }
+  }
+  const apronsNear = (x: number, z: number) => cells.get(`${Math.floor(x / 64)},${Math.floor(z / 64)}`) ?? [];
+  return { widest, nodes, meeting, aprons, apronsNear };
+}
+
+export function roadMeshes(world: CountyWorld, keep?: (r: Roadway) => boolean) {
+  const decks = new Map<string, THREE.BufferGeometry[]>(), bridge: THREE.BufferGeometry[] = [];
+  const add = (id: string, g: THREE.BufferGeometry) => {
+    let l = decks.get(id);
+    if (!l) decks.set(id, (l = []));
+    l.push(g);
+  };
+  const { widest, nodes, meeting, aprons } = junctions(world);
+  // where just two roads join (a bend, or a bridge's two halves), both ends share the mean direction: no wedge, no plate
+  const mitre = (r: Roadway, node: string): [number, number] | undefined => {
+    const m = meeting.get(node)!;
+    if (m.length !== 2) return undefined;
+    const o = m[0] === r ? m[1] : m[0], [ax, az] = away(r, node), [bx, bz] = away(o, node);
+    // the tangent in this road's own direction of travel
+    const [tx, tz] = r.from === node ? [ax - bx, az - bz] : [bx - ax, bz - az];
+    const L = Math.hypot(tx, tz);
+    return L > 1e-6 ? [tx / L, tz / L] : undefined;
+  };
+  const all = () => true;
   // painted lines stop at a junction's apron (from the node, along the road)
   const trimAt = (node: string, road: Roadway) => {
     const ap = aprons.get(node);

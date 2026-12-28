@@ -26,8 +26,6 @@ export interface ChunkPlan {
   cells: 16 | 32 | 64;
   /** the step of each coarser neighbour, so this chunk's edge meets it without a step */
   coarser: Coarser;
-  /** its sides on the outside of the grid ('n', 'e', 's', 'w'), where the horizon's land meets it */
-  outer: string;
 }
 
 export const chunkKey = (ix: number, iz: number): ChunkKey => `${ix},${iz}`;
@@ -55,8 +53,7 @@ export function planChunks(world: CountyWorld, focus: [number, number], detail: 
     for (let ix = ix0; ix < ix1; ix++) {
       const cells = cellsAt(ix, iz), step = (c: number) => (c < cells ? TILE / c : undefined);
       const coarser = { n: step(cellsAt(ix, iz - 1)), s: step(cellsAt(ix, iz + 1)), w: step(cellsAt(ix - 1, iz)), e: step(cellsAt(ix + 1, iz)) };
-      const outer = (iz === iz0 ? 'n' : '') + (ix === ix1 - 1 ? 'e' : '') + (iz === iz1 - 1 ? 's' : '') + (ix === ix0 ? 'w' : '');
-      out.push({ key: chunkKey(ix, iz), ix, iz, cells, coarser, outer });
+      out.push({ key: chunkKey(ix, iz), ix, iz, cells, coarser });
     }
   return out;
 }

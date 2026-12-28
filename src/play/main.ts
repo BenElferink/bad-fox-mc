@@ -479,6 +479,9 @@ window.__play = {
     camera.updateProjectionMatrix();
     controls.target.set(...at);
     controls.update();
+    // (the ground round the new spot at its own detail before the shot: shot straight after another view, the tiles
+    // still held that view's plan, coarser here, and their edges stood apart in steps whose skirts cast thin shadow lines)
+    if (streamer) await settle([at[0], at[2]], NEAR);
     await new Promise((r) => setTimeout(r, 600));
   },
   ground,

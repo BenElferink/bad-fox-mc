@@ -62,7 +62,8 @@ the wash, `water` in open water, the district's `shore` surface along the sea, a
 
 - **Ground tiles** of 256 m, finer near the view (4 m cells close by, 8 m, then 16 m; always 4 m under a mesa, so its walls
   stay sheer from across the county). A tile's edge beside a coarser tile takes that tile's edge heights, so the two meet
-  without a step, and skirts hide any crack left. Colour comes from the surface table, blended by district weight; steep faces turn to rock. Up to four
+  without a step, and skirts hide any crack left. Coarse tiles keep their corners under a river, and every tile keeps the
+  land under a junction's apron out to its kerbs. Colour comes from the surface table, blended by district weight; steep faces turn to rock. Up to four
   ground texture sets (the lab's Poly Haven grass, dirt and sand) are blended by a per-vertex weight from the surface data:
   colour grain (each sample over its own blurred self, so only fine detail is boosted and no tile repeat shows), normal,
   roughness and AO, with a finer normal within about 40 m of the camera. The land's cover varies in patches at every
@@ -374,6 +375,11 @@ They are starting points: the frame-rate budget check measures them, on a quiet 
 uncapped headless Chromium on the GPU, phones with the CPU slowed 4×, and fails over `tools/play/budget.json`: each view's
 median and 95th-percentile frame time while the camera orbits it, its triangles and draw calls, and the time to the first
 view and to the whole county. The numbers there are starting points until a quiet run confirms them.
+
+`tools/play/src/cost.mjs` (`bun run cost [view]`) says where a desktop frame's time goes: it loads `/play` at the
+desktop tier as it is, then with each desktop-only spend switched off or down to the phone's (`&ao=0`, `&bloom=0`,
+`&shadows=0`, `&shadow=1024`, `&extent=45`, `&grass=phone`, `&pr=0.72`, the phone's pixel count), and prints each run's
+frame times beside the plain run's.
 
 ### Tests
 

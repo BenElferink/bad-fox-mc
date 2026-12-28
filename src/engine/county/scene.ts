@@ -21,7 +21,7 @@ export function countyScene(world: CountyWorld, focus: [number, number], detail 
   let tiles = 0;
   for (const c of opts.tiles === false ? [] : planChunks(world, focus, detail)) {
     const x = c.ix * TILE, z = c.iz * TILE;
-    const m = new THREE.Mesh(groundTile(world, x, z, TILE, c.cells, c.coarser, c.outer));
+    const m = new THREE.Mesh(groundTile(world, x, z, TILE, c.cells, c.coarser));
     m.userData.surface = ground;
     m.receiveShadow = true;
     m.castShadow = c.cells >= 32; // far hills cast no shadow: the sun's shadow area never reaches them

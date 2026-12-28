@@ -6,7 +6,7 @@ import assetsJson from '../assets.json';
 import { checkCounty, CountyDataError } from './load';
 import { polySigned } from './geom';
 import type { County, Rules, SurfaceTable } from './types';
-import { groundTile, horizonGround, roadMeshes, tileHeight } from './mesh';
+import { groundTile, horizonGround, junctions, roadMeshes, tileHeight } from './mesh';
 import { BED, buildWorld, lineLevels, lineTaper, SHOULDER } from './world';
 
 const county = countyJson as unknown as County, rules = rulesJson as unknown as Rules, surfaces = surfacesJson as unknown as SurfaceTable;
@@ -215,6 +215,35 @@ describe('the ground', () => {
     expect({ over, worst: +worst.toFixed(2) }).toEqual({ over: 0, worst: 0 });
   });
 
+  it('keeps the land under every junction apron out to its kerbs: the fine tiles\' surface stays below the plate', () => {
+    // (round the kerb arcs there is no verge; the land's 4 m cells stood above the plate and cut its edge in teeth)
+    const at = (x: number, z: number) => {
+      const step = 4, x0 = Math.floor(x / step) * step, z0 = Math.floor(z / step) * step, fx = (x - x0) / step, fz = (z - z0) / step;
+      const a = tileHeight(world, x0, z0, step), b = tileHeight(world, x0 + step, z0, step);
+      const c = tileHeight(world, x0, z0 + step, step), d = tileHeight(world, x0 + step, z0 + step, step);
+      return fx + fz <= 1 ? a + (b - a) * fx + (c - a) * fz : d + (c - d) * (1 - fx) + (b - d) * (1 - fz);
+    };
+    const { aprons, nodes } = junctions(world);
+    let over = 0, worst = 0, n = 0;
+    for (const [id, ap] of aprons) {
+      const nd = nodes.get(id)!;
+      for (const [px, pz] of ap.poly) {
+        // (just inside the outline, toward the node)
+        const L = Math.hypot(nd.x - px, nd.z - pz) || 1, x = px + ((nd.x - px) / L) * 0.3, z = pz + ((nd.z - pz) / L) * 0.3;
+        const r = world.nearestRoad(x, z, 40);
+        if (!r || r.road.bridge[r.i]) continue;
+        const dy = at(x, z) - (r.y + 0.075);
+        n++;
+        if (dy > 0) {
+          over++;
+          worst = Math.max(worst, dy);
+        }
+      }
+    }
+    expect(n).toBeGreaterThan(100);
+    expect({ over, worst: +worst.toFixed(2) }).toEqual({ over: 0, worst: 0 });
+  });
+
   it('gives the river natural banks: the water meets the ground at its level, and the sides rise gently', () => {
     const river = county.water.find((w) => w.id === 'river')!;
     let steepest = 0, edgeOff = 0;
@@ -300,14 +329,6 @@ describe('ground tiles', () => {
       expect(top, `${cells} cells`).toBe(p.count - 1); // no unused vertices
       expect(g.boundingSphere!.radius, `${cells} cells`).toBeLessThan(256);
     }
-  });
-
-  it('hangs a skirt only from an edge stitched to a coarser tile or on the outside of the grid', () => {
-    // (between tiles of one detail the edges are the same vertices; a skirt there cast a shadow line along the edge)
-    const n = 65, count = (c: Parameters<typeof groundTile>[5], outer?: string) => groundTile(world, 2048, 1280, 256, 64, c, outer).getAttribute('position').count;
-    expect(count({})).toBe(n * n);
-    expect(count({ e: 8 })).toBe(n * n + n);
-    expect(count({}, 'nesw')).toBe(n * n + 4 * n);
   });
 });
 
