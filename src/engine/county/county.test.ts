@@ -257,7 +257,7 @@ describe('road and horizon meshes', () => {
     const r = finite(roadMeshes(world));
     expect(r.verts).toBeGreaterThan(1000);
     expect(r.bad).toBe(0);
-  });
+  }, 30_000); // every road in the county: ~6 s
   it('builds the horizon with finite positions, out to 32 km', () => {
     const m = horizonGround(world, { x0: -3584, z0: -2560, x1: 3584, z1: 2560 }, 256);
     expect(finite({ traverse: (f) => f(m) }).bad).toBe(0);
