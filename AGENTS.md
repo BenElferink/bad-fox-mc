@@ -34,6 +34,12 @@ Before opening or updating a PR: `bun run lint`, `bun run build` and `bun test` 
   `show.ts` (intro timeline, sparks, idle motion, drag-to-turn), `BadgeCanvas.tsx` (the R3F canvas, lazy-loaded).
 - `src/chain/`: CBOR, bech32, stake keys, fox and ADA Handle assets (shared by the browser and `api/`).
 - `src/wallet/`: CIP-30 connect (read-only) and the `/api/holdings` client. `src/fox/`: the fox composer and poses.
+- `src/anim/`: the fox animation runtime (`docs/animations.md`): `FoxAnimator` (clips, cross-fades, lean layers),
+  `RideController` (hands and feet on a bike's grips and pegs), `WeaponRig` (back weapon to hand), and the
+  hand-keyed clips in `clips/`.
+- `tools/anim/`: fetches the CC0 source clips (Quaternius UAL), retargets and bakes every clip per gender, checks
+  the ride contacts, uploads the sets to Vercel Blob (`data/anim/manifest.json`) and records the proof video.
+- `mockups/anim/`: the preview-only animation viewer the clips are tuned in.
 - `api/holdings.ts`: Vercel function reading a stake key's foxes from Demeter's UTxO RPC port (`docs/wallet.md`).
 - `lab/index.html`, `src/lab/`: the preview-only `/lab` (left out of production builds by `vite.config.ts`).
   `lab/art/index.html`, `src/lab/art/`: `/lab/art`, the #17 street corners and county tour in four art styles (`docs/art-direction.md`).
