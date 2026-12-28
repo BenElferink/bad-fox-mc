@@ -2,7 +2,7 @@
 // returns a handle: call `setState` with the game's HudState every frame, and listen to `onCommand` / `onControl`.
 // The HUD owns its own screens (Burner apps, pause) and the prompt glyphs; the game owns the bike.
 import './hud.css';
-import { applyIntent, isRoad, keyIntent, modeFor, padIntents, stepFocus, type Intent } from './nav';
+import { applyIntent, isRoad, keyIntent, modeFor, padIntents, recoverEvents, stepFocus, type Intent } from './nav';
 import { mountCanvases, update, type Built } from './update';
 import { render, LABEL } from './views';
 import type { Direction, HudState, InputMode, Screen } from './state';
@@ -262,7 +262,13 @@ export function mountHud(parent: HTMLElement, opts: HudOptions): HudHandle {
       case 'bike': emit({ type: 'bike', index: Number(d.i) }); break;
       case 'ride-out': emit({ type: 'ride-out' }); go(null); break;
       case 'resume': emit({ type: 'resume' }); go(null); break;
-      case 'recover': opts.onControl?.({ tap: 'recover' }); go(null); break;
+      // Enter on the focused button and the gamepad's bottom button both arrive here as a click, so one path covers all three
+      case 'recover': {
+        go(null);
+        // go(null) has already sent { menu: false } when the road is showing; if it could not (a staged screen), send it here, then the tap
+        for (const ev of recoverEvents(menuSent === true)) { if ('menu' in ev) menuSent = false; opts.onControl?.(ev); }
+        break;
+      }
       case 'controls': emit({ type: 'controls' }); break;
       case 'settings': emit({ type: 'settings' }); break;
       case 'leave': emit({ type: 'leave' }); break;

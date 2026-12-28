@@ -3,7 +3,7 @@ import { COUNTY, OBJECTIVES, sampleState, stagedState } from './fixture';
 import { HIT_R, LABEL_FIT, LABEL_PAN, MIN_LABEL_PX, MIN_TAP_PX, PAN_MIN_H_PX, PAN_UNITS_H, discHitsBox, fitBox, labelBox, onScreen, panWindow, placeLabels, segHitsBox } from './mapview';
 import { ACTIONS, SCREEN_ACTIONS, accessibleName, esc, glyph, prompt } from './input';
 import type { ActionId } from './input';
-import { applyIntent, isRoad, keyIntent, padIntents, stepFocus } from './nav';
+import { recoverEvents, applyIntent, isRoad, keyIntent, padIntents, stepFocus } from './nav';
 import { SCREENS, clamp, crewLabel, fill, mmss, pad4, roadScreen, standings } from './state';
 import type { InputMode, Screen } from './state';
 import { structureKey } from './struct';
@@ -194,6 +194,10 @@ describe('the ten screens', () => {
         }
       }
     }
+  });
+  it('Back on the road closes the menu before the tap, so the ride does not drop it', () => {
+    expect(recoverEvents(true)).toEqual([{ menu: false }, { tap: 'recover' }]);
+    expect(recoverEvents(false)).toEqual([{ tap: 'recover' }]);
   });
   it('rally works on the road too, on R and the right bumper, and the pad bumper still means next app in an app', () => {
     for (const sc of ['ride', 'junction', 'turf', 'alert'] as const) {

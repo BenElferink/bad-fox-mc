@@ -12,6 +12,10 @@ export type Intent =
   | { t: 'focus'; delta: 1 | -1 }
   | { t: 'rally' };                     // Rally, inside the Crew app      // move focus within the screen
 
+/** "Back on the road" sends the menu closing first and the tap second: the ride drops every tap while it thinks a menu is open */
+export function recoverEvents(menuOpen: boolean): ({ menu: false } | { tap: 'recover' })[] {
+  return menuOpen ? [{ menu: false }, { tap: 'recover' }] : [{ tap: 'recover' }];
+}
 export const isRoad = (s: Screen): boolean => ROAD_SCREENS.includes(s);
 export const isApp = (s: Screen): boolean => BURNER_APPS.includes(s);
 
