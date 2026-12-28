@@ -25,7 +25,7 @@ export function keyIntent(key: string, screen: Screen, repeat = false): Intent |
   if (repeat) return null;
   if (screen === 'junction' && BRANCH[k]) return { t: 'branch', dir: BRANCH[k]! };
   if (OPEN[k]) return { t: 'open', screen: OPEN[k]! };
-  if (screen === 'crew' && k === 'r') return { t: 'rally' };
+  if ((screen === 'crew' || isRoad(screen)) && k === 'r') return { t: 'rally' };
   if (isApp(screen) && screen !== 'pause') {
     if (k === 'q') return { t: 'tab', delta: -1 };
     if (k === 'e') return { t: 'tab', delta: 1 };
@@ -54,6 +54,7 @@ export function padIntents(prev: readonly boolean[], now: readonly boolean[], ax
     if (edge(1)) out.push({ t: 'back' });
   }
   if (screen === 'crew' && edge(3)) out.push({ t: 'rally' });
+  if (isRoad(screen) && edge(5)) out.push({ t: 'rally' });
   if (isApp(screen) && screen !== 'pause') { if (edge(4)) out.push({ t: 'tab', delta: -1 }); if (edge(5)) out.push({ t: 'tab', delta: 1 }); }
   const [ax, ay] = axes, [px, py] = prevAxes, T = 0.6;
   if (screen === 'junction') {

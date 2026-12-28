@@ -195,6 +195,26 @@ describe('the ten screens', () => {
       }
     }
   });
+  it('rally works on the road too, on R and the right bumper, and the pad bumper still means next app in an app', () => {
+    for (const sc of ['ride', 'junction', 'turf', 'alert'] as const) {
+      expect(keyIntent('r', sc)).toEqual({ t: 'rally' });
+      expect(padIntents([], [false, false, false, false, false, true], [0, 0], sc).some((i) => i.t === 'rally')).toBe(true);
+    }
+    expect(padIntents([], [false, false, false, false, false, true], [0, 0], 'map').some((i) => i.t === 'rally')).toBe(false);
+  });
+  it('the pause menu has Back on the road for every input, and the controls list matches what the bikes do', () => {
+    for (const input of ['kb', 'pad', 'touch'] as const) {
+      const h = render('pause', sampleState(), { input, compact: false });
+      expect(h).toContain('data-cmd="recover"'); expect(h).toContain('Back on the road');
+      expect(h.includes('Look back')).toBe(input !== 'touch');
+    }
+    const kb = render('pause', sampleState(), { input: 'kb', compact: false });
+    for (const k of ['<kbd>B</kbd>', '<kbd>F</kbd>', '<kbd>V</kbd>', '<kbd>Backspace</kbd>']) expect(kb).toContain(k);
+    expect(kb).not.toContain('Swap traits');
+    const champ = sampleState(); champ.garage.traitSwap = true;
+    expect(render('pause', champ, { input: 'kb', compact: false })).toContain('<kbd>T</kbd>');
+    expect(render('pause', champ, { input: 'touch', compact: false })).not.toContain('Swap traits');
+  });
   it('rallies with R in the Crew app, and the Burner legend says Switch app', () => {
     expect(keyIntent('r', 'crew')).toEqual({ t: 'rally' });
     expect(keyIntent('q', 'crew')).toEqual({ t: 'tab', delta: -1 });

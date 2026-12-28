@@ -5,7 +5,7 @@ import type { InputMode } from './state';
 export interface Binding { label: string; key: string[]; pad: string[]; touch: string }
 export type ActionId =
   | 'gas' | 'brake' | 'steer' | 'boost' | 'hop' | 'swing' | 'confirm' | 'back' | 'map' | 'phone' | 'crew' | 'jobs' | 'garage'
-  | 'call' | 'rally' | 'pause' | 'left' | 'right' | 'straight' | 'turnback' | 'tabL' | 'tabR';
+  | 'call' | 'rally' | 'lookback' | 'wheelUp' | 'wheelDown' | 'swap' | 'recover' | 'pause' | 'left' | 'right' | 'straight' | 'turnback' | 'tabL' | 'tabR';
 
 export const ACTIONS: Record<ActionId, Binding> = {
   gas: { label: 'Throttle', key: ['W'], pad: ['RT'], touch: 'Right thumb up' },
@@ -24,6 +24,12 @@ export const ACTIONS: Record<ActionId, Binding> = {
   call: { label: 'Rally the crew', key: ['R'], pad: ['RB'], touch: 'Rally' },
   /** the same call inside the Crew app, where RB already means next app */
   rally: { label: 'Rally', key: ['R'], pad: ['north'], touch: 'Rally' },
+  lookback: { label: 'Look back', key: ['B'], pad: ['RS●'], touch: 'Look back' },
+  wheelUp: { label: 'Front wheel up', key: ['F'], pad: ['LS↑'], touch: 'Front wheel up' },
+  wheelDown: { label: 'Front wheel down', key: ['V'], pad: ['LS↓'], touch: 'Front wheel down' },
+  swap: { label: 'Swap traits', key: ['T'], pad: ['LS●'], touch: 'Swap traits' },
+  /** in the pause menu on every input; Backspace on a keyboard */
+  recover: { label: 'Back on the road', key: ['Backspace'], pad: ['Pause menu'], touch: 'Pause menu' },
   pause: { label: 'Pause', key: ['Esc'], pad: ['menu'], touch: 'Pause' },
   left: { label: 'Take the left', key: ['A'], pad: ['LS←'], touch: 'Steer left' },
   right: { label: 'Take the right', key: ['D'], pad: ['LS→'], touch: 'Steer right' },
@@ -41,7 +47,7 @@ const NAMES: Record<string, string> = {
   south: 'bottom button', east: 'right button', west: 'left button', north: 'top button',
   DU: 'D-pad up', DL: 'D-pad left', DR: 'D-pad right', DD: 'D-pad down', view: 'View button', menu: 'Menu button',
   RT: 'right trigger', LT: 'left trigger', RB: 'right bumper', LB: 'left bumper', LS: 'left stick',
-  'LS←': 'left stick left', 'LS→': 'left stick right', 'LS↑': 'left stick up', 'LS↓': 'left stick down',
+  'LS←': 'left stick left', 'LS→': 'left stick right', 'LS↑': 'left stick up', 'LS↓': 'left stick down', 'LS●': 'left stick click', 'RS●': 'right stick click',
 };
 
 function padSVG(b: string): string {
@@ -87,14 +93,14 @@ export const prompt = (action: ActionId, input: InputMode, label: string = ACTIO
 /** the actions that are live on each screen, so a test can prove no screen binds one key to two meanings.
  *  The junction's four roads stand in for steering, and Esc is one key for pause and back. */
 export const SCREEN_ACTIONS: Record<string, ActionId[]> = {
-  ride: ['gas', 'brake', 'steer', 'boost', 'hop', 'map', 'jobs', 'crew', 'garage', 'phone', 'call', 'pause'],
+  ride: ['lookback', 'wheelUp', 'wheelDown', 'swap', 'gas', 'brake', 'steer', 'boost', 'hop', 'map', 'jobs', 'crew', 'garage', 'phone', 'call', 'pause'],
   junction: ['left', 'right', 'straight', 'turnback', 'boost', 'map', 'jobs', 'crew', 'garage', 'phone', 'call', 'pause'],
-  turf: ['gas', 'brake', 'steer', 'boost', 'hop', 'swing', 'map', 'jobs', 'crew', 'garage', 'phone', 'call', 'pause'],
-  alert: ['gas', 'brake', 'steer', 'boost', 'map', 'jobs', 'crew', 'garage', 'phone', 'call', 'pause'],
+  turf: ['lookback', 'wheelUp', 'wheelDown', 'swap', 'gas', 'brake', 'steer', 'boost', 'hop', 'swing', 'map', 'jobs', 'crew', 'garage', 'phone', 'call', 'pause'],
+  alert: ['lookback', 'wheelUp', 'wheelDown', 'swap', 'gas', 'brake', 'steer', 'boost', 'map', 'jobs', 'crew', 'garage', 'phone', 'call', 'pause'],
   map: ['tabL', 'tabR', 'map', 'jobs', 'crew', 'garage', 'phone', 'confirm', 'pause'],
   jobs: ['tabL', 'tabR', 'map', 'jobs', 'crew', 'garage', 'phone', 'confirm', 'pause'],
   crew: ['tabL', 'tabR', 'map', 'jobs', 'crew', 'garage', 'phone', 'confirm', 'rally', 'pause'],
   burner: ['tabL', 'tabR', 'map', 'jobs', 'crew', 'garage', 'phone', 'confirm', 'pause'],
   garage: ['tabL', 'tabR', 'map', 'jobs', 'crew', 'garage', 'phone', 'confirm', 'pause'],
-  pause: ['confirm', 'pause'],
+  pause: ['confirm', 'recover', 'pause'],
 };

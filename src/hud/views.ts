@@ -136,8 +136,11 @@ function garageApp(s: HudState, c: Ctx): string {
 }
 
 function pauseScreen(s: HudState, c: Ctx): string {
-  const show: ActionId[] = ['gas', 'brake', 'steer', 'boost', 'hop', 'swing', 'call', 'map', 'jobs', 'crew', 'garage', 'phone', 'pause'];
-  const items: [string, string][] = [['resume', 'RESUME'], ['controls', 'CONTROLS'], ['settings', 'SETTINGS'], ['leave', 'LEAVE TO CLUBHOUSE']];
+  // what the bike does that a touch screen has no control for (look back, front wheel, trait swap) is listed for keyboard and gamepad only
+  const show: ActionId[] = ['gas', 'brake', 'steer', 'boost', 'hop', 'swing', 'call',
+    ...(c.input === 'touch' ? [] : (['lookback', 'wheelUp', 'wheelDown'] as ActionId[])), ...(c.input !== 'touch' && s.garage.traitSwap ? (['swap'] as ActionId[]) : []),
+    'map', 'jobs', 'crew', 'garage', 'phone', 'recover', 'pause'];
+  const items: [string, string][] = [['resume', 'RESUME'], ['recover', 'BACK ON THE ROAD'], ['controls', 'CONTROLS'], ['settings', 'SETTINGS'], ['leave', 'LEAVE TO CLUBHOUSE']];
   const title = c.input === 'pad' ? 'GAMEPAD' : c.input === 'touch' ? 'TOUCH' : 'KEYBOARD';
   return `<div class="b-dim deep"></div><div class="b-cut" role="dialog" aria-modal="true" aria-label="Paused">
     <div class="back">${rocker(esc(s.clubs[s.player.club]!.name.toUpperCase()), { w: 560, cls: 'top' })}<img src="/brand/bfmc-badge-1200.webp" alt="" class="crest"><div class="menu">${items.map(([k, t], i) => `<button data-cmd="${k}" class="${i === 0 ? 'on' : ''}">${t}</button>`).join('')}</div>${rocker(esc(s.district.name.toUpperCase()), { w: 560, top: false, cls: 'bottom' })}</div>

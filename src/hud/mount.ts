@@ -24,7 +24,7 @@ export type HudCommand =
   | { type: 'leave' };
 
 /** touch controls feed the bike: held (l, r, gas, brake), latched (boost: a tap turns it on, the next turns it off, so one thumb can keep the throttle down) or tapped (swing, hop) */
-export type HudControl = { control: 'l' | 'r' | 'gas' | 'brake' | 'boost'; down: boolean } | { tap: 'swing' | 'hop' };
+export type HudControl = { control: 'l' | 'r' | 'gas' | 'brake' | 'boost'; down: boolean } | { tap: 'swing' | 'hop' | 'recover' } | { menu: boolean };
 
 export interface HudOptions {
   state: HudState;
@@ -89,8 +89,18 @@ export function mountHud(parent: HTMLElement, opts: HudOptions): HudHandle {
     b.setAttribute('aria-pressed', String(boostOn));
   }
 
+  /** the ride keeps listening under a menu, so it is told when one is open (and on mount, and on dispose) */
+  let menuSent: boolean | null = null;
+  function syncMenu(screen: Screen): void {
+    const open = !isRoad(screen);
+    if (menuSent === open) return;
+    menuSent = open;
+    opts.onControl?.({ menu: open });
+  }
+
   function draw(): void {
     const screen = current();
+    syncMenu(screen);
     const keep = focusKey();
     stage.innerHTML = render(screen, state, { input, compact });
     root.className = `hud s-${screen} in-${input}${compact ? ' compact' : ''}${isRoad(screen) ? '' : ' overlay'}`;
@@ -252,6 +262,7 @@ export function mountHud(parent: HTMLElement, opts: HudOptions): HudHandle {
       case 'bike': emit({ type: 'bike', index: Number(d.i) }); break;
       case 'ride-out': emit({ type: 'ride-out' }); go(null); break;
       case 'resume': emit({ type: 'resume' }); go(null); break;
+      case 'recover': opts.onControl?.({ tap: 'recover' }); go(null); break;
       case 'controls': emit({ type: 'controls' }); break;
       case 'settings': emit({ type: 'settings' }); break;
       case 'leave': emit({ type: 'leave' }); break;
@@ -337,7 +348,7 @@ export function mountHud(parent: HTMLElement, opts: HudOptions): HudHandle {
     setScreen(s) { overlay = null; forced = s; draw(); },
     setInput,
     destroy() {
-      destroyed = true; cancelAnimationFrame(raf); ro.disconnect(); removeEventListener('keydown', onKey);
+      destroyed = true; opts.onControl?.({ menu: false }); cancelAnimationFrame(raf); ro.disconnect(); removeEventListener('keydown', onKey);
       root.remove();
     },
   };

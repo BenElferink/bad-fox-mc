@@ -83,6 +83,8 @@ export interface GarageState {
   bike: number;
   /** a line under the bikes (for example that guest bikes stand in until the mint); null for none */
   note: string | null;
+  /** the bike in use can swap its traits on the move (the Champ), so the controls list shows the swap */
+  traitSwap?: boolean;
 }
 
 // ---------- the world, projected for the HUD ----------
