@@ -6,10 +6,10 @@ import type { CountyWorld } from '../engine/county/world';
 import type { Pose } from '../engine/physics/protocol';
 import { disposeFox, type Fox } from '../fox/compose';
 import { loadLibrary } from '../lab/library';
-import type { PlayContext, RideSession as PlayRide } from '../play/plug';
+import { onRideControl, type PlayContext, type RideSession as PlayRide } from '../play/plug';
 import { guestBikes, variantOf, type BikeEntry, type GuestBike, type VariantName } from './bikes';
 import { FoxActor, type Animator, type Rider } from './fox';
-import { listen, RideInput, type TouchControl } from './input';
+import { listen, RideInput } from './input';
 import { clamp01, leftOf, lerp, yawQuat } from './math';
 import { RideSession, type Actor } from './session';
 import { StillFox } from './still';
@@ -70,10 +70,7 @@ export async function startRide(ctx: PlayContext, id: string): Promise<PlayRide>
 
   const at = startPose(world, ctx.controls.target.x, ctx.controls.target.z);
   const ride = new RideSession({ bike, physics, world, view: model, actor, at, calm: matchMedia('(prefers-reduced-motion: reduce)').matches });
-  const input = new RideInput(), deaf = listen(input);
-  // the HUD's touch controls: its onControl messages, sent on as they are (docs/game/ride.md)
-  const touch = (e: Event) => input.touch((e as CustomEvent<TouchControl>).detail);
-  hud.addEventListener('ride-control', touch);
+  const input = new RideInput(), deaf = listen(input), untouched = onRideControl(hud, (c) => input.touch(c));
 
   return {
     focus() { const p = ride.where(); return [p[0], p[2]]; },
@@ -86,7 +83,7 @@ export async function startRide(ctx: PlayContext, id: string): Promise<PlayRide>
     },
     dispose() {
       deaf();
-      hud.removeEventListener('ride-control', touch);
+      untouched();
       ride.dispose();
       model.chassis.removeFromParent();
       disposeFox(fox);

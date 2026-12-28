@@ -52,9 +52,9 @@ type Surfaces = Record<string, Pick<SurfaceSpec, 'rolling' | 'grip'>>;
 /** 0..1: how loose a surface is under a tyre. Tarmac, planks and steel are firm; sand, grass and mud give way. */
 export const looseness = (s: Pick<SurfaceSpec, 'rolling'> | undefined) => (s ? smoothstep(0.02, 0.04, s.rolling) : 0);
 
-/** the bars at full lock at a speed, radians: how the physics narrows them (physics/worker.ts, stepCar) */
+/** the bars at full lock at a speed, radians: how the physics narrows them (physics/sim.ts, stepCar) */
 export const lockAt = (spec: Pick<VehicleSpec, 'steerMax'>, v: number) => spec.steerMax / (1 + v / 12);
-/** how fast a hover bike comes round, radians a second per radian of bars (physics/worker.ts, hover) */
+/** how fast a hover bike comes round, radians a second per radian of bars (physics/sim.ts, hover) */
 const HOVER_TURN = 2;
 /** how much of its pull an engine loses by its top speed, so it runs out of breath instead of hitting a wall */
 const BREATH = 0.4;

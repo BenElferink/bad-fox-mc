@@ -32,7 +32,7 @@ gets on. The fox stands and sits still until the build has #19's runtime (`src/a
 then it uses them, with nothing to change here. A HUD's touch controls reach the ride as events on `/play`'s HUD layer:
 
 ```ts
-ctx.hud.dispatchEvent(new CustomEvent('ride-control', { detail: control })); // the HUD's onControl message, as it is
+sendRideControl(ctx.hud, { control: 'boost', down: true }); // src/play/plug.ts; play.ts listens with onRideControl
 ```
 
 ## Using it
@@ -47,7 +47,7 @@ await anim.ready(['core', 'ride']);
 const rider = new RideController(anim, model.chassis, bike.rig, bike.ride.class);
 const ride = new RideSession({ bike, physics, world, view: model, actor: new FoxActor(anim, rider, scene), at, calm: reducedMotion });
 const input = new RideInput();
-const stop = listen(input);                       // and mountHud(..., { onControl: (c) => input.touch(c) })
+const stop = listen(input);                       // and onRideControl(ctx.hud, (c) => input.touch(c))
 // every frame, after physics.frame():
 const cam = ride.update(input.read(dt, navigator.getGamepads()), dt);
 camera.position.set(...cam.pos); camera.lookAt(...cam.look); camera.rotateZ(-cam.roll); camera.fov = cam.fov; // then updateProjectionMatrix()
@@ -75,7 +75,7 @@ dust and sound.
 `ride.test.ts` measures every bike on ten things that are not speed (roll, tip-in, lean, wheelie, dive, slides, shake, wander, pulse)
 and fails if any two come out close.
 
-**Boost** is full throttle and more: `boost.push` in `feels.ts`, from 1.25 (Ninja, Vespa) to the physics' limit of 1.6 (Steampunk), after
+**Boost** is full throttle and more: `boost.push` in `feels.ts`, from 1.25 (Ninja, Lowrider) to the physics' limit of 1.6 (Steampunk), after
 `boost.ramp` seconds, from the Tron's at once to the Steampunk's 1.2 s. The top speed goes up as much. It needs the throttle, and the brake
 ends it. Without it an engine loses up to 40% of its pull on the way to its top speed; boost gives that back too.
 

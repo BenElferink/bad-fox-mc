@@ -3,7 +3,6 @@ import manifestJson from '../../data/traits/manifest.json';
 import surfacesJson from '../../data/surfaces.json';
 import type { SurfaceSpec } from '../engine/county/types';
 import { BOOST, type Impact, type Vec3 } from '../engine/physics/protocol';
-import { RIDES } from '../play/plugins/ride';
 import { measure, Plain, type Measure } from './bench';
 import { guestBikes, otherVariant, variantOf, vehicleSpec, type BikeEntry, type GuestBike } from './bikes';
 import { ChaseCamera, type ChaseInput, type ChaseWorld } from './camera';
@@ -12,6 +11,7 @@ import { BikeFeel, HANDS_OFF, looseness } from './feel';
 import { FEELS, feelOf } from './feels';
 import { Approach, OnFoot, standSpot, walk, type Stride, type Walker } from './foot';
 import { RideInput, stick, type PadLike } from './input';
+import { RIDES } from './rides';
 import { ahead, G, rad, rotate, yawOf, yawQuat } from './math';
 import { ON_FOOT, stepRider, type RiderSense, type RiderState } from './rider';
 

@@ -1,6 +1,7 @@
 // The ride's action map: keyboard, gamepad and touch all become the same few actions, and those become the ride's
-// controls. The keys match the HUD's prompts (docs/game/hud.md); the HUD's touch thumbs arrive through touch(), which
-// takes its onControl messages as they are.
+// controls. The keys match the HUD's prompts (docs/game/hud.md); the HUD's touch thumbs arrive through touch(), as
+// the 'ride-control' events of play/plug.ts.
+import type { RideControl } from '../play/plug';
 import type { RideControls } from './feel';
 import { clamp, toward } from './math';
 
@@ -27,8 +28,7 @@ export const KEYS: Record<string, RideAction> = {
 export const PAD: Record<number, RideAction> = { 3: 'hop', 4: 'boost', 10: 'variant', 11: 'lookBack' };
 const PAD_GAS = 7, PAD_BRAKE = 6;
 
-/** the HUD's onControl messages (src/hud/mount.ts, HudControl). Its boost stays down until the next tap */
-export type TouchControl = { control: 'l' | 'r' | 'gas' | 'brake' | 'boost'; down: boolean } | { tap: 'swing' | 'hop' };
+// the HUD's touch controls (play/plug.ts): its boost stays down until the next tap
 const TOUCH = { l: 'left', r: 'right', gas: 'gas', brake: 'brake', boost: 'boost' } as const;
 
 export interface PadLike { connected: boolean; axes: readonly number[]; buttons: readonly { pressed: boolean; value: number }[] }
@@ -79,7 +79,7 @@ export class RideInput {
     return true;
   }
 
-  touch(c: TouchControl) {
+  touch(c: RideControl) {
     if ('tap' in c) { if (this.on && c.tap === 'hop') this.taps.add('hop'); return; }
     const a = TOUCH[c.control];
     if (c.down && this.on) this.thumbs.add(a); else this.thumbs.delete(a);

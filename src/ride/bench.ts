@@ -1,5 +1,5 @@
 // A bike on an empty flat plain, without Rapier: the feel (feel.ts) over the simplest vehicle that obeys the same spec, with the
-// worker's own laws for the engine, the bars and the lean (physics/worker.ts, stepCar).
+// worker's own laws for the engine, the bars and the lean (physics/sim.ts, stepCar).
 // For the tests and for comparing bikes while tuning. It is not the game's physics: the numbers rank the bikes against
 // each other, and the real ones come from riding them in /play.
 import type { SurfaceSpec } from '../engine/county/types';
