@@ -172,8 +172,11 @@ export async function sunlitStage(ctx: LookCtx): Promise<{ pipeline: THREE.Rende
   const dist = positionView.z.negate(), far = dist.sub(70).max(0).mul(d.fog[1] * 0.45);
   const haze = far.mul(far).negate().exp().oneMinus().mul(0.65);
   if (ctx.horizon) {
-    // past `from` the haze turns into the sky's own horizon colour and closes in completely by `to`
-    const t = smoothstep(ctx.horizon.from, ctx.horizon.to, dist);
+    // past `from` the haze turns into the sky's own horizon colour and closes in completely by `to`, by the distance
+    // from the eye (by the depth along the view, the ground toward a tall or wide screen's edges, seen off its axis,
+    // closed in later: from high up on a phone the land still showed a fifth of itself near the horizon, where the
+    // haze should have hidden it)
+    const t = smoothstep(ctx.horizon.from, ctx.horizon.to, positionView.length());
     scene.fogNode = fog(mix(tslColor(new THREE.Color('#a4c3e4')), tslColor(new THREE.Color(HORIZON)), t), max(haze, t));
   } else scene.fogNode = fog(tslColor(new THREE.Color('#a4c3e4')), haze);
   renderer.toneMapping = THREE.ACESFilmicToneMapping;

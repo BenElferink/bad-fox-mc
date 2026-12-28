@@ -1,6 +1,6 @@
 // /play (preview deployments only, #21): Redtail County built from its data and lit in Sunlit, the game's look.
 // URL: ?view=forks|rider|overview|harbor|ironbridge|drywash  &tier=desktop|phone  &backend=webgl  &ui=0
-//      look-dev: &ao=0  &shadows=0  &verges=mark  &normals=1
+//      look-dev: &ao=0  &shadows=0  &verges=mark  &horizon=mark  &normals=1
 //      engine: the ground, roads and water are built in a worker and stream in, the near ground first, and the grass
 //      grows; &stream=0 builds the whole county on the main thread in one go instead (no grass, no plugins)
 //      plugins (src/play/plug.ts): &district=<id>[,<id>…]|all  &ride=<id>  &hud=0; each streams the ground too
@@ -281,12 +281,17 @@ async function settle(at: [number, number], within = Infinity) {
   }
 }
 /** look-dev: &normals=1 paints the land, roads and verges with their own normals, so a fold in the geometry shows as an
- * edge; &verges=mark paints the verges magenta */
+ * edge; &verges=mark paints the verges magenta; &horizon=mark paints the horizon's ground magenta through the haze, so
+ * where it ends shows */
 function debugLooks(root: THREE.Object3D) {
   if (q.get('normals') === '1') root.traverse((o) => { if ((o as THREE.Mesh).isMesh) (o as THREE.Mesh).material = new THREE.MeshNormalNodeMaterial(); });
   if (q.get('verges') === 'mark') {
     const v = root.getObjectByName('verges') as THREE.Mesh | undefined;
     if (v) v.material = new THREE.MeshBasicNodeMaterial({ color: '#ff00ff' });
+  }
+  if (q.get('horizon') === 'mark') {
+    const h = root.getObjectByName('horizon') as THREE.Mesh | undefined;
+    if (h) h.material = new THREE.MeshBasicNodeMaterial({ color: '#ff00ff', fog: false });
   }
 }
 const ready = (async () => {
