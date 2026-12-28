@@ -183,8 +183,11 @@
   .hud .a-throttle .tbtn { width: 64px; height: 54px; }
   .hud .a-acts { right: calc(max(14px, var(--sa-r)) + 80px); }
   .hud .a-acts .tbtn { width: 54px; height: 54px; }
-  /* the alert on a phone is the notification alone, sitting above the speed and gauge row, clear of the minimap and the touch buttons */
-  .hud .a-buzz .burner.half { width: 420px; height: min(250px, calc(100cqh - 150px)); right: 204px; top: auto; bottom: 68px; filter: none; }
+  /* the alert on a phone is the notification alone. Sizes from the rules above, for the smallest phone the HUD supports (667 x 375): the speed strip is
+     42px digits at bottom 14px; the steer buttons are 64px at left 20px, bottom 20px (to x 160); the throttle and action buttons start 148px from the right edge;
+     the minimap is 330px x 0.56 = 185px from the top right corner (to y 189, from 193px in). So the card ends 200px from the right edge, 90px above the bottom,
+     and is as wide as the room between the crew patches and that edge. */
+  .hud .a-buzz .burner.half { width: min(420px, calc(100cqw - 290px)); height: min(235px, calc(100cqh - 98px)); right: 200px; top: auto; bottom: 90px; filter: none; }
   .hud .a-buzz .burner.half .bz { padding: 0; border-radius: 0; background: none; box-shadow: none; }
   .hud .a-buzz .burner.half .bz::after, .hud .a-buzz .burner.half .sb { display: none; }
   .hud .a-buzz .burner.half .scr { height: 100%; border-radius: 0; background: none; box-shadow: none; overflow: visible; }

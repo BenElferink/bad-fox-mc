@@ -64,6 +64,8 @@ holds the on-screen label (11 px) and tap (44 px) minimums.
 
 `{ menu: true }` goes to `onControl` when a non-road screen opens (and `{ menu: false }` when it closes, on mount and on dispose), so the ride knows the game is not being driven. Back on the road closes the menu first, then sends `{ tap: 'recover' }`.
 
+The smallest phone the HUD is drawn and checked for is **667 x 375** CSS px landscape (the layout is a container query at 900 px wide); the shots cover it and 844 x 390.
+
 ## Keys
 
 `R` (or RB) rallies the crew on the road screens. `M` map · `P` Burner · `C` crew · `O` objectives · `G` garage · `Esc` pause or back · `Q`/`E` previous/next Burner app · at a fork `A`

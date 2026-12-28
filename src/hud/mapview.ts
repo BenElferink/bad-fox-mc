@@ -3,7 +3,8 @@
 import type { County } from './state';
 
 export type Side = 'below' | 'above' | 'right' | 'left';
-export interface Place { x: number; y: number; anchor: 'start' | 'middle' | 'end'; side: Side }
+/** `two`: the name breaks at its first space onto two lines (`x`,`y` is the first line's baseline) */
+export interface Place { x: number; y: number; anchor: 'start' | 'middle' | 'end'; side: Side; two?: boolean }
 export interface Box { x0: number; y0: number; x1: number; y1: number }
 
 /** label type size (map units) when the whole map is fitted to the card (phone), and when it is a pan window (desktop) */
@@ -20,10 +21,14 @@ export const MIN_TAP_PX = 44;
 const DISC = 28;
 
 const CHAR = 0.56;
+/** line height of a two-line label, in font sizes */
+export const LINE = 1.05;
+/** the lines a label is drawn in */
+export const linesOf = (p: Place, text: string): string[] => { const i = text.indexOf(' '); return p.two && i > 0 ? [text.slice(0, i), text.slice(i + 1)] : [text]; };
 export const labelBox = (p: Place, text: string, font = LABEL_FIT): Box => {
-  const w = text.length * font * CHAR;
+  const lines = linesOf(p, text), w = Math.max(...lines.map((l) => l.length)) * font * CHAR;
   const x0 = p.anchor === 'middle' ? p.x - w / 2 : p.anchor === 'start' ? p.x : p.x - w;
-  return { x0, x1: x0 + w, y0: p.y - font * 0.8, y1: p.y + font * 0.25 };
+  return { x0, x1: x0 + w, y0: p.y - font * 0.8, y1: p.y + (lines.length - 1) * LINE * font + font * 0.25 };
 };
 
 /** the text drawn for a node: the clubhouse is labelled "Clubhouse", not its long name */
@@ -32,12 +37,13 @@ export const labelOf = (C: County, k: string): string => (k === 'hq' ? 'Clubhous
 export const boxDist = (n: { x: number; y: number }, r: Box): number => Math.hypot(Math.max(r.x0 - n.x, 0, n.x - r.x1), Math.max(r.y0 - n.y, 0, n.y - r.y1));
 
 /** a label on the ring `r` map units from the node, at `deg` degrees (0 = right, 90 = below) */
-const at = (n: { x: number; y: number }, deg: number, r: number, font: number): Place => {
+const at = (n: { x: number; y: number }, deg: number, r: number, font: number, two = false): Place => {
   const c = Math.cos((deg * Math.PI) / 180), sn = Math.sin((deg * Math.PI) / 180);
   const anchor = c > 0.35 ? 'start' : c < -0.35 ? 'end' : 'middle';
-  const x = n.x + c * r, y = n.y + sn * r + (sn > 0.35 ? font * 0.8 : sn < -0.35 ? -6 : font * 0.3);
+  const lift = two ? (sn < -0.35 ? LINE * font : sn > 0.35 ? 0 : (LINE * font) / 2) : 0;
+  const x = n.x + c * r, y = n.y + sn * r + (sn > 0.35 ? font * 0.8 : sn < -0.35 ? -6 : font * 0.3) - lift;
   const side: Side = Math.abs(sn) >= Math.abs(c) ? (sn > 0 ? 'below' : 'above') : c > 0 ? 'right' : 'left';
-  return { x, y, anchor, side };
+  return { x, y, anchor, side, ...(two ? { two } : {}) };
 };
 
 export const segHitsBox = (a: { x: number; y: number }, b: { x: number; y: number }, r: Box, pad = 3): boolean => {
@@ -69,11 +75,13 @@ export function placeLabels(C: County, keys: string[], font = LABEL_FIT): Record
   for (const k of [...keys].sort((a, b) => busy(b) - busy(a))) {
     const n = C.nodes[k]!;
     let best: { p: Place; cost: number } | null = null;
-    for (const [deg, r] of order) {
+    // a name of two words may also break onto two lines (a small extra cost) when that keeps it off a road
+    const tries = order.flatMap(([deg, r]) => [[deg, r, false] as const, ...(labelOf(C, k).includes(' ') ? [[deg, r, true] as const] : [])]);
+    for (const [deg, r, two] of tries) {
       // a label near its node beats a clean one far away (it must stay readable as that node's name)
       const near = r > DISC + 4 ? 3 : 0;
-      const p = at(n, deg, r, font), b = labelBox(p, labelOf(C, k), font);
-      let cost = near;
+      const p = at(n, deg, r, font, two), b = labelBox(p, labelOf(C, k), font);
+      let cost = near + (two ? 2 : 0);
       for (const [x, y] of C.roads) if (segHitsBox(C.nodes[x]!, C.nodes[y]!, b)) cost += 10;
       for (const m of Object.values(C.nodes)) if (discHitsBox(m, b)) cost += 10;
       for (const o of boxes) if (boxesHit(o, b)) cost += 30;
@@ -94,7 +102,7 @@ export function placeLabels(C: County, keys: string[], font = LABEL_FIT): Record
 /** the nodes' own extent, padded: the walls labels must stay inside */
 export function contentBounds(C: County, pad = 20): Box {
   const ns = Object.values(C.nodes);
-  return { x0: Math.min(...ns.map((n) => n.x)) - 130 - pad, x1: Math.max(...ns.map((n) => n.x)) + 130 + pad, y0: Math.min(...ns.map((n) => n.y)) - 60 - pad, y1: Math.max(...ns.map((n) => n.y)) + 70 + pad };
+  return { x0: Math.min(...ns.map((n) => n.x)) - 170 - pad, x1: Math.max(...ns.map((n) => n.x)) + 130 + pad, y0: Math.min(...ns.map((n) => n.y)) - 60 - pad, y1: Math.max(...ns.map((n) => n.y)) + 70 + pad };
 }
 
 /** the whole map, tight: nodes, their discs and every label */

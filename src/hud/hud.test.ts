@@ -233,7 +233,7 @@ describe('the ten screens', () => {
     expect(jobs).not.toContain('Bluff Road · Bluff Road'); expect(jobs).toContain('+15 influence on Bluff Road');
     expect(s.clock).toBe('13:20');
   });
-  it('map labels sit inside the map and never under a node; a label beside its node is allowed over a road only where no near spot is free (at most five)', () => {
+  it('map labels sit inside the map, never under a node, never over a road, and nearer their own node than any other (two-word names may break onto two lines)', () => {
     const C = sampleState().county, keys = [...C.turfs, 'hq'], places = placeLabels(C, keys), box = fitBox(C, places), boxes = keys.map((k) => labelBox(places[k]!, labelOf(C, k)));
     let onRoad = 0;
     keys.forEach((_, i) => {
@@ -242,7 +242,7 @@ describe('the ten screens', () => {
       if (C.roads.some(([a, z]) => segHitsBox(C.nodes[a]!, C.nodes[z]!, b))) onRoad++;
       for (const n of Object.values(C.nodes)) expect(discHitsBox(n, b)).toBe(false);
     });
-    expect(onRoad).toBeLessThanOrEqual(5);
+    expect(onRoad).toBe(0);
     keys.forEach((k, i) => { const own = boxDist(C.nodes[k]!, boxes[i]!); for (const [j, m] of Object.entries(C.nodes)) if (j !== k) expect(boxDist(m, boxes[i]!), `${k} is nearer to ${j}`).toBeGreaterThan(own); });
     keys.forEach((k, i) => { const b = boxes[i]!, n = C.nodes[k]!; expect(Math.hypot(Math.max(b.x0 - n.x, 0, n.x - b.x1), Math.max(b.y0 - n.y, 0, n.y - b.y1))).toBeLessThanOrEqual(70); });
   });
