@@ -93,7 +93,7 @@ const SHEETS = [
       ['bail', async () => { clear(); await v.rideShot('scrambler'); for (const a of v.actors()) a.ride.bail(); await v.run(0.35); }, side],
     ], 4);
   }`],
-  // one close-up per armed part: the guard, the camera on the holding hand from outside the grip (a pair: each hand)
+  // one close-up per armed part: the guard, the camera on the holding hand from the front, a little to its side (a sleeve hides it from outside; a pair: each hand)
   ['11-handles', [1], `async (v) => {
     const parts = ${JSON.stringify(PARTS)}, pairs = ${JSON.stringify(Object.keys(PARTS).filter((k) => /Lightsabers|Samurai_Swords/.test(k)))};
     const T = v.camera.position.constructor;
@@ -103,7 +103,7 @@ const SHEETS = [
       const a = v.actors()[0];
       a.fox.updateMatrixWorld(true);
       const at = a.anim.bones[side + ' Hand'].getWorldPosition(new T());
-      v.cam(at.clone().addScaledVector(new T(side === 'R' ? -0.85 : 0.85, 0.4, 0.6).normalize(), 0.5).toArray(), at.toArray());
+      v.cam(at.clone().addScaledVector(new T(side === 'R' ? -0.4 : 0.4, 0.35, 1).normalize(), 0.5).toArray(), at.toArray());
     }];
     await v.cells(Object.entries(parts).flatMap(([slug, id]) => pairs.includes(slug)
       ? [close(slug + ' (right)', id, 'R'), close(slug + ' (left)', id, 'L')]

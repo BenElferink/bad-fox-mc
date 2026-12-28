@@ -6,8 +6,9 @@
 //    skew it); with `shaft: "piece"`, on the most elongated connected piece (a flag's pole under its cloth)
 //  - handle end: declared per part in weapons.json (`handle`: up or down as the part hangs on the back, per hand for a
 //    pair), checked in a close-up: no shape rule held (a sword's guard and pommel make its hilt end the wide one)
-//  - check: the bake fails when a palm (the handle point) is off the weapon's surface (more than 6 % of its length from
-//    the nearest triangle) or a pair splits into blades of unequal length
+//  - palm: centred in the shaft's cross-section at the grip (the plane's cut through the triangles near the axis point)
+//  - check: the bake fails when the centred palm is more than 3 % of the length from the surface, when centring had to
+//    move it more than 4 % across the axis (a wrong axis or split), or when a pair splits into blades of unequal length
 //  - edge: the second principal axis (the blade's width), turned by 'roll'
 //  - dual: the one mesh is split by its connected pieces, each to the nearer blade's line (a pair can hang crossed);
 //    the blade on the fox's left goes to the left hand
@@ -110,6 +111,12 @@ function shaftAxis(pts) {
   return { c, a1, a2 };
 }
 
+/** the furthest the palm may sit from the weapon's surface, as a fraction of its length (the 6 % this started with let a
+ * palm beside a scythe's stick through) */
+const SHAFT_GAP = 0.03;
+/** the furthest the palm may move across the fitted axis to reach the shaft's centre, as a fraction of the length */
+const AXIS_MISS = 0.04;
+
 function blade(slug, pts, tris, hand, def, o, s2w) {
   const { c, a1, a2 } = shaftAxis(pts);
   const proj = pts.map((p) => dot(sub(p, c), a1));
@@ -124,16 +131,41 @@ function blade(slug, pts, tris, hand, def, o, s2w) {
   const from = tipSign > 0 ? lo : -hi; // handle end along dir
   const end = add(c, scale(dir, from));
   const grip = o.grip ?? def.grip;
-  // the check: the palm (the handle point, on the axis) sits inside the weapon, within a hand's width of its surface;
-  // a handle point off the mesh means a wrong axis or a wrong split
-  const handlePt = add(end, scale(dir, grip * len));
-  const gap = Math.min(...tris.map(([a, b, c]) => Math.hypot(...sub(closestOnTriangle(handlePt, a, b, c), handlePt))).filter(Number.isFinite)); // degenerate triangles give NaN
-  const onGrip = gap < 0.06 * len;
+  // the palm goes to the middle of the shaft at the grip: the fitted axis can run beside a thin shaft (a scythe's stick
+  // next to its long blade), so the handle point moves across the axis to the centre of the nearest piece of surface's
+  // cross-section there (the plane's cut through the triangles, near the closest surface point), the whole line with it
+  const near = (p) => {
+    let best = Infinity, q = null;
+    for (const [a, b, c] of tris) { const x = closestOnTriangle(p, a, b, c), d = Math.hypot(...sub(x, p)); if (d < best) { best = d; q = x; } }
+    return { d: best, q };
+  };
+  let handlePt = add(end, scale(dir, grip * len));
+  const { q } = near(handlePt);
+  // the cross-section: where the triangles cut the plane across the axis at the grip (a long cylinder has vertices only
+  // at its ends), kept near the closest surface point so a blade alongside stays out of it
+  const slab = [];
+  for (const tri of tris) {
+    const h = tri.map((v) => dot(sub(v, handlePt), dir));
+    for (let i = 0; i < 3; i++) {
+      const j = (i + 1) % 3;
+      if ((h[i] < 0) === (h[j] < 0) || h[i] === h[j]) continue;
+      const x = add(tri[i], scale(sub(tri[j], tri[i]), h[i] / (h[i] - h[j])));
+      if (Math.hypot(...sub(x, q)) < 0.025 * len) slab.push(x);
+    }
+  }
+  const shift = slab.length >= 3 ? (() => { const d = sub(mean(slab), handlePt); return sub(d, scale(dir, dot(d, dir))); })() : [0, 0, 0];
+  handlePt = add(handlePt, shift);
+  // the check: the centred palm sits on the shaft (within SHAFT_GAP of the length from its surface), and centring moved
+  // it at most AXIS_MISS (further means a wrong axis or split, not a thin shaft beside the line). Which end is the
+  // handle the geometry cannot tell (a wrong end gives as thin a grip: a machete's tip is thinner than its handle), so
+  // that stays the declaration, checked in the close-ups (stills.mjs 11-handles)
+  const gap = near(handlePt).d, moved = Math.hypot(...shift);
+  const onGrip = gap < SHAFT_GAP * len && moved < AXIS_MISS * len;
   return {
-    onGrip, gap,
+    onGrip, gap, moved,
     hand,
-    handle: round(add(end, scale(dir, grip * len)), 5),
-    tip: round(add(end, scale(dir, len)), 5),
+    handle: round(handlePt, 5),
+    tip: round(add(add(end, shift), scale(dir, len)), 5),
     edge: round(unit(rotate(a2, dir, o.roll ?? 0)), 5),
     len,
   };
@@ -209,9 +241,9 @@ for (const slug of Object.keys(parts).filter((s) => /^[FM]_Back_/.test(s)).sort(
   };
   for (const b of blades) {
     if (!b.onGrip) offGrip.push(`${slug} ${b.hand}`);
-    console.log(`${slug} ${b.hand}: ${cls}, ${b.len.toFixed(3)} units long, handle ${typeof o.handle === 'object' ? o.handle[b.hand] : o.handle}, palm ${(b.gap / b.len * 100).toFixed(1)} % of the length from the mesh${b.onGrip ? '' : ' OFF THE WEAPON'}`);
+    console.log(`${slug} ${b.hand}: ${cls}, ${b.len.toFixed(3)} units long, handle ${typeof o.handle === 'object' ? o.handle[b.hand] : o.handle}, palm ${(b.gap / b.len * 100).toFixed(1)} % of the length from the surface, centred ${(b.moved / b.len * 100).toFixed(1)} % across the axis${b.onGrip ? '' : ' NOT ON THE HANDLE'}`);
   }
   if (blades.length === 2 && Math.abs(blades[0].len - blades[1].len) > 0.25 * Math.max(blades[0].len, blades[1].len)) offGrip.push(`${slug}: the pair splits into unequal blades (${blades[0].len.toFixed(2)} and ${blades[1].len.toFixed(2)})`);
 }
-if (offGrip.length) throw new Error(`the palm is off the weapon for: ${offGrip.join(', ')}`);
+if (offGrip.length) throw new Error(`the palm is not on the handle for: ${offGrip.join(', ')}`);
 writeJSON(path.join(DATA, 'weapons.json'), out);

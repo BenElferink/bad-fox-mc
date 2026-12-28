@@ -1,5 +1,5 @@
 {
- "about": "Back trait value -> weapon class (src/anim/weapons.ts CLASS_OF_BACK mirrors this), and per part what weapons.mjs needs: handle (required: which end is the handle as the part hangs on the back, up or down, per hand for a pair; checked in a close-up), and the optional roll (degrees about the handle->tip axis, turns the edge), grip (fraction of the length from the handle end where the palm sits), support (two-handed: fraction of the length from the palm to the support hand) and shaft (\"piece\": fit the axis on the most elongated connected piece, as a flag's pole under a wide cloth). weapons.mjs fails when the palm (the handle point) is off the weapon's surface, or a pair splits into unequal blades. Gara is a sack, not a weapon (seen in the viewer): unarmed, like the wings.",
+ "about": "Back trait value -> weapon class (src/anim/weapons.ts CLASS_OF_BACK mirrors this), and per part what weapons.mjs needs: handle (required: which end is the handle as the part hangs on the back, up or down, per hand for a pair; checked in a close-up), and the optional roll (degrees about the handle->tip axis, turns the edge), grip (fraction of the length from the handle end where the palm sits), support (two-handed: fraction of the length from the palm to the support hand) and shaft (\"piece\": fit the axis on the most elongated connected piece, as a flag's pole under a wide cloth). weapons.mjs centres the palm in the shaft's cross-section and fails when it is off the surface, when the axis missed the shaft, or when a pair splits into unequal blades. Gara is a sack, not a weapon (seen in the viewer): unarmed, like the wings.",
  "class": {
   "Baseball Bat": "bat", "Nail Bat": "bat", "Hockey Stick": "bat",
   "Machete": "blade",
@@ -26,7 +26,7 @@
   "F_Back_Nail_Bat": { "handle": "down" },
   "F_Back_Rifle": { "handle": "down" },
   "F_Back_Samurai_Swords": { "handle": {"L": "up", "R": "up"} },
-  "F_Back_Scythe": { "handle": "down" },
+  "F_Back_Scythe": { "handle": "down", "shaft": "piece" },
   "F_Back_Trident": { "handle": "down" },
   "F_Back_White_Flag": { "handle": "down", "shaft": "piece" },
   "M_Back_Baseball_Bat": { "handle": "up" },
@@ -37,7 +37,7 @@
   "M_Back_Machete": { "handle": "down" },
   "M_Back_Nail_Bat": { "handle": "down" },
   "M_Back_Rifle": { "handle": "down" },
-  "M_Back_Scythe": { "handle": "down" },
+  "M_Back_Scythe": { "handle": "down", "shaft": "piece" },
   "M_Back_White_Flag": { "handle": "down", "shaft": "piece" }
  }
 }

@@ -99,8 +99,10 @@ off (`path` from the stand spot to the seat, `lift`, IK weights, foot plants).
 the tip and the edge direction per blade, in `Spine2` space, plus the support-hand distance. The axis is fitted through
 the shaft (`shaft: "piece"` fits it on the pole of a flag). Which end is the handle is declared per part (`handle`: `up`
 or `down` as it hangs on the back, per hand for a pair) and checked in a close-up (`bun run stills`, `11-handles`): no
-shape rule held, since a sword's guard and pommel make its hilt the wide end. The bake fails when a palm is off the
-weapon's surface or a pair splits into unequal blades. Other overrides per part (`roll`, `grip`, `support`) go in
+shape rule held, since a sword's guard and pommel make its hilt the wide end. The palm is centred in the shaft's
+cross-section at the grip, and the bake fails when it is more than 3 % of the length from the surface, when the fitted
+axis missed the shaft by more than 4 %, or when a pair splits into unequal blades. The geometry cannot tell which end
+is the handle (a machete's tip is as thin as its handle), so that stays the declaration and the close-up. Other overrides per part (`roll`, `grip`, `support`) go in
 `weapons.json` after a look in the viewer.
 
 ## Storage and loading
