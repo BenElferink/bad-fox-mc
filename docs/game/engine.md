@@ -337,15 +337,17 @@ ground streams around its `focus()`. Captures wait for every district's and the 
 
 Grass blades, drawn by the GPU around the camera, never by CPU loops per blade:
 
-- One blade mesh (a few triangles, bent), instanced. Each instance finds its own spot from its index: a grid snapped to the
-  camera, jittered by a hash, so blades don't swim as the camera moves.
-- Height and cover come from a small texture the chunk worker writes for the finest ring: ground height, and how dense, tall
-  and what colour the cover is there, from the surface (new optional `cover` fields in `data/surfaces.json`: `density`,
-  `height`, `color`). Roads, tracks, water and rock have none, and neither does anything under a district's footprints:
+- One blade mesh (a few triangles), instanced, in clumps. Each clump has its own cell on a grid snapped to the camera, and
+  each blade in it is placed, sized, bent and turned by an integer hash of its clump's cell and its own number (TSL's `hash`
+  takes a whole number: a seed made of metres would repeat over whole bands of cells). Nothing swims as the camera moves.
+- Height and cover come from a small texture the chunk worker writes for the finest ring: ground height, how dense and tall
+  the cover is (optional `cover` fields in `data/surfaces.json`: `density`, `height`), and the land's own colour as the
+  ground tile paints it. Each blade takes that colour through the same field patches as the ground (`look/materials.ts`'s
+  `landTint`), darker at the root, and is lit as the ground under it. Roads, tracks, water and rock have none, and neither does anything under a district's footprints:
   #23-#25 hand them per chunk to `Streamer.setCoverMask` (rectangles, circles, polygons) and the chunk worker clears them
   from the map, 0.3 m wide of the edge, and builds it again when they change.
-- Density falls off with distance and the blades fade into the ground's own colour, so there is no visible edge; past it
-  the ground textures carry the look, as now. Wind sways them in the vertex shader.
+- Blades widen with distance as they thin out, and their colour fades into the ground's from a few metres out, so far
+  blades never shimmer and there is no visible edge; past it the ground textures carry the look, as now. Wind sways them in the vertex shader.
 - Budgets: about **150,000 blades on desktop, 25,000 on phones**, set per tier.
 
 ### Budgets per tier

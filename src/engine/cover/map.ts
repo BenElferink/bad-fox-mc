@@ -1,7 +1,9 @@
 // The ground-cover map: a small square of the county around the focus, one texel a metre, saying for each spot the
-// ground's height (as the fine ground tile draws it), how dense and tall the cover is and its colour. Built in the
-// chunk worker (plain arrays, no three.js), read by the grass shader (cover/grass.ts).
-import { fineGround } from '../county/mesh';
+// ground's height (as the fine ground tile draws it), how dense and tall the cover is, and the land's own colour there
+// (as the ground tile paints it), so each blade takes the colour of the ground it grows from. Built in the chunk worker
+// (plain arrays, no three.js objects on screen), read by the grass shader (cover/grass.ts).
+import * as THREE from 'three/webgpu';
+import { fineGround, groundPaint, groundTextures } from '../county/mesh';
 import type { CountyWorld } from '../county/world';
 
 /** texels a side, and metres a texel */
@@ -13,24 +15,31 @@ export interface CoverMap {
   z0: number;
   res: number;
   texel: number;
-  /** RGBA per texel: ground height, density 0..1, blade height (m), colour packed as r * 65536 + g * 256 + b */
+  /**
+   * RGBA per texel: ground height, density 0..1, blade height (m), and the land's linear colour packed as
+   * r * 65536 + g * 256 + b, each channel 255 * sqrt(linear) (so the darks keep their steps)
+   */
   data: Float32Array;
 }
 
-const pack = (hex: string) => parseInt(hex.slice(1, 7), 16);
+const byte = (v: number) => Math.round(Math.sqrt(Math.min(1, Math.max(0, v))) * 255);
 
 /** the cover map centred on (cx, cz), snapped to whole texels so it never shifts by part of one */
 export function buildCoverMap(world: CountyWorld, cx: number, cz: number, res = COVER_RES, texel = COVER_TEXEL): CoverMap {
   const x0 = Math.round(cx / texel) * texel - (res * texel) / 2, z0 = Math.round(cz / texel) * texel - (res * texel) / 2;
   const data = new Float32Array(res * res * 4), memo = new Map<number, number>(), S = world.surfaces.surfaces;
+  const paint = groundPaint(world), c = new THREE.Color(), sw = groundTextures(world).map(() => 0);
   for (let j = 0; j < res; j++)
     for (let i = 0; i < res; i++) {
       const x = x0 + (i + 0.5) * texel, z = z0 + (j + 0.5) * texel, k = (j * res + i) * 4;
-      const g = world.ground(x, z), c = !g.road && !g.water ? S[g.surface]?.cover : undefined;
+      const g = world.ground(x, z), cov = !g.road && !g.water ? S[g.surface]?.cover : undefined;
       data[k] = fineGround(world, memo, x, z);
-      data[k + 1] = c?.density ?? 0;
-      data[k + 2] = c?.height ?? 0;
-      data[k + 3] = c ? pack(c.color) : 0;
+      data[k + 1] = cov?.density ?? 0;
+      data[k + 2] = cov?.height ?? 0;
+      // (everywhere, roads too: under a road the paint takes its surroundings' colour, so a blade at a road's edge that
+      // reads its colour from the road's texel still gets the land's)
+      paint(x, z, 1, c, sw);
+      data[k + 3] = byte(c.r) * 65536 + byte(c.g) * 256 + byte(c.b);
     }
   return { x0, z0, res, texel, data };
 }
