@@ -371,9 +371,9 @@ export function buildWorld(county: County, rules: Rules, surfaces: SurfaceTable)
         if (bed < h) h += (bed - h) * Math.min(1, t * 1.5);
         continue;
       }
-      // (the crease with the land is rounded over 4 m, but hardly at all at the water's edge, so the rounding never
-      // takes the bank down under the river's level there)
-      const hw = Math.max(0.6, half), k = n.d < hw ? 0.1 : 0.1 + 3.9 * smooth(0, 10, n.d - hw);
+      // (the crease with the land is rounded over a metre, and hardly at all at the water's edge, so the rounding never
+      // takes the bank down under the river's level there; a wider rounding growing outward dug a hollow behind the bank)
+      const hw = Math.max(0.6, half), k = n.d < hw ? 0.1 : 0.1 + 0.9 * smooth(0, 10, n.d - hw);
       h = smin(h, riverProfile(lv, hw, n.d, n.s), k);
     }
     return h;
@@ -545,18 +545,7 @@ export function buildWorld(county: County, rules: Rules, surfaces: SurfaceTable)
       cap = Math.min(cap, bed + (h - bed) * s + (u < 2 ? (u * u) / 8 : u / 2 - 0.5));
     }
     if (W === 0) return h;
-    const out = Math.min(W <= 1 ? h + pull - W * h : pull / W, cap);
-    // (a road's grading never lifts a river's bed up through its water, as at a bridge's ends: islands of bank there)
-    if (out > h) {
-      for (const L of lines) {
-        if (L.w.kind !== 'river') continue;
-        const n = nearLine(L, x, z, L.width / 2);
-        if (!n || n.d > Math.max(0.6, (L.width / 2) * lineTaper('river', n.s, L.cum[L.cum.length - 1]))) continue;
-        const lv = along(L.cum, L.level, n.s);
-        if (h < lv) return Math.min(out, Math.max(h, lv - 0.3));
-      }
-    }
-    return out;
+    return Math.min(W <= 1 ? h + pull - W * h : pull / W, cap);
   }
 
   function ground(x: number, z: number): Ground {
