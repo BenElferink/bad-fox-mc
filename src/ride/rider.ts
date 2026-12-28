@@ -35,6 +35,8 @@ export interface RiderSense {
   hop: boolean;
   hopHeld: number;
   throttle: number;
+  /** a menu has the controls */
+  away: boolean;
   /** the bike's speed, m/s */
   speed: number;
   /** a bike is close enough to get on */
@@ -106,8 +108,8 @@ export function stepRider(s: RiderState, i: RiderSense, dt: number): { state: Ri
         if (!i.hop) return here;
         return Math.abs(i.speed) <= STEP_OFF ? go('dismounting', { type: 'dismount' }) : { state: { ...here.state, mode: 'stopping', t: 0 }, effects: [] };
       }
-      // the throttle, or the button again, changes your mind
-      if (i.throttle > 0.3 || i.hop) return { state: { ...here.state, mode: 'riding', t: 0 }, effects: [] };
+      // the throttle, or the button again, changes your mind; behind a menu it rolls on
+      if (i.throttle > 0.3 || i.hop || i.away) return { state: { ...here.state, mode: 'riding', t: 0 }, effects: [] };
       return Math.abs(i.speed) <= STEP_OFF ? go('dismounting', { type: 'dismount' }) : here;
     }
     case 'dismounting':

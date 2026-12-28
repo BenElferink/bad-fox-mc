@@ -256,7 +256,7 @@ export class RideSession {
     this.track(pose, dt);
 
     // the bike
-    const on = driving(this.rider.mode), stopping = this.rider.mode === 'stopping';
+    const on = driving(this.rider.mode), stopping = this.rider.mode === 'stopping' && !i.away;
     const hands = !on ? HANDS_OFF : stopping ? { ...HANDS_OFF, brake: 0.85, steer: i.steer } : i;
     const f = this.feel.step(hands, state, wheels, dt);
     this.frame = f;
@@ -279,7 +279,7 @@ export class RideSession {
     const flyer = this.flyer?.pose() ?? null, at = flyer?.p ?? this.feet?.p ?? pose.p, away = length(sub(at, pose.p));
     this.settle = Math.max(0, this.settle - dt);
     const next = stepRider(this.rider, {
-      hop: i.hop, hopHeld: i.hopHeld, throttle: i.throttle, speed: state.speed,
+      hop: i.hop, hopHeld: i.hopHeld, throttle: i.throttle, away: i.away, speed: state.speed,
       near: away < REACH && Math.abs(state.speed) < STILL,
       arrived, blocked: away > REACH * 2, done: this.done, failed: this.failed, verdict, struck: !!this.blow,
       // on the land, or come to rest on something built over it
@@ -337,6 +337,8 @@ export class RideSession {
   /** keeps the last good spot on firm ground, half a second or more old */
   private remember(pose: Pose, wheels: WheelState[], f: FeelFrame, dt: number) {
     this.safeAt += dt;
+    // where it stands still may be where it is stuck, against a wall
+    if (Math.abs(this.state.speed) < STILL) return;
     if (this.safeAt < 0.5 || f.rider.airborne || wheels.some((w) => !w.contact) || this.o.world.ground(pose.p[0], pose.p[2]).water) return;
     this.safeAt = 0;
     this.safe = [this.safe[1], { p: pose.p, q: yawQuat(yawOf(pose.q)) }];

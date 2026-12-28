@@ -13,7 +13,7 @@ import { BikeModel } from './view';
 
 const bikes = guestBikes(manifestJson as unknown as { bikes: Record<string, BikeEntry> });
 const DT = 1 / 60;
-const IDLE: RideIntent = { throttle: 0, brake: 0, steer: 0, pull: 0, boost: false, hop: false, hopHeld: 0, variant: false, recover: false, look: [0, 0], lookBack: false };
+const IDLE: RideIntent = { throttle: 0, brake: 0, steer: 0, pull: 0, boost: false, hop: false, hopHeld: 0, variant: false, recover: false, look: [0, 0], lookBack: false, away: false };
 
 /** a flat plain with a lake past x = 100, physics that only roll forward, and a fox whose animations end at once */
 function setup(id = 'hog', lag = 2) {
@@ -148,6 +148,34 @@ describe('a ride, start to finish', () => {
     await g.step({}, 0.1);
     expect(g.s.rider.mode).toBe('riding');
     expect(g.bike().p[0]).toBe(0);
+  });
+  it('goes back to before it got stuck, not to where it stands against a wall', async () => {
+    const g = setup();
+    await g.mount();
+    await g.step({ throttle: 1 }, 2);
+    const wall = g.bike().p[2];
+    g.bike().speed = 0;
+    await g.step({ brake: 1 }, 3);
+    expect(g.bike().p[2]).toBeCloseTo(wall, 1);
+    await g.step({ recover: true });
+    await g.step({}, 0.3);
+    expect(g.s.rider.mode).toBe('riding');
+    expect(g.bike().p[2]).toBeLessThan(wall - 3);
+  });
+  it('rolls on behind a menu, without the brakes, even on its way to a stop', async () => {
+    const g = setup();
+    await g.mount();
+    await g.step({ throttle: 1 }, 2);
+    await g.step({ hop: true });
+    await g.step({}, 0.2);
+    expect(g.s.rider.mode).toBe('stopping');
+    expect(g.bike().input.brake).toBeGreaterThan(0.8);
+    for (let n = 0; n < 60; n++) {
+      await g.step({ away: true });
+      expect(g.bike().input.brake).toBeLessThan(0.55);
+    }
+    expect(g.s.rider.mode).toBe('riding');
+    expect(g.bike().speed).toBeGreaterThan(3);
   });
   it('gets off on a deck built over the land, not on the land under it', async () => {
     const g = setup();

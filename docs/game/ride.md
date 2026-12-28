@@ -33,7 +33,15 @@ then it uses them, with nothing to change here. A HUD's touch controls reach the
 
 ```ts
 sendRideControl(ctx.hud, { control: 'boost', down: true }); // src/play/plug.ts; play.ts listens with onRideControl
+sendRideControl(ctx.hud, { tap: 'recover' });               // back on the road
+sendRideControl(ctx.hud, { menu: true });                   // a screen opened; false when the last one closes
 ```
+
+While a menu is open nobody is on the controls: the bike rolls on without its brakes (one that was stopping too), and presses and taps
+do nothing, `recover` included. A HUD that has "back on the road" in a menu sends `menu: false` first. As the menu closes, a trigger or
+stick still held counts again, a key or a thumb has to be pressed again, and no button still down hops, swaps traits or recovers.
+
+Back on the road is Backspace (`R` is the HUD's). It goes to the last firm ground the bike was moving on, about a second back.
 
 ## Using it
 
@@ -53,7 +61,7 @@ const cam = ride.update(input.read(dt, navigator.getGamepads()), dt);
 camera.position.set(...cam.pos); camera.lookAt(...cam.look); camera.rotateZ(-cam.roll); camera.fov = cam.fov; // then updateProjectionMatrix()
 ```
 
-`input.enabled = false` while a menu is open. `ride.frame` has the slide, the loose ground, the acceleration and the landing for
+`input.enabled = false` while a menu is open (`{ menu: true }` does it). `ride.frame` has the slide, the loose ground, the acceleration and the landing for
 dust and sound.
 
 To check the bikes in a real page, with a preview running (`bun run build && bun run preview --port 5198`):

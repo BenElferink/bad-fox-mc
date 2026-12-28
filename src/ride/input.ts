@@ -22,7 +22,7 @@ export const KEYS: Record<string, RideAction> = {
   KeyB: 'lookBack',
   KeyE: 'hop',
   KeyT: 'variant',
-  KeyR: 'recover',
+  Backspace: 'recover',
 };
 /** the standard gamepad layout's button numbers */
 export const PAD: Record<number, RideAction> = { 3: 'hop', 4: 'boost', 10: 'variant', 11: 'lookBack' };
@@ -41,7 +41,11 @@ export interface RideIntent extends RideControls {
   recover: boolean;
   look: [number, number];
   lookBack: boolean;
+  /** a menu has the controls: nobody rides, and the bike rolls on */
+  away: boolean;
 }
+
+const isTap = (a: RideAction): a is TapAction => a === 'hop' || a === 'variant' || a === 'recover';
 
 /** a stick's travel past its slack, eased so small moves are small */
 export function stick(v: number, slack = 0.14) {
@@ -55,6 +59,10 @@ const RATE = { steerOut: 4.5, steerBack: 9, lever: 8 };
 export class RideInput {
   /** false while a menu has the controls: everything reads as let go */
   private on = true;
+  /** the controls came back since the last read: a button already down then was pressed for the menu */
+  private back = false;
+  /** pad buttons that were down as a menu closed: nothing until they are let go */
+  private stale = new Set<RideAction>();
   private keys = new Set<string>();
   private thumbs = new Set<RideAction>();
   private padHeld = new Set<RideAction>();
@@ -65,9 +73,11 @@ export class RideInput {
   private held = 0;
 
   get enabled() { return this.on; }
-  set enabled(v: boolean) { this.on = v; if (!v) this.release(); }
-
-  private tap(a: RideAction) { if (a === 'hop' || a === 'variant' || a === 'recover') this.taps.add(a); }
+  set enabled(v: boolean) {
+    if (v && !this.on) this.back = true;
+    this.on = v;
+    if (!v) this.release();
+  }
 
   /** true when the key is one of the ride's (so the page should not scroll) */
   key(code: string, down: boolean, repeat = false): boolean {
@@ -75,12 +85,16 @@ export class RideInput {
     if (!a) return false;
     if (!down) { this.keys.delete(code); return this.on; }
     if (!this.on) return false;
-    if (!repeat) { this.keys.add(code); this.tap(a); }
+    // the press that closed the menu can reach the ride too
+    if (repeat || (this.back && isTap(a))) return true;
+    this.keys.add(code);
+    if (isTap(a)) this.taps.add(a);
     return true;
   }
 
   touch(c: RideControl) {
-    if ('tap' in c) { if (this.on && c.tap === 'hop') this.taps.add('hop'); return; }
+    if ('menu' in c) { this.enabled = !c.menu; return; }
+    if ('tap' in c) { if (this.on && c.tap !== 'swing') this.taps.add(c.tap); return; }
     const a = TOUCH[c.control];
     if (c.down && this.on) this.thumbs.add(a); else this.thumbs.delete(a);
   }
@@ -92,7 +106,7 @@ export class RideInput {
   }
 
   private down(a: RideAction) {
-    if (this.thumbs.has(a) || this.padHeld.has(a)) return true;
+    if (this.thumbs.has(a) || (this.padHeld.has(a) && !this.stale.has(a))) return true;
     for (const k of this.keys) if (KEYS[k] === a) return true;
     return false;
   }
@@ -104,9 +118,13 @@ export class RideInput {
     this.padHeld = new Set();
     if (pad) for (const [n, a] of Object.entries(PAD)) if (pad.buttons[Number(n)]?.pressed) {
       this.padHeld.add(a);
-      if (this.on && !was.has(a)) this.tap(a);
+      if (!isTap(a)) continue;
+      if (!this.on || this.back) this.stale.add(a);
+      else if (!was.has(a)) this.taps.add(a);
     }
-    if (!this.on) return { throttle: 0, brake: 0, steer: 0, pull: 0, boost: false, hop: false, hopHeld: 0, variant: false, recover: false, look: [0, 0], lookBack: false };
+    for (const a of this.stale) if (!this.padHeld.has(a)) this.stale.delete(a);
+    this.back = false;
+    if (!this.on) return { throttle: 0, brake: 0, steer: 0, pull: 0, boost: false, hop: false, hopHeld: 0, variant: false, recover: false, look: [0, 0], lookBack: false, away: true };
 
     const want = Number(this.down('left')) - Number(this.down('right'));
     // letting go, or crossing over, is faster than turning in
@@ -127,6 +145,7 @@ export class RideInput {
       variant: this.taps.has('variant'), recover: this.taps.has('recover'),
       look: [-ax(2), -ax(3)],
       lookBack: this.down('lookBack'),
+      away: false,
     };
     this.taps.clear();
     return out;
@@ -139,7 +158,8 @@ const typing = (t: EventTarget | null) => t instanceof HTMLElement && (t.isConte
 export function listen(input: RideInput, w: Window = window): () => void {
   const down = (e: KeyboardEvent) => {
     if (e.ctrlKey || e.metaKey || e.altKey || typing(e.target)) return;
-    if (input.key(e.code, true, e.repeat)) e.preventDefault();
+    // Backspace never leaves the page, in a menu either: some browsers go back on it
+    if (input.key(e.code, true, e.repeat) || e.code === 'Backspace') e.preventDefault();
   };
   const up = (e: KeyboardEvent) => { input.key(e.code, false); };
   const blur = () => input.release();

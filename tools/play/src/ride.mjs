@@ -3,6 +3,7 @@
 // doesn't, or the page logs an error. Needs a running preview (BASE).
 // Usage: BASE=http://localhost:5198 OUT=/scratch/rides bun src/ride.mjs <part ...>
 //   keys[:bike,…]   desktop, keyboard (all 11 by default); the Champ also swaps its traits, riding and on foot
+//   Every bike but the pad's also goes back on the road; hog, champ, pad and touch have a menu open and close mid-ride.
 //   pad[:bike,…]    desktop, a gamepad (ninja)
 //   touch[:bike,…]  the phone tier at phone size, touch (hog, hover_bike)
 //   film[:bike]     one take for a PR: along Route 9, off across the desert, into Table Mesa, up and on again (scrambler)
@@ -19,6 +20,8 @@ const OUT = process.env.OUT || path.join(process.cwd(), 'rides');
 const CACHE = process.env.CACHE || path.join(OUT, '..', 'blob-cache');
 const ALL = ['hog', 'champ', 'chopper', 'dirt_bike', 'hover_bike', 'lowrider', 'ninja', 'scrambler', 'steampunk', 'tron', 'vespa'];
 const DEFAULT = { keys: ALL, pad: ['ninja'], touch: ['hog', 'hover_bike'], film: ['scrambler'] };
+/** the keyboard's bikes that also get a menu in the middle of the ride; the pad and touch ones all do */
+const MENU = ['hog', 'champ'];
 const PAGE = {
   desktop: { viewport: { width: 1600, height: 900 }, deviceScaleFactor: 1 },
   phone: { viewport: { width: 844, height: 390 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true },
@@ -59,7 +62,7 @@ const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 /** the same hands on each kind of control: gas, brake, left, right are held or let go; hop and traits are pressed once */
 function hands(page, kind) {
   const held = new Set();
-  const KEY = { gas: 'KeyW', brake: 'KeyS', left: 'KeyA', right: 'KeyD', run: 'ShiftLeft' }, TAP = { hop: 'KeyE', traits: 'KeyT' };
+  const KEY = { gas: 'KeyW', brake: 'KeyS', left: 'KeyA', right: 'KeyD', run: 'ShiftLeft' }, TAP = { hop: 'KeyE', traits: 'KeyT', recover: 'Backspace' };
   const TOUCH = { gas: 'gas', brake: 'brake', left: 'l', right: 'r' };
   const send = (detail) => page.evaluate((d) => document.querySelector('.play-hud').dispatchEvent(new CustomEvent('ride-control', { detail: d, bubbles: true })), detail);
   const pad = (f, ...a) => page.evaluate(([f, a]) => window.__pad[f](...a), [f, a]);
@@ -68,13 +71,17 @@ function hands(page, kind) {
     touch: (k, on) => send({ control: TOUCH[k], down: on }),
     pad: (k, on) => (k === 'gas' ? pad('button', 7, Number(on)) : k === 'brake' ? pad('button', 6, Number(on)) : pad('axis', 0, on ? (k === 'left' ? -1 : 1) : 0)),
   }[kind];
-  const tap = {
-    keys: (k) => page.keyboard.press(TAP[k], { delay: 60 }),
-    touch: () => send({ tap: 'hop' }),
-    pad: async (k) => { const b = k === 'hop' ? 3 : 10; await pad('button', b, 1); await sleep(120); await pad('button', b, 0); },
+  // a button goes down and up; a tap on the HUD is one event
+  const press = {
+    keys: (k, on) => (on ? page.keyboard.down(TAP[k]) : page.keyboard.up(TAP[k])),
+    touch: (k, on) => on && send({ tap: k }),
+    pad: (k, on) => pad('button', k === 'hop' ? 3 : 10, Number(on)),
   }[kind];
   return {
-    tap,
+    press,
+    async tap(k) { await press(k, true); await sleep(kind === 'pad' ? 120 : 60); await press(k, false); },
+    /** what the HUD sends as one of its screens opens or closes */
+    menu: (open) => send({ menu: open }),
     /** holds these and lets go of everything else */
     async hold(...want) {
       for (const k of [...held]) if (!want.includes(k)) { held.delete(k); await set(k, false); }
@@ -135,6 +142,23 @@ async function check(part, size, kind, bike) {
         const other = await now();
         must('swaps its traits at speed', other.variant === 'traited' && other.mode === 'riding' && other.speed > fast.speed * 0.7);
       }
+      if (MENU.includes(bike) || kind !== 'keys') {
+        // a menu over the ride, the throttle still down: it rolls on, and a button held as the menu closes is not a press
+        const from = await now();
+        await h.menu(true);
+        await h.press('hop', true);
+        await sleep(1000);
+        const rolled = await now();
+        await h.menu(false);
+        await sleep(500);
+        must('rolls on behind a menu', rolled.mode === 'riding' && rolled.speed < from.speed + 3 && rolled.speed > from.speed - 5);
+        must('takes no press from the menu', (await now()).mode === 'riding');
+        await h.press('hop', false);
+        await h.hold();
+        await h.hold('gas');
+        await sleep(800);
+        fast.yaw = (await now()).yaw;
+      }
       await h.hold('left');
       await sleep(700);
       await page.screenshot({ path: path.join(OUT, `${part}-${bike}.png`) });
@@ -146,6 +170,13 @@ async function check(part, size, kind, bike) {
       await h.hold();
       const still = await now();
       must('keeps its wheels on the ground', Math.abs(still.bike[1] - still.ground) < 0.6);
+      if (kind !== 'pad') {
+        const url = page.url();
+        await h.tap('recover');
+        await sleep(700);
+        const back = await now();
+        must('goes back on the road, on the same page', page.url() === url && back.mode === 'riding' && Math.hypot(back.bike[0] - still.bike[0], back.bike[2] - still.bike[2]) > 0.5);
+      }
       await h.tap('hop');
       must('gets off', await until(now, 6, (n) => n.mode === 'foot'));
       if (bike === 'champ' && kind !== 'touch') {

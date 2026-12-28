@@ -10,7 +10,7 @@ import { CrashJudge, foxShare, struckBy, throwOff } from './crash';
 import { BikeFeel, HANDS_OFF, looseness } from './feel';
 import { FEELS, feelOf } from './feels';
 import { Approach, OnFoot, standSpot, walk, type Stride, type Walker } from './foot';
-import { RideInput, stick, type PadLike } from './input';
+import { listen, RideInput, stick, type PadLike } from './input';
 import { RIDES } from './rides';
 import { ahead, G, rad, rotate, yawOf, yawQuat } from './math';
 import { ON_FOOT, stepRider, type RiderSense, type RiderState } from './rider';
@@ -273,7 +273,7 @@ describe('a fox on foot in the way', () => {
 });
 
 const calm: RiderSense = {
-  hop: false, hopHeld: 0, throttle: 0, speed: 0, near: true, arrived: false, blocked: false, done: false, failed: false,
+  hop: false, hopHeld: 0, throttle: 0, away: false, speed: 0, near: true, arrived: false, blocked: false, done: false, failed: false,
   verdict: 'none', struck: false, grounded: false, faceDown: false, atRest: false, lost: false,
 };
 /** runs the states through a list of moments; returns the modes it went through and what it asked for */
@@ -298,6 +298,9 @@ describe('the rider', () => {
   it('needs a bike in reach', () => expect(play({}, [[{ hop: true, near: false }]]).modes).toEqual(['foot']));
   it('the throttle takes back a stop', () => {
     expect(play({ mode: 'riding', seated: 5 }, [[{ hop: true, speed: 15 }], [{ throttle: 1, speed: 14 }]]).modes).toEqual(['stopping', 'riding']);
+  });
+  it('a menu takes back a stop: it rolls on', () => {
+    expect(play({ mode: 'riding', seated: 5 }, [[{ hop: true, speed: 15 }], [{ away: true, speed: 14 }, 1]]).modes).toEqual(['stopping', 'riding']);
   });
   it('holding hop at speed jumps off, by choice', () => {
     const r = play({ mode: 'riding', seated: 5 }, [[{ hop: true, speed: 15 }], [{ hopHeld: 0.5, speed: 14 }]]);
@@ -489,6 +492,77 @@ describe('input', () => {
     i.enabled = true;
     expect(i.read(DT).throttle).toBe(0);
     expect(i.key('KeyM', true)).toBe(false); // the HUD's
+    expect(i.key('KeyR', true)).toBe(false); // the HUD's too: Rally the crew
+  });
+  it('back on the road: Backspace, or a tap on the HUD', () => {
+    const i = new RideInput();
+    i.key('Backspace', true);
+    expect(i.read(DT).recover).toBe(true);
+    expect(i.read(DT).recover).toBe(false);
+    i.touch({ tap: 'recover' });
+    expect(i.read(DT)).toMatchObject({ recover: true, hop: false });
+    expect(i.read(DT).recover).toBe(false);
+  });
+  it("a menu takes the controls: nothing is held or pressed until it closes", () => {
+    const i = new RideInput(), all = pad([1, 1, 0, 0], { 3: 1, 6: 1, 7: 1, 4: 1 });
+    i.touch({ control: 'gas', down: true });
+    i.key('KeyS', true);
+    hold(i, 0.5);
+    i.touch({ menu: true });
+    expect(i.enabled).toBe(false);
+    i.touch({ control: 'brake', down: true });
+    i.touch({ tap: 'hop' });
+    i.touch({ tap: 'recover' });
+    i.key('KeyE', true);
+    expect(hold(i, 0.5, [all])).toEqual({
+      throttle: 0, brake: 0, steer: 0, pull: 0, boost: false, hop: false, hopHeld: 0, variant: false, recover: false, look: [0, 0], lookBack: false, away: true,
+    });
+    i.touch({ menu: false });
+    expect(i.enabled).toBe(true);
+    expect(hold(i, 0.5)).toMatchObject({ throttle: 0, brake: 0, hop: false, hopHeld: 0, recover: false, away: false });
+  });
+  it('a button still down when the menu closes does nothing until it is pressed again', () => {
+    const down = [pad([0, 0, 0, 0], { 3: 1 })], up = [pad([0, 0, 0, 0])];
+    // pressed while it was open, or by the very press that closed it, before the ride has looked
+    for (const early of [true, false]) {
+      const i = new RideInput();
+      i.touch({ menu: true });
+      i.read(DT, early ? down : up);
+      i.touch({ menu: false });
+      expect(i.key('KeyE', true)).toBe(true);
+      expect(i.read(DT, down)).toMatchObject({ hop: false, hopHeld: 0 });
+      i.key('KeyE', true, true);
+      expect(hold(i, 1, down)).toMatchObject({ hop: false, hopHeld: 0 });
+      i.key('KeyE', false);
+      i.read(DT, up);
+      expect(i.read(DT, down).hop).toBe(true);
+      i.read(DT, up);
+      i.key('KeyE', true);
+      expect(i.read(DT, up).hop).toBe(true);
+    }
+  });
+  it('Backspace never leaves the page, but still types in a text field', () => {
+    const on: Record<string, (e: unknown) => void> = {}, w = { addEventListener: (k: string, f: (e: unknown) => void) => { on[k] = f; }, removeEventListener() {} };
+    const g = globalThis as { HTMLElement?: unknown }, was = g.HTMLElement;
+    class Field { tagName = 'INPUT'; }
+    g.HTMLElement = Field;
+    try {
+      const i = new RideInput(), stop = listen(i, w as unknown as Window);
+      const press = (target: unknown, repeat = false) => {
+        let kept = false;
+        on.keydown({ code: 'Backspace', repeat, target, preventDefault() { kept = true; } });
+        return kept;
+      };
+      expect(press(null)).toBe(true);
+      expect(i.read(DT).recover).toBe(true);
+      expect(press(null, true)).toBe(true);
+      expect(i.read(DT).recover).toBe(false);
+      i.touch({ menu: true });
+      expect(press(null)).toBe(true);
+      expect(press(new Field())).toBe(false);
+      expect(i.read(DT).recover).toBe(false);
+      stop();
+    } finally { g.HTMLElement = was; }
   });
 });
 
