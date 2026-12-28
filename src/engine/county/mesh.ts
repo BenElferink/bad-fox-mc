@@ -324,6 +324,21 @@ function away(r: Roadway, node: string): [number, number] {
 }
 
 /**
+ * A point on a road's deck edge `d` metres from `node` along it, as the deck draws it (each deck vertex is its frame's
+ * point plus its normal times the offset, and the edge runs straight between them), and the edge's direction there,
+ * away from the node. `side` 1 is the left edge looking away from the node, -1 the right.
+ */
+function deckEdge(r: Roadway, f: ReturnType<typeof frames>, node: string, d: number, side: number) {
+  const L = r.cum[r.cum.length - 1], s = r.from === node ? Math.min(d, L) : Math.max(0, L - d), sg = r.from === node ? 1 : -1;
+  let i = 0;
+  while (i < r.cum.length - 2 && r.cum[i + 1] < s) i++;
+  const o = (r.width / 2) * side * sg, u = (s - r.cum[i]) / (r.cum[i + 1] - r.cum[i] || 1);
+  const ax = f[i].x + f[i].nx * o, az = f[i].z + f[i].nz * o, bx = f[i + 1].x + f[i + 1].nx * o, bz = f[i + 1].z + f[i + 1].nz * o;
+  const len = Math.hypot(bx - ax, bz - az) || 1;
+  return { x: ax + (bx - ax) * u, z: az + (bz - az) * u, ux: (sg * (bx - ax)) / len, uz: (sg * (bz - az)) / len };
+}
+
+/**
  * A strip along a road between two offsets across it (metres along the road's left normal), each at its own height
  * above the road. Its face points up when `to` > `from`, and toward the left normal when the strip falls from `from`
  * to `to` (and the other way when it rises).
@@ -492,7 +507,12 @@ function findJunctions(world: CountyWorld) {
   // junction aprons: where three or more roads meet, one plate in the widest road's surface, its outline each road's
   // edges joined to the next road's by an arc tangent to both (a kerb radius), so no corner shows a notch or a stub. Each
   // road's mouth, straight across it, sits where its arcs leave its edges.
-  const aprons = new Map<string, { poly: XZ[]; mouth: Map<Roadway, number> }>();
+  // The radius and where each arc leaves its roads are found on each arm's straight chord; the arc itself then runs
+  // from the deck's own edge to the next deck's own edge, leaving each along it (a curve tangent to both edges where
+  // they are, not where the chords put them), and the outline follows each deck's edge on out to its mouth. An arc
+  // drawn on the chords alone met a road that bends near the node off its edge, in a kink or a notch.
+  const edgeFrames = new Map(world.roads.map((r) => [r, frames(r)]));
+  const aprons = new Map<string, { poly: XZ[]; mouth: Map<Roadway, number>; kerbs: { a: Roadway; b: Roadway; pts: XZ[] }[] }>();
   for (const [id, w] of widest) {
     const m = meeting.get(id)!;
     if (m.length < 3 || UNPAVED.has(w.surface)) continue;
@@ -504,6 +524,9 @@ function findJunctions(world: CountyWorld) {
       return { r, ux, uz, h: r.width / 2, a: Math.atan2(uz, ux) };
     }).sort((p, q) => p.a - q.a);
     const mouth = new Map<Roadway, number>(arms.map((a) => [a.r, base]));
+    // (how far from the node each arm's arcs leave its right and left edges; none: the outline meets the edge at the mouth)
+    const leave = new Map(arms.map((a) => [a, { right: Infinity, left: Infinity }]));
+    const kerbs: { a: Roadway; b: Roadway; pts: XZ[] }[] = [];
     const arcs: XZ[][] = arms.map((A, k) => {
       const B = arms[(k + 1) % arms.length];
       let gap = B.a - A.a;
@@ -527,26 +550,46 @@ function findJunctions(world: CountyWorld) {
       if (Math.abs(det) < 1e-6) return [];
       const t = (-rx * B.uz + B.ux * rz) / det, sB = (A.ux * rz - A.uz * rx) / det;
       if (!(t > 0 && sB > 0 && t < 60 && sB < 60)) return [];
-      const cx = n.x + nA[0] * (A.h + Rk) + A.ux * t, cz = n.z + nA[1] * (A.h + Rk) + A.uz * t;
-      let a0 = Math.atan2(-nA[1], -nA[0]), a1 = Math.atan2(-nB[1], -nB[0]);
-      while (a1 - a0 > Math.PI) a1 -= Math.PI * 2;
-      while (a0 - a1 > Math.PI) a1 += Math.PI * 2;
       mouth.set(A.r, Math.max(mouth.get(A.r)!, t));
       mouth.set(B.r, Math.max(mouth.get(B.r)!, sB));
+      leave.set(A, { ...leave.get(A)!, left: t });
+      leave.set(B, { ...leave.get(B)!, right: sB });
+      // from A's left deck edge, heading in toward the node, round to B's right deck edge, heading out along B: a cubic
+      // with the circle's handles (4/3 tan(θ/4) of the radius that spans its ends), on the circle when the roads are
+      // straight
+      const pa = deckEdge(A.r, edgeFrames.get(A.r)!, id, t, 1), pb = deckEdge(B.r, edgeFrames.get(B.r)!, id, sB, -1);
+      const turn = Math.acos(Math.max(-1, Math.min(1, -pa.ux * pb.ux - pa.uz * pb.uz)));
+      const chord = Math.hypot(pb.x - pa.x, pb.z - pa.z);
+      const hl = turn > 1e-3 ? (4 / 3) * Math.tan(turn / 4) * (chord / (2 * Math.sin(turn / 2))) : chord / 3;
+      const c1: XZ = [pa.x - pa.ux * hl, pa.z - pa.uz * hl], c2: XZ = [pb.x - pb.ux * hl, pb.z - pb.uz * hl];
       const out: XZ[] = [], N = 10;
       for (let j = 0; j <= N; j++) {
-        const a = a0 + ((a1 - a0) * j) / N;
-        out.push([cx + Math.cos(a) * Rk, cz + Math.sin(a) * Rk]);
+        const u = j / N, v = 1 - u, w0 = v * v * v, w1 = 3 * v * v * u, w2 = 3 * v * u * u, w3 = u * u * u;
+        out.push([w0 * pa.x + w1 * c1[0] + w2 * c2[0] + w3 * pb.x, w0 * pa.z + w1 * c1[1] + w2 * c2[1] + w3 * pb.z]);
       }
+      kerbs.push({ a: A.r, b: B.r, pts: out });
       return out;
     });
     const poly: XZ[] = [];
     arms.forEach((A, k) => {
-      // (the mouth's corners on the road's own edges where its deck begins, so the two join with no step)
-      const c = at(A.r, id, mouth.get(A.r)! + 0.25), nx = -c.uz, nz = c.ux;
-      poly.push([c.x - nx * A.h, c.z - nz * A.h], [c.x + nx * A.h, c.z + nz * A.h], ...arcs[k]);
+      // out along the right deck edge from where the last arc left it, across the mouth (its corners on the deck's own
+      // edges, so the two join with no step), and back in along the left edge to where the next arc leaves it, a point
+      // every 2 m so the outline bends with the deck
+      const f = edgeFrames.get(A.r)!, m = mouth.get(A.r)! + 0.25, { right, left } = leave.get(A)!;
+      const along = (from: number, to: number, side: number) => {
+        const n = Math.max(1, Math.ceil(Math.abs(to - from) / 2));
+        for (let j = 1; j < n; j++) {
+          const e = deckEdge(A.r, f, id, from + ((to - from) * j) / n, side);
+          poly.push([e.x, e.z]);
+        }
+      };
+      if (right < m) along(right, m, -1);
+      const cr = deckEdge(A.r, f, id, m, -1), cl = deckEdge(A.r, f, id, m, 1);
+      poly.push([cr.x, cr.z], [cl.x, cl.z]);
+      if (left < m) along(m, left, 1);
+      poly.push(...arcs[k]);
     });
-    aprons.set(id, { poly, mouth });
+    aprons.set(id, { poly, mouth, kerbs });
   }
   // (each apron's box, grown by the reach any tile looks for it, in 64 m cells, for the tiles' lookups)
   const cells = new Map<string, { poly: XZ[]; road: Roadway; node: string }[]>(), REACH = 40;

@@ -4,7 +4,7 @@ import rulesJson from '../../../data/county/rules.json';
 import surfacesJson from '../../../data/surfaces.json';
 import assetsJson from '../assets.json';
 import { checkCounty, CountyDataError } from './load';
-import { polySigned } from './geom';
+import { polylineNearest, polySigned } from './geom';
 import type { County, Rules, SurfaceTable } from './types';
 import { groundTile, horizonGround, junctions, roadMeshes, tileHeight } from './mesh';
 import { BED, buildWorld, lineLevels, lineTaper, SHOULDER } from './world';
@@ -242,6 +242,31 @@ describe('the ground', () => {
     }
     expect(n).toBeGreaterThan(100);
     expect({ over, worst: +worst.toFixed(2) }).toEqual({ over: 0, worst: 0 });
+  });
+  it('leaves each road\'s deck edge along it at every kerb arc: the arc starts and ends on the deck\'s own edges', () => {
+    // (an arc found on each arm's straight chord alone met a road that bends near the node off its edge: a notch, or a
+    // kink where the outline turned sharply onto the arc)
+    let n = 0, off = 0, worst = 0, kinks = 0;
+    const edge = (r: { pts: [number, number][]; cum: number[]; width: number }, p: [number, number]) => {
+      const q = polylineNearest(p[0], p[1], r.pts, r.cum), a = r.pts[q.i], b = r.pts[q.i + 1] ?? a, L = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
+      return { gap: Math.abs(q.d - r.width / 2), t: [(b[0] - a[0]) / L, (b[1] - a[1]) / L] };
+    };
+    for (const ap of junctions(world).aprons.values())
+      for (const k of ap.kerbs) {
+        const P = k.pts, ends = [[k.a, P[0], P[1]], [k.b, P[P.length - 1], P[P.length - 2]]] as const;
+        for (const [r, p, q] of ends) {
+          n++;
+          const e = edge(r, p);
+          if (e.gap > 0.03) off++;
+          worst = Math.max(worst, e.gap);
+          // the arc's first step leaves along the edge: it leans at most half a step off it (a half turn split ten ways:
+          // 9°), and 2° for the edge's own bends
+          const dx = q[0] - p[0], dz = q[1] - p[1], L = Math.hypot(dx, dz) || 1;
+          if (Math.abs(dx * e.t[0] + dz * e.t[1]) / L < Math.cos(((9 + 2) * Math.PI) / 180)) kinks++;
+        }
+      }
+    expect(n).toBeGreaterThan(100);
+    expect({ off, kinks, worst: off ? +worst.toFixed(3) : 0 }).toEqual({ off: 0, kinks: 0, worst: 0 });
   });
 
   it('gives the river natural banks: the water meets the ground at its level, and the sides rise gently', () => {
