@@ -37,6 +37,8 @@ export class FoxActor implements Actor {
   private anim: Animator;
   private rider: Rider;
   private scene: THREE.Object3D;
+  /** the ride has the fox: from the hop on until it is off again */
+  private aboard = false;
 
   constructor(anim: Animator, rider: Rider, scene: THREE.Object3D) {
     this.anim = anim;
@@ -44,15 +46,19 @@ export class FoxActor implements Actor {
     this.scene = scene;
   }
 
-  mount() { return this.rider.mount(); }
-  dismount() { return this.rider.dismount(); }
+  mount() { this.aboard = true; return this.rider.mount(); }
+  async dismount() { await this.rider.dismount(); this.aboard = false; }
   ride(pose: RiderPose) { this.rider.set(pose); }
-  bail() { this.rider.bail(); }
+  bail() { this.aboard = false; this.rider.bail(); }
   fall() { void this.anim.play('airborne', { fade: 0.06 }).catch(() => {}); }
   walk(speed: number) { this.anim.locomote(speed); }
   knockdown(face: Face) { void this.anim.play(`knockdown_${face}`, { hold: true }).catch(() => {}); }
   getUp(face: Face) { return this.anim.play(`getup_${face}`); }
   update(dt: number) { this.anim.update(dt); }
-  place(p: Vec3, q: Pose['q']) { placeFox(this.anim.fox, this.scene, p, q); }
+  place(p: Vec3, q: Pose['q']) {
+    // a hop on or off that failed or never ended: the ride would go on moving a fox that stands on its own feet
+    if (this.aboard) this.bail();
+    placeFox(this.anim.fox, this.scene, p, q);
+  }
   where() { return whereFox(this.anim.fox); }
 }

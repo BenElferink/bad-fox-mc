@@ -64,7 +64,7 @@ const FOX = { radius: 0.26, halfHeight: 0.4, middle: 0.66 };
 /** the lowest point of that capsule: the ground itself, once it lies there */
 const lowest = (b: Pose) => b.p[1] - Math.abs(rotate(b.q, [0, 1, 0])[1]) * FOX.halfHeight - FOX.radius;
 /** the ground is drawn and solid in 4 m triangles, so on a slope it can stand this far over the land's own height, metres */
-const FACETS = 0.12;
+export const FACETS = 0.12;
 /** how close to a bike you can get on it, metres, and how fast it may still be rolling */
 const REACH = 2.6, STILL = 1;
 /** how far over a dropped bike lies */
@@ -122,6 +122,8 @@ export class RideSession {
   private cuts = 0;
   private safe: [Pose, Pose];
   private safeAt = 0;
+  /** where the bike was left, while nobody rides it */
+  private parked: Pose;
   private settle = 0;
 
   constructor(o: RideOptions) {
@@ -136,6 +138,7 @@ export class RideSession {
     this.last = o.at.p;
     this.pose = o.at;
     this.safe = [o.at, o.at];
+    this.parked = o.at;
     this.off = o.physics.on('impact', (i) => this.felt(i));
     const spot = standSpot(o.at, o.bike.rig);
     this.stand(spot.p, spot.yaw);
@@ -174,12 +177,16 @@ export class RideSession {
   /** puts the fox on its feet at `p`: no lower than the land, and as high as `p` on something built over it */
   private stand(p: Vec3, yaw: number) {
     this.feet?.remove();
+    this.newBody();
     // where it would stand inside its bike it may walk out through it; everywhere else the bike is as solid as a wall
     const d = sub(p, this.pose.p), y = yawOf(this.pose.q), { body } = this.spec, gap = CAPSULE.radius + 0.05;
     const inside = body.kind === 'box' && Math.abs(dot(d, leftOf(y))) < body.half[0] + gap
       && Math.abs(dot(d, ahead(y)) - (body.at?.[2] ?? 0)) < body.half[2] + gap && Math.abs(d[1]) < 2;
     this.feet = new OnFoot(this.o.physics, [p[0], Math.max(this.floor(p), p[1]), p[2]], yaw, inside ? [this.vehicle.id] : undefined, FACETS);
   }
+
+  /** the camera's probe on its way does not know to ignore a body made after it: its answer is dropped */
+  private newBody() { this.cuts++; this.probing = false; }
 
   /** an impact from the physics: on the bike, or on the fox on foot */
   private felt(i: Impact) {
@@ -219,6 +226,7 @@ export class RideSession {
     this.spec = vehicleSpec(this.bike, ride);
     this.feel.spec = this.spec; // the same bike underneath: its lean, slide and springs carry on
     physics.remove(this.vehicle.id);
+    this.newBody();
     this.vehicle = physics.addVehicle(this.spec, there);
     this.vehicle.teleport(there, this.velocity);
     this.held = { from: at, velocity: this.velocity, state: this.state, t: 0, swap: true };
@@ -257,7 +265,7 @@ export class RideSession {
     if (on && verdict !== 'thrown') this.rideOver();
     this.impacts = [];
     if (verdict === 'wobble') this.feel.knock(this.judge.severity);
-    if (on) this.remember(pose, wheels, f, dt);
+    if (on) this.remember(pose, wheels, f, dt); else this.park(pose);
 
     // the rider
     let arrived = false;
@@ -332,6 +340,27 @@ export class RideSession {
     this.safe = [this.safe[1], { p: pose.p, q: yawQuat(yawOf(pose.q)) }];
   }
 
+  /** the bike stands still somewhere else */
+  private put(at: Pose) {
+    this.vehicle.teleport(at, [0, 0, 0]);
+    this.velocity = [0, 0, 0];
+    this.past = [];
+    this.last = at.p;
+    this.pose = at;
+    this.held = { from: at, velocity: [0, 0, 0], state: { speed: 0, steer: 0, lean: 0, airborne: false, rough: 0 }, t: 0, swap: false };
+    this.judge.reset();
+  }
+
+  /**
+   * The ground is only solid near the fox: a bike it walks far away from drops through. It goes back to where it was
+   * left, as often as it takes, so it is there when the fox comes back.
+   */
+  private park(pose: Pose) {
+    if (this.held) return;
+    if (pose.p[1] < this.o.world.height(pose.p[0], pose.p[2]) - UNDER) this.put(this.parked);
+    else if (this.velocity[1] > -0.5) this.parked = pose;
+  }
+
   /** waits for an animation; a newer wait makes this one stale */
   private wait(p: Promise<void>) {
     const n = ++this.waiting;
@@ -361,6 +390,7 @@ export class RideSession {
         const go = e.chosen ? { velocity: add(add([before[0] * 0.8, 0, before[2] * 0.8], l, 1.8), [0, 2.2, 0]), spin: [0, 0, 0] as Vec3 } : throwOff(before);
         this.heading = Math.hypot(before[0], before[2]) > 1 ? Math.atan2(before[0], before[2]) : yaw;
         actor.bail();
+        this.newBody();
         this.flyer = physics.addBody({
           shape: { kind: 'capsule', radius: FOX.radius, halfHeight: FOX.halfHeight }, mass: RIDER_KG,
           at: { p: add(at, [0, FOX.middle + 0.3, 0]), q: yawQuat(yaw) }, ignore: [this.vehicle.id], ...go,
@@ -377,6 +407,7 @@ export class RideSession {
         this.approach = null;
         this.heading = Math.atan2(hit[0], hit[2]);
         actor.fall();
+        this.newBody();
         this.flyer = physics.addBody({
           shape: { kind: 'capsule', radius: FOX.radius, halfHeight: FOX.halfHeight }, mass: RIDER_KG,
           at: { p: add(feet.p, [0, FOX.middle + 0.05, 0]), q: yawQuat(feet.yaw) }, ignore: [blow.id], ...throwOff(hit),
@@ -406,13 +437,7 @@ export class RideSession {
       }
       case 'recover': {
         const at = this.safe[0];
-        this.vehicle.teleport(at, [0, 0, 0]);
-        this.velocity = [0, 0, 0];
-        this.past = [];
-        this.last = at.p;
-        this.pose = at;
-        this.held = { from: at, velocity: [0, 0, 0], state: { speed: 0, steer: 0, lean: 0, airborne: false, rough: 0 }, t: 0, swap: false };
-        this.judge.reset();
+        this.put(at);
         this.fallen = this.fallTo = this.fallV = 0;
         this.settle = 0.5;
         this.landing = null;
@@ -422,9 +447,8 @@ export class RideSession {
         this.approach = null;
         if (afoot) this.stand(spot.p, spot.yaw);
         this.camera.cut();
-        this.cuts++;
+        this.newBody();
         this.clear = 1;
-        this.probing = false;
         break;
       }
     }

@@ -157,6 +157,15 @@ describe('a ride, start to finish', () => {
     await g.step({}, 0.1);
     expect(g.afoot()[0].spec.at[1]).toBeGreaterThanOrEqual(3);
   });
+  it('finds its bike where it left it, though the ground under it was gone for a while', async () => {
+    const g = setup();
+    await g.step({}, 0.2);
+    for (let y = 0; y > -5; y -= 0.15) { g.bike().p[1] = y; await g.step(); } // it drops through
+    await g.step({}, 0.5);
+    expect(g.bike().p[1]).toBeCloseTo(0, 1);
+    await g.mount();
+    expect(g.s.rider.mode).toBe('riding');
+  });
   it('has its own body on foot, none on the bike, and one again when it gets off', async () => {
     const g = setup();
     expect(g.afoot().length).toBe(1);

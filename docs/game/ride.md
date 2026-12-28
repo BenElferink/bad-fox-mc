@@ -18,17 +18,17 @@ how it feels: what each bike does with your hands, how its body moves, when the 
 | `input.ts` | Keyboard, gamepad and touch as one action map |
 | `session.ts` | One fox and one bike, tied together. Everything it drives is behind an interface (physics, view, fox) |
 | `view.ts`, `fox.ts` | Those interfaces over three.js and over #19's `FoxAnimator` and `RideController` |
-| `still.ts` | A fox with no animations, until #19's clips are in the build |
+| `still.ts`, `hold.ts` | A fox with no animations, until #19's clips are in the build; its hands stay round the grips as the bars turn |
 | `play.ts` | The ride in `/play`; `src/play/plugins/ride.ts` registers it |
 | `bench.ts` | A bike on a flat plain without Rapier, to compare bikes in tests |
 
-Only `view.ts`, `fox.ts`, `still.ts` and `play.ts` use three.js. Angles are radians; + is to the left, for bars, lean and yaw.
+Only `view.ts`, `fox.ts`, `still.ts`, `hold.ts` and `play.ts` use three.js. Angles are radians; + is to the left, for bars, lean and yaw.
 
 ## In `/play`
 
 `/play?ride=<bike>`: `champ`, `chopper`, `dirt_bike`, `hog`, `hover_bike`, `lowrider`, `ninja`, `scrambler`, `steampunk`, `tron` or
-`vespa`; `&fox=<n>` picks the rider. The bike waits in the right lane of the road nearest the view (`&view=`), the fox beside it: `E`
-gets on. The fox stands and sits still until the build has #19's runtime (`src/anim/`) and its baked clips (`data/anim/manifest.json`);
+`vespa`; `&fox=<n>` picks the rider. The bike waits in the right lane of the road nearest the view (`&view=`), or nearest
+`&at=<x>,<z>[,<heading in degrees>]`, the fox beside it: `E` gets on. The fox stands and sits still until the build has #19's runtime (`src/anim/`) and its baked clips (`data/anim/manifest.json`);
 then it uses them, with nothing to change here. A HUD's touch controls reach the ride as events on `/play`'s HUD layer:
 
 ```ts
@@ -55,6 +55,14 @@ camera.position.set(...cam.pos); camera.lookAt(...cam.look); camera.rotateZ(-cam
 
 `input.enabled = false` while a menu is open. `ride.frame` has the slide, the loose ground, the acceleration and the landing for
 dust and sound.
+
+To check the bikes in a real page, with a preview running (`bun run build && bun run preview --port 5198`):
+
+```bash
+cd tools/play && bun install && BASE=http://localhost:5198 OUT=/tmp/rides bun src/ride.mjs keys pad touch film
+```
+
+It rides every bike with the keyboard, one with a gamepad and two on the phone tier with touch events, and films one take for a PR.
 
 ## The bikes
 
@@ -117,6 +125,7 @@ Impacts add up over about a tenth of a second and count as the speed they took f
 or 9 from below throws the rider, scaled by how tough the class is. A third of that shakes the bars. The fox flies on with the speed
 it had before the hit (15 m/s at most), lands, slides, and gets up; the bike drops on its side and is stood up again when the fox
 walks back to it. It passes through its own bike on the way off. Deep water puts bike and rider back on the last firm ground they rode over.
+The ground is solid only within a few hundred metres of the fox: a bike left farther off is kept where it was parked.
 
 **Foxes on foot** stand in the physics like posts. A bike that hits one at 4 m/s or more gets its speed back, less the share a fox weighs
 (13% on the Hog, 43% on the Champ), and shakes its bars at most; slower, it stops. The fox it hit is thrown the way the bike was going

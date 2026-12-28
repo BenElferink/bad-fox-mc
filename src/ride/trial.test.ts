@@ -3,11 +3,28 @@ import { afterEach, beforeEach, describe, expect, it } from 'bun:test';
 import manifestJson from '../../data/traits/manifest.json';
 import { guestBikes, variantOf, type BikeEntry } from './bikes';
 import { feelOf } from './feels';
+import { redtail } from '../engine/county/redtail';
+import { fineGround } from '../engine/county/mesh';
 import { G, rad, yawOf } from './math';
+import { FACETS } from './session';
 import { flatChunks, plain, simulation, Trial } from './trial';
 
 const bikes = guestBikes(manifestJson as unknown as { bikes: Record<string, BikeEntry> })
   .flatMap((b) => (b.variants ? (['base', 'traited'] as const) : (['base'] as const)).map((v) => ({ name: `${b.name} (${v})`, bike: b, ride: variantOf(b, v).ride })));
+
+it('a fox put on its feet beside any road starts above the solid ground', () => {
+  const world = redtail(), memo = new Map<number, number>();
+  let worst = 0;
+  for (const r of world.roads) for (let i = 1; i < r.pts.length - 1; i += 8) {
+    if (r.bridge[i]) continue;
+    const [ax, az] = r.pts[i - 1], [bx, bz] = r.pts[i + 1], L = Math.hypot(bx - ax, bz - az) || 1;
+    for (const side of [1, -1]) for (const out of [3, 5, 8, 11, 14]) {
+      const d = (r.width / 2 + out) * side, x = r.pts[i][0] + ((bz - az) / L) * d, z = r.pts[i][1] - ((bx - ax) / L) * d;
+      if (!world.ground(x, z).road) worst = Math.max(worst, fineGround(world, memo, x, z) - world.height(x, z));
+    }
+  }
+  expect(worst).toBeLessThan(FACETS);
+});
 
 describe('on loose ground', () => {
   for (const surface of ['gravel', 'grass', 'sand']) it(`every bike keeps its line at full throttle on ${surface}, near enough to steer`, async () => {

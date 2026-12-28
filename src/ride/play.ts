@@ -1,9 +1,9 @@
-// The bikes in /play (#22): ?ride=<bike>, and &fox=<n> for the rider. Loads the bike and a fox from the trait library,
+// The bikes in /play (#22): ?ride=<bike>, &fox=<n> for the rider, &at=<x>,<z>[,<heading°>] for where. Loads the bike and a fox from the trait library,
 // stands them on the road nearest the view, and runs the ride and its camera. src/play/plugins/ride.ts registers it.
 import * as THREE from 'three/webgpu';
 import { bikeScene } from '../engine/assets';
 import type { CountyWorld } from '../engine/county/world';
-import type { Pose } from '../engine/physics/protocol';
+import type { Pose, Vec3 } from '../engine/physics/protocol';
 import { DETAIL } from '../engine/stream/chunks';
 import { disposeFox, type Fox } from '../fox/compose';
 import { loadLibrary } from '../lab/library';
@@ -11,7 +11,8 @@ import { onRideControl, type PlayContext, type RideSession as PlayRide } from '.
 import { guestBikes, variantOf, type BikeEntry, type GuestBike, type VariantName } from './bikes';
 import { FoxActor, type Animator, type Rider } from './fox';
 import { listen, RideInput } from './input';
-import { clamp01, leftOf, lerp, yawQuat } from './math';
+import { clamp01, leftOf, lerp, rad, wrap, yawOf, yawQuat } from './math';
+import type { RiderMode } from './rider';
 import { RideSession, type Actor } from './session';
 import { StillFox } from './still';
 import { BikeModel } from './view';
@@ -34,17 +35,18 @@ async function actorFor(fox: Fox, model: BikeModel, bike: GuestBike, scene: THRE
   return new FoxActor(anim, new a.RideController(anim, model.chassis, bike.rig, bike.ride.class), scene);
 }
 
-/** where a bike waits: in the right lane of the nearest road that is on solid ground, facing along it */
-export function startPose(world: Pick<CountyWorld, 'roadsNear' | 'ground'>, x: number, z: number): Pose {
+/** where a bike waits: in the right lane of the nearest road that is on solid ground, facing along it (the way nearer `heading`) */
+export function startPose(world: Pick<CountyWorld, 'roadsNear' | 'ground'>, x: number, z: number, heading?: number): Pose {
   for (const reach of [60, 200, 600]) {
     const near = world.roadsNear(x, z, reach).filter((r) => r.road.class !== 'rail' && !r.road.bridge[r.i]).sort((a, b) => a.d - b.d)[0];
     if (!near) continue;
     const { pts, width } = near.road, i = Math.min(near.i, pts.length - 2), [ax, az] = pts[i], [bx, bz] = pts[i + 1];
     const u = clamp01(((x - ax) * (bx - ax) + (z - az) * (bz - az)) / ((bx - ax) ** 2 + (bz - az) ** 2 || 1));
-    const yaw = Math.atan2(bx - ax, bz - az), l = leftOf(yaw), px = lerp(ax, bx, u) - (l[0] * width) / 4, pz = lerp(az, bz, u) - (l[2] * width) / 4;
+    const along = Math.atan2(bx - ax, bz - az), back = heading !== undefined && Math.abs(wrap(heading - along)) > Math.PI / 2;
+    const yaw = back ? wrap(along + Math.PI) : along, l = leftOf(yaw), px = lerp(ax, bx, u) - (l[0] * width) / 4, pz = lerp(az, bz, u) - (l[2] * width) / 4;
     return { p: [px, world.ground(px, pz).y + 0.05, pz], q: yawQuat(yaw) };
   }
-  return { p: [x, world.ground(x, z).y + 0.05, z], q: yawQuat(0) };
+  return { p: [x, world.ground(x, z).y + 0.05, z], q: yawQuat(heading ?? 0) };
 }
 
 function lit(o: THREE.Object3D) {
@@ -61,6 +63,12 @@ async function landAt({ streamer }: PlayContext, [x, , z]: Pose['p']) {
     streamer.update(30);
     await new Promise((r) => setTimeout(r, 16));
   }
+}
+
+/** the ride as it is now, for checks in a headless browser (tools/play/src/ride.mjs) */
+export interface RideNow { mode: RiderMode; variant: VariantName; speed: number; bike: Vec3; yaw: number; fox: Vec3; ground: number; surface: string; view: number }
+declare global {
+  interface Window { __ride?: () => RideNow }
 }
 
 export async function startRide(ctx: PlayContext, id: string): Promise<PlayRide> {
@@ -80,10 +88,18 @@ export async function startRide(ctx: PlayContext, id: string): Promise<PlayRide>
   scene.add(model.chassis);
   const actor = await actorFor(lit(fox) as Fox, model, bike, scene);
 
-  const at = startPose(world, ctx.controls.target.x, ctx.controls.target.z);
+  const [x, z, heading] = (ctx.params.get('at') ?? '').split(',').map(parseFloat), { target } = ctx.controls;
+  const at = Number.isFinite(x) && Number.isFinite(z) ? startPose(world, x, z, Number.isFinite(heading) ? rad(heading) : undefined) : startPose(world, target.x, target.z);
   await landAt(ctx, at.p);
   const ride = new RideSession({ bike, physics, world, view: model, actor, at, calm: matchMedia('(prefers-reduced-motion: reduce)').matches });
   const input = new RideInput(), deaf = listen(input), untouched = onRideControl(hud, (c) => input.touch(c));
+  window.__ride = () => {
+    const { p, q } = ride.vehicle.pose(), g = world.ground(p[0], p[2]), v = camera.getWorldDirection(new THREE.Vector3());
+    return {
+      mode: ride.rider.mode, variant: ride.variant, speed: ride.vehicle.state().speed, bike: p, yaw: yawOf(q), fox: ride.where(),
+      ground: g.y, surface: g.surface, view: Math.atan2(v.x, v.z),
+    };
+  };
 
   return {
     focus() { const p = ride.where(); return [p[0], p[2]]; },
@@ -95,6 +111,7 @@ export async function startRide(ctx: PlayContext, id: string): Promise<PlayRide>
       if (Math.abs(camera.fov - c.fov) > 0.01) { camera.fov = c.fov; camera.updateProjectionMatrix(); }
     },
     dispose() {
+      delete window.__ride;
       deaf();
       untouched();
       ride.dispose();

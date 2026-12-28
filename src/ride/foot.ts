@@ -85,6 +85,9 @@ export class OnFoot implements Walker {
   private at: Vec3;
   /** what is left of the last step up or down, metres */
   private step = 0;
+  /** where it was put; its body is still coming down to it from `lift` above until it has landed */
+  private from: number;
+  private landed: boolean;
 
   /** `lift`: how far above `at` its body starts and drops from, unseen, so it never starts inside the ground */
   constructor(physics: Pick<Physics, 'addWalker' | 'remove'>, at: Vec3, yaw: number, ignore?: number[], lift = 0) {
@@ -92,6 +95,8 @@ export class OnFoot implements Walker {
     this.p = at;
     this.at = [at[0], at[1] + lift, at[2]];
     this.step = -lift;
+    this.from = at[1];
+    this.landed = lift === 0;
     this.yaw = yaw;
     this.body = physics.addWalker({ ...CAPSULE, at: this.at, ignore });
   }
@@ -101,8 +106,11 @@ export class OnFoot implements Walker {
   look(dt: number) {
     const at = this.body.pose().p, flat = Math.hypot(at[0] - this.at[0], at[2] - this.at[2]), up = at[1] - this.at[1];
     // a kerb is climbed in one physics step: more than any slope it can walk up. The body follows over a moment
-    if (this.body.grounded() && Math.abs(up) > flat * 1.2 + 0.02 && Math.abs(up) < 0.6) this.step -= up;
-    this.step = damp(this.step, 0, 14, dt);
+    if (!this.landed) {
+      this.landed = this.body.grounded();
+      this.step = Math.min(0, this.from - at[1]);
+    } else if (this.body.grounded() && Math.abs(up) > flat * 1.2 + 0.02 && Math.abs(up) < 0.6) this.step -= up;
+    if (this.landed) this.step = damp(this.step, 0, 14, dt);
     if (dt > 0) this.speed = damp(this.speed, Math.min(flat / dt, RUN * 1.5), 15, dt);
     this.at = at;
     this.p = [at[0], at[1] + this.step, at[2]];
