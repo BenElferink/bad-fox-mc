@@ -109,11 +109,24 @@ function removeChunk(key: string) {
 }
 
 // ---- vehicles
+/** half the size of a vehicle's collider: across, up, along */
+const halfOf = (s: BodyShape): Vec3 => (s.kind === 'box' ? s.half : [s.radius, s.halfHeight + s.radius, s.radius]);
+
+/** a wheeled vehicle's weight sits at its hubs' height, midway between its wheels: at the collider's middle, full power
+ *  tips a short bike over its own back wheel */
+function weighted(d: RAPIER.ColliderDesc, spec: VehicleSpec) {
+  const n = spec.wheels.length;
+  if (!n) return d.setMass(spec.mass);
+  const [x, y, z] = halfOf(spec.body), at = spec.body.at ?? [0, 0, 0], m = spec.mass / 3;
+  const hub = (k: number) => spec.wheels.reduce((a, w) => a + w.center[k], 0) / n - at[k];
+  return d.setMassProperties(spec.mass, { x: 0, y: hub(1), z: hub(2) }, { x: m * (y * y + z * z), y: m * (x * x + z * z), z: m * (x * x + y * y) }, { x: 0, y: 0, z: 0, w: 1 });
+}
+
 function addVehicle(id: number, spec: VehicleSpec, at: Pose) {
   const body = world.createRigidBody(
     RAPIER.RigidBodyDesc.dynamic().setTranslation(...at.p).setRotation(v3q(at.q)).setCcdEnabled(true).setLinearDamping(0.05).setAngularDamping(0.6),
   );
-  const collider = world.createCollider(watched(shapeDesc(spec.body)).setMass(spec.mass).setFriction(0.4), body);
+  const collider = world.createCollider(weighted(watched(shapeDesc(spec.body)).setFriction(0.4), spec), body);
   owners.set(collider.handle, { kind: 'vehicle', id });
   let ctrl: RAPIER.DynamicRayCastVehicleController | null = null;
   if (!spec.hover && spec.wheels.length) {
@@ -214,14 +227,16 @@ function hover(car: Car, fwd: Vec3, left: Vec3, speed: number, side: number) {
     const local: Vec3 = [sx * b[0] * 0.8, 0, sz * b[2] * 0.8], o = rot(q, local);
     // cast from the collider's underside, so the ray starts above the ground; d is how high the origin is above it
     const from = { x: p.x + o[0], y: p.y + o[1] + reach, z: p.z + o[2] };
-    const hit = world.castRay(new RAPIER.Ray(from, { x: 0, y: -1, z: 0 }), reach * 3, true, undefined, undefined, car.collider, body);
+    const hit = world.castRayAndGetNormal(new RAPIER.Ray(from, { x: 0, y: -1, z: 0 }), reach * 3, true, undefined, undefined, car.collider, body);
     if (!hit) continue;
     const d = hit.timeOfImpact - reach, pv = body.velocityAtPoint(from);
     if (d > reach) continue;
     on++;
     grip += gripAt(car, from.x, from.z).grip;
     const k = (m * G) / 4 / reach * 2.2, c = 2 * Math.sqrt(k * m / 4) * 0.7;
-    const f = Math.max(0, k * (target - d) - c * pv.y + (m * G) / 4);
+    // damped against the ground as it rises and falls under it, so it climbs with a hill instead of sinking into it
+    const n = hit.normal, rise = n.y > 0.3 ? -(n.x * pv.x + n.z * pv.z) / n.y : 0;
+    const f = Math.max(0, k * (target - d) - c * (pv.y - rise) + (m * G) / 4);
     body.addForceAtPoint({ x: 0, y: f, z: 0 }, from, true);
   }
   if (on) {
@@ -241,14 +256,17 @@ function hover(car: Car, fwd: Vec3, left: Vec3, speed: number, side: number) {
 /** holds roll (and for hover, pitch) within limits with a damped spring: bikes don't fall over by themselves */
 function upright(car: Car, fwd: Vec3, left: Vec3, hold: boolean) {
   if (!hold) return;
-  const { body, spec } = car, up = rot(body.rotation(), [0, 1, 0]), w = body.angvel(), I = spec.mass * 0.6;
-  const roll = Math.asin(Math.max(-1, Math.min(1, -(up[0] * left[0] + up[1] * left[1] + up[2] * left[2]))));
-  const pitch = Math.asin(Math.max(-1, Math.min(1, up[0] * fwd[0] + up[1] * fwd[1] + up[2] * fwd[2])));
-  const lim = spec.hover ? spec.hover.maxRoll : 0, plim = spec.hover ? spec.hover.maxPitch : Math.PI;
-  const r = spec.hover ? Math.sign(roll) * Math.max(0, Math.abs(roll) - lim) + roll * 0.3 : roll;
+  const { body, spec } = car, w = body.angvel(), [x, y, z] = halfOf(spec.body);
+  // against the world's up: how far its left side is raised, and its nose
+  const roll = Math.asin(Math.max(-1, Math.min(1, left[1]))), pitch = Math.asin(Math.max(-1, Math.min(1, fwd[1])));
+  // scaled by the body's own inertia. A bike (hovering or not) is narrow: gravity tips it over at about 70 1/s², so the spring has to be
+  // well past that, and its damping under 60 1/s, one step's worth
+  const Ir = (spec.mass * (x * x + y * y)) / 3, Ip = spec.hover ? (spec.mass * (y * y + z * z)) / 3 : spec.mass * 0.6;
+  // a hover bike is held as level as the rest: nothing in here banks it, and #22 draws its bank up to maxRoll
+  const plim = spec.hover ? spec.hover.maxPitch : Math.PI;
   const p = Math.sign(pitch) * Math.max(0, Math.abs(pitch) - plim);
   const wr = w.x * fwd[0] + w.y * fwd[1] + w.z * fwd[2], wp = w.x * left[0] + w.y * left[1] + w.z * left[2];
-  const tr = (-r * 60 - wr * 12) * I, tp = (p * 60 - wp * 8) * I;
+  const tr = (-roll * 400 - wr * 32) * Ir, tp = (p * 60 - wp * 8) * Ip;
   body.addTorque({ x: fwd[0] * tr + left[0] * tp, y: fwd[1] * tr + left[1] * tp, z: fwd[2] * tr + left[2] * tp }, true);
 }
 

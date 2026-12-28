@@ -29,6 +29,32 @@ function flatAround(x: number, z: number) {
       handle({ type: 'chunk', key: chunkKey(ix + dx, iz + dz), x0: (ix + dx) * TILE, z0: (iz + dz) * TILE, size: TILE, cells, heights: new Float32Array(n * n) });
 }
 
+/** a pose's roll (its left side raised, +) and pitch (its nose raised, +) against the world's up, radians */
+function attitude(id: number) {
+  const s = snapshot(), k = s.ids.indexOf(id), [px, py, pz, x, y, z, w] = s.poses.subarray(k * 7, k * 7 + 7);
+  // the body's +X (its left) and +Z (its nose) turned by q; their y is how far each is raised
+  const leftY = 2 * (x * y + w * z), fwdY = 2 * (y * z - w * x);
+  return { p: [px, py, pz], roll: Math.asin(Math.max(-1, Math.min(1, leftY))), pitch: Math.asin(Math.max(-1, Math.min(1, fwdY))) };
+}
+
+
+const DEG = Math.PI / 180;
+
+/** a spot on a highway (asphalt under the wheels), flattened, facing along the road; `f` picks how far along */
+function onHighway(f: number) {
+  const r = world.roads.filter((r) => r.class === 'highway')[1], i = Math.floor(r.pts.length * f);
+  const [x, z] = r.pts[i], [bx, bz] = r.pts[i + 1], yaw = Math.atan2(bx - x, bz - z);
+  flatAround(x, z);
+  return { x, z, yaw };
+}
+
+/** rolled `roll` radians about its nose (left side up for +), facing `yaw` */
+const placed = (s: { x: number; z: number; yaw: number }, y: number, roll: number): Pose => {
+  const cy = Math.cos(s.yaw / 2), sy = Math.sin(s.yaw / 2), cr = Math.cos(-roll / 2), sr = Math.sin(-roll / 2);
+  // yaw about +Y, then roll about the body's +Z
+  return { p: [s.x, y, s.z], q: [-sy * sr, sy * cr, cy * sr, cy * cr] };
+};
+
 describe('physics simulation', () => {
   beforeAll(() => startSim());
 
@@ -75,5 +101,73 @@ describe('physics simulation', () => {
       expect(Math.abs(h.normal![1] - 1 / L)).toBeLessThan(0.01);
       expect(Math.abs(h.normal![2] - -0.2 / L)).toBeLessThan(0.01);
     });
+  });
+  it('stands a wheeled bike up again from a 10° roll', () => {
+    handle({ type: 'vehicle', id: 2, spec: BIKE, at: placed(onHighway(0.3), 0.05, 10 * DEG) });
+    let worst = 0;
+    for (let k = 0; k < 180; k++) { step(); worst = Math.max(worst, Math.abs(attitude(2).roll)); }
+    const a = attitude(2);
+    handle({ type: 'remove', id: 2 });
+    expect(worst).toBeLessThan(25 * DEG); // never on its side
+    expect(Math.abs(a.roll)).toBeLessThan(2 * DEG);
+  });
+
+  it('keeps a short bike on both wheels under full throttle from a standstill', () => {
+    const SHORT: VehicleSpec = {
+      ...BIKE,
+      mass: 120,
+      body: { kind: 'box', half: [0.22, 0.3, 0.55], at: [0, 0.7, 0] },
+      wheels: [
+        { center: [0, 0.25, 0.42], radius: 0.25, width: 0.1, steered: true, driven: false },
+        { center: [0, 0.25, -0.42], radius: 0.25, width: 0.12, steered: false, driven: true },
+      ],
+      engine: { accel: 9, topSpeed: 25 },
+    };
+    handle({ type: 'vehicle', id: 3, spec: SHORT, at: placed(onHighway(0.3), 0.05, 0) });
+    for (let k = 0; k < 60; k++) step(); // settle on its springs
+    handle({ type: 'input', id: 3, input: { throttle: 1, brake: 0, steer: 0 } });
+    let worstPitch = 0, worstRoll = 0;
+    for (let k = 0; k < 180; k++) {
+      step();
+      const a = attitude(3);
+      worstPitch = Math.max(worstPitch, Math.abs(a.pitch));
+      worstRoll = Math.max(worstRoll, Math.abs(a.roll));
+    }
+    const speed = decodeState(snapshot().state, snapshot().ids.indexOf(3)).speed;
+    handle({ type: 'remove', id: 3 });
+    expect(speed).toBeGreaterThan(3); // it drove off
+    expect(worstPitch).toBeLessThan(15 * DEG); // no wheelie over the back wheel
+    expect(worstRoll).toBeLessThan(5 * DEG);
+  });
+
+  it('holds a hover bike at its height, inside its roll and pitch limits, at rest and under throttle', () => {
+    const HOVER: VehicleSpec = {
+      ...BIKE,
+      body: { kind: 'box', half: [0.3, 0.25, 1], at: [0, 0.4, 0] },
+      wheels: [],
+      lean: false,
+      hover: { height: 0.6, bob: 0, bobHz: 0, maxRoll: 0.35, maxPitch: 0.2 },
+    };
+    handle({ type: 'vehicle', id: 4, spec: HOVER, at: placed(onHighway(0.3), 0.6, 10 * DEG) });
+    for (let k = 0; k < 180; k++) step();
+    const rest = attitude(4);
+    handle({ type: 'input', id: 4, input: { throttle: 1, brake: 0, steer: 0.5 } });
+    let worstRoll = 0, worstPitch = 0, low = Infinity, high = -Infinity;
+    for (let k = 0; k < 180; k++) {
+      step();
+      const a = attitude(4);
+      worstRoll = Math.max(worstRoll, Math.abs(a.roll));
+      worstPitch = Math.max(worstPitch, Math.abs(a.pitch));
+      low = Math.min(low, a.p[1]);
+      high = Math.max(high, a.p[1]);
+    }
+    handle({ type: 'remove', id: 4 });
+    // (its springs hold its origin at the ground, the collider riding above it by body.at: the flat ground is at 0)
+    expect(Math.abs(rest.p[1])).toBeLessThan(0.1);
+    expect(Math.abs(rest.roll)).toBeLessThan(2 * DEG);
+    expect(worstRoll).toBeLessThan(HOVER.hover!.maxRoll);
+    expect(worstPitch).toBeLessThan(HOVER.hover!.maxPitch);
+    expect(low).toBeGreaterThan(-0.1);
+    expect(high).toBeLessThan(0.1);
   });
 });
