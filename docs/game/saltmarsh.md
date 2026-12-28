@@ -22,10 +22,29 @@ Sunlit look. How districts work is in [districts.md](districts.md); the data is 
 
 Open them at `/play?district=saltmarsh&view=<id>`.
 
+## Weight
+
+Counted from the code (every cell, model and shadow each view draws, its culling included), not measured. Totals add the
+ground and the grass; roads and verges come on top, at most about 0.1 M triangles and 20 draws.
+
+| View | Desktop (3.0 M, 1,200 draws) | Phone (1.2 M, 900 draws) |
+|---|---|---|
+| `sm_gull` | 2.72 M, 836 | 1.02 M, 543 |
+| `sm_harbor` | 2.64 M, 823 | 1.10 M, 523 |
+| `sm_quay` | 2.44 M, 392 | 1.08 M, 271 |
+| `sm_boathouse` | 2.60 M, 988 | 0.87 M, 693 |
+| the other thirteen | 1.78–2.34 M, 201–867 | 0.49–0.86 M, 166–622 |
+
+About 1.57 M of each desktop total and 0.35 M of each phone total is grass. The modelled vehicles add up to 85,000
+triangles (`sm_gull`) on desktop and 16,000 on phones.
+
+`tools/play/saltmarsh.sh` holds the steps that need a machine to themselves, one command each: install, checks, test,
+shots, budget, art and vehicle.
+
 ## Art list
 
-Nothing here has been downloaded or modelled in Blender yet. The 21 models are approved; the textures wait for
-their date. Every fetched item is **CC0 1.0 from [Poly Haven](https://polyhaven.com/license)**,
+Nothing here has been downloaded, and the vehicles' Blender scripts have not been run yet. The 21 models are approved;
+the textures wait for their date. Every fetched item is **CC0 1.0 from [Poly Haven](https://polyhaven.com/license)**,
 through `tools/art` to Vercel Blob. "Download" is the size Poly Haven lists for the 1k files. "Shipped" is an estimate from
 the models and textures already on Blob, which came out at 0.07–0.55 MB and 0.15–1.2 MB each.
 
@@ -38,12 +57,15 @@ matching code-built props; the code-built ones stay for the distance. No downloa
 
 ### To fetch: models
 
+`bun src/fetch.mjs saltmarsh` in `tools/art` fetches these and nothing else; `--plan` lists each with its size and use. Each
+is simplified to a triangle count of its own (`SETS` in `list.mjs`).
+
 | Model | Where it goes | Download | Shipped |
 |---|---|---|---|
 | [shrub_02](https://polyhaven.com/a/shrub_02), [shrub_03](https://polyhaven.com/a/shrub_03), [shrub_04](https://polyhaven.com/a/shrub_04) | Gardens, dunes, verges | 5.5 MB | 1.4 MB |
 | [shrub_sorrel_01](https://polyhaven.com/a/shrub_sorrel_01), [weed_plant_02](https://polyhaven.com/a/weed_plant_02), [nettle_plant](https://polyhaven.com/a/nettle_plant) | Foot of walls, fences and kerbs | 5.7 MB | 1.2 MB |
 | [grass_bermuda_01](https://polyhaven.com/a/grass_bermuda_01), [dandelion_01](https://polyhaven.com/a/dandelion_01) | Lawns, sidewalk edges | 4.6 MB | 1.0 MB |
-| [rock_07](https://polyhaven.com/a/rock_07), [rock_09](https://polyhaven.com/a/rock_09) | Lighthouse Point, the fort | 4.1 MB | 0.8 MB |
+| [rock_07](https://polyhaven.com/a/rock_07), [rock_09](https://polyhaven.com/a/rock_09) | Loose stones (30 and 15 cm) at Lighthouse Point and the fort | 4.1 MB | 0.8 MB |
 | [ocean_buoy](https://polyhaven.com/a/ocean_buoy) | Harbour mouth, boatyard | 3.0 MB | 0.3 MB |
 | [hand_truck](https://polyhaven.com/a/hand_truck), [plastic_crate_03](https://polyhaven.com/a/plastic_crate_03), [wooden_crate_02](https://polyhaven.com/a/wooden_crate_02) | Fish Market, quays, shop backs | 8.8 MB | 1.0 MB |
 | [wooden_barrels_01](https://polyhaven.com/a/wooden_barrels_01) | Fish quay, boathouse | 7.5 MB | 0.4 MB |
@@ -53,6 +75,8 @@ matching code-built props; the code-built ones stay for the distance. No downloa
 | **21 models** | | **about 58 MB** | **about 8 MB** |
 
 ### To fetch: textures (not before 2027-01-03)
+
+`bun src/fetch.mjs saltmarsh-textures`, which refuses to run before 2027-01-03 00:10 UTC.
 
 | Texture | Replaces | Download | Shipped |
 |---|---|---|---|
@@ -74,5 +98,19 @@ matching code-built props; the code-built ones stay for the distance. No downloa
 | A close-range palm (trunk rings, separate fronds) | Streets and promenade; the code-built palm stays for the distance | Blender, our own work | 0.5 MB |
 | Gulls, on posts and in the air | Harbour | Blender, our own work | 0.1 MB |
 
-Until then the `vehicle` kit draws all of them in code at every distance: a saloon, a hatchback, a pickup and a van in ten
-paints. It stays as the distant levels. Nothing is bought.
+### Vehicles
+
+`tools/art/blender/` models a saloon, a hatchback, a pickup and a van: no real make, no badge, blank plates. Their shapes are
+plain Python (`vehicle_shape.py`; `python3 tools/art/blender/check_vehicle.py` checks them in a second), on the footprints and axles
+of the code-built kit. `build_vehicle.py` smooths them in Blender, bakes their shading into vertex colours and writes one GLB
+each, one kind per run, with a contact sheet to look at before anything is packed.
+
+| Level | Drawn | Triangles | What it has |
+|---|---|---|---|
+| L0 | to 14 m, desktop only | 9,200–10,900 | Seats, dash and wheel behind clear glass; spokes, shut lines, handles, lamps |
+| L1 | to 40 m, on phones to 22 m | about 2,800 | Glass and plain seats, no small parts |
+| L2 | to 260 m | 650–690 | Dark windows, lamps, plain wheels |
+| code-built | beyond | 76 on average | Blocks |
+
+Paint is white in the file and tinted per vehicle, in the kit's ten paints. Until the models are on Blob, the `vehicle` kit
+draws them all in code; after that it stays for the distance. Nothing is bought.

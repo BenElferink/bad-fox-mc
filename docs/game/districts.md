@@ -40,6 +40,7 @@ Scatters are worked out last, per chunk.
 - vehicles and wagons (`tilt`) lean with the ground, all four corners on it, and not on a steep slope;
 - boats and ships wholly over water deep enough for their `draft`;
 - things on a deck wholly on it, at its height;
+- small things at the height the finest ground tile draws (4 m cells), not the land's own height between its corners;
 - no two footprints in each other, except lengths of one wall or fence meeting at a bend;
 - no plant on a road, in water, under a building or through paving.
 
@@ -52,7 +53,8 @@ tests). It declares its footprint, solids for the physics, where it may stand, a
 
 - `shape.ts` builds the mesh. `weather()` paints wear into vertex colours: dirt at the foot, sun-bleached tops, patches, and
   a tint per seed. Vary by `seed`, not by copying a kit.
-- `palette.ts` names every material and its texture on Blob. A new texture goes there and in `tools/art/src/list.mjs`.
+- `palette.ts` names every material and its texture on Blob. A new texture goes there and in `tools/art/src/list.mjs`,
+  in the district's set (`SETS`), which is fetched, built and published on its own.
 - `signs.ts` packs every sign of a district onto one sheet, so lettering costs one texture and one material.
 - Names on signs are invented. No real brands, and nothing recreated from another game.
 
