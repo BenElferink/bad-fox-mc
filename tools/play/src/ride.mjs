@@ -1,6 +1,6 @@
 // Rides the bikes of /play in one muted headless Chromium and checks what they do: gets on, pulls away, turns, brakes and
 // gets off, from the keyboard, a gamepad (faked) or the HUD's touch controls (their events). Fails (exit 1) when a bike
-// doesn't, or the page logs an error. Needs a running preview (BASE), which has the page at /play/ only: /play is the landing page.
+// doesn't, or the page logs an error. Needs a running preview (BASE).
 // Usage: BASE=http://localhost:5198 OUT=/scratch/rides bun src/ride.mjs <part ...>
 //   keys[:bike,…]   desktop, keyboard (all 11 by default); the Champ also swaps its traits, riding and on foot
 //   Every bike but the pad's also goes back on the road; hog, champ, pad and touch have a menu open and close mid-ride.
