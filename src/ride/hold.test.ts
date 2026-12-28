@@ -146,7 +146,7 @@ describe('nothing goes through the road', () => {
     const height = (o: THREE.Object3D, x: number, y: number, z: number) => o.localToWorld(v.set(x, y, z)).y;
     const { wheelie, stoppie } = feelOf(bike.id, bike.ride.class), full = fullLean(bike);
     // the springs, either way, and the front or back wheel as high as it goes
-    const moves = [[0, 0, 0], [-0.05, -0.1, 0], [0.03, 0.1, 0], [-0.05, -0.23, 0], [0, 0, wheelie], [0, 0, wheelie / 2], [0, 0, -stoppie]];
+    const moves = [[0, 0, 0], [-0.05, -0.1, 0], [0.03, 0.1, 0], [-0.05, -0.23, 0], [0, 0, wheelie], [0, 0, wheelie / 2], [0, 0, -stoppie], [0, 0, -Math.min(stoppie, 0.04)]];
     for (const side of [1, 0, -1]) for (const [heave, pitch, lift] of moves) {
       const road = s.model.show({ p: [0, 0, 0], q: yawQuat(0) }, { pitch, lean: full * side, yaw: 0, lift, heave }, 0, 0, 0);
       s.actor.ride(RIDING, road);
