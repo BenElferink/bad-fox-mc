@@ -384,9 +384,20 @@ export function buildWorld(county: County, rules: Rules, surfaces: SurfaceTable)
     return [n.id, w ? w.level + BRIDGE_CLEARANCE : -Infinity];
   }));
   const nodeY = new Map(county.nodes.map((n) => [n.id, Math.max(baseHeight(n.x, n.z), minY.get(n.id)!)]));
+  // where exactly two roads meet, each bends through the node along the other's line, so the two join with one
+  // tangent instead of at a corner
+  const ctrlOf = (r: Road): XZ[] => [[nodes.get(r.from)!.x, nodes.get(r.from)!.z], ...(r.via ?? []), [nodes.get(r.to)!.x, nodes.get(r.to)!.z]];
+  const roadsAt = new Map<string, Road[]>();
+  for (const r of county.roads) for (const id of [r.from, r.to]) roadsAt.set(id, [...(roadsAt.get(id) ?? []), r]);
+  const onward = (r: Road, node: string): XZ | undefined => {
+    const at = roadsAt.get(node)!, o = at.length === 2 ? at.find((q) => q !== r) : undefined;
+    if (!o) return undefined;
+    const c = ctrlOf(o);
+    return o.from === node ? c[1] : c[c.length - 2];
+  };
   const shapes = county.roads.map((r: Road) => {
-    const a = nodes.get(r.from)!, b = nodes.get(r.to)!, cls = rules.roadClasses[r.class];
-    const pts = smoothLine([[a.x, a.z], ...(r.via ?? []), [b.x, b.z]]), cum = cumulative(pts);
+    const cls = rules.roadClasses[r.class];
+    const pts = smoothLine(ctrlOf(r), 6, onward(r, r.from), onward(r, r.to)), cum = cumulative(pts);
     return { r, cls, pts, cum, length: cum[cum.length - 1], grade: cls.grade ?? 0.1 };
   });
   for (let it = 0; it < 400; it++) {

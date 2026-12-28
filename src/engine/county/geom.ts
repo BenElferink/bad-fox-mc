@@ -54,9 +54,9 @@ function densify(ctrl: XZ[], step: number) {
 }
 
 /** Centripetal Catmull-Rom through the control points, sampled about every `step` metres (as the greybox does). */
-export function smoothLine(ctrl: XZ[], step = 6): XZ[] {
-  if (ctrl.length < 3) return densify(ctrl, step);
-  const P = [ctrl[0], ...ctrl, ctrl[ctrl.length - 1]], out: XZ[] = [];
+export function smoothLine(ctrl: XZ[], step = 6, before?: XZ, after?: XZ): XZ[] {
+  if (ctrl.length < 3 && !before && !after) return densify(ctrl, step);
+  const P = [before ?? ctrl[0], ...ctrl, after ?? ctrl[ctrl.length - 1]], out: XZ[] = [];
   for (let i = 1; i < P.length - 2; i++) {
     const [p0, p1, p2, p3] = [P[i - 1], P[i], P[i + 1], P[i + 2]];
     const t01 = Math.max(1e-3, Math.sqrt(dist(...p0, ...p1))), t12 = Math.sqrt(dist(...p1, ...p2)), t23 = Math.max(1e-3, Math.sqrt(dist(...p2, ...p3)));
