@@ -11,7 +11,8 @@
     "build": "bun src/build.mjs",
     "upload": "bun --env-file=.env.local src/publish.mjs",
     "check": "bun src/check.mjs",
-    "record": "bun src/record.mjs"
+    "record": "bun src/record.mjs",
+    "stills": "bun src/stills.mjs"
   },
   "dependencies": {
     "@gltf-transform/core": "^4.5.1",

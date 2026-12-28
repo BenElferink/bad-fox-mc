@@ -27,8 +27,10 @@ One rig per gender, 66 joints, 3ds Max Biped names (`Pelvis`, `Spine`..`Spine2`,
   thigh `Bone`; canonically it is `L Thigh` (`src/anim/rig.ts` `canonical`).
 - The thighs and the tail hang off `Spine`, not `Pelvis`. So bending the torso turns `Spine1` and `Spine2` only;
   turning `Spine` would swing the legs and tail with it.
-- The genders' proportions differ (clavicle offset, forearm length), so every clip is baked per gender, and the keyed
-  clips place hands by IK on each rig instead of storing rotations.
+- Every clip is baked per gender, so each set binds to its gender's node names and rest pose. The keyed clips place
+  hands by IK on each rig instead of storing rotations.
+- The clavicles hang off `Neck`, not `Spine2`. So a correction that turns the neck moves the shoulders and the hands
+  with it; the riders' gaze correction turns only the head.
 - Fox space: +Y up, +Z forward, +X the fox's left. `src/fox/compose.ts` scales each composed fox to 1.75 m (headwear
   included, so a tall hat makes a fox a few percent smaller). Clips are rotations plus the pelvis position, so they fit
   every fox of a gender.
@@ -39,9 +41,27 @@ One rig per gender, 66 joints, 3ds Max Biped names (`Pelvis`, `Spine`..`Spine2`,
 
 | Clips | Source |
 |---|---|
-| idle, walk, jog, run, hit front and back, knockdown back and front | Quaternius' **Universal Animation Library 1 and 2, Standard** (CC0, free, no account), retargeted onto both rigs |
+| idle, walk, jog, run, hit front, knockdown back | Quaternius' **Universal Animation Library 1 and 2, Standard** (CC0, free, no account), retargeted onto both rigs |
+| hit back, knockdown front | hand-keyed (`src/anim/clips/fight.ts` `HITS`): UAL 1 and 2 have no source for them |
 | ride (per seat style), lean, tuck, brace, stand, look back, hop on, hop off, bail, airborne | hand-keyed (`src/anim/clips/ride.ts`) |
 | weapon draw, holster, idle, light and heavy attacks per class, get up from the back and the front | hand-keyed (`src/anim/clips/fight.ts`) |
+
+The UAL clips (`tools/anim/src/sources.json`), from the root-motion (`_RM`) files:
+
+| Clip | Source | Speed (F / M) |
+|---|---|---|
+| idle | `ual1:Idle_Loop` | |
+| walk | `ual1:Walk_Loop` | 0.56 m/s |
+| jog | `ual1:Jog_Fwd_Loop` | 3.09 m/s |
+| run | `ual1:Sprint_Loop` | 4.75 / 4.76 m/s |
+| hit_front | `ual1:Hit_Chest` | |
+| knockdown_back | `ual2:Hit_Knockback` | |
+
+A gait's speed is its authored root motion (the distance the source moves the hips per loop). The planted-feet
+estimate is the fallback, and the bake prints both. Clips that travel (the knockdown) keep their root motion as
+`curves.rootX` / `rootZ` in the manifest. The clip itself stays in place, and the game moves the fox along those
+curves (the viewer does), so a knocked-down fox ends where it fell. The bake lifts each clip on its feet until the lowest
+ball of the foot meets the rest floor (the retargeted gaits sank 2 to 4 cm).
 
 Mixamo was ruled out (it needs an Adobe account). The UAL zips are fetched into `tools/anim/.cache/`, which git
 ignores. `tools/anim/src/ual_pins.json` pins their size and sha256 after the first download, and later fetches refuse
@@ -115,9 +135,19 @@ bun install                 # after `bun install` at the repo root: the bake run
 bun run fetch -- --pin      # first time: downloads UAL 1 + 2 Standard, records their hashes (then just `bun run fetch`)
 bun src/ual.mjs --list      # writes build/ual.txt: every source clip and the bone map, to check sources.json
 bun run build               # rigs (once) → weapons → bake → check
+bun src/publish.mjs --local # build/manifest.local.json: the local sets, for the viewer's ?baked=local
 bun run upload              # needs Ben's env pull first (below); writes data/anim/manifest.json
-bun run record              # the proof video, with `bun run dev` running at the repo root
+bun run record -- --baked   # the proof video, with `bun run dev` running at the repo root
+bun run stills              # build/proof/stills/: a contact sheet per clip group, every clip at its key frame
 ```
+
+The bake reads only the two `_RM` GLBs. Once a bake is final, the rest of the download (the zips, FBX and Unity
+files) can be deleted; `bun run fetch` brings it back.
+
+The viewer (`/mockups/anim/index.html`) shows the uploaded library by default, `?baked=local` the local bake, and no
+`baked` the live keyed clips only. `?foxes=1,4` picks foxes, and `?tour=1` runs the proof tour. `window.viewer` has
+the tuning helpers: `pose`, `swing`, `rideShot`, `hopShot`, `sheet` and `cells` freeze the scene and step it by hand, so
+a contact sheet shows exact frames.
 
 The upload authenticates like the trait upload: link `tools/anim` to the Vercel project and pull its env right before
 uploading (`vercel link --project bad-fox-mc && vercel env pull .env.local --yes`). That writes a short-lived OIDC
@@ -130,7 +160,9 @@ token and the store id to the gitignored `.env.local`. Ben runs that step.
 - a baked clip missing from a set, or with non-unit quaternions or the wrong length;
 - a hand more than 1 cm off its grip, or a foot more than 1 cm off its peg, on any of the 11 bikes for either gender.
   The ride check uses the real `FoxAnimator` and `RideController` through hop on, sitting still, leaning both ways,
-  steering both ways, braking, tucking and rough ground, then hop off.
+  steering both ways, braking, tucking and rough ground, then hop off;
+- a rider whose torso (pelvis to neck) leans more than 70° from upright in any of those scenes (a rider folded over
+  the tank still reaches the grips, so the contact check alone misses it).
 
 It warns when a standing fight clip pushes a foot more than 3 cm through the floor.
 
@@ -173,8 +205,14 @@ ride.dispose();
 
 - Seat styles come from the bike class (`STYLE_OF_CLASS`): cruiser (chopper, cruiser, retro), sport (sport,
   lightcycle, hover), offroad (offroad, scrambler), scooter, bicycle (pedals turn with speed).
-- Each frame the rider sits the pelvis on the seat and leans `Spine1`/`Spine2` until the shoulders are at the style's
-  reach from the grips. Then it puts each palm on its grip, through the steer node, with the fist around the bar, and
+- `bikeObject3D` is a holder at ground level, moved and turned by the physics. The bike's mesh sits inside it,
+  `bike.rig.groundOffset` up, as the lab's cast does. The seat, grips and pegs in `bike.rig` are measured from that
+  ground, so the rider adds `groundOffset` to them.
+- Each frame the rider sits the pelvis on the seat and leans `Spine1`/`Spine2` toward the grips. It takes the most
+  upright lean at which the farther arm reaches its grip at the style's reach. If no lean gets there, it stays upright
+  when the grips are close, and otherwise takes the lean that comes closest (at most 30° while the hands are still on
+  their way during a hop on). The lean eases toward that (0.1 s), so the torso never pops, and the head takes back most
+  of a forward lean so the eyes stay on the road. Then it puts each palm on its grip, through the steer node, with the fist around the bar, and
   the ball of each foot on its peg or pedal. A grip still out of reach lifts the shoulder. The earlier static mount
   (`tools/traits/preview/ride.js`) put the wrist near the grip, solved once with a fixed lean, and ignored the
   steering; that is why hands missed the bars on some bikes.
@@ -193,17 +231,23 @@ await weapon.holster();
 Two-handed classes keep the support hand on the shaft by IK every frame, however the swing bends the arms.
 
 **Layers, per frame:** base clip(s) cross-faded on a three.js `AnimationMixer` → upper-body overlay → additive layers →
-post steps in order (ride IK 10, weapon support hand 20) → tail spring → look-at. Full-body clips write all 66 bones,
-so nothing accumulates between frames.
+post steps in order (ride IK 10, weapon support hand 20) → tail spring → look-at.
+
+- Before the mixer runs, the animator puts back the pose the mixer made last frame, and after it runs it saves the
+  result. So the layers on top never accumulate. The mixer also leaves alone a channel that did not change and a
+  paused or clamped action, so a held pose (a knockdown with `hold`) stays held.
+- A full-body one-shot (an attack, a hit, a knockdown) fades the upper-body overlay out first, so a swing owns the arms
+  instead of the guard holding them.
+- Keyed full-body clips keep both feet on the floor: after sampling, a two-bone IK pass lifts an ankle that went below
+  the rest floor (`floor: false` turns it off, as on a bike or in the air).
+- The loader clones an additive clip before `makeClipAdditive`. The bake's resampling shares identical keyframe arrays
+  between clips, and three.js makes a clip additive in place, so without the clone one additive clip zeroed the
+  rest tracks of every clip that shared them.
 
 ## Not verified yet
 
-The code above was written before any of it ran. These need the first bake, the check and a look in the viewer:
-
-- UAL file format, clip names and bone names (`sources.json`, `ual_map.json` hold candidates).
-- The finger curl sign (`FINGER_BEND`), the palm depth, and the grip and knuckle numbers in the keyed clips.
-- How every swing reads: timing, arcs, the dual spin, the rifle butt strikes.
-- Whether legs reach the pegs on the tallest bikes without the seat slide hitting its limit.
-- Gara's class (filed as a polearm), and which end of each weapon is the handle (`weapons.json` `flip`).
-- The itch.io download flow in `fetch_ual.mjs`. If it changed, download the two Standard zips in a browser into
-  `tools/anim/.cache/ual1.zip` and `ual2.zip` and rerun.
+- In the game: these were tuned in the viewer only. The hop-on path assumes the fox stands on flat ground at the bike's
+  left, and the knockdown's root motion assumes nothing in the way.
+- Foot sliding while the gait blend is between two clips (walk to jog): the feet are phase-locked, but the blended
+  stride does not exactly match the speed. It reads well up to a run, and was not measured in the game.
+- Finger contact on the grips: the fists close around the bars, but the fingers are not solved onto the bar's surface.

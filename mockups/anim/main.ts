@@ -195,6 +195,15 @@ async function tour() {
   document.title = 'tour done';
 }
 
+// ---- stepping by hand (the stills and the tuning helpers below) --------------------------------------------------------
+/** steps every fox `sec` seconds at 30 fps, letting promise continuations run between frames as between animation frames */
+async function runFrames(sec: number) {
+  for (let k = 0; k < sec - 1e-6; k += 1 / 30) {
+    for (const a of actors) a.anim.update(1 / 30);
+    for (let i = 0; i < 4; i++) await null;
+  }
+}
+
 // ---- loop -------------------------------------------------------------------------------------------------------------
 const hud = $('hud');
 const clock = new THREE.Clock();
@@ -231,6 +240,7 @@ Object.assign(window, { viewer: {
   /** stop the clock (true) and step every fox by hand: viewer.step(1/30) */
   freeze: (f: boolean) => (frozen = f),
   step: (dt: number) => { for (const a of actors) a.anim.update(dt); },
+  run: runFrames,
   /** frozen, every fox posed `t` seconds into a clip ('loco' with a speed: the gait blend) */
   pose(clip: string, t: number, speed = 0) {
     frozen = true;
@@ -240,12 +250,16 @@ Object.assign(window, { viewer: {
     }
     for (let k = 0; k < t - 1e-6; ) { const d = Math.min(1 / 60, t - k); for (const a of actors) a.anim.update(d); k += d; }
   },
+  /** a contact sheet of labelled cells: each cell's function poses the scene (frozen), then it is drawn */
+  async cells(list: [label: string, pose: () => void | Promise<void>, cam?: [number, number, number], target?: [number, number, number]][], cols = 4) {
+    const v = (window as any).viewer;
+    await v.sheet(async (i: number) => { const [, pose, p, t] = list[i]; await pose(); if (p) v.cam(p, t); }, list.map((_, i) => i), cols, 0, (i: number) => list[i][0]);
+  },
   /** frozen: draw (if `draw`), then `attack` ('light' | 'heavy'), stepped to t seconds into the attack */
   async swing(attack: 'light' | 'heavy' | null, t: number) {
     frozen = true;
     const tick = () => new Promise((r) => setTimeout(r, 0));
-    // frame by frame, letting promise continuations run between frames as they would between animation frames
-    const run = async (sec: number) => { for (let k = 0; k < sec - 1e-6; ) { const d = Math.min(1 / 60, sec - k); for (const a of actors) a.anim.update(d); k += d; for (let i = 0; i < 4; i++) await null; } };
+    const run = runFrames;
     for (const a of actors) { a.fox.position.copy(a.home); void a.anim.play('idle', { fade: 0 }); }
     if (actors.some((a) => !a.weapon.drawn)) { for (const a of actors) void a.weapon.draw(); await tick(); await run(2); }
     if (attack) { for (const a of actors) void a.weapon.attack(attack); await tick(); }
@@ -269,7 +283,7 @@ Object.assign(window, { viewer: {
   /** frozen, `t` seconds into hopping on (from standing beside the bike) or off (from riding) */
   async hopShot(bikeId: string, t: number, dir: 'on' | 'off' = 'on') {
     const flush = async () => { for (let i = 0; i < 4; i++) await null; };
-    const run = async (sec: number) => { for (let k = 0; k < sec - 1e-6; k += 1 / 30) { for (const a of actors) a.anim.update(1 / 30); await flush(); } };
+    const run = runFrames;
     if (dir === 'on') {
       await spawn(actors.map((a) => Number(a.label.match(/#(\d+)/)![1])));
       frozen = true;
