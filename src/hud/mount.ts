@@ -293,10 +293,15 @@ export function mountHud(parent: HTMLElement, opts: HudOptions): HudHandle {
 
   // a real gamepad: menus, prompts and the Burner (the bike's own controls are the game's)
   let padPrev: boolean[] = [], padAxes: [number, number] = [0, 0];
+  /** the right stick pans the map at this many map units per second at full tilt, whatever the frame rate */
+  const PAN_SPEED = 540;
+  let padAt = 0;
   function pollPad(): void {
+    const nowMs = performance.now(), dt = padAt ? Math.min(0.1, (nowMs - padAt) / 1000) : 0;
+    padAt = nowMs;
     const p = [...(navigator.getGamepads?.() ?? [])].find((g): g is Gamepad => !!g);
     if (!p) return;
-    if (current() === 'map' && mapWrap) { const sx = p.axes[2] ?? 0, sy = p.axes[3] ?? 0; if (Math.abs(sx) > 0.2 || Math.abs(sy) > 0.2) panMap(sx * 9, sy * 9); }
+    if (current() === 'map' && mapWrap) { const sx = p.axes[2] ?? 0, sy = p.axes[3] ?? 0; if (Math.abs(sx) > 0.2 || Math.abs(sy) > 0.2) panMap(sx * PAN_SPEED * dt, sy * PAN_SPEED * dt); }
     const now = p.buttons.map((b) => b.pressed), axes: [number, number] = [p.axes[0] ?? 0, p.axes[1] ?? 0];
     if (now.some(Boolean) && input !== 'pad') setInput(modeFor('pad'));
     const intents = padIntents(padPrev, now, axes, current(), padAxes);
