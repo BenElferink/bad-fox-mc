@@ -54,6 +54,9 @@ export const looseness = (s: Pick<SurfaceSpec, 'rolling'> | undefined) => (s ? s
 
 /** the bars at full lock at a speed, radians: how the physics narrows them (physics/sim.ts, stepCar) */
 export const lockAt = (spec: Pick<VehicleSpec, 'steerMax'>, v: number) => spec.steerMax / (1 + v / 12);
+/** how much of what the back tyre can hold on loose ground the rider asks of it: past it, a powerful bike's tail comes
+ *  round and stays round, however it is steered. The rest is what it steers with */
+const HOLD = 0.8;
 /** how fast a hover bike comes round, radians a second per radian of bars (physics/sim.ts, hover) */
 const HOVER_TURN = 2;
 /** how much of its pull an engine loses by its top speed, so it runs out of breath instead of hitting a wall */
@@ -129,7 +132,14 @@ export class BikeFeel {
     this.boost = damp(this.boost, boosting ? 1 : 0, 1 / (boosting ? f.boost.ramp : 0.15), dt);
     if (!boosting && this.boost < 0.01) this.boost = 0;
     // boost gives an engine its breath back. The physics knows one boost, times BOOST: over full throttle is that, turned down
-    const drive = throttle * (1 - BREATH * fast * fast * (1 - this.boost)) * (1 + (f.boost.push - 1) * this.boost);
+    let drive = throttle * (1 - BREATH * fast * fast * (1 - this.boost)) * (1 + (f.boost.push - 1) * this.boost);
+    // brakes shut a hover bike's thrust off at once: it takes long to spool down, and would push against them
+    if (hover) drive *= 1 - clamp01(c.brake);
+    else if (loose) {
+      // the physics holds a driven wheel to 2 · grip · G, its grip off the road cut by the bike's own (physics/sim.ts, gripAt)
+      const grip = Math.min(...touching.map((w) => this.surfaces[w.surface]?.grip ?? 0.8)) * (0.4 + 0.6 * this.spec.offroadGrip);
+      drive = Math.min(drive, (HOLD * 2 * grip * G) / this.spec.engine.accel);
+    }
     // a shut throttle slows it, less and less as it rolls to a stop
     const coast = s.speed > 0.3 ? (f.coast / this.spec.brake) * clamp01(v / 6) * clamp01(1 - this.throttle * 5) : 0;
     const brake = Math.max(c.brake, coast);
