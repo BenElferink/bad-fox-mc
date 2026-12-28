@@ -72,6 +72,9 @@ dust and sound.
 | Tron | lightcycle | Full power at once, corners nearly flat, never slides, stops dead when you shut off |
 | Vespa | scooter | A gentle pull, darts through gaps, and its tiny wheels find every hole |
 
+`trial.test.ts` rides every bike on the game's own simulation (Rapier, no page): it stands, pulls away with boost, brakes, holds
+full lock both ways, and keeps its line at full throttle on gravel, grass and sand. `trial.ts` is what it rides them with.
+
 `ride.test.ts` measures every bike on ten things that are not speed (roll, tip-in, lean, wheelie, dive, slides, shake, wander, pulse)
 and fails if any two come out close.
 
