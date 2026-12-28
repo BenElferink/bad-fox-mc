@@ -55,6 +55,11 @@ prompts:
 | turf | the control ring over the corner, the fight's prompts, health bars over the fighters |
 | alert | the Burner buzzes: the attack, the hold clock, and the two answers |
 | map, jobs, crew, burner (Backlot), garage | the Burner's apps, with a dock |
+
+The map app (`mapview.ts`): on the phone the whole county fits the card; on desktop it is a window on the county, centred on the player,
+`PAN_UNITS_H` map units high, dragged with the mouse, panned with the arrow keys (map focused) or the right stick, its edges faded. Labels are
+placed on the node side with no road, node or label under them and inside the map (`placeLabels`); a node's tap circle is `HIT_R` units. A test
+holds the on-screen label (11 px) and tap (44 px) minimums.
 | pause | your back patch, the menu and the controls for the input in use |
 
 ## Keys

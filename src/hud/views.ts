@@ -1,7 +1,8 @@
 // The ten screens of the Club Burner direction as markup. Each view is a pure function of the state and the input
 // mode, so it renders to a string and a test can read it. Live numbers carry `data-hud="…"` hooks that `update.ts`
 // patches every frame, so nothing re-renders (and no focus is lost) while you ride.
-import { APPS, countySVG, icon, ICON, patch, rocker, wings } from './art';
+import { APPS, countySVG, mapGeometry, icon, ICON, patch, rocker, wings } from './art';
+import { panWindow, viewBoxOf } from './mapview';
 import { ACTIONS, esc, glyph, prompt } from './input';
 import type { ActionId } from './input';
 import type { Branch, Direction, HudState, InputMode, Note, Screen } from './state';
@@ -89,13 +90,16 @@ function alert(s: HudState, c: Ctx): string {
 }
 
 // ---------- Burner apps ----------
+/** the desktop map starts as a window on the player (the mount re-fits it to the card and pans it) */
+function panView(s: HudState): string { const G = mapGeometry(s); return viewBoxOf(panWindow(G.here, 0.9, G.box)); }
+
 function mapApp(s: HudState, c: Ctx): string {
   const a = s.attack, node = a ? s.county.nodes[a.turf]! : null, holder = a ? s.clubs[s.owners[a.turf] ?? s.player.club]! : null;
   const sheet = a && holder && node
     ? `<div class="row"><i class="sw" style="background:${esc(holder.color)}"></i><div><b>${esc(node.name)}</b><small>${s.owners[a.turf] === s.player.club || !s.owners[a.turf] ? 'Yours' : esc(holder.short)} · under attack · <span data-hud="attack-left">${mmss(a.left)}</span></small></div><button class="btn" data-cmd="route" data-turf="${esc(a.turf)}">Set route</button></div>`
     : `<div class="row"><i class="sw" style="background:${esc(s.clubs[s.player.club]!.color)}"></i><div><b>${esc(s.district.name)}</b><small class="calm">No turf under attack</small></div></div>`;
   return `<div class="a-dim"></div>${phone('map', s, c, `<div class="app map"><header><b>Map</b><span>${esc(s.district.name)}</span></header>
-    <div class="mapwrap">${countySVG(s, { id: 'hud-county' })}</div>
+    <div class="mapwrap">${countySVG(s, c.compact ? { id: 'hud-county' } : { id: 'hud-county', view: panView(s) })}</div>
     <div class="sheet"><i class="grab"></i>${sheet}<div class="legend" role="list" aria-label="Turf held by club">${standings(s).map((t) => `<span role="listitem"><i style="background:${esc(t.color)}"></i>${esc(t.short)} ${t.n}</span>`).join('')}</div></div></div>`)}`;
 }
 

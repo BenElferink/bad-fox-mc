@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'bun:test';
 import { COUNTY, OBJECTIVES, sampleState, stagedState } from './fixture';
+import { HIT_R, LABEL_FIT, LABEL_PAN, MIN_LABEL_PX, MIN_TAP_PX, PAN_MIN_H_PX, PAN_UNITS_H, discHitsBox, fitBox, labelBox, onScreen, panWindow, placeLabels, segHitsBox } from './mapview';
 import { ACTIONS, SCREEN_ACTIONS, accessibleName, esc, glyph, prompt } from './input';
 import type { ActionId } from './input';
 import { applyIntent, isRoad, keyIntent, padIntents, stepFocus } from './nav';
@@ -207,6 +208,30 @@ describe('the ten screens', () => {
     const jobs = render('jobs', s, { input: 'kb', compact: false });
     expect(jobs).not.toContain('Bluff Road · Bluff Road'); expect(jobs).toContain('+15 influence on Bluff Road');
     expect(s.clock).toBe('13:20');
+  });
+  it('map labels sit on a road-free side, inside the map, and never under another node', () => {
+    const C = sampleState().county, keys = [...C.turfs, 'hq'], places = placeLabels(C, keys), box = fitBox(C, places), boxes = keys.map((k) => labelBox(places[k]!, C.nodes[k]!.name));
+    keys.forEach((_, i) => {
+      const b = boxes[i]!;
+      expect(b.x0 >= box.x0 && b.x1 <= box.x1 && b.y0 >= box.y0 && b.y1 <= box.y1).toBe(true);
+      for (const [a, z] of C.roads) expect(segHitsBox(C.nodes[a]!, C.nodes[z]!, b)).toBe(false);
+      for (const n of Object.values(C.nodes)) expect(discHitsBox(n, b)).toBe(false);
+    });
+  });
+  it('map text and node taps keep their on-screen size at the smallest map the HUD draws', () => {
+    // desktop pan window: PAN_UNITS_H units show over at least PAN_MIN_H_PX css px
+    expect(onScreen(LABEL_PAN, PAN_MIN_H_PX)).toBeGreaterThanOrEqual(MIN_LABEL_PX);
+    expect(onScreen(HIT_R * 2, PAN_MIN_H_PX)).toBeGreaterThanOrEqual(MIN_TAP_PX);
+    // phone: the whole map fitted into the card (about 495 x 250 css px on an 844 x 390 screen)
+    const C = sampleState().county, box = fitBox(C, placeLabels(C, [...C.turfs, 'hq'])), k = Math.min(495 / (box.x1 - box.x0), 250 / (box.y1 - box.y0));
+    expect(LABEL_FIT * k).toBeGreaterThanOrEqual(MIN_LABEL_PX);
+    expect(HIT_R * 2 * k).toBeGreaterThanOrEqual(MIN_TAP_PX);
+  });
+  it('the pan window starts on the player and stays inside the map', () => {
+    const C = sampleState().county, box = fitBox(C, placeLabels(C, [...C.turfs, 'hq'])), w = panWindow([-9999, 9999], 0.9, box);
+    expect(w.h).toBe(PAN_UNITS_H);
+    expect(w.y + w.h).toBeLessThanOrEqual(box.y1 + 0.001);
+    expect(panWindow([300, 300], 0.9, box).cx).toBe(300);
   });
   it('the map lists every turf and the standings, and sets a route', () => {
     const s = sampleState(), html = render('map', s, { input: 'kb', compact: false });

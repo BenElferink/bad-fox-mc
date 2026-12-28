@@ -8,6 +8,8 @@ import { render, LABEL } from './views';
 import type { Direction, HudState, InputMode, Screen } from './state';
 import { roadScreen } from './state';
 import { structureKey } from './struct';
+import { mapGeometry } from './art';
+import { PAN_UNITS_H, panWindow, viewBoxOf } from './mapview';
 
 export type HudCommand =
   | { type: 'branch'; dir: Direction }
@@ -98,6 +100,8 @@ export function mountHud(parent: HTMLElement, opts: HudOptions): HudHandle {
     chosen = false;
     fillPortraits();
     syncBoost();
+    if (screen !== 'map') mapAt = null;
+    wireMap(screen);
     if (shown === screen && keep) restoreFocus(keep);
     if (shown !== screen) {
       live.textContent = LABEL[screen];
@@ -109,6 +113,54 @@ export function mountHud(parent: HTMLElement, opts: HudOptions): HudHandle {
     }
     syncEnter();
     update(stage, state, built, performance.now());
+  }
+
+  // ---------- the desktop map: a window on the county, centred on the player, dragged or panned ----------
+  let mapAt: [number, number] | null = null, mapWrap: HTMLElement | null = null;
+  function fitMap(): void {
+    const svg = mapWrap?.querySelector('svg');
+    if (!mapWrap || !svg) return;
+    const G = mapGeometry(state), r = mapWrap.getBoundingClientRect();
+    mapAt ??= G.here;
+    const w = panWindow(mapAt, r.width / Math.max(1, r.height), G.box);
+    mapAt = [w.cx, w.cy];
+    svg.setAttribute('viewBox', viewBoxOf(w));
+  }
+  function panMap(dx: number, dy: number): void {
+    if (!mapWrap || !mapAt) return;
+    mapAt = [mapAt[0] + dx, mapAt[1] + dy];
+    fitMap();
+  }
+  function wireMap(screen: Screen): void {
+    mapWrap = screen === 'map' && !compact ? stage.querySelector<HTMLElement>('.mapwrap') : null;
+    if (!mapWrap) return;
+    const el = mapWrap;
+    el.tabIndex = 0;
+    el.setAttribute('aria-label', 'County map. Drag or use the arrow keys to look around');
+    fitMap();
+    let from: { x: number; y: number; id: number } | null = null, moved = false;
+    const unit = (): number => PAN_UNITS_H / Math.max(1, el.getBoundingClientRect().height);
+    el.addEventListener('pointerdown', (e) => { from = { x: e.clientX, y: e.clientY, id: e.pointerId }; moved = false; });
+    el.addEventListener('pointermove', (e) => {
+      if (!from || e.pointerId !== from.id) return;
+      const dx = e.clientX - from.x, dy = e.clientY - from.y;
+      if (!moved && Math.hypot(dx, dy) < 5) return;
+      if (!moved) { moved = true; el.setPointerCapture(e.pointerId); el.classList.add('drag'); }
+      from = { x: e.clientX, y: e.clientY, id: e.pointerId };
+      panMap(-dx * unit(), -dy * unit());
+    });
+    const end = (): void => { from = null; el.classList.remove('drag'); };
+    el.addEventListener('pointerup', end); el.addEventListener('pointercancel', end);
+    // a drag that ends on a node must not route there
+    el.addEventListener('click', (e) => { if (moved) { e.stopPropagation(); e.preventDefault(); moved = false; } }, true);
+    el.addEventListener('keydown', (e) => {
+      if (e.target !== el) return;
+      const d: Record<string, [number, number]> = { ArrowLeft: [-48, 0], ArrowRight: [48, 0], ArrowUp: [0, -48], ArrowDown: [0, 48] };
+      const v = d[e.key];
+      if (!v) return;
+      e.preventDefault(); e.stopPropagation();
+      panMap(v[0], v[1]);
+    });
   }
 
   /** a re-draw (a bike was picked, a fox changed) must not drop the player's place on the screen */
@@ -244,6 +296,7 @@ export function mountHud(parent: HTMLElement, opts: HudOptions): HudHandle {
   function pollPad(): void {
     const p = [...(navigator.getGamepads?.() ?? [])].find((g): g is Gamepad => !!g);
     if (!p) return;
+    if (current() === 'map' && mapWrap) { const sx = p.axes[2] ?? 0, sy = p.axes[3] ?? 0; if (Math.abs(sx) > 0.2 || Math.abs(sy) > 0.2) panMap(sx * 9, sy * 9); }
     const now = p.buttons.map((b) => b.pressed), axes: [number, number] = [p.axes[0] ?? 0, p.axes[1] ?? 0];
     if (now.some(Boolean) && input !== 'pad') setInput(modeFor('pad'));
     const intents = padIntents(padPrev, now, axes, current(), padAxes);

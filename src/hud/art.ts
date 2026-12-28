@@ -2,6 +2,14 @@
 // county map. All plain SVG strings; every piece takes the same tokens from hud.css.
 import { esc } from './input';
 import type { HudState } from './state';
+import { fitBox, placeLabels, viewBoxOf } from './mapview';
+
+/** the map's geometry: where every label goes, the tight box round it all, and where the player is */
+export function mapGeometry(s: HudState) {
+  const C = s.county, places = placeLabels(C, [...C.turfs, 'hq']), box = fitBox(C, places);
+  const hq = C.nodes.hq!, at = C.nodes[s.here]!;
+  return { places, box, here: [at.x + (hq.x - at.x) * 0.22, at.y + (hq.y - at.y) * 0.22] as [number, number] };
+}
 
 let uid = 0;
 /** text on an arc: a rocker. top = arched up (top rocker), else curved down (bottom rocker) */
@@ -65,10 +73,10 @@ const OBJ_ICON: Record<string, string> = {
 export function countySVG(s: HudState, { labels = true, here = true, objectives = true, id = 'county', view = null as string | null } = {}): string {
   const C = s.county, poly = (p: [number, number][]) => p.map((q) => q.join(',')).join(' ');
   const node = (k: string) => C.nodes[k]!;
-  const hq = node('hq'), at = node(s.here);
-  const hereX = at.x + (hq.x - at.x) * 0.22, hereY = at.y + (hq.y - at.y) * 0.22;
+  const hq = node('hq');
+  const G = mapGeometry(s), [hereX, hereY] = G.here, lab = (k: string, n: { x: number; y: number; name: string }) => { const p = G.places[k]!; return `<text class="tl" x="${(p.x - n.x).toFixed(1)}" y="${(p.y - n.y).toFixed(1)}" text-anchor="${p.anchor}">${esc(n.name)}</text>`; };
   const label = `County map: ${Object.values(C.districts).map((d) => d.name).join(', ')}, and who holds each turf`;
-  return `<svg class="county" id="${id}" viewBox="${view ?? `0 0 ${C.size[0]} ${C.size[1]}`}" preserveAspectRatio="xMidYMid meet" role="group" aria-label="${esc(label)}">
+  return `<svg class="county" id="${id}" viewBox="${view ?? viewBoxOf({ x: G.box.x0, y: G.box.y0, w: G.box.x1 - G.box.x0, h: G.box.y1 - G.box.y0 })}" preserveAspectRatio="xMidYMid meet" role="group" aria-label="${esc(label)}">
     <path class="sea" d="M0 0h70c-20 90 10 170-26 260s30 200-4 380H0z"/>
     <path class="river" d="M470 0c-20 80 40 140 10 220s-60 140-20 230 40 120 30 190"/>
     ${Object.entries(C.districts).map(([k, d]) => `<polygon class="d d-${esc(k)}${k === s.district.key ? ' here' : ''}" points="${poly(d.poly)}"/>`).join('')}
@@ -78,9 +86,9 @@ export function countySVG(s: HudState, { labels = true, here = true, objectives 
       const n = node(t), o = s.owners[t] ?? '', att = s.attack?.turf === t, col = s.clubs[o]?.color ?? '#888';
       return `<g class="t${att ? ' att' : ''}${t === s.turf.key ? ' cur' : ''}" data-o="${esc(o)}" style="--c:${esc(col)}" transform="translate(${n.x} ${n.y})">
         ${att ? '<circle class="pulse" r="30"/>' : ''}<circle class="area" r="22"/><circle class="infl" r="22" pathLength="100" stroke-dasharray="${s.influence[t] ?? 0} 100" transform="rotate(-90)"/><circle class="core" r="7"/><circle class="hit" r="48" data-cmd="route" data-turf="${esc(t)}" role="button" tabindex="0" aria-label="Route to ${esc(n.name)}"/>
-        ${labels ? `<text class="tl" y="38" text-anchor="middle">${esc(n.name)}</text>` : ''}</g>`;
+        ${labels ? lab(t, n) : ''}</g>`;
     }).join('')}
-    <g class="hq" transform="translate(${hq.x} ${hq.y})"><rect x="-11" y="-11" width="22" height="22" rx="4" transform="rotate(45)"/>${labels ? '<text class="tl" y="34" text-anchor="middle">Clubhouse</text>' : ''}</g>
+    <g class="hq" transform="translate(${hq.x} ${hq.y})"><rect x="-11" y="-11" width="22" height="22" rx="4" transform="rotate(45)"/>${labels ? lab('hq', { ...hq, name: 'Clubhouse' }) : ''}</g>
     ${objectives ? s.objectives.filter((o) => o.at !== 'slice' && o.id !== 'def').map((o) => { const n = node(o.at); return `<g class="ob ob-${esc(o.kind.toLowerCase().replace(' ', ''))}" transform="translate(${n.x + 24} ${n.y - 26})"><circle r="12"/><path d="${OBJ_ICON[o.icon] ?? ''}"/></g>`; }).join('') : ''}
     ${here ? `<g class="you" transform="translate(${hereX} ${hereY})"><circle r="16" class="halo"/><path d="M0-9 7 7 0 3-7 7z"/></g>` : ''}
   </svg>`;

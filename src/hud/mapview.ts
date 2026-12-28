@@ -1,0 +1,104 @@
+// The Burner's county map: where each label goes, and the window the desktop map pans in (#30).
+// Pure: no DOM, so the sizes and the placement are tested. Sizes are in map units; the on-screen size is units x (map px / units shown).
+import type { County } from './state';
+
+export type Side = 'below' | 'above' | 'right' | 'left';
+export interface Place { x: number; y: number; anchor: 'start' | 'middle' | 'end'; side: Side }
+export interface Box { x0: number; y0: number; x1: number; y1: number }
+
+/** label type size (map units) when the whole map is fitted to the card (phone), and when it is a pan window (desktop) */
+export const LABEL_FIT = 26;
+export const LABEL_PAN = 18;
+/** the tap circle round a turf node (map units, radius) */
+export const HIT_R = 48;
+/** the pan window shows this many map units top to bottom, and is at least this many CSS px tall (so a label is never under MIN_LABEL_PX) */
+export const PAN_UNITS_H = 420;
+export const PAN_MIN_H_PX = 300;
+export const MIN_LABEL_PX = 11;
+export const MIN_TAP_PX = 44;
+/** the node's drawn radius, for keeping labels off other nodes */
+const DISC = 28;
+
+const CHAR = 0.56;
+export const labelBox = (p: Place, text: string, font = LABEL_FIT): Box => {
+  const w = text.length * font * CHAR;
+  const x0 = p.anchor === 'middle' ? p.x - w / 2 : p.anchor === 'start' ? p.x : p.x - w;
+  return { x0, x1: x0 + w, y0: p.y - font * 0.8, y1: p.y + font * 0.25 };
+};
+
+const at = (n: { x: number; y: number }, side: Side, font: number): Place => {
+  switch (side) {
+    case 'below': return { x: n.x, y: n.y + DISC + font * 0.8 + 4, anchor: 'middle', side };
+    case 'above': return { x: n.x, y: n.y - DISC - 6, anchor: 'middle', side };
+    case 'right': return { x: n.x + DISC + 6, y: n.y + font * 0.3, anchor: 'start', side };
+    case 'left': return { x: n.x - DISC - 6, y: n.y + font * 0.3, anchor: 'end', side };
+  }
+};
+
+export const segHitsBox = (a: { x: number; y: number }, b: { x: number; y: number }, r: Box, pad = 3): boolean => {
+  const x0 = r.x0 - pad, x1 = r.x1 + pad, y0 = r.y0 - pad, y1 = r.y1 + pad;
+  let t0 = 0, t1 = 1;
+  const dx = b.x - a.x, dy = b.y - a.y;
+  for (const [p, q] of [[-dx, a.x - x0], [dx, x1 - a.x], [-dy, a.y - y0], [dy, y1 - a.y]] as const) {
+    if (p === 0) { if (q < 0) return false; continue; }
+    const t = q / p;
+    if (p < 0) { if (t > t1) return false; if (t > t0) t0 = t; } else { if (t < t0) return false; if (t < t1) t1 = t; }
+  }
+  return true;
+};
+export const discHitsBox = (n: { x: number; y: number }, r: Box): boolean => {
+  const cx = Math.max(r.x0, Math.min(n.x, r.x1)), cy = Math.max(r.y0, Math.min(n.y, r.y1));
+  return (n.x - cx) ** 2 + (n.y - cy) ** 2 < (DISC + 2) ** 2;
+};
+const boxesHit = (a: Box, b: Box): boolean => a.x0 < b.x1 + 3 && b.x0 < a.x1 + 3 && a.y0 < b.y1 + 3 && b.y0 < a.y1 + 3;
+
+/** where each label goes: on the side of its node with no road, no other node and no other label under it, and inside the map */
+export function placeLabels(C: County, keys: string[], font = LABEL_FIT): Record<string, Place> {
+  const out: Record<string, Place> = {}, boxes: Box[] = [];
+  const bounds = contentBounds(C, 0);
+  const order: Side[] = ['below', 'above', 'right', 'left'];
+  for (const k of keys) {
+    const n = C.nodes[k]!;
+    let best: { p: Place; cost: number } | null = null;
+    for (const side of order) {
+      const p = at(n, side, font), b = labelBox(p, n.name, font);
+      let cost = 0;
+      for (const [x, y] of C.roads) if (segHitsBox(C.nodes[x]!, C.nodes[y]!, b)) cost++;
+      for (const m of Object.values(C.nodes)) if (discHitsBox(m, b)) cost++;
+      for (const o of boxes) if (boxesHit(o, b)) cost++;
+      if (b.x0 < bounds.x0 || b.x1 > bounds.x1 || b.y0 < bounds.y0 || b.y1 > bounds.y1) cost += 5;
+      if (!best || cost < best.cost) best = { p, cost };
+      if (cost === 0) break;
+    }
+    out[k] = best!.p; boxes.push(labelBox(best!.p, n.name, font));
+  }
+  return out;
+}
+
+/** the nodes' own extent, padded: the walls labels must stay inside */
+export function contentBounds(C: County, pad = 20): Box {
+  const ns = Object.values(C.nodes);
+  return { x0: Math.min(...ns.map((n) => n.x)) - 110 - pad, x1: Math.max(...ns.map((n) => n.x)) + 110 + pad, y0: Math.min(...ns.map((n) => n.y)) - 60 - pad, y1: Math.max(...ns.map((n) => n.y)) + 70 + pad };
+}
+
+/** the whole map, tight: nodes, their discs and every label */
+export function fitBox(C: County, places: Record<string, Place>, font = LABEL_FIT): Box {
+  const b: Box = { x0: Infinity, y0: Infinity, x1: -Infinity, y1: -Infinity };
+  const grow = (r: Box): void => { b.x0 = Math.min(b.x0, r.x0); b.y0 = Math.min(b.y0, r.y0); b.x1 = Math.max(b.x1, r.x1); b.y1 = Math.max(b.y1, r.y1); };
+  for (const n of Object.values(C.nodes)) grow({ x0: n.x - DISC, x1: n.x + DISC, y0: n.y - DISC, y1: n.y + DISC });
+  for (const [k, p] of Object.entries(places)) grow(labelBox(p, C.nodes[k]!.name, font));
+  const pad = 14;
+  return { x0: b.x0 - pad, y0: b.y0 - pad, x1: b.x1 + pad, y1: b.y1 + pad };
+}
+
+/** the pan window (a viewBox) centred on `centre`, `PAN_UNITS_H` high, kept inside `box`; a short axis is centred */
+export function panWindow(centre: [number, number], aspect: number, box: Box, viewH = PAN_UNITS_H): { x: number; y: number; w: number; h: number; cx: number; cy: number } {
+  const h = viewH, w = h * (aspect > 0 ? aspect : 1);
+  const fit = (c: number, len: number, lo: number, hi: number): number => (hi - lo <= len ? (lo + hi) / 2 : Math.max(lo + len / 2, Math.min(hi - len / 2, c)));
+  const cx = fit(centre[0], w, box.x0, box.x1), cy = fit(centre[1], h, box.y0, box.y1);
+  return { x: cx - w / 2, y: cy - h / 2, w, h, cx, cy };
+}
+export const viewBoxOf = (v: { x: number; y: number; w: number; h: number }): string => `${v.x.toFixed(1)} ${v.y.toFixed(1)} ${v.w.toFixed(1)} ${v.h.toFixed(1)}`;
+
+/** on-screen CSS px of a map length, when `heightPx` of map shows `viewH` units */
+export const onScreen = (units: number, heightPx: number, viewH = PAN_UNITS_H): number => (units * heightPx) / viewH;
