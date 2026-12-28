@@ -6,7 +6,7 @@
 //   Every bike but the pad's also goes back on the road; hog, champ, pad and touch have a menu open and close mid-ride.
 //   pad[:bike,…]    desktop, a gamepad (ninja)
 //   touch[:bike,…]  the phone tier at phone size, touch (hog, hover_bike)
-//   film[:bike]     one take for a PR: along Route 9, off across the desert, into Table Mesa, up and on again (scrambler)
+//   film[:bike]     one take for a PR: up Airstrip Road, off it into a bank, up, on again and back on the road (scrambler)
 // Writes <part>-<bike>.png mid-turn, rides.json, and film-<bike>.mp4 (needs ffmpeg; no sound).
 // CACHE=<dir>: capture.mjs's disk cache of the Blob art. LIMIT_S: closes the browser after this long.
 import { execFileSync } from 'node:child_process';
@@ -197,10 +197,10 @@ async function check(part, size, kind, bike) {
   console.log(`${fails.length ? 'FAIL' : 'ok  '} ${part} ${bike} · ready in ${loadS.toFixed(0)} s · ${JSON.stringify(seen)}${fails.length ? `\n     ${fails.join('\n     ')}` : ''}`);
 }
 
-/** one take: road, dirt, crash, up, on again. Recorded off the canvas, so nothing slows the ride down */
+/** one take: road, dirt, crash, up, on again, back on the road. Recorded off the canvas, so nothing slows the ride down */
 async function film(bike) {
-  // into the wall at a slant, so the bike comes to rest along it and can ride on
-  const MESA = [2150, 520], INTO = [2245, 520], TURN = 2085, { ctx, page, errors, now } = await open('film', bike, '&at=1925,322,97'), h = hands(page, 'keys'), fails = [];
+  // up Airstrip Road, off it into the bank at Table Mesa's foot, and on along the road
+  const INTO = [1925, 550], TURN = 1889, { ctx, page, errors, now } = await open('film', bike, '&at=1740,452,59'), h = hands(page, 'keys'), fails = [];
   const raw = path.join(OUT, `film-${bike}.webm`), mp4 = path.join(OUT, `film-${bike}.mp4`), beats = {};
   let writing = Promise.resolve();
   await rm(raw, { force: true });
@@ -226,17 +226,25 @@ async function film(bike) {
     return h.hold(...want);
   };
   const into = (n) => Math.atan2(INTO[0] - n.bike[0], INTO[1] - n.bike[2]);
-  /** out from the wall and on round it, the way the bike was going */
-  const away = (n) => { const x = n.bike[0] - MESA[0], z = n.bike[2] - MESA[1]; return Math.atan2(x - z, z + x); };
+  const start = await now(), ROAD = [[start.bike[0], start.bike[2]], [1861, 522], [1895, 546], [1980, 614], [2037, 664]];
+  /** along the road, in its right lane: toward a spot on it 14 m ahead */
+  const along = ({ bike: [x, , z] }) => {
+    let best = Infinity, to = 0;
+    ROAD.slice(1).forEach(([bx, bz], k) => {
+      const [ax, az] = ROAD[k], L = Math.hypot(bx - ax, bz - az), u = Math.max(0, Math.min(1, ((x - ax) * (bx - ax) + (z - az) * (bz - az)) / L ** 2));
+      const d = Math.hypot(ax + (bx - ax) * u - x, az + (bz - az) * u - z), t = u + 14 / L, f = [(bx - ax) / L, (bz - az) / L], lane = k ? 1.6 : 0;
+      if (d < best) { best = d; to = Math.atan2(ax + (bx - ax) * t - f[1] * lane - x, az + (bz - az) * t + f[0] * lane - z); }
+    });
+    return to;
+  };
   try {
     await sleep(700);
     await h.tap('hop');
     if (!(await until(now, 8, (n) => n.mode === 'riding'))) throw new Error('did not get on');
     beat('road');
-    const road = (await now()).yaw;
-    await until(now, 14, (n) => n.bike[0] > TURN, (n) => steer(n, road, 27));
+    if (!(await until(now, 16, (n) => n.bike[0] > TURN, (n) => steer(n, along(n), 25)))) throw new Error('did not get down the road');
     beat('dirt');
-    if (!(await until(now, 14, (n) => n.mode !== 'riding', (n) => steer(n, into(n), 24)))) throw new Error('did not crash into the mesa');
+    if (!(await until(now, 14, (n) => n.mode !== 'riding', (n) => steer(n, into(n), 24)))) throw new Error('did not crash into the bank');
     beat('crash');
     await h.hold();
     if (!(await until(now, 12, (n) => n.mode === 'foot'))) throw new Error('did not get up');
@@ -253,7 +261,14 @@ async function film(bike) {
     await h.tap('hop');
     if (!(await until(now, 10, (n) => n.mode === 'riding'))) throw new Error('did not get back on');
     beat('on');
-    await until(now, 5, () => false, (n) => steer(n, away(n), 16));
+    // it stands nose to the bank, and nothing rides backward: back on the road
+    await sleep(900);
+    await h.tap('recover');
+    beat('back');
+    await sleep(600);
+    await until(now, 6, () => false, (n) => steer(n, along(n), 18));
+    const end = await now();
+    if (end.mode !== 'riding' || end.speed < 4) throw new Error('did not ride on');
     beat('end');
   } catch (e) { fails.push(String(e.message ?? e).split('\n')[0], `at ${JSON.stringify(await now().catch(() => null))}`); }
   await h.hold().catch(() => {});

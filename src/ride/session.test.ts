@@ -55,10 +55,10 @@ function setup(id = 'hog', lag = 2, solid?: () => number) {
     probe: async () => ({ id: 0, hit: false, t: 1 }),
     on(_: 'impact', fn: (i: Impact) => void) { listeners.add(fn); return () => void listeners.delete(fn); },
   };
-  const fox = { p: [0, 0, 0] as Vec3 };
+  const fox = { p: [0, 0, 0] as Vec3, q: yawQuat(0) };
   const actor: Actor = {
     mount: async () => { log.push('mount'); }, dismount: async () => { log.push('dismount'); },
-    ride() {}, bail() { log.push('bail'); }, fall() { log.push('fall'); }, place(p) { fox.p = p; }, where: () => ({ p: fox.p, yaw: 0 }), walk() {},
+    ride() {}, bail() { log.push('bail'); }, fall() { log.push('fall'); }, place(p, q) { fox.p = p; fox.q = q; }, where: () => ({ p: fox.p, yaw: 0 }), walk() {},
     knockdown(f) { log.push(`down ${f}`); }, getUp: async (f) => { log.push(`up ${f}`); }, update() {},
   };
   const shown: { p: Vec3; fallen: number; body: Body }[] = [];
@@ -87,7 +87,7 @@ function setup(id = 'hog', lag = 2, solid?: () => number) {
   const report = (i: Omit<Impact, 'point'>) => listeners.forEach((fn) => fn({ ...i, point: [0, 0, 0] }));
   /** the walkers still in the physics */
   const afoot = () => walkers.filter((w) => !w.removed);
-  return { s, step, mount, crash, report, log, vehicles, bodies, afoot, bike, shown, fox, listeners };
+  return { s, actor, step, mount, crash, report, log, vehicles, bodies, afoot, bike, shown, fox, listeners };
 }
 
 describe('a ride, start to finish', () => {
@@ -125,6 +125,18 @@ describe('a ride, start to finish', () => {
     expect(g.s.rider.mode).toBe('foot');
     expect(g.bodies[0].removed).toBe(true);
     expect(g.log.slice(-3)).toEqual(['bail', 'down back', 'up back']);
+  });
+  it('lies the way its body does when it has no clip for lying down', async () => {
+    const g = setup(), flat = [Math.SQRT1_2, 0, 0, Math.SQRT1_2] as Pose['q'];
+    g.actor.limp = true;
+    await g.mount();
+    await g.step({ throttle: 1 }, 1);
+    g.crash();
+    await g.step();
+    g.bodies[0].spec.at.q = flat;
+    await g.step({}, 1.5);
+    expect(g.s.rider.mode).toBe('down');
+    expect(g.fox.q).toEqual(flat);
   });
   it('stands a dropped bike up again when the fox comes back to it', async () => {
     const g = setup();

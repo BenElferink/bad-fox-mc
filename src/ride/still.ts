@@ -15,10 +15,12 @@ import type { Actor } from './session';
 
 /** every bone's turn, and where the fox is on its bike */
 interface Still { at: THREE.Vector3; bones: Record<string, THREE.Quaternion> }
-/** seconds to get on or off, and to straighten up */
-const HOP = 0.55, RISE = 0.5;
+/** seconds to get on or off, to go limp, and to get up */
+const HOP = 0.55, LIMP = 0.4, RISE = 0.9;
 
 export class StillFox implements Actor {
+  /** it has no clip for lying down */
+  readonly limp = true;
   private fox: Fox;
   private bike: THREE.Object3D;
   private scene: THREE.Object3D;
@@ -27,8 +29,8 @@ export class StillFox implements Actor {
   private hold: Hold;
   /** 0..1: how firmly it has the bars */
   private grip = 0;
-  /** thrown off, and still bent as it sat */
-  private bent = false;
+  /** getting up: from where and how it lay */
+  private up: { p: THREE.Vector3; q: THREE.Quaternion; t: number } | null = null;
   private move: { from: Still; to: Still; t: number; length: number; arc: number; done: () => void } | null = null;
 
   /** `fox`: just composed, in no scene yet. `bike`: BikeModel.chassis */
@@ -61,6 +63,7 @@ export class StillFox implements Actor {
   }
 
   mount() {
+    this.up = null;
     this.bike.add(this.fox);
     this.fox.quaternion.identity();
     this.fox.position.copy(this.stood.at);
@@ -70,18 +73,32 @@ export class StillFox implements Actor {
     await this.go(this.seated, this.stood, HOP, 0.3);
     this.scene.attach(this.fox);
   }
-  bail() { this.move = null; this.grip = 0; this.bent = true; this.scene.attach(this.fox); }
-  getUp() { this.bent = false; return this.go(this.now(), this.stood, RISE, 0); }
+  bail() {
+    this.grip = 0;
+    this.scene.attach(this.fox);
+    void this.go(this.now(), this.stood, LIMP, 0);
+  }
+  getUp() {
+    this.up = { p: this.fox.position.clone(), q: this.fox.quaternion.clone(), t: 0 };
+    return this.go(this.now(), this.stood, RISE, 0);
+  }
   ride() {}
-  /** (put back on its feet without a getUp: it straightens as it goes) */
-  walk() { if (this.bent) void this.getUp(); }
+  walk() {}
   fall() {}
   knockdown() {}
 
-  place(p: Vec3, q: Pose['q']) { this.grip = 0; placeFox(this.fox, this.scene, p, q); }
+  place(p: Vec3, q: Pose['q']) {
+    this.grip = 0;
+    placeFox(this.fox, this.scene, p, q);
+    if (!this.up) return;
+    const k = smoothstep(0, RISE, this.up.t), { position, quaternion } = this.fox;
+    position.lerpVectors(this.up.p, position, k);
+    quaternion.slerpQuaternions(this.up.q, quaternion, k);
+  }
   where() { return whereFox(this.fox); }
 
   update(dt: number) {
+    if (this.up && (this.up.t += dt) >= RISE) this.up = null;
     const m = this.move;
     if (!m) {
       if (!this.grip) return;

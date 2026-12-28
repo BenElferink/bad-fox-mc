@@ -41,6 +41,8 @@ export interface Actor {
   knockdown(face: Face): void;
   getUp(face: Face): Promise<void>;
   update(dt: number): void;
+  /** has no knockdown clip: it lies the way its body in the physics does */
+  limp?: boolean;
 }
 
 export interface RideOptions {
@@ -496,7 +498,7 @@ export class RideSession {
       if (m !== 'rising') actor.walk(w.speed);
     } else if (this.flyer) {
       const b = this.flyer.pose();
-      if (m === 'thrown' || !this.landing) actor.place(sub(b.p, rotate(b.q, [0, FOX.middle, 0])), b.q);
+      if (m === 'thrown' || !this.landing || actor.limp) actor.place(sub(b.p, rotate(b.q, [0, FOX.middle, 0])), b.q);
       else {
         // from the tumble's angle to standing on the ground, where the knockdown clip takes over
         this.landing.t += dt;

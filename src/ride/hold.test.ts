@@ -80,17 +80,17 @@ describe('the stand-in rider', () => {
     // and looks where it is going
     expect(s.at('HeadNub').sub(s.at('Head')).normalize().y).toBeGreaterThan(0.95);
   });
-  it('lets go when it is thrown, and stands straight again when it is put back on its feet', async () => {
-    const s = await seated(bikes[0]), hand = () => s.fox.userData.bones['L Forearm'].quaternion;
+  it('goes limp when it is thrown, and gets up from the way it lies', async () => {
+    const s = await seated(bikes[0]), hand = () => s.fox.userData.bones['L Forearm'].quaternion, held = hand().clone();
+    const head = () => s.fox.userData.bones.Head.getWorldPosition(new THREE.Vector3()).y;
     s.actor.bail();
-    s.actor.update(DT);
-    const thrown = hand().clone();
-    s.actor.update(DT);
-    expect(hand().angleTo(thrown)).toBeLessThan(1e-6);
+    for (let t = 0; t < 0.5; t += DT) { s.actor.place([0, 0.3, 0], [Math.SQRT1_2, 0, 0, Math.SQRT1_2]); s.actor.update(DT); }
+    expect(hand().angleTo(held)).toBeGreaterThan(0.1);
+    expect(head()).toBeLessThan(0.7);
+    void s.actor.getUp();
     s.actor.place([0, 0, 0], yawQuat(0));
-    s.actor.walk();
-    for (let t = 0; t < 1; t += DT) s.actor.update(DT);
-    expect(s.fox.userData.bones.Head.getWorldPosition(new THREE.Vector3()).y).toBeCloseTo(1.188, 2);
-    expect(hand().angleTo(thrown)).toBeGreaterThan(0.1);
+    expect(head()).toBeLessThan(0.7); // not on its feet in one frame
+    for (let t = 0; t < 1.2; t += DT) { s.actor.update(DT); s.actor.place([0, 0, 0], yawQuat(0)); }
+    expect(head()).toBeCloseTo(1.188, 2);
   });
 });
