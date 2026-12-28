@@ -13,7 +13,7 @@ import { mountHud, sampleState, type HudState } from '../hud'
 const hud = mountHud(document.body, {
   state: sampleState(),            // later: the game's own HudState
   portrait: (n) => portraitUrl(n), // a fox portrait for a token number (the engine renders it from the trait files)
-  onControl: (c) => bike.touch(c), // touch thumbs: { control: 'l'|'r'|'gas'|'brake'|'boost', down } or { tap: 'swing'|'hop' }
+  onControl: (c) => bike.touch(c), // touch thumbs: { control: 'l'|'r'|'gas'|'brake'|'boost', down }, { tap: 'swing'|'hop'|'recover' } or { menu: boolean }
   onCommand: (c) => game.command(c), // { type: 'branch' | 'route' | 'rally' | 'fox' | 'bike' | 'ride-out' | 'resume' | … }
 })
 // every frame:
@@ -60,11 +60,13 @@ The map app (`mapview.ts`): on the phone the whole county fits the card; on desk
 `PAN_UNITS_H` map units high, dragged with the mouse, panned with the arrow keys (map focused) or the right stick, its edges faded. Labels are
 placed on the node side with no road, node or label under them and inside the map (`placeLabels`); a node's tap circle is `HIT_R` units. A test
 holds the on-screen label (11 px) and tap (44 px) minimums.
-| pause | your back patch, the menu and the controls for the input in use |
+| pause | your back patch, the menu (Resume, Back on the road, Controls, Settings, Leave to Clubhouse) and the controls for the input in use |
+
+`{ menu: true }` goes to `onControl` when a non-road screen opens (and `{ menu: false }` when it closes, on mount and on dispose), so the ride knows the game is not being driven. Back on the road closes the menu first, then sends `{ tap: 'recover' }`.
 
 ## Keys
 
-`M` map · `P` Burner · `C` crew · `O` objectives · `G` garage · `Esc` pause or back · `Q`/`E` previous/next Burner app · at a fork `A`
+`R` (or RB) rallies the crew on the road screens. `M` map · `P` Burner · `C` crew · `O` objectives · `G` garage · `Esc` pause or back · `Q`/`E` previous/next Burner app · at a fork `A`
 `D` `W` `S` (or the arrows) choose a road. Arrow keys and Tab move focus in a menu; Tab stays inside the open screen.
 
 ## Legibility and accessibility
