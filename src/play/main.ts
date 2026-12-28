@@ -431,6 +431,7 @@ renderer.setAnimationLoop(() => {
   }
   for (const d of districts) d.h.update(camera);
   instances?.update(camera);
+  grass?.follow(camera.position.y - world.height(camera.position.x, camera.position.z));
   for (const h of huds) h.update?.(dt);
   renderer.info.reset();
   pipeline.render();

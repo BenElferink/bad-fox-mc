@@ -151,6 +151,14 @@ export function grassField(o: GrassOptions) {
 
   return {
     mesh: group,
+    /**
+     * Each frame, how high the eye stands above the ground under it: the blades grow round the eye's own spot and fade
+     * out by `radius` from it, so an eye higher than that sees none, and the field is not drawn at all (from the
+     * county overview it was some 300,000 triangles on phones, every one of them too far off or too low to show).
+     */
+    follow(eyeAboveGround: number) {
+      group.visible = eyeAboveGround < o.radius;
+    },
     /** a new cover map from the chunk worker (same size every time) */
     setMap(cm: CoverMap) {
       if (cm.res !== res) throw new Error(`cover map is ${cm.res} texels a side, grass reads ${res}`);
