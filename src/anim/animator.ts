@@ -61,9 +61,9 @@ export class FoxAnimator {
   private look: { target: THREE.Vector3 | null; w: number; goal: number } = { target: null, w: 0, goal: 0 };
 
   readonly lib: AnimLibrary;
-  /** every bone's rest rotation and the pelvis' rest position (local), put back at the start of each frame */
-  private readonly restQ: [THREE.Bone, THREE.Quaternion][];
-  private readonly restPelvisLocal: THREE.Vector3;
+  /** the pose as the mixer left it last frame (every bone's rotation, the pelvis' position), put back before the next */
+  private readonly mixed: [THREE.Bone, THREE.Quaternion][];
+  private readonly mixedPelvis: THREE.Vector3;
 
   constructor(fox: Fox, lib: AnimLibrary) {
     this.fox = fox;
@@ -75,8 +75,8 @@ export class FoxAnimator {
     // measured before any clip plays: compose() leaves the fox at rest
     fox.updateMatrixWorld(true);
     this.restPelvis = fox.worldToLocal(this.bones.Pelvis.getWorldPosition(new THREE.Vector3()));
-    this.restQ = Object.values(this.bones).map((b) => [b, b.quaternion.clone()]);
-    this.restPelvisLocal = this.bones.Pelvis.position.clone();
+    this.mixed = Object.values(this.bones).map((b) => [b, b.quaternion.clone()]);
+    this.mixedPelvis = this.bones.Pelvis.position.clone();
   }
 
   /** Loads the sets this fox needs (core first; ride and its weapon class when it rides or fights). */
@@ -239,12 +239,14 @@ export class FoxAnimator {
       for (const n of LOCO) { const c = this.lib.get(n, this.gender); if (c) this.mixer.existingAction(c)?.stop(); }
     }
 
-    // Back to rest first: the mixer writes only what its clips have tracks for (most clips leave the pelvis' position
-    // alone), while additives, overlays, IK and the tail work on top of the pose, so anything the mixer skips would
-    // otherwise pile up frame after frame.
-    for (const [b, q] of this.restQ) b.quaternion.copy(q);
-    this.bones.Pelvis.position.copy(this.restPelvisLocal);
+    // Back to the pose the mixer made last frame: overlays, additives, IK and the tail work on top of it, and the mixer
+    // writes a channel only when its value changes (a held pose, a channel no clip tracks such as most clips' pelvis
+    // position), so without this their work would pile up frame after frame.
+    for (const [b, q] of this.mixed) b.quaternion.copy(q);
+    this.bones.Pelvis.position.copy(this.mixedPelvis);
     this.mixer.update(dt);
+    for (const [b, q] of this.mixed) q.copy(b.quaternion);
+    this.mixedPelvis.copy(this.bones.Pelvis.position);
 
     // base events and one-shot ends
     for (const e of this.base) {

@@ -17,7 +17,7 @@ import { io } from './gltf.mjs';
 import { buildSkeleton, UPPER, LOWER } from '../../../src/anim/rig.ts';
 import { sampleClip } from '../../../src/anim/keyed.ts';
 import { retarget } from '../../../src/anim/retarget.ts';
-import { measureLocomotion, endsLying } from '../../../src/anim/measure.ts';
+import { measureLocomotion, endsLying, liftOntoFloor } from '../../../src/anim/measure.ts';
 import { KEYED_CLIPS, setOf } from '../../../src/anim/clips/index.ts';
 
 const KEYED_ONLY = process.argv.includes('--keyed-only');
@@ -68,7 +68,16 @@ for (const g of GENDERS) {
       const { s, source } = got;
       s.name = name;
       const m = { set: spec.set, duration: +s.duration.toFixed(4), loop: spec.loop, mask: 'full', additive: false, source };
-      if (LOCO.has(name)) { const l = measureLocomotion(sk, s); m.speed = +l.speed.toFixed(3); m.events = l.events; }
+      // on its feet: the balls of the feet no lower than at rest (the mannequin's feet sit deeper than the fox's)
+      if (!spec.ends) { const lift = liftOntoFloor(sk, s); if (lift) console.log(`${name} (${g}): pelvis raised ${(lift * 100).toFixed(1)} cm onto the floor`); }
+      if (LOCO.has(name)) {
+        const l = measureLocomotion(sk, s);
+        // the authored root motion is the truer speed when the source has it; the planted feet otherwise
+        const rm = Math.hypot(s.speed[0], s.speed[2]);
+        m.speed = +(rm > 0.05 ? rm : l.speed).toFixed(3);
+        m.events = l.events;
+        console.log(`${name} (${g}): ${m.speed} m/s (root motion ${rm.toFixed(2)}, planted feet ${l.speed.toFixed(2)})`);
+      }
       if (spec.root === 'keep') m.rootOffset = round(s.rootOffset, 4);
       // the travel as runtime curves (metres, fox space) at 15 Hz: the game moves the fox along them
       if (s.rootMotion && Math.hypot(...s.rootOffset) > 1e-3) {

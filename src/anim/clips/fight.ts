@@ -5,7 +5,7 @@
 // follow-through past it. `impact` events mark the frame a hit lands.
 import { withPose, type ClipEvent, type Grip, type Key, type KeyedClip, type Pose } from '../keyed';
 import type { V3 } from '../rig';
-import { G, GUARD_ARMS, LIE_DOWN, LIE_UP, STAND, STANCE, support, sym } from './poses';
+import { G, GUARD_ARMS, LIE_DOWN, LIE_UP, STAND, STANCE, TAIL_REST, support, sym } from './poses';
 
 export type WeaponClass = 'unarmed' | 'bat' | 'blade' | 'heavy' | 'dual' | 'polearm' | 'rifle';
 export const WEAPON_CLASSES: WeaponClass[] = ['unarmed', 'bat', 'blade', 'heavy', 'dual', 'polearm', 'rifle'];
@@ -248,7 +248,7 @@ export const GETUPS: KeyedClip[] = [
         aim: { ...KNEEL_R_UP.aim, 'R UpperArm': [-0.2, -0.8, 0.5], 'R Forearm': [0.1, -0.7, 0.7], 'L UpperArm': [0.3, -1, 0.1], 'L Forearm': [0.1, -1, 0.2] } },
       { t: 1.45, ease: 'inOut', turn: { Pelvis: [0, -12, 0], Spine1: [25, 0, 0], Spine2: [6, 0, 0], Head: [-14, 8, 0] }, height: -0.12,
         aim: { 'L Thigh': [0.1, -1, -0.1], 'L Calf': [0.05, -1, -0.25], 'R Thigh': [-0.12, -1, 0.25], 'R Calf': [-0.04, -1, 0] } },
-      { t: 1.8, ease: 'back', ...STAND, turn: { Pelvis: [0, 0, 0], Spine1: [0, 0, 0], Spine2: [0, 0, 0], Head: [0, 0, 0] }, height: 0 },
+      { t: 1.8, ease: 'back', ...STAND, aim: { ...STAND.aim, ...TAIL_REST }, turn: { Pelvis: [0, 0, 0], Spine1: [0, 0, 0], Spine2: [0, 0, 0], Head: [0, 0, 0] }, height: 0 },
       { t: 2.0, turn: { Head: [2, 12, 0] } },
       { t: 2.2, turn: { Head: [2, -7, 0] } },
       { t: 2.4, turn: { Head: [0, 0, 0] } },
@@ -269,7 +269,7 @@ export const GETUPS: KeyedClip[] = [
         aim: { ...KNEEL_R_UP.aim, 'R UpperArm': [-0.2, -0.8, 0.5], 'R Forearm': [0.1, -0.7, 0.7], 'L UpperArm': [0.3, -1, 0.1], 'L Forearm': [0.1, -1, 0.2] } },
       { t: 1.55, ease: 'inOut', turn: { Pelvis: [0, -6, 0], Spine1: [24, 0, 0], Spine2: [6, 0, 0], Head: [-12, 4, 0] }, height: -0.12,
         aim: { 'L Thigh': [0.1, -1, -0.1], 'L Calf': [0.05, -1, -0.25], 'R Thigh': [-0.12, -1, 0.25], 'R Calf': [-0.04, -1, 0] } },
-      { t: 1.95, ease: 'back', ...STAND, turn: { Pelvis: [0, 0, 0], Spine1: [0, 0, 0], Spine2: [0, 0, 0], Head: [0, 0, 0] }, height: 0 },
+      { t: 1.95, ease: 'back', ...STAND, aim: { ...STAND.aim, ...TAIL_REST }, turn: { Pelvis: [0, 0, 0], Spine1: [0, 0, 0], Spine2: [0, 0, 0], Head: [0, 0, 0] }, height: 0 },
       { t: 2.3, turn: { Head: [0, 0, 0] } },
     ],
     lag: { Head: 0.08, 'L Forearm': 0.05, 'R Forearm': 0.05, Spine2: 0.04 },

@@ -61,3 +61,28 @@ export function groundPenetration(sk: Skeleton, s: Sampled): number {
   }
   return worst;
 }
+
+/**
+ * Puts a clip's feet on the fox's floor: the source's feet are shaped differently, so a retargeted clip can push the
+ * balls of the feet below where they rest. Raises the pelvis track (every frame alike) until the lowest ball of the foot
+ * is at its rest height. Returns the lift in metres (0 if none was needed).
+ */
+export function liftOntoFloor(sk: Skeleton, s: Sampled): number {
+  if (!s.pelvis) return 0;
+  for (const k in sk.rest) sk.bones[k].quaternion.copy(sk.rest[k]);
+  sk.bones.Pelvis.position.copy(sk.restPos.Pelvis);
+  sk.root.updateMatrixWorld(true);
+  const rest = Math.min(ball(sk, 'L').y, ball(sk, 'R').y);
+  let low = Infinity;
+  for (let i = 0; i < s.times.length; i++) { applySampled(sk, s, i); low = Math.min(low, ball(sk, 'L').y, ball(sk, 'R').y); }
+  const lift = rest - low;
+  if (lift <= 0.002) return 0;
+  const parent = sk.bones.Pelvis.parent!;
+  const p = new THREE.Vector3();
+  for (let i = 0; i < s.times.length; i++) {
+    p.fromArray(s.pelvis, i * 3);
+    parent.localToWorld(p).y += lift;
+    parent.worldToLocal(p).toArray(s.pelvis, i * 3);
+  }
+  return lift;
+}

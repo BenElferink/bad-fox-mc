@@ -194,9 +194,11 @@ async function tour() {
 // ---- loop -------------------------------------------------------------------------------------------------------------
 const hud = $('hud');
 const clock = new THREE.Clock();
+let frozen = false;
 renderer.setAnimationLoop(() => {
   const dt = Math.min(clock.getDelta(), 1 / 20);
   for (const a of actors) {
+    if (frozen) break;
     a.anim.update(dt);
     if (a.travel && !a.ride) {
       const t = a.anim.timeOf(a.travel.clip);
@@ -218,3 +220,39 @@ const ids = (params.get('foxes') ?? '').split(',').map(Number).filter((n) => n >
 await spawn(ids.length ? ids : sampleFoxes());
 foxesIn.value = actors.map((a) => a.fox.userData.traits.id).join(',');
 if (TOUR) void tour();
+
+// for tuning from the browser console (preview only)
+Object.assign(window, { viewer: {
+  actors: () => actors, camera, controls, play, lib, scene, spawn, mountAll, dismountAll, setCaption: (c: string) => (caption = c),
+  /** stop the clock (true) and step every fox by hand: viewer.step(1/30) */
+  freeze: (f: boolean) => (frozen = f),
+  step: (dt: number) => { for (const a of actors) a.anim.update(dt); },
+  /** frozen, every fox posed `t` seconds into a clip ('loco' with a speed: the gait blend) */
+  pose(clip: string, t: number, speed = 0) {
+    frozen = true;
+    for (const a of actors) {
+      a.fox.position.copy(a.home);
+      if (clip === 'loco') a.anim.locomote(speed); else void a.anim.play(clip, { fade: 0, hold: true }).catch(() => {});
+    }
+    for (let k = 0; k < t - 1e-6; ) { const d = Math.min(1 / 60, t - k); for (const a of actors) a.anim.update(d); k += d; }
+  },
+  cam(p: [number, number, number], target: [number, number, number] = [0, 0.8, 0]) { camera.position.set(...p); controls.target.set(...target); controls.update(); },
+  /** a contact sheet over the page: the clip at each time, `cols` across (viewer.sheet(null) removes it) */
+  sheet(clip: string | null, times: number[] = [], cols = 4, speed = 0) {
+    document.getElementById('sheet')?.remove();
+    if (!clip) { frozen = false; return; }
+    const W = renderer.domElement.width, H = renderer.domElement.height, rows = Math.ceil(times.length / cols);
+    const cv = Object.assign(document.createElement('canvas'), { id: 'sheet', width: W, height: H });
+    Object.assign(cv.style, { position: 'fixed', inset: '0', width: '100%', height: '100%', zIndex: '5', background: '#000' });
+    const ctx = cv.getContext('2d')!;
+    const cw = W / cols, ch = H / rows, sc = Math.min(cw / W, ch / H);
+    times.forEach((t, i) => {
+      (window as any).viewer.pose(clip, t, speed);
+      renderer.render(scene, camera);
+      const x = (i % cols) * cw, y = Math.floor(i / cols) * ch;
+      ctx.drawImage(renderer.domElement, x + (cw - W * sc) / 2, y + (ch - H * sc) / 2, W * sc, H * sc);
+      ctx.fillStyle = '#fff'; ctx.font = `${Math.round(H / 40)}px monospace`; ctx.fillText(`${clip} ${t.toFixed(2)}s`, x + 8, y + H / 32);
+    });
+    document.body.append(cv);
+  },
+} });
