@@ -1,10 +1,11 @@
 // What stands along the streets: poles and their sagging wires, lamps, fences, signposts with a board per road, signs,
 // and the clutter that makes a harbour town look lived in.
-import { flag, num, solidBox, str, type Kit, type Kitting, type Params } from './kit';
+import { buildKit, flag, num, solidAt, solidBox, str, type Kit, type Kitting, type Params, type Solid } from './kit';
 import { COAST } from './palette';
 import { crate } from './buildings';
 import { bench, ring, sag } from './harbour';
-import { Random, seedOf, type V3 } from './shape';
+import { bounds, Random, seedOf, type V3 } from './shape';
+import { SignSheet } from './signs';
 
 const seedP = (p: Params, kit: string) => new Random(seedOf(kit) + num(p, 'seed', 1) * 101);
 
@@ -275,13 +276,23 @@ const PROPS: Record<string, Prop> = {
 };
 export const PROP_KINDS = Object.keys(PROPS);
 
+const heaps = new Map<string, Solid[]>();
+/** one box round a prop as it is drawn: how high a heap of pallets or crates is goes by its seed */
+function asDrawn(p: Params): Solid[] {
+  const key = `${str(p, 'kind', 'crates')} ${num(p, 'seed', 1)}`, had = heaps.get(key);
+  if (had) return had;
+  const [lo, hi] = bounds(buildKit(prop, p, 1, new SignSheet())), box = [solidAt(hi[0] - lo[0], lo[1], hi[1], hi[2] - lo[2], (lo[0] + hi[0]) / 2, (lo[2] + hi[2]) / 2)];
+  heaps.set(key, box);
+  return box;
+}
+
 /** clutter of one `kind` (PROP_KINDS); its seed says which arrangement */
 export const prop: Kit = {
   id: 'prop',
   on: 'land', foundation: 0.35, instanced: true, range: [35, 110, 200],
   rangeOf: (p) => { const far = PROPS[str(p, 'kind', 'crates')].far; return [Math.min(45, far * 0.3), Math.min(160, far * 0.7), far]; },
   size: (p) => { const k = PROPS[str(p, 'kind', 'crates')]; return { w: k.w, d: k.d, h: k.h }; },
-  solids: (p) => { const k = PROPS[str(p, 'kind', 'crates')]; return k.solid ? solidBox(k.w * 0.9, k.h, k.d * 0.9) : []; },
+  solids: (p) => (PROPS[str(p, 'kind', 'crates')].solid ? asDrawn(p) : []),
   build(m, p, lod) {
     const kind = str(p, 'kind', 'crates'), k = PROPS[kind];
     if (lod === 2 && k.far < 300) return;
@@ -311,6 +322,7 @@ export const apron: Kit = {
 export const sidewalk: Kit = {
   id: 'sidewalk',
   on: 'land', clear: -0.35, ghost: true, drape: true, kerbside: true, lift: 0.2, range: [80, 220, 900],
+  ridden: () => ({ surface: 'concrete', mats: ['paving', 'concrete'] }),
   size: (p) => ({ w: num(p, 'w', 6), d: num(p, 'd', 2.4), h: 0.2 }),
   build(m, p, lod) {
     const cut = Array.isArray(p.cut) ? p.cut : null, w = num(p, 'w', 6) + (cut ? 0 : 0.12), d = num(p, 'd', 2.4), y = 0.2, k = d / 2 - 0.18, cell = lod ? 6 : 1.5;

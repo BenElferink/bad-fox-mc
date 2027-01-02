@@ -35,13 +35,16 @@ const browser = await chromium.launch({
   args: ['--mute-audio', '--enable-unsafe-webgpu', '--enable-gpu', '--ignore-gpu-blocklist', '--use-angle=metal', '--disable-frame-rate-limit', '--disable-gpu-vsync'],
 });
 const LIMIT = Number(process.env.LIMIT_S || 300) * 1000;
+const over = [], results = {};
+/** what has been measured so far: also when the limit ends the run, so it is not lost */
+const save = async (more = {}) => { if (process.env.OUT) await writeFile(process.env.OUT, JSON.stringify({ budget, results, over, ...more }, null, 2)); };
 const guard = setTimeout(async () => {
   console.log(`stopping at the ${LIMIT / 1000} s limit`);
+  await save({ unfinished: true }).catch(() => {});
   await browser.close().catch(() => {});
   process.exit(2);
 }, LIMIT);
 
-const over = [], results = {};
 const check = (what, value, max) => {
   const ok = value <= max;
   if (!ok) over.push(`${what}: ${+value.toFixed(2)} over ${max}`);
@@ -85,6 +88,6 @@ try {
   clearTimeout(guard);
   await browser.close();
 }
-if (process.env.OUT) await writeFile(process.env.OUT, JSON.stringify({ budget, results, over }, null, 2));
+await save();
 console.log(over.length ? `\nOVER BUDGET:\n  ${over.join('\n  ')}` : '\nwithin budget');
 process.exit(over.length ? 1 : 0);

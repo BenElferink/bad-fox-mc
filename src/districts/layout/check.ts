@@ -3,7 +3,7 @@
 import type { CountyWorld } from '../../engine/county/world';
 import { kitOf } from '../kit';
 import { clearOf } from '../kit/kit';
-import { contains, joined, land, owner, pavingTop, plane, roadEdge, samples, touch, type Placement } from './place';
+import { BUILT, contains, inside, joined, land, local, pavingTop, plane, roadEdge, samples, touch, type Placement } from './place';
 import type { Resolved, Sown } from './resolve';
 
 export function checkPlacements(world: CountyWorld, r: Resolved): string[] {
@@ -21,7 +21,7 @@ export function checkPlacements(world: CountyWorld, r: Resolved): string[] {
     }
     if (p.kit === 'wires') continue; // hung from pole to pole
     let hi = -Infinity, low = Infinity, wet = 0, level = 0;
-    const pts = samples(p, p.kit === 'deck' ? 4 : 2);
+    const pts = samples(p, BUILT.has(p.kit) ? 4 : 2);
     for (const [x, z] of pts) {
       const e = roadEdge(world, x, z, 12), g = world.ground(x, z);
       if (e < clear && !kit.overhead) { say(p, `${(clear - e).toFixed(1)} m too near a road at ${x.toFixed(0)}, ${z.toFixed(0)}`); break; }
@@ -35,7 +35,7 @@ export function checkPlacements(world: CountyWorld, r: Resolved): string[] {
       else if (Math.abs(p.y - level) > 0.01) say(p, 'not at the water level');
       continue;
     }
-    if (p.kit === 'deck' || p.kit === 'seawall') {
+    if (BUILT.has(p.kit)) {
       if (hi > p.y) say(p, `the ground comes ${(hi - p.y).toFixed(1)} m through it`);
       continue;
     }
@@ -64,19 +64,39 @@ export function checkPlacements(world: CountyWorld, r: Resolved): string[] {
   return bad;
 }
 
-/** how each deck meets the land: the least step up onto it from dry ground around its edge (Infinity: no land there) */
-export function deckSteps(world: CountyWorld, r: Resolved) {
-  return r.placements.filter((p) => p.kit === 'deck').map((p) => {
-    const edge = samples({ ...p, w: p.w + 0.8, d: p.d + 0.8 }, 2).filter(([x, z]) => !contains(p, x, z));
-    const others = r.placements.filter((q) => q !== p && (q.kit === 'deck' || q.kit === 'seawall'));
-    let least = Infinity;
-    for (const [x, z] of edge) {
-      const g = world.ground(x, z), on = others.find((q) => contains(q, x, z, 0.5));
-      if (on) least = Math.min(least, Math.abs(p.y - on.y));
-      else if (!g.water) least = Math.min(least, p.y - g.y);
-    }
-    return { id: p.id, owner: owner(p.id), step: least };
-  });
+/** a step this high or less is a kerb, which a wheel climbs, metres */
+const KERB = 0.2;
+/** how a deck is reached: up a ramp, over a kerb from the land, along another deck, or (null) not at all */
+export interface Reached { id: string; by: 'ramp' | 'land' | 'deck' | null }
+
+/** how a rider gets onto each deck, past its railings and what stands at its edge */
+export function deckWays(world: CountyWorld, r: Resolved): Reached[] {
+  const decks = r.placements.filter((p) => p.kit === 'deck'), ramps = r.placements.filter((p) => p.kit === 'ramp');
+  const solid = r.placements.filter((p) => { const k = kitOf(p.kit); return !BUILT.has(p.kit) && !k.ghost && !k.overhead; });
+  // room for a bike to pass: nothing within 70 cm either side
+  const free = (x: number, z: number) => !solid.some((q) => Math.abs(q.x - x) < 40 && Math.abs(q.z - z) < 40 && contains(q, x, z, 0.7));
+  /** points along a footprint's side, `out` metres beyond it */
+  const side = (f: Placement, s: 'l' | 'r' | 'e' | 'b', out: number) => {
+    const long = s === 'l' || s === 'r', L = long ? f.d : f.w, n = Math.max(2, Math.ceil(L)), to = (long ? f.w : f.d) / 2 + out;
+    return Array.from({ length: n }, (_, i) => { const k = ((i + 0.5) / n - 0.5) * L; return local(f, ...((long ? [s === 'l' ? -to : to, k] : [k, s === 'e' ? to : -to]) as [number, number])); });
+  };
+  const open = (d: Placement) => (['l', 'r', 'e', 'b'] as const).filter((s) => !String(d.p.rail ?? '').includes(s)).flatMap((s) => { const a = side(d, s, 0.4), b = side(d, s, -0.8); return a.filter((p, i) => free(...p) && free(...b[i])); });
+  // a ramp leads up if it ends at the deck's height, comes out of the ground at its foot, and nothing stands before it
+  const leads = (q: Placement, d: Placement) => Math.abs(q.y - d.y) < 0.02
+    && side(q, 'b', -0.02).every(([x, z]) => q.y - Number(q.p.fall) <= land(world, x, z) + 0.02)
+    && side(q, 'b', 1).some(([x, z]) => free(x, z) && !world.ground(x, z).water);
+  const way = new Map<string, Reached['by']>();
+  for (const d of decks) {
+    const edge = open(d);
+    // (40 cm from a ramp's top edge, on it)
+    if (ramps.some((q) => leads(q, d) && edge.some(([x, z]) => contains(q, x, z) && inside(q, x, z)[1] > q.d / 2 - 0.5))) way.set(d.id, 'ramp');
+    else if (edge.some(([x, z]) => { const g = world.ground(x, z); return !g.water && d.y - g.y <= KERB && ![...decks, ...ramps].some((q) => q !== d && contains(q, x, z)); })) way.set(d.id, 'land');
+  }
+  for (let more = true; more;) {
+    more = false;
+    for (const d of decks) if (!way.has(d.id) && decks.some((q) => way.has(q.id) && Math.abs(q.y - d.y) < 0.02 && open(d).some(([x, z]) => contains(q, x, z)))) { way.set(d.id, 'deck'); more = true; }
+  }
+  return decks.map((d) => ({ id: d.id, by: way.get(d.id) ?? null }));
 }
 
 export function checkSown(world: CountyWorld, r: Resolved, sown: Sown[]): string[] {

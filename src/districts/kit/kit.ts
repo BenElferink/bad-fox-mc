@@ -64,6 +64,11 @@ export interface Kit {
   /** what code still adds to that model (lettering, a load) */
   dress?(m: Kitting, p: Params): void;
   solids?(p: Params): Solid[];
+  /** what is ridden on as it is drawn, where boxes would not follow it (sidewalks on the road's bed, ramps): the faces of
+   * these materials at the finest level, and what tyres feel on them (data/surfaces.json) */
+  ridden?(p: Params): { surface: string; mats: readonly MatId[] };
+  /** whether every seed gives the same model: placements then share one, whatever their seeds */
+  single?(p: Params): boolean;
 }
 
 /** the shape a kit draws on, with the district's sign sheet */
@@ -98,8 +103,10 @@ export function dressing(kit: Kit, p: Params, signs: SignSheet): Part[] {
 /** a key that is the same for placements that share a model */
 export const modelKey = (kit: string, p: Params) => `${kit}|${Object.keys(p).sort().filter((k) => p[k] !== undefined).map((k) => `${k}=${JSON.stringify(p[k])}`).join(',')}`;
 
-/** one solid box over the whole footprint: what most kits need */
-export const solidBox = (w: number, h: number, d: number, surface?: string): Solid[] => [{ half: [w / 2, h / 2, d / 2], at: [0, h / 2, 0], ...(surface ? { surface } : {}) }];
+/** a box w (x) × d (z) from height `y0` to `y1`, its middle at (x, z) */
+export const solidAt = (w: number, y0: number, y1: number, d: number, x = 0, z = 0, more: { ry?: number; surface?: string } = {}): Solid => ({ half: [w / 2, (y1 - y0) / 2, d / 2], at: [x, (y0 + y1) / 2, z], ...more });
+/** one solid box over the whole footprint: what most kits need; `below`: how deep its foundation is drawn */
+export const solidBox = (w: number, h: number, d: number, surface?: string, below = 0): Solid[] => [solidAt(w, -below, h, d, 0, 0, surface ? { surface } : {})];
 
 export const DEFAULT_CLEAR = 0.4;
 export const clearOf = (kit: Kit, p: Params) => kit.clearOf?.(p) ?? kit.clear ?? DEFAULT_CLEAR;

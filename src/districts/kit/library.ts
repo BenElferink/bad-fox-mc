@@ -6,8 +6,9 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { model } from '../../engine/assets';
 import assetsJson from '../../engine/assets.json';
-import { CLOSEUPS, GEAR, WILD } from './closeups';
+import { CLOSEUPS, GEAR, isPublished, WILD } from './closeups';
 import type { Closeup } from './kit';
+import { DOWNLOAD_LIMIT, within } from './limit';
 import { rgb, type V3 } from './shape';
 import { ROAD_DIRT } from './vehicles';
 
@@ -20,7 +21,7 @@ const PUBLISHED = (assetsJson as { files: Record<string, unknown> }).files;
  * Models built on this machine and not uploaded: tools/play's shots name them, by id, before the page starts
  * (tools/play/src/local.mjs). Only a page served from this machine looks.
  */
-const LOCAL: Record<string, string> = ['localhost', '127.0.0.1', '[::1]'].includes(location.hostname) ? ((globalThis as { __localModels?: Record<string, string> }).__localModels ?? {}) : {};
+const LOCAL: Record<string, string> = ['localhost', '127.0.0.1', '[::1]'].includes(globalThis.location?.hostname) ? ((globalThis as { __localModels?: Record<string, string> }).__localModels ?? {}) : {};
 
 const gltf = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
 const scene = async (id: string): Promise<THREE.Object3D> => (LOCAL[id] ? (await gltf.loadAsync(LOCAL[id])).scene : model(id));
@@ -102,6 +103,7 @@ export class Library {
   /** the files that are there but were left out, and why */
   readonly failed: Record<string, string> = {};
   private levels = new Map<string, CloseLevel[]>();
+  private glass: THREE.Material | null = null;
 
   /** the ids of the files that are in */
   get ids() { return [...this.levels.keys()]; }
@@ -112,16 +114,20 @@ export class Library {
     return c.model in GEAR || c.model in WILD ? [l[(c.piece ?? 0) % l.length]] : l;
   }
 
-  /** `materials`: the kits' own (kit/materials.ts) */
-  async load(materials: Map<string, THREE.Material>): Promise<this> {
+  /** `making`: the kits' own materials (kit/materials.ts), still loading perhaps: the files load beside them */
+  async load(making: Promise<Map<string, THREE.Material>>): Promise<this> {
+    const files = CLOSEUPS.filter((id) => isPublished(PUBLISHED, id) || LOCAL[id]).map((id) => ({ id, file: within(scene(id), DOWNLOAD_LIMIT).then((root) => ({ root }), (e: Error) => ({ e })) }));
+    const materials = await making;
     // (seen through, with the sky on it; the code-built panes are dark and solid, and so are the modelled ones from afar)
     const glass = new THREE.MeshStandardNodeMaterial({ color: '#0b1216', roughness: 0.05, metalness: 0, transparent: true, opacity: 0.38, depthWrite: false });
     glass.name = 'kit clear glass';
+    this.glass = glass;
     const by = { paint: materials.get('gloss')!, trim: materials.get('paint')!, metal: materials.get('steel')!, glass };
-    await Promise.all(CLOSEUPS.map(async (id) => {
-      if (!(id in PUBLISHED) && !LOCAL[id]) return;
+    await Promise.all(files.map(async ({ id, file }) => {
       try {
-        const root = await scene(id), thing = GEAR[id] ?? WILD[id];
+        const got = await file;
+        if ('e' in got) throw got.e;
+        const { root } = got, thing = GEAR[id] ?? WILD[id];
         root.updateMatrixWorld(true);
         if (!thing) { this.levels.set(id, vehicleLevels(root, by)); return; }
         // (plants and stones sit a little in the ground, so none hovers on a slope)
@@ -135,4 +141,7 @@ export class Library {
     }));
     return this;
   }
+
+  /** what was made here; the files' own materials and textures stay in the engine's cache */
+  dispose() { this.glass?.dispose(); }
 }

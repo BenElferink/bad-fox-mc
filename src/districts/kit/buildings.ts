@@ -2,7 +2,7 @@
 // flats over them, cottages, sheds and halls. Every one is a function of its parameters and its seed, so a street of
 // `shop`s is a street of different shops. Near models have real reveals, frames, sills, gutters, roof clutter and
 // service boxes; mid ones keep the openings; far ones keep the silhouette, the colours and the window rhythm.
-import { flag, num, solidBox, str, type Kit, type Kitting, type Lod, type Params } from './kit';
+import { flag, num, solidAt, solidBox, str, type Kit, type Kitting, type Lod, type Params, type Solid } from './kit';
 import { COAST, type MatId } from './palette';
 import { Random, seedOf, type V3 } from './shape';
 import type { SignSpec } from './signs';
@@ -278,7 +278,7 @@ export const shop: Kit = {
   id: 'shop',
   on: 'land', foundation: FOUNDATION, clear: 1.6, range: [70, 200, 2600],
   size: (p) => ({ w: num(p, 'w', 11), d: num(p, 'd', 10), h: 4 + 3.1 * (num(p, 'floors', 2) - 1) + 2 }),
-  solids: (p) => { const s = shop.size(p); return solidBox(s.w, s.h, s.d); },
+  solids: (p) => { const s = shop.size(p); return solidBox(s.w, s.h, s.d, undefined, FOUNDATION); },
   build(m, p, lod) {
     const rnd = seedP(p, 'shop'), w = num(p, 'w', 11), d = num(p, 'd', 10), floors = num(p, 'floors', 2), g = 3.9, fh = 3.1, h = g + fh * (floors - 1);
     m.weather({ foot: 0.8, streak: 0.55, patch: 0.45, toward: '#6d6455' }, num(p, 'seed', 1));
@@ -317,18 +317,30 @@ export const shop: Kit = {
   },
 };
 
+/** how far back of its footprint's middle a cottage's house stands: its porch is in front */
+const HOUSE_Z = -1.1;
+/** a cottage's porch, in the house's frame: how wide and deep, where it starts, and half the gap in its railing */
+const porchOf = (w: number, d: number) => ({ pw: w * 0.62, pd: 2, pz: d / 2, gate: 0.85 });
+
 /** a coastal cottage: a gabled house with a porch, a chimney, shutters and a lean-to */
 export const cottage: Kit = {
   id: 'cottage',
   on: 'land', foundation: FOUNDATION, clear: 2.5, range: [70, 200, 2600],
   size: (p) => ({ w: num(p, 'w', 9.5), d: num(p, 'd', 8) + 2.2, h: 3 * num(p, 'floors', 1) + 4 }),
-  solids: (p) => { const w = num(p, 'w', 9.5), d = num(p, 'd', 8), h = 3 * num(p, 'floors', 1) + 2; return [{ half: [w / 2, h / 2, d / 2], at: [0, h / 2, -1.1] }]; },
+  solids: (p) => {
+    const w = num(p, 'w', 9.5), d = num(p, 'd', 8), { pw, pd, pz, gate } = porchOf(w, d), rail = pw / 2 - 0.1 - gate, z = pz + HOUSE_Z;
+    return [
+      solidAt(w, -FOUNDATION, 3 * num(p, 'floors', 1) + 2, d, 0, HOUSE_Z), solidAt(pw, -FOUNDATION, 0.5, pd, 0, z + pd / 2),
+      ...[-1, 1].map((s) => solidAt(rail, 0.5, 1.41, 0.12, s * (gate + rail / 2), z + pd - 0.1)),
+      ...[0, 1, 2].map((k) => solidAt(1.5, 0, 0.17 * (3 - k), 0.3, 0, z + pd + 0.15 + k * 0.3)),
+    ];
+  },
   build(m, p, lod) {
     const rnd = seedP(p, 'cottage'), w = num(p, 'w', 9.5), d = num(p, 'd', 8), floors = num(p, 'floors', 1), h = 0.5 + 2.8 * floors;
     m.weather({ foot: 0.7, streak: 0.4, patch: 0.45, toward: '#6f6a58' }, num(p, 'seed', 1));
     const base = palette(p, rnd), look: WallLook = { ...base, mat: str(p, 'wall', rnd.pick(['siding', 'siding', 'boards', 'stucco'])) as MatId }, shutters = rnd.chance(0.7) ? look.door : undefined;
     const row = (L: number, n: number): Opening[] => Array.from({ length: floors }, (_, f) => windows(L, n, 0.5 + 2.8 * f + 0.85, 1.05, 1.35).map((o) => ({ ...o, lit: rnd.chance(0.12), shutters, box: rnd.chance(0.3) }))).flat();
-    m.at([0, 0, -1.1], {}, () => {
+    m.at([0, 0, HOUSE_Z], {}, () => {
       const front = row(w, 3).map((o, i): Opening => (i === 1 ? { kind: 'door', x: 0, y: 0.5, w: 1.1, h: 2.15 } : o));
       const roofMat = rnd.pick(['slate', 'rooftile', 'slate'] as MatId[]);
       block(m, { w, d, h, look, foundation: FOUNDATION, front, back: row(w, 2), left: row(d, 2), right: row(d, 1), roof: { kind: rnd.chance(0.7) ? 'gable' : 'gable-z', mat: roofMat, tint: '#ffffff', pitch: rnd.range(0.7, 0.95), over: 0.45 } }, lod, rnd);
@@ -337,7 +349,7 @@ export const cottage: Kit = {
       if (lod < 2) m.box('concrete', 1.0, 0.12, 0.75, cx, top, -d * 0.12, { tint: '#c4bdb0', skip: '' });
       if (lod === 0) for (const s of [-0.18, 0.18]) m.cyl('rooftile', 0.12, 0.4, cx + s, top + 0.12, -d * 0.12, 8);
       // the porch: a deck, posts, a railing with balusters, its own roof
-      const pw = w * 0.62, pd = 2.0, pz = d / 2;
+      const { pw, pd, pz, gate } = porchOf(w, d);
       m.box('timber', pw, 0.5 + FOUNDATION, pd, 0, -FOUNDATION, pz + pd / 2, { tint: '#b7a68f', cell: lod ? 0 : 1.5 });
       m.quad(roofMat, [-pw / 2 - 0.2, 2.75, pz + pd + 0.3], [pw / 2 + 0.2, 2.75, pz + pd + 0.3], [pw / 2 + 0.2, 3.25, pz], [-pw / 2 - 0.2, 3.25, pz], {});
       if (lod === 2) return;
@@ -345,7 +357,7 @@ export const cottage: Kit = {
       m.box('paint', pw + 0.4, 0.16, 0.08, 0, 2.62, pz + pd + 0.26, { tint: look.trim, skip: '' });
       for (const x of [-pw / 2 + 0.1, -0.85, 0.85, pw / 2 - 0.1]) m.box('paint', 0.12, 2.2, 0.12, x, 0.5, pz + pd - 0.1, { tint: look.trim });
       for (const s of [-1, 1]) {
-        const a = 0.85, b = pw / 2 - 0.1;
+        const a = gate, b = pw / 2 - 0.1;
         for (const y of [0.65, 1.38]) m.beam('paint', [s * a, y, pz + pd - 0.1], [s * b, y, pz + pd - 0.1], 0.06, { tint: look.trim });
         if (lod === 0) for (let x = a + 0.15; x < b; x += 0.16) m.box('paint', 0.035, 0.7, 0.035, s * x, 0.66, pz + pd - 0.1, { tint: look.trim });
       }
@@ -355,18 +367,28 @@ export const cottage: Kit = {
   },
 };
 
+/** a shed's roller doors: where each is along the front, and their size */
+function bays(p: Params) {
+  const w = num(p, 'w', 18), h = num(p, 'h', 5.5), n = num(p, 'doors', Math.max(1, Math.round(w / 9)));
+  return { xs: Array.from({ length: n }, (_, i) => -w / 2 + (w * (i + 0.5)) / n), dw: Math.min(4.2, w / n - 1.4), dh: Math.min(h - 1, 4), d: num(p, 'd', 12), h };
+}
+/** the bollards by a shed's doors: this far out from the door's edge and from the wall */
+const POST_X = 0.4, POST_Z = 0.6;
+
 /** a working shed: corrugated or boarded walls, roller doors, a low roof, high windows */
 export const shed: Kit = {
   id: 'shed',
   on: 'land', foundation: FOUNDATION, clear: 1.5, range: [90, 260, 3000],
   size: (p) => ({ w: num(p, 'w', 18), d: num(p, 'd', 12), h: num(p, 'h', 5.5) + 3 }),
-  solids: (p) => solidBox(num(p, 'w', 18), num(p, 'h', 5.5) + 1, num(p, 'd', 12)),
+  solids: (p) => {
+    const { xs, dw, d, h } = bays(p); // the shed, and the bollards either side of each door
+    return [...solidBox(num(p, 'w', 18), h + 1, d, undefined, FOUNDATION), ...xs.flatMap((x) => [-1, 1].map((s) => solidAt(0.18, 0, 0.95, 0.18, x + s * (dw / 2 + POST_X), d / 2 + POST_Z)))];
+  },
   build(m, p, lod) {
-    const rnd = seedP(p, 'shed'), w = num(p, 'w', 18), d = num(p, 'd', 12), h = num(p, 'h', 5.5);
+    const rnd = seedP(p, 'shed'), w = num(p, 'w', 18), { xs, dw, dh, d, h } = bays(p);
     m.weather({ foot: 0.9, streak: 0.8, patch: 0.6, toward: '#7a4a30', footH: 1.6 }, num(p, 'seed', 1));
     const look: WallLook = { mat: str(p, 'wall', rnd.pick(['corrugated', 'corrugated', 'boards', 'block'])) as MatId, tint: str(p, 'tint', rnd.pick(COAST.sheds)), trim: str(p, 'trim', '#d8d3c5'), door: str(p, 'door', rnd.pick(COAST.doors)), glassBars: [3, 2] };
-    const n = num(p, 'doors', Math.max(1, Math.round(w / 9))), dw = Math.min(4.2, w / n - 1.4), dh = Math.min(h - 1, 4);
-    const doors: Opening[] = Array.from({ length: n }, (_, i) => ({ kind: 'roller' as const, x: -w / 2 + (w * (i + 0.5)) / n, y: 0.12, w: dw, h: dh }));
+    const doors: Opening[] = xs.map((x) => ({ kind: 'roller' as const, x, y: 0.12, w: dw, h: dh }));
     const high = (L: number) => windows(L, Math.max(1, Math.round(L / 4.5)), h - 1.5, 1.9, 0.85);
     const pitch = str(p, 'roof', 'gable-z');
     block(m, {
@@ -381,9 +403,16 @@ export const shed: Kit = {
     if (lod) return;
     for (const o of doors) lantern(m, o.x, dh + 0.75, d / 2);
     // bollards by the doors, a vent row on the ridge line
-    for (const o of doors) for (const s of [-1, 1]) m.cyl('paint', 0.09, 0.95, o.x + s * (dw / 2 + 0.4), 0, d / 2 + 0.6, 8, { tint: '#d9b13a' });
+    for (const o of doors) for (const s of [-1, 1]) m.cyl('paint', 0.09, 0.95, o.x + s * (dw / 2 + POST_X), 0, d / 2 + POST_Z, 8, { tint: '#d9b13a' });
   },
 };
+
+/** the stalls of a market hall: where each stands and its own seed (the first things the hall's seed draws) */
+function stallsOf(p: Params) {
+  const rnd = seedP(p, 'markethall'), w = num(p, 'w', 36), d = num(p, 'd', 18), out: { x: number; z: number; seed: number }[] = [];
+  for (let x = -w / 2 + 3.5; x < w / 2 - 2; x += 4.6) for (const z of [-d / 5, d / 5]) { const seed = rnd.int(0, 1e6); if (rnd.chance(0.88)) out.push({ x, z, seed }); }
+  return out;
+}
 
 /** an open market hall: steel columns on concrete feet, trusses, a long double roof, stalls and ice under it */
 export const markethall: Kit = {
@@ -391,12 +420,13 @@ export const markethall: Kit = {
   on: 'land', foundation: FOUNDATION, clear: 3, range: [90, 260, 3000],
   size: (p) => ({ w: num(p, 'w', 36), d: num(p, 'd', 18), h: 10 }),
   solids: (p) => {
-    const w = num(p, 'w', 36), d = num(p, 'd', 18), n = Math.round(w / 6), out: { half: V3; at: V3; surface?: string }[] = [{ half: [w / 2, 0.9, d / 2], at: [0, -0.72, 0], surface: 'concrete' }];
-    for (let i = 0; i <= n; i++) for (const s of [-1, 1]) out.push({ half: [0.2, 2.4, 0.2], at: [-w / 2 + 0.6 + (i * (w - 1.2)) / n, 2.4, s * (d / 2 - 0.6)] });
+    const w = num(p, 'w', 36), d = num(p, 'd', 18), n = Math.round(w / 6), out: Solid[] = [solidAt(w, -FOUNDATION, 0.18, d, 0, 0, { surface: 'concrete' })];
+    for (let i = 0; i <= n; i++) for (const s of [-1, 1]) out.push({ half: [0.2, 2.4, 0.2], at: [-w / 2 + 0.6 + (i * (w - 1.2)) / n, 2.4, s * (d / 2 - 0.6)] }, solidAt(0.6, 0.18, 0.78, 0.6, -w / 2 + 0.6 + (i * (w - 1.2)) / n, s * (d / 2 - 0.6)));
+    for (const s of stallsOf(p)) out.push(solidAt(3, 0.18, 1.2, 1.2, s.x, s.z));
     return out;
   },
   build(m, p, lod) {
-    const rnd = seedP(p, 'markethall'), w = num(p, 'w', 36), d = num(p, 'd', 18), H = 4.8, n = Math.round(w / 6), rise = 2.6, green = '#2f5d5a';
+    const w = num(p, 'w', 36), d = num(p, 'd', 18), H = 4.8, n = Math.round(w / 6), rise = 2.6, green = '#2f5d5a';
     m.weather({ foot: 0.7, streak: 0.5, patch: 0.5, toward: '#6f5a48' }, num(p, 'seed', 1));
     m.box('concrete', w, 0.18 + FOUNDATION, d, 0, -FOUNDATION, 0, { tint: '#c7c1b4', cell: lod ? 0 : 2.5 });
     for (const s of [1, -1]) {
@@ -423,7 +453,7 @@ export const markethall: Kit = {
         if (i < n) for (const z of [-d / 4, d / 4]) { m.beam('steel', [x + 3, H - 0.2, z], [x + 3, H - 1.1, z], 0.02, { tint: '#444444' }); m.cyl('paint', 0.28, 0.22, x + 3, H - 1.35, z, 10, { tint: '#e8e4d8', rTop: 0.06 }); m.cyl('lamp', 0.1, 0.08, x + 3, H - 1.42, z, 8); }
       }
     }
-    if (lod < 2) for (let x = -w / 2 + 3.5; x < w / 2 - 2; x += 4.6) for (const z of [-d / 5, d / 5]) { const stall = new Random(rnd.int(0, 1e6)); if (rnd.chance(0.88)) m.at([x, 0.18, z], { ry: z < 0 ? Math.PI : 0 }, () => stallTable(m, stall, lod)); }
+    if (lod < 2) for (const { x, z, seed } of stallsOf(p)) m.at([x, 0.18, z], { ry: z < 0 ? Math.PI : 0 }, () => stallTable(m, new Random(seed), lod));
     for (const s of [1, -1]) m.at([0, 0, 0], { ry: s > 0 ? 0 : Math.PI }, () => m.sign({ text: str(p, 'name', 'SALTMARSH FISH MARKET'), aspect: 12, bg: '#f1ead8', fg: '#1f4d5a', border: '#1f4d5a', style: 'board' }, 12, 1, 0, H + 0.35, d / 2 + 1.25));
   },
 };
@@ -461,7 +491,8 @@ export const canopy: Kit = {
   id: 'canopy',
   on: 'land', foundation: 0.9, clear: 3, range: [90, 260, 2600],
   size: (p) => ({ w: num(p, 'w', 15), d: num(p, 'd', 9), h: 5.6 }),
-  solids: (p) => { const w = num(p, 'w', 15); return [-1, 1].map((s) => ({ half: [2, 0.95, 0.55] as V3, at: [s * w * 0.25, 0.95, 0] as V3 })); },
+  // the forecourt's slab, and each island: its kerb, its pumps and the column between them
+  solids: (p) => { const w = num(p, 'w', 15); return [solidAt(w + 1, -0.9, 0.06, num(p, 'd', 9) + 1, 0, 0, { surface: 'concrete' }), ...[-1, 1].map((s) => solidAt(4, 0, 1.9, 1.1, s * w * 0.25))]; },
   build(m, p, lod) {
     const w = num(p, 'w', 15), d = num(p, 'd', 9), H = 4.5, a = str(p, 'tint', '#1f6f73'), rnd = seedP(p, 'canopy');
     m.weather({ foot: 0.6, streak: 0.6, patch: 0.4, toward: '#6b5647' }, num(p, 'seed', 1));

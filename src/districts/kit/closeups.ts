@@ -47,6 +47,9 @@ export const WILD: Record<string, Thing> = {
 /** every file there may be, by its id under models/ */
 export const CLOSEUPS: readonly string[] = [...Object.values(VEHICLE_MODELS), ...Object.keys(GEAR), ...Object.keys(WILD)];
 
+/** whether a file is on Blob, by the art manifest's own keys (src/engine/assets.json, "models/<id>") */
+export const isPublished = (files: Record<string, unknown>, id: string) => `models/${id}` in files;
+
 export interface CloseTier {
   /** a modelled vehicle's levels are drawn to these distances, metres; the last goes on until its cell steps down to
    * code-built ones (0: never drawn) */

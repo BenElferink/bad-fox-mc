@@ -8,7 +8,7 @@ import type { CountyWorld, Roadway } from '../../engine/county/world';
 import type { XZ } from '../../engine/county/types';
 import { chunkKey, TILE, type ChunkKey } from '../../engine/stream/chunks';
 import { kitOf } from '../kit';
-import type { Params } from '../kit/kit';
+import { modelKey, type Kit, type Params } from '../kit/kit';
 import { hash, Random, seedOf } from '../kit/shape';
 import type { BoardSpec } from '../kit/street';
 import { along } from './along';
@@ -29,6 +29,9 @@ const at = (p: Placement): ChunkKey => chunkKey(Math.floor(p.x / TILE), Math.flo
 
 const span = (L: number, from = 0, to = L): [number, number] => [from < 0 ? L + from : from, Math.min(L, to <= 0 ? L + to : to)];
 
+/** the same parameters under one seed, for a kit whose seeds all give the same model */
+const oneSeed = (kit: Kit, p: Params): Params => (kit.single?.(p) ? { ...p, seed: 1 } : p);
+
 class Resolver {
   world: CountyWorld;
   layout: Layout;
@@ -48,8 +51,8 @@ class Resolver {
   }
 
   /** places a kit, or says why it won't go there */
-  put(id: string, kitId: string, p: Params, x: number, z: number, yaw: number, o: { deck?: string; minY?: number; y?: number } = {}): Placement | string {
-    const kit = kitOf(kitId), { w, d, h } = kit.size(p), f: Foot = { x, z, yaw, w, d };
+  put(id: string, kitId: string, given: Params, x: number, z: number, yaw: number, o: { deck?: string; minY?: number; y?: number } = {}): Placement | string {
+    const kit = kitOf(kitId), p = oneSeed(kit, given), { w, d, h } = kit.size(p), f: Foot = { x, z, yaw, w, d };
     if (this.byId.has(id)) return `the id "${id}" is taken`;
     let y: number, low: number, tilt: [number, number] | undefined;
     if (o.deck) {
@@ -72,13 +75,19 @@ class Resolver {
       if (hit) return `stands in ${hit.id}`;
     }
     // a deck's piles, walls and fenders reach its lowest ground
-    const q = kitId === 'deck' ? { ...p, drop: Math.min(13, Math.ceil((y - low + 0.6) * 2) / 2) } : p;
+    const q = kitId === 'deck' ? { ...p, drop: Math.min(13, Math.ceil((y - low + 0.6) * 2) / 2) } : kitId === 'ramp' ? { ...p, fall: this.fall(f, y) } : p;
     const made: Placement = { id, kit: kitId, p: q, x, y, z, yaw, w, d, h, ...(tilt ? { tilt } : {}), ...(o.deck ? { deck: o.deck } : {}) };
     this.out.push(made);
     this.byId.set(id, made);
     if (kit.drape) this.paved.add(made);
     if (!kit.ghost && !kit.overhead) this.occupied.add(made);
     return made;
+  }
+
+  /** how far below a ramp's top the lowest ground along its foot lies: its foot ends just in the ground */
+  private fall(f: Foot, y: number) {
+    const foot = [-0.5, -0.25, 0, 0.25, 0.5].map((k) => { const [x, z] = local(f, k * f.w, -f.d / 2); return land(this.world, x, z); });
+    return Math.max(0.05, Math.ceil((y - Math.min(...foot) + 0.02) * 100) / 100);
   }
 
   /** a site's (or a row house's) items, in its frame */
@@ -284,6 +293,13 @@ export function resolve(world: CountyWorld, layout: Layout): Resolved {
 
 export interface Sown { kit: string; p: Params; x: number; y: number; z: number; yaw: number; scale: number }
 
+/** every model the scatters may sow, once */
+export function sowable(layout: Layout): { kit: string; p: Params }[] {
+  const out = new Map<string, { kit: string; p: Params }>();
+  for (const s of layout.scatters) for (const c of s.kits) for (let seed = 1; seed <= (c.vary ?? 3); seed++) { const p = oneSeed(kitOf(c.kit), { seed, ...c.p }); out.set(modelKey(c.kit, p), { kit: c.kit, p }); }
+  return [...out.values()];
+}
+
 /** the scattered plants and litter of one chunk: each grid cell of a scatter decides for itself, so chunks agree */
 export function scatterChunk(world: CountyWorld, layout: Layout, done: Resolved, ix: number, iz: number): Sown[] {
   const out: Sown[] = [], [x0, z0, x1, z1] = [ix * TILE, iz * TILE, (ix + 1) * TILE, (iz + 1) * TILE];
@@ -300,7 +316,7 @@ export function scatterChunk(world: CountyWorld, layout: Layout, done: Resolved,
       if (roadEdge(world, x, z, clear + 1) < clear || done.occupied.covered(x, z, 0.4) || done.paved.covered(x, z)) continue;
       let u = h(4) * total;
       const c = s.kits.find((k) => (u -= k.weight ?? 1) < 0) ?? s.kits[0], [lo, hi] = s.scale ?? [0.8, 1.25];
-      out.push({ kit: c.kit, p: { seed: 1 + Math.floor(h(5) * (c.vary ?? 3)), ...c.p }, x, y: land(world, x, z) - 0.03, z, yaw: h(6) * Math.PI * 2, scale: lo + (hi - lo) * h(7) });
+      out.push({ kit: c.kit, p: oneSeed(kitOf(c.kit), { seed: 1 + Math.floor(h(5) * (c.vary ?? 3)), ...c.p }), x, y: land(world, x, z) - 0.03, z, yaw: h(6) * Math.PI * 2, scale: lo + (hi - lo) * h(7) });
     }
   }
   return out;

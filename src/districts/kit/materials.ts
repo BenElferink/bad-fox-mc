@@ -3,6 +3,7 @@
 import * as THREE from 'three/webgpu';
 import { prepareSunlit, sunlitMaterial } from '../../engine/look/sunlit';
 import type { Surface } from '../../engine/look/surface';
+import { DOWNLOAD_LIMIT, within } from './limit';
 import { MATERIALS, type MatId, type MatSpec } from './palette';
 import { Random } from './shape';
 import type { Booked } from './signs';
@@ -252,13 +253,24 @@ export function surfaceOf(id: MatId, map?: THREE.Texture): Surface {
   return { ...s, key: `kit-${id}`, ...(painted ? { grain: true } : {}), ...(map ? { map } : {}) };
 }
 
-/** loads the kits' textures and makes their materials: `materials.get(part.mat)` */
-export async function kitMaterials(signs: THREE.Texture): Promise<Map<string, THREE.Material>> {
-  const ids = Object.keys(MATERIALS) as MatId[], out = new Map<string, THREE.Material>();
+export interface KitMaterials {
+  /** by a part's `mat` */
+  by: Map<string, THREE.Material>;
+  /** the textures drawn here (the scanned ones are the engine's, shared with the ground) */
+  drawn: THREE.Texture[];
+}
+
+/** loads the kits' textures and makes their materials; one whose texture fails or is late is plain in its own colour */
+export async function kitMaterials(signs: THREE.Texture): Promise<KitMaterials> {
+  const ids = Object.keys(MATERIALS) as MatId[], out = new Map<string, THREE.Material>(), drawn: THREE.Texture[] = [];
   // Anton (the page's own font) must be in before a sign is painted with it
-  await Promise.all([prepareSunlit(ids.map((id) => surfaceOf(id))), document.fonts?.load('64px Anton').catch(() => null)]);
+  await Promise.all([
+    ...ids.map((id) => within(prepareSunlit([surfaceOf(id)]), DOWNLOAD_LIMIT).catch((e: Error) => console.error(`kit material ${id} has no texture: ${e.message}`))),
+    within(Promise.resolve(document.fonts?.load('64px Anton')), 10).catch(() => null),
+  ]);
   for (const id of ids) {
     const spec = MATERIALS[id] as MatSpec, map = spec.canvas === 'signs' ? signs : spec.canvas ? DRAWN[spec.canvas]() : undefined;
+    if (map && map !== signs) drawn.push(map);
     const m = sunlitMaterial(surfaceOf(id, map)) as THREE.MeshStandardNodeMaterial;
     m.name = `kit ${id}`;
     // paint, dirt and wear are in the geometry
@@ -268,5 +280,5 @@ export async function kitMaterials(signs: THREE.Texture): Promise<Map<string, TH
     if (spec.canvas === 'stripes') m.side = THREE.DoubleSide;
     out.set(id, m);
   }
-  return out;
+  return { by: out, drawn };
 }

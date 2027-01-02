@@ -1,6 +1,6 @@
 // The waterfront: decks on piles, the seawall and its promenade, container stacks, ship-to-shore cranes, ships and
 // small craft, the boatyard's cradles and lift, freight wagons, the lighthouse and the old fort's walls.
-import { flag, num, solidBox, str, type Kit, type Kitting, type Lod, type Params } from './kit';
+import { flag, num, solidAt, solidBox, str, type Kit, type Kitting, type Lod, type Params, type Solid } from './kit';
 import { COAST, type MatId } from './palette';
 import { block, windows, type WallLook } from './buildings';
 import { Random, seedOf, type V2, type V3 } from './shape';
@@ -15,6 +15,11 @@ function railing(m: Kitting, L: number, y: number, z: number, lod: Lod, tint = '
   for (let i = 0; i <= n; i++) m.box('paint', 0.06, 1.08, 0.06, -L / 2 + (i * L) / n, y, z, { tint });
 }
 
+/** how far in from a deck's edge its railing stands */
+const RAIL_IN = 0.12;
+/** how high a railing's top rail is */
+const RAIL = 1.08;
+
 /**
  * A deck: a timber pier or a concrete quay, w along x and d along z (its seaward end is +z), its top at y = 0. `drop` is
  * how far the ground or the seabed lies below, so its piles always reach it. `rail` lists the sides with a railing.
@@ -23,7 +28,16 @@ export const deck: Kit = {
   id: 'deck',
   on: 'land', foundation: 99, clear: 0.4, range: [90, 260, 3400],
   size: (p) => ({ w: num(p, 'w', 5), d: num(p, 'd', 40), h: 0.3 }),
-  solids: (p) => [{ half: [num(p, 'w', 5) / 2, 0.3, num(p, 'd', 40) / 2], at: [0, -0.3, 0], surface: str(p, 'mat', 'timber') === 'timber' ? 'planks' : 'concrete' }],
+  // (the piles under a timber deck are left out: nothing fits between them and the deck over them stops a rider first)
+  solids: (p) => {
+    const w = num(p, 'w', 5), d = num(p, 'd', 40), timber = str(p, 'mat', 'timber') === 'timber', rail = str(p, 'rail', '');
+    const out: Solid[] = timber ? [solidAt(w, -0.6, 0, d, 0, 0, { surface: 'planks' })]
+      // the slab, the wall under it, and the cope round its three seaward edges
+      : [solidAt(w, -0.9, 0, d, 0, 0, { surface: 'concrete' }), solidAt(w - 0.5, -num(p, 'drop', 5) - 1.2, -0.9, d - 0.5), solidAt(w, 0, 0.24, 0.35, 0, d / 2 - 0.18), ...[-1, 1].map((s) => solidAt(0.35, 0, 0.24, d, s * (w / 2 - 0.18)))];
+    for (const [side, s] of [['l', -1], ['r', 1]] as const) if (rail.includes(side)) out.push(solidAt(0.08, 0, RAIL, d, s * (w / 2 - RAIL_IN)));
+    if (rail.includes('e')) out.push(solidAt(w, 0, RAIL, 0.08, 0, d / 2 - RAIL_IN));
+    return out;
+  },
   build(m, p, lod) {
     const w = num(p, 'w', 5), d = num(p, 'd', 40), drop = num(p, 'drop', 5), timber = str(p, 'mat', 'timber') === 'timber', rnd = seedP(p, 'deck'), rail = str(p, 'rail', '');
     m.weather({ patch: 0.6, streak: 0.5, toward: '#5a5344' }, num(p, 'seed', 1));
@@ -67,9 +81,32 @@ export const deck: Kit = {
         if (lod === 0) for (let z = -d / 2 + 8; z < d / 2; z += 8) m.box('matte', w, 0.012, 0.05, 0, 0, z, { tint: '#6e685e', skip: 'YxXzZ' });
       }
     }
-    if (rail.includes('l')) m.at([-w / 2 + 0.12, 0, 0], { ry: -Math.PI / 2 }, () => railing(m, d, 0, 0, lod));
-    if (rail.includes('r')) m.at([w / 2 - 0.12, 0, 0], { ry: Math.PI / 2 }, () => railing(m, d, 0, 0, lod));
-    if (rail.includes('e')) railing(m, w, 0, d / 2 - 0.12, lod);
+    if (rail.includes('l')) m.at([-w / 2 + RAIL_IN, 0, 0], { ry: -Math.PI / 2 }, () => railing(m, d, 0, 0, lod));
+    if (rail.includes('r')) m.at([w / 2 - RAIL_IN, 0, 0], { ry: Math.PI / 2 }, () => railing(m, d, 0, 0, lod));
+    if (rail.includes('e')) railing(m, w, 0, d / 2 - RAIL_IN, lod);
+  },
+};
+
+/**
+ * A ramp onto a deck, `mat` as the deck's: its top edge (+z) lies against the deck's back edge at y = 0 and its foot (-z)
+ * goes into the ground `fall` lower, which the resolver measures. Without one a rider meets the deck as a step.
+ */
+export const ramp: Kit = {
+  id: 'ramp',
+  on: 'land', foundation: 99, clear: 0.4, range: [90, 260, 3400],
+  size: (p) => ({ w: num(p, 'w', 5), d: num(p, 'd', 6), h: 0.3 }),
+  ridden: (p) => (str(p, 'mat', 'timber') === 'timber' ? { surface: 'planks', mats: ['timber'] } : { surface: 'concrete', mats: ['concrete'] }),
+  build(m, p, lod) {
+    const w = num(p, 'w', 5), d = num(p, 'd', 6), fall = num(p, 'fall', 0.5), timber = str(p, 'mat', 'timber') === 'timber', rnd = seedP(p, 'ramp'), x = w / 2, e = d / 2, low = -fall - 1.2;
+    const y = (z: number) => -fall * (0.5 - z / d), mat: MatId = timber ? 'timber' : 'concrete', edge = { tint: timber ? '#8d7d6a' : '#b7afa1', cell: lod ? 0 : 1.5 };
+    m.weather({ patch: 0.6, streak: 0.5, toward: '#5a5344' }, num(p, 'seed', 1));
+    const top = (z0: number, z1: number, tint: string, cell: number, uv: V2 = [0, 0]) => m.quad(mat, [-x, y(z1), z1], [x, y(z1), z1], [x, y(z0), z0], [-x, y(z0), z0], { tint, cell, uv });
+    if (timber && lod === 0) { const n = Math.round(d / 0.2); for (let k = 0; k < n; k++) top(-e + (k * d) / n, -e + ((k + 1) * d) / n, rnd.pick(['#cbbfae', '#b9ab98', '#d6ccbd', '#a89a87']), 0, [k * 0.37, k * 0.19]); }
+    else top(-e, e, timber ? '#bfb2a0' : '#cfc8ba', [3, 4, 0][lod]);
+    m.quad(mat, [x, low, e], [x, low, -e], [x, -fall, -e], [x, 0, e], edge);
+    m.quad(mat, [-x, low, -e], [-x, low, e], [-x, 0, e], [-x, -fall, -e], edge);
+    m.quad(mat, [-x, low, e], [x, low, e], [x, 0, e], [-x, 0, e], edge);
+    m.quad(mat, [x, low, -e], [-x, low, -e], [-x, -fall, -e], [x, -fall, -e], edge);
   },
 };
 
@@ -81,7 +118,7 @@ export const seawall: Kit = {
   id: 'seawall',
   on: 'land', foundation: 3, clear: 0.4, range: [90, 260, 3400],
   size: (p) => ({ w: num(p, 'w', 8), d: 7.4, h: 1 }),
-  solids: (p) => { const w = num(p, 'w', 8); return [{ half: [w / 2, 0.5, 3.4], at: [0, -0.5, -0.3], surface: 'concrete' }, { half: [w / 2, 0.45, 0.3], at: [0, 0.45, 3.3] }]; },
+  solids: (p) => { const w = num(p, 'w', 8); return [solidAt(w, -3, 0, 7.35, 0, -0.075, { surface: 'concrete' }), solidAt(w, 0, 0.9, 0.6, 0, 3.3)]; },
   build(m, p, lod) {
     const w = num(p, 'w', 8), rnd = seedP(p, 'seawall');
     m.weather({ foot: 1, footH: 0.2, streak: 0.9, patch: 0.5, toward: '#4f5a45' }, num(p, 'seed', 1));
@@ -420,7 +457,8 @@ export const travellift: Kit = {
   id: 'travellift',
   on: 'land', foundation: 0.4, clear: 1, range: [100, 300, 2600],
   size: () => ({ w: 7, d: 9, h: 8 }),
-  solids: () => [[-3, -3.6], [3, -3.6], [-3, 3.6], [3, 3.6]].map(([x, z]) => ({ half: [0.4, 3.5, 0.6] as V3, at: [x, 3.5, z] as V3 })),
+  // its four legs on their pairs of tyres, and the beams low between them, front to back
+  solids: () => [...[[-3, -3.6], [3, -3.6], [-3, 3.6], [3, 3.6]].flatMap(([x, z]) => [solidAt(0.5, 0, 7, 0.5, x, z), solidAt(0.44, 0, 1.1, 2, x, z)]), ...[-3, 3].map((x) => solidAt(0.35, 1.32, 1.68, 6, x))],
   build(m, p, lod) {
     const t = str(p, 'tint', '#2a6fa8');
     m.weather({ foot: 0.6, footH: 2, streak: 0.8, patch: 0.4, toward: '#6e4a35' }, num(p, 'seed', 1));
@@ -477,6 +515,7 @@ export const track: Kit = {
   id: 'track',
   on: 'land', foundation: 1.2, clear: 1.2, ghost: true, drape: true, lift: 0.3, range: [60, 180, 900],
   size: (p) => ({ w: 3, d: num(p, 'd', 15.4), h: 0.1 }),
+  ridden: () => ({ surface: 'ballast', mats: ['rock'] }),
   build(m, p, lod) {
     const d = num(p, 'd', 15.4), rnd = seedP(p, 'track');
     m.weather({ patch: 0.6, toward: '#5a4a3a' }, num(p, 'seed', 1));
@@ -488,12 +527,16 @@ export const track: Kit = {
   },
 };
 
+/** an upright prism of eight sides, `r` from its middle to each: four boxes across each other */
+const octagon = (r: number, y0: number, y1: number) => [0, 1, 2, 3].map((k) => solidAt(r * 2 * Math.tan(Math.PI / 8), y0, y1, r * 2, 0, 0, { ry: (k * Math.PI) / 4 }));
+
 /** Saltmarsh Light: a tapered masonry tower with painted bands, its gallery, the lantern room and its dome */
 export const lighthouse: Kit = {
   id: 'lighthouse',
   on: 'land', foundation: 2.5, clear: 6, range: [220, 800, 12000],
   size: () => ({ w: 13, d: 13, h: 38 }),
-  solids: () => [{ half: [3.4, 15, 3.4], at: [0, 15, 0] }],
+  // the plinth, the tower in three lengths, the door's surround and the steps up to it
+  solids: () => [...octagon(5.95, -2.5, 0.7), ...octagon(4.15, 0.7, 3), ...octagon(3.6, 3, 12), ...octagon(2.6, 12, 30), solidAt(2.2, 0.6, 3.6, 0.7, 0, 4.55), ...[0, 1, 2, 3].map((k) => solidAt(2.6, 0, 0.18 * (4 - k), 0.4, 0, 6.2 + k * 0.4))],
   build(m, p, lod) {
     const H = 29, seg = lod === 0 ? 28 : lod === 1 ? 18 : 12, r = (t: number) => 4.3 - 1.7 * t + 0.35 * Math.max(0, 1 - t * 8), band = str(p, 'tint', '#a8372c');
     m.weather({ foot: 0.7, footH: 3, streak: 0.8, patch: 0.45, toward: '#6f6250' }, num(p, 'seed', 1));
@@ -528,12 +571,13 @@ export const lighthouse: Kit = {
 };
 
 /** the Kings' Boathouse: a tall boarded hall on the seawall with its great doors to the water, a clubroom loft over the
- * forecourt, a slipway, the club's blue on everything */
+ * forecourt, a slipway, the club's blue on everything; `name` and `sub` are what its boards say */
 export const boathouse: Kit = {
   id: 'boathouse',
   on: 'land', foundation: 3, clear: 4, range: [110, 320, 4000],
   size: () => ({ w: 21, d: 25, h: 14 }),
-  solids: () => [{ half: [10, 6, 12], at: [0, 6, 0] }],
+  // the hall and the posts under the loft's balcony
+  solids: () => [solidAt(20, -0.6, 12, 24), ...[-9, -3, 3, 9].map((x) => solidAt(0.24, 0, 4.5, 0.24, x, -13.8))],
   build(m, p, lod) {
     const rnd = seedP(p, 'boathouse'), w = 20, d = 24, h = 7.6, blue = str(p, 'tint', '#2f5f9e');
     m.weather({ foot: 0.9, footH: 1.8, streak: 0.7, patch: 0.6, toward: '#5d5646' }, num(p, 'seed', 1));
@@ -546,7 +590,7 @@ export const boathouse: Kit = {
       roof: { kind: 'gable-z', mat: 'slate', tint: '#ffffff', pitch: 0.58, over: 0.7 },
     }, lod, rnd);
     const apex = h + (w / 2) * 0.58;
-    for (const s of [1, -1]) m.at([0, 0, 0], { ry: s > 0 ? 0 : Math.PI }, () => m.sign({ text: 'DOCKSIDE KINGS', sub: 'SALTMARSH POINT', aspect: 5.5, bg: '#1c2f4a', fg: '#e8e2d0', border: '#e8e2d0', style: 'board' }, 8.8, 1.6, 0, h + 1.3, d / 2 + 0.08));
+    for (const s of [1, -1]) m.at([0, 0, 0], { ry: s > 0 ? 0 : Math.PI }, () => m.sign({ text: str(p, 'name', 'DOCKSIDE KINGS'), sub: str(p, 'sub', 'SALTMARSH POINT'), aspect: 5.5, bg: '#1c2f4a', fg: '#e8e2d0', border: '#e8e2d0', style: 'board' }, 8.8, 1.6, 0, h + 1.3, d / 2 + 0.08));
     if (lod === 2) return;
     // the hoist beam over the water doors, a balcony on the loft, banners, a flag
     m.beam('timber', [0, apex - 1.4, d / 2 - 1], [0, apex - 1.4, d / 2 + 2.2], 0.32, { tint: '#8c7a62' });
@@ -563,24 +607,31 @@ export const boathouse: Kit = {
   },
 };
 
+/** a fort wall as its seed has it: its height at each joint along it, and the stones fallen at its foot where it is broken */
+function ruins(p: Params) {
+  const rnd = seedP(p, 'fortwall'), w = num(p, 'w', 12), ruin = num(p, 'ruin', 0.3), n = Math.max(3, Math.round(w / 1.5));
+  const H = Array.from({ length: n + 1 }, (_, i) => 4.6 * (1 - ruin * Math.max(0, Math.sin((i / n) * 5 + num(p, 'seed', 1))) * rnd.range(0.7, 1))), stones: { w: number; h: number; d: number; x: number; z: number; ry: number; rx: number }[] = [];
+  for (let i = 0; i < n; i++) if (Math.min(H[i], H[i + 1]) < 3.6) for (let k = 0; k < 2; k++) stones.push({ w: rnd.range(0.4, 0.9), h: rnd.range(0.3, 0.6), d: rnd.range(0.4, 0.8), x: rnd.range(-w / 2 + (i * w) / n, -w / 2 + ((i + 1) * w) / n), z: 2.3 + rnd.range(0, 0.7), ry: rnd.range(0, 3), rx: rnd.range(-0.2, 0.2) });
+  return { w, n, H, stones };
+}
+
 /** a run of the old fort's wall along x: battered stone with a parapet cut by embrasures, broken where `ruin` says */
 export const fortwall: Kit = {
   id: 'fortwall',
   on: 'land', foundation: 3, clear: 3, range: [110, 320, 4000],
   size: (p) => ({ w: num(p, 'w', 12), d: 4.2, h: 6 }),
-  solids: (p) => [{ half: [num(p, 'w', 12) / 2, 2.4, 1.8], at: [0, 2.4, 0] }],
+  solids: (p) => { const { w, n, H, stones } = ruins(p); return [...Array.from({ length: n }, (_, i) => solidAt(w / n, -3, (H[i] + H[i + 1]) / 2, 3.4, -w / 2 + ((i + 0.5) * w) / n)), ...stones.map((s) => solidAt(s.w, -0.1, s.h - 0.1, s.d, s.x, s.z, { ry: s.ry }))]; },
   build(m, p, lod) {
-    const w = num(p, 'w', 12), ruin = num(p, 'ruin', 0.3), rnd = seedP(p, 'fortwall'), n = Math.max(3, Math.round(w / 1.5));
+    const { w, n, H, stones } = ruins(p);
     m.weather({ foot: 0.8, footH: 1.6, streak: 0.7, patch: 0.7, toward: '#55603f' }, num(p, 'seed', 1));
-    const H = Array.from({ length: n + 1 }, (_, i) => 4.6 * (1 - ruin * Math.max(0, Math.sin((i / n) * 5 + num(p, 'seed', 1))) * rnd.range(0.7, 1)));
     for (let i = 0; i < n; i++) {
       const [x0, x1] = [-w / 2 + (i * w) / n, -w / 2 + ((i + 1) * w) / n], [a, b] = [H[i], H[i + 1]], o = { cell: lod ? 0 : 1.4 };
       m.quad('stone', [x0, -3, 2.1], [x1, -3, 2.1], [x1, b, 1.4], [x0, a, 1.4], o);
       m.quad('stone', [x1, -3, -1.9], [x0, -3, -1.9], [x0, a, -1.5], [x1, b, -1.5], o);
       m.quad('stone', [x0, a, 1.4], [x1, b, 1.4], [x1, b, -1.5], [x0, a, -1.5], o);
       if (i % 2 === 0 && Math.min(a, b) > 4.1) m.box('stone', x1 - x0, 0.95, 0.9, (x0 + x1) / 2, Math.min(a, b) - 0.1, 0.9, {});
-      if (lod === 0 && Math.min(a, b) < 3.6) for (let k = 0; k < 2; k++) m.box('stone', rnd.range(0.4, 0.9), rnd.range(0.3, 0.6), rnd.range(0.4, 0.8), rnd.range(x0, x1), -0.1, 2.3 + rnd.range(0, 0.7), { ry: rnd.range(0, 3), rx: rnd.range(-0.2, 0.2) });
     }
+    if (lod === 0) for (const s of stones) m.box('stone', s.w, s.h, s.d, s.x, -0.1, s.z, { ry: s.ry, rx: s.rx });
     for (const q of [1, -1]) {
       const x = (q * w) / 2, t = q > 0 ? H[n] : H[0], c: [V3, V3, V3, V3] = q > 0 ? [[x, -3, 2.1], [x, -3, -1.9], [x, t, -1.5], [x, t, 1.4]] : [[x, -3, -1.9], [x, -3, 2.1], [x, t, 1.4], [x, t, -1.5]];
       m.quad('stone', ...c, {});
@@ -601,4 +652,4 @@ export const bollard: Kit = {
   },
 };
 
-export const HARBOUR: Kit[] = [deck, seawall, containers, stscrane, ship, boat, cradled, travellift, wagon, track, lighthouse, boathouse, fortwall, bollard];
+export const HARBOUR: Kit[] = [deck, ramp, seawall, containers, stscrane, ship, boat, cradled, travellift, wagon, track, lighthouse, boathouse, fortwall, bollard];

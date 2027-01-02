@@ -124,8 +124,11 @@ export class Closeups {
 
   stats() { return this.picked; }
 
+  /** its geometry goes too, each once: several kinds may draw the same piece of a file */
   dispose() {
-    for (const k of this.kinds.values()) for (const l of k.slots) for (const { mesh } of l) { this.parent.remove(mesh); mesh.dispose(); }
+    const shapes = new Set<THREE.BufferGeometry>();
+    for (const k of this.kinds.values()) for (const l of k.slots) for (const { mesh } of l) { this.parent.remove(mesh); mesh.dispose(); shapes.add(mesh.geometry); }
+    for (const g of shapes) g.dispose();
     this.kinds.clear();
     this.batches.clear();
   }

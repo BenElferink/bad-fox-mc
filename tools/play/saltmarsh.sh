@@ -35,15 +35,29 @@ noted() { # its PID, if that very process still runs
 
 # limit <seconds> <command ...>: in a process group of its own, so that stopping it stops its children too (and its
 # browser, which has a group of its own). Says the most memory it held, and stops it when that stays over MEM_MB.
+# (Memory is the sum of what each process has resident, which counts what they share more than once; only when that is
+# over does it ask top, which is slower, for what is theirs alone.)
 JOB=""
+# what is left of a command whose watcher was killed: its whole group
+orphans() {
+  G="$(noted group)"
+  [ -z "$G" ] || { kill -TERM -"$G" 2>/dev/null || true; sleep 3; kill -KILL -"$G" 2>/dev/null || true; }
+  rm -f "$WORK/group.pid"
+}
 limit() {
   CODE=0
-  perl -e '
+  GROUP="$WORK/group.pid" perl -e '
     use POSIX ":sys_wait_h";
     my ($mb, $s) = (shift, shift); my $pid = fork; die "fork: $!" unless defined $pid;
     # (the alarm outlives exec: it ends the command even when this watcher was killed)
     if (!$pid) { setpgrp(0, 0); alarm $s + 15; exec @ARGV or exit 127 }
+    { local $ENV{LC_ALL} = "C"; my $at = join " ", split " ", `ps -o lstart= -p $pid`; if (open my $f, ">", $ENV{GROUP}) { print $f "$pid $at\n"; close $f } }
     my ($peak, $over, $end) = (0, 0, time + $s);
+    my $own = sub {
+      my %in = map { $_ => 1 } @_; my $sum = 0; my %mb = (B => 1 / 1048576, K => 1 / 1024, M => 1, G => 1024);
+      for (`top -l 1 -stats pid,mem 2>/dev/null`) { $sum += $2 * $mb{$3} if /^\s*(\d+)\S*\s+([\d.]+)([BKMG])/ && $in{$1} }
+      return $sum;
+    };
     my $tree = sub {
       my (%kids, %kb, @all);
       for (`ps -axo pid=,ppid=,rss=`) { my ($p, $up, $k) = split; push @{$kids{$up}}, $p; $kb{$p} = $k }
@@ -62,7 +76,7 @@ limit() {
     while (1) {
       if (waitpid($pid, WNOHANG) != 0) { my $c = $?; $say->(); exit($c & 127 ? 128 + ($c & 127) : $c >> 8) }
       $stop->("stopped at its $s s deadline", 142) if time >= $end;
-      my ($now) = $tree->(); $peak = $now if $now > $peak; $over = $now > $mb ? $over + 1 : 0;
+      my ($now, @all) = $tree->(); if ($now > $mb) { my $f = $own->(@all); $now = $f if $f > 0 } $peak = $now if $now > $peak; $over = $now > $mb ? $over + 1 : 0;
       $stop->(sprintf("stopped: %d MB, over its $mb MB", $now), 137) if $over > 4;
       sleep 1;
     }' "${MEM_MB:-2500}" "$@" &
@@ -70,6 +84,7 @@ limit() {
   note job "$JOB"
   wait "$JOB" || CODE=$?
   JOB=""; rm -f "$WORK/job.pid"
+  orphans
   return "$CODE"
 }
 
@@ -85,6 +100,7 @@ stop() {
 for LEFT in "$(noted job)" "$(noted server)"; do
   [ -z "$LEFT" ] || { echo "stopping what an earlier step left running: PID $LEFT" >&2; kill -TERM "$LEFT" 2>/dev/null || true; sleep 7; kill -KILL "$LEFT" 2>/dev/null || true; }
 done
+orphans
 note step "$$"
 trap stop EXIT
 trap 'exit 130' INT TERM HUP
@@ -104,7 +120,7 @@ serve() {
 }
 
 # usage: what the steps are, from the top of this file
-usage() { sed -n '2,15p' "$0" >&2; exit 2; }
+usage() { sed -n '2,/^set -eu/p' "$0" | sed '$d' >&2; exit 2; }
 # the views in three parts, neighbours together
 PART1="sm_gull sm_harbor sm_promenade sm_market sm_sign sm_over"
 PART2="sm_docks sm_quay sm_fishquay sm_boathouse sm_pier sm_boatyard"

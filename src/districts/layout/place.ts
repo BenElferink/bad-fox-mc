@@ -132,6 +132,9 @@ export function plane(world: CountyWorld, f: Foot) {
   return { y: (a + b + c + d) / 4, tilt, off: Math.abs(a - b - c + d) / 4 };
 }
 
+/** what is built up from the ground or the seabed to a height of its own, rather than standing on it */
+export const BUILT: ReadonlySet<string> = new Set(['deck', 'ramp', 'seawall']);
+
 export interface Stand { y: number; /** the lowest ground under it */ low: number; tilt?: [number, number] }
 /**
  * Where a kit stands with this footprint: its height, or why it can't. Land kits stand on the highest ground under them
@@ -139,7 +142,7 @@ export interface Stand { y: number; /** the lowest ground under it */ low: numbe
  * under their four corners; water kits float.
  */
 export function stand(world: CountyWorld, kit: Kit, p: Params, f: Foot, minY = -Infinity): Stand | string {
-  const built = kit.id === 'deck' || kit.id === 'seawall', clear = clearOf(kit, p), big = Math.max(f.w, f.d);
+  const built = BUILT.has(kit.id), clear = clearOf(kit, p), big = Math.max(f.w, f.d);
   const pts = samples(f, Math.max(2, big / 30));
   let hi = -Infinity, low = Infinity, wet = 0, level = 0;
   for (const [x, z] of pts) {

@@ -1,10 +1,11 @@
 // NOT RUN YET (2026-12-28): written while the machine was taken; tools/play/saltmarsh.sh's `test` step runs it first.
 // The modelled close-ups: which level each is drawn at, in what paint, and that one takes over from the code-built one
 // on the same spot. The files themselves are looked at in the proof shots.
-import { describe, expect, it } from 'bun:test';
+import { describe, expect, it, setDefaultTimeout } from 'bun:test';
+import manifest from '../../engine/assets.json';
 import { redtail } from '../../engine/county/redtail';
 import { kitOf } from '../kit';
-import { CLOSE_TIERS, CLOSEUPS, GEAR, VEHICLE_MODELS, WILD } from '../kit/closeups';
+import { CLOSE_TIERS, CLOSEUPS, GEAR, isPublished, VEHICLE_MODELS, WILD } from '../kit/closeups';
 import { buildKit, type Params } from '../kit/kit';
 import { rgb, triangles } from '../kit/shape';
 import { SignSheet } from '../kit/signs';
@@ -13,6 +14,7 @@ import { CELL, DistrictBuilder, LEVELS } from '../layout/build';
 import { chooseLevels, ITEM, matrixOf, NONE, type Steps } from '../layout/choose';
 import { layout } from './layout';
 
+setDefaultTimeout(60000);
 const world = redtail(), files = new Set(CLOSEUPS), code = new DistrictBuilder(world, layout), modelled = new DistrictBuilder(world, layout, files);
 const vehicles = code.resolved.placements.filter((p) => p.kit === 'vehicle');
 // the most each may have (tools/art/blender/vehicle_shape.py, BUDGET)
@@ -111,10 +113,15 @@ describe('a modelled vehicle and the code-built one it stands in for', () => {
       expect(modelled.cell(key, 1).close).toEqual([]);
     }
     expect(handed).toBe(vehicles.length);
-  }, 60000);
+  });
 });
 
 describe('the scanned things and plants', () => {
+  it('are looked up as the manifest names them', () => {
+    expect(isPublished({ 'models/fire_hydrant': {} }, 'fire_hydrant')).toBe(true);
+    expect(isPublished({ fire_hydrant: {} }, 'fire_hydrant')).toBe(false);
+    for (const key of Object.keys(manifest.files).filter((k) => k.startsWith('models/'))) expect(key).toMatch(/^models\/[a-z0-9_]+$/);
+  });
   it('all stand somewhere in the town', () => {
     const used = new Set([...code.resolved.placements.filter((p) => p.kit === 'gear').map((p) => p.p.model), ...layout.scatters.flatMap((s) => s.kits.filter((k) => k.kit === 'wild').map((k) => k.p!.model))]);
     expect([...Object.keys(GEAR), ...Object.keys(WILD)].filter((id) => !used.has(id))).toEqual([]);

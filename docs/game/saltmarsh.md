@@ -9,10 +9,10 @@ Sunlit look. How districts work is in [districts.md](districts.md); the data is 
 |---|---|---|
 | Harbour town: Harbor Way, Gull Street, the promenade | Named shops wall to wall, sidewalks, lamps, palms, poles and wires, cars at the kerb, cottages behind | `sm_harbor`, `sm_gull`, `sm_promenade`, `sm_over` |
 | Fish Market | The market hall, stalls under umbrellas on a paved plaza | `sm_market` |
-| Fish quay | A timber quay with trawlers and skiffs alongside, nets and pots | `sm_fishquay` |
+| Fish quay | A timber quay, up a ramp, with trawlers and skiffs alongside, nets and pots | `sm_fishquay` |
 | Container docks | A concrete quay, three cranes, container stacks, a ship at berth, warehouses on Dock Road, a wagon siding | `sm_docks`, `sm_quay` |
 | Kings' Boathouse | The hall on its deck against the seawall, a jetty with sloops | `sm_boathouse` |
-| Gull Pier | 150 m of boardwalk with a café at its end | `sm_pier` |
+| Gull Pier | 150 m of boardwalk, up a ramp, with a café at its end | `sm_pier` |
 | Boatyard | Sheds, boats on cradles, a travel lift | `sm_boatyard` |
 | Marsh Bait & Fuel | A canopy, a shop, a forecourt | `sm_bait` |
 | Causeway and marsh | Guard rails and posts over reeds and cordgrass | `sm_causeway` |

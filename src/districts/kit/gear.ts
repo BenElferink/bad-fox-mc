@@ -16,6 +16,8 @@ const common = (all: Record<string, Thing>, first: string) => ({
   size: (p: Params) => { const [w, d, h] = thing(all, p, first)[1].size; return { w, d, h }; },
   // (only what is seen from afar has a third level; the rest keep their second until they are gone)
   rangeOf: (p: Params): [number, number, number] => { const { near, far } = thing(all, p, first)[1]; return [near, all === WILD && far >= FAR ? near + (far - near) * 0.6 : far - 1, far]; },
+  // (a file that holds one thing: seeds would only make copies of it, each with meshes of its own)
+  single: (p: Params) => !thing(all, p, first)[1].split,
   closeup: (p: Params) => { const [model, t] = thing(all, p, first); return { model, ...(t.split ? { piece: num(p, 'seed', 1) - 1 } : {}) }; },
 });
 const DROP = 0.08; // they reach a little into the ground, so none hovers on a slope

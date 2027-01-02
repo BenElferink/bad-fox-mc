@@ -76,6 +76,8 @@
       "yaw": -103,
       "items": [
         {"id": "deck", "kit": "deck", "at": [0, 0], "p": {"w": 210, "d": 64, "mat": "concrete"}, "y": 1.6},
+        {"id": "ramp0", "kit": "ramp", "at": [-60, -34.5], "p": {"w": 16, "d": 5, "mat": "concrete"}, "level": "quay/deck"},
+        {"id": "ramp1", "kit": "ramp", "at": [60, -34.5], "p": {"w": 16, "d": 5, "mat": "concrete"}, "level": "quay/deck"},
         {
           "id": "crane1",
           "kit": "stscrane",
@@ -323,6 +325,7 @@
       "yaw": -78.2,
       "items": [
         {"id": "deck", "kit": "deck", "at": [0, 0], "p": {"w": 14, "d": 90, "mat": "timber"}, "y": 1.5},
+        {"id": "ramp", "kit": "ramp", "at": [0, -47.5], "p": {"w": 10, "d": 5, "mat": "timber"}, "level": "fishquay/deck"},
         {"id": "boat1", "kit": "boat", "at": [-9.7, 18], "yaw": 180, "p": {"kind": "trawler", "L": 11, "seed": 1}},
         {"id": "boat2", "kit": "boat", "at": [-9.9, 31.5], "yaw": 0, "p": {"kind": "trawler", "L": 12, "seed": 2}},
         {"id": "boat3", "kit": "boat", "at": [-9.2, 43], "yaw": 0, "p": {"kind": "skiff", "L": 5, "seed": 1}},
@@ -380,6 +383,7 @@
       "yaw": -80,
       "items": [
         {"id": "deck", "kit": "deck", "at": [0, 0], "p": {"w": 34, "d": 40, "mat": "timber", "rail": ""}, "y": 1.8},
+        {"id": "ramp", "kit": "ramp", "at": [0, -23], "p": {"w": 12, "d": 6, "mat": "timber"}, "level": "boathouse/deck"},
         {"id": "hall", "kit": "boathouse", "at": [0, -3], "yaw": 0, "p": {"seed": 1}, "deck": "boathouse/deck"},
         {"id": "jetty", "kit": "deck", "at": [0, 40.1], "p": {"w": 3.2, "d": 40, "mat": "timber", "rail": ""}, "level": "boathouse/deck"},
         {"id": "sloop1", "kit": "boat", "at": [4.2, 44], "yaw": 0, "p": {"kind": "sloop", "L": 11, "tint": "#1f4d74", "seed": 1}},
@@ -417,6 +421,7 @@
       "yaw": -102,
       "items": [
         {"id": "deck", "kit": "deck", "at": [0, 0], "p": {"w": 6, "d": 150, "mat": "timber", "rail": "lr"}, "y": 2.2},
+        {"id": "ramp", "kit": "ramp", "at": [0, -79.5], "p": {"w": 6, "d": 9, "mat": "timber"}, "level": "pier/deck"},
         {"id": "head", "kit": "deck", "at": [0, 83.6], "p": {"w": 18, "d": 17, "mat": "timber", "rail": "lre"}, "level": "pier/deck"},
         {
           "id": "cafe",
@@ -656,7 +661,7 @@
     },
     {
       "id": "piersteps",
-      "along": {"path": [[-2128, 552], [-2152, 582], [-2178, 603]]},
+      "along": {"path": [[-2128, 552], [-2152, 582], [-2173.3, 607]]},
       "kit": "apron",
       "step": 6,
       "p": {"d": 5, "mat": "paving"},
