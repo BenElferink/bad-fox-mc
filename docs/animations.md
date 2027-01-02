@@ -263,7 +263,7 @@ anim.lookAt(target, 1);                             // the head turns toward a w
 ```
 
 - `locomote()` lets a one-shot finish: a swing, a hit or a get-up keeps the body until it ends. A loop or a held last
-  frame gives way at once. `toLocomotion()` does not wait.
+  frame gives way at once. `toLocomotion()` does not wait, and `toLocomotion(0)` is there on the next frame.
 - `play()` resolves when a one-shot ends or something takes its place, so nothing waits forever. `run()` is the same and
   says which: `true` when it ran to its end. Both reject for a clip that is unknown or not loaded.
 - Events are told at the end of `update()`, when the pose is final: on `impact`, `weapon.tips()` is what the frame shows.
@@ -290,7 +290,8 @@ ride.dispose();              // gets a fox that is still on the bike off it
 ```
 
 - `mount()` rejects when its clips don't load or another clip takes the body halfway; the fox is then off the bike. When
-  `bail()`, `dismount()` or `dispose()` called it off, it resolves: read `state`.
+  `bail()` or `dispose()` called it off, or `dismount()` while its clips still loaded, it resolves: read `state`.
+  `dismount()` does nothing during the hop itself.
 - A one-shot while riding (a hit that does not throw the rider) goes back to the ride loop by itself.
 
 - Seat styles come from the bike class (`STYLE_OF_CLASS`): cruiser (chopper, cruiser, retro), sport (sport,
@@ -329,7 +330,7 @@ await weapon.holster();
 
 `weapon.drawn` says where the weapon really is: it turns true at `grab` and false at `release`. Getting on a bike puts
 it on the back, and `draw()` and `attack()` do nothing there. A hit or a fall may cut in at any time: each call still
-resolves, and the guard comes back once the fox stands or walks.
+resolves, and the guard comes back once the fox stands or walks (so lower it with `holster()`, not `anim.stopUpper()`).
 
 Two-handed classes keep the support hand on the shaft by IK every frame, however the swing bends the arms. Polearms
 and rifles are drawn and put back out by the right side, the far end up and away from the head; the support hand takes

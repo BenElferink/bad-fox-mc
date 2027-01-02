@@ -128,9 +128,6 @@ export class WeaponRig {
   get clips() { return classClips(this.cls); }
   get set() { return this.cls === 'unarmed' ? 'core' : `weapon_${this.cls}`; }
 
-  /** On a bike, or getting on or off: the bars have the hands. */
-  private get aboard() { return /^(ride|hop)_/.test(this.anim.current ?? ''); }
-
   /** Draws the weapon (or raises the fists), then holds the guard on the upper body. Does nothing on a bike. */
   draw(): Promise<void> {
     if (this.drawing) return this.drawing;
@@ -140,8 +137,9 @@ export class WeaponRig {
 
   private async take() {
     const op = ++this.op;
+    this.busy = false; // what it takes over from no longer looks after the guard
     await this.anim.ready(['core', this.set]);
-    if (op !== this.op || this.aboard) return;
+    if (op !== this.op || this.anim.aboard) return;
     this.busy = true;
     if (this.cls !== 'unarmed' && !this.drawn) {
       const c = this.anim.lib.meta(`${this.cls}_draw`);
@@ -155,7 +153,7 @@ export class WeaponRig {
     }
     this.drawn = true;
     this.busy = false;
-    this.guard(0.2);
+    if (!this.anim.oneShot) this.guard(0.2); // (over a swing or a hit it would take the arms: step() raises it after)
   }
 
   /** Puts the weapon back (or drops the guard). */
@@ -181,7 +179,7 @@ export class WeaponRig {
    */
   async attack(kind: 'light' | 'heavy', opts: { moving?: boolean } = {}) {
     if (!this.drawn || this.drawing) await this.draw();
-    if (!this.drawn || this.aboard) return;
+    if (!this.drawn || this.anim.aboard) return;
     const op = ++this.op, name = this.clips[kind];
     this.busy = true;
     const ended = await this.anim.run(name, opts.moving ? { layer: 'upper', fade: 0.06 } : { fade: 0.08 });
@@ -267,6 +265,8 @@ export class WeaponRig {
 
   private step(dt: number) {
     const b = this.anim.bones;
+    // on a bike with the weapon out, however it got there: onto the back (the hop on does it at its 'grab')
+    if (this.drawn && this.anim.aboard && this.anim.current !== 'hop_on') this.stow();
     // the guard is back up once whatever took the body (a hit, a get-up) has handed it back to locomotion
     if (this.drawn && !this.busy && !this.anim.upper && this.anim.current === 'locomotion') this.guard(0.2);
     if (this.reach && this.back && this.meta) {

@@ -32,9 +32,11 @@ export function bakeSources() {
     ...fs.readdirSync(path.join(anim, 'clips')).filter((f) => f.endsWith('.ts') && !f.endsWith('.test.ts')).sort().map((f) => path.join(anim, 'clips', f)),
     ...['keyed', 'retarget', 'measure', 'ik', 'bone', 'rig'].map((f) => path.join(anim, `${f}.ts`)),
     path.join(DATA, 'rigs.json'),
-    ...['bake.mjs', 'ual.mjs', 'sources.json', 'ual_map.json', 'ual_pins.json'].map((f) => path.join(src, f)).filter((f) => fs.existsSync(f)),
+    ...['bake.mjs', 'ual.mjs', 'sources.json', 'ual_map.json', 'ual_pins.json', 'config.mjs', 'gltf.mjs'].map((f) => path.join(src, f)).filter((f) => fs.existsSync(f)),
+    path.join(TOOL, 'bun.lock'),
   ];
   const h = crypto.createHash('sha256');
+  h.update(`three ${readJSON(path.join(REPO, 'node_modules/three/package.json')).version}\0`);
   for (const f of files) h.update(path.relative(REPO, f)).update('\0').update(fs.readFileSync(f)).update('\0');
   return h.digest('hex');
 }

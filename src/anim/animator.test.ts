@@ -1,7 +1,9 @@
-import { describe, expect, it } from 'bun:test';
+import { describe, expect, it, setDefaultTimeout } from 'bun:test';
 import * as THREE from 'three';
 import type { KeyedClip } from './keyed';
 import { at, foxOn, RIGS } from './fixtures/foxes';
+
+setDefaultTimeout(30_000); // every fox samples its clips anew
 
 // The left arm says what is playing: each clip points it its own way, far from the rest pose.
 const pose = (name: string, arm: [number, number, number], o: Partial<KeyedClip> = {}): KeyedClip =>
@@ -12,6 +14,8 @@ const CLIPS = [
   pose('wave', UP, { events: [{ t: 0, name: 'start' }, { t: 0.5, name: 'middle' }, { t: 1, name: 'end' }] }),
   pose('salute', UP), pose('sway', UP, { loop: true }), pose('point', AHEAD),
   pose('hold_up', AHEAD, { mask: 'upper', loop: true }), pose('jab', AHEAD, { mask: 'upper', duration: 0.5 }),
+  // from up to ahead
+  { name: 'arc', about: 'arc', duration: 1, floor: false, keys: [{ t: 0, aim: { 'L UpperArm': UP } }, { t: 1, ease: 'linear', aim: { 'L UpperArm': AHEAD } }] } satisfies KeyedClip,
   // sinks the hips: most clips have no track for the pelvis' place
   { name: 'crouch', about: 'crouch', duration: 1, floor: false, keys: [{ t: 0, height: -0.3, aim: { 'L UpperArm': UP } }, { t: 1, height: -0.3, aim: { 'L UpperArm': UP } }] } satisfies KeyedClip,
 ];
@@ -46,6 +50,16 @@ describe('the base layer never shows the rest pose', () => {
     f.anim.locomote(0);
     await f.run(10);
     expect(await stays(f, 30, (i) => { if (i === 0) void f.anim.play('wave'); if (i === 2) void f.anim.play('salute'); if (i === 3) void f.anim.play('sway'); })).toBeLessThan(1);
+  });
+  it('and a clip played again fades into itself instead of jumping back to its start', async () => {
+    const f = await fox();
+    void f.anim.play('arc');
+    await f.run(24);
+    const was = arm(f);
+    expect(THREE.MathUtils.radToDeg(was.angleTo(up))).toBeGreaterThan(50);
+    void f.anim.play('arc');
+    await f.run(1);
+    expect(THREE.MathUtils.radToDeg(arm(f).angleTo(was))).toBeLessThan(25);
   });
   it('when idle is played on its own over locomotion, and back', async () => {
     const f = await fox();
@@ -113,6 +127,15 @@ describe('locomotion and one-shots', () => {
     await f.run(1);
     expect(f.anim.current).toBe('locomotion');
     expect(shot.got).toBe(false);
+  });
+  it('toLocomotion(0) is there on the next frame, a slower fade under way or not', async () => {
+    const f = await fox();
+    void f.anim.play('point', { hold: true });
+    await f.run(40);
+    f.anim.locomote(0);
+    f.anim.toLocomotion(0);
+    await f.run(1);
+    expect(THREE.MathUtils.radToDeg(arm(f).angleTo(up))).toBeLessThan(1);
   });
   it('a speed that is not a number stands still', async () => {
     const f = await fox();

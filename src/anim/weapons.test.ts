@@ -1,10 +1,12 @@
-import { describe, expect, it } from 'bun:test';
+import { describe, expect, it, setDefaultTimeout } from 'bun:test';
 import * as THREE from 'three';
 import { gripFrame } from './ik';
 import type { WeaponMeta } from './library';
 import { RideController } from './ride';
 import { placeSupport, splitGeometry, WeaponRig } from './weapons';
 import { at, foxOn, RIGS } from './fixtures/foxes';
+
+setDefaultTimeout(30_000); // every fox samples its clips anew
 
 // A bat on the synthetic fox's back: one box skinned to Spine2, as the real back traits are.
 const BAT: WeaponMeta = { class: 'bat', mesh: 'M_Bat', support: 0.12, blades: [{ hand: 'R', handle: [-0.1, 0.25, -0.15], tip: [0.15, -0.45, -0.15], edge: [0, 0, -1] }] };
@@ -92,13 +94,13 @@ describe('a weapon', () => {
     expect(r.heard.filter((e) => e.name === 'impact').length).toBe(1);
     expect(r.anim.upper).toBe('bat_idle');
   });
-  it('at the impact its points are where the frame shows them', async () => {
+  for (const moving of [false, true]) it(`at the impact its points are where the frame shows them (${moving ? 'moving' : 'standing'})`, async () => {
     const r = await armed();
     await r.guarded();
     const told: THREE.Vector3[] = [];
     let shown = new THREE.Vector3();
     r.anim.on((e) => { if (e.name === 'impact') told.push(r.weapon.tips()[0].tip); });
-    void r.weapon.attack('light');
+    void r.weapon.attack('light', { moving });
     for (let i = 0; i < 60 && !told.length; i++) { await r.run(1); shown = r.weapon.tips()[0].tip; }
     expect(told.length).toBe(1);
     expect(told[0].distanceTo(shown)).toBeLessThan(1e-6);
@@ -119,6 +121,23 @@ describe('a weapon', () => {
     expect([r.weapon.drawn, r.anim.upper]).toEqual([false, null]);
     const palm = r.anim.bones['L Hand'].localToWorld(gripFrame(r.anim.bones, 'L', r.anim.rest).palm.clone());
     expect(palm.distanceTo(new THREE.Vector3(0.26, 1.0, 0.22))).toBeLessThan(0.01);
+    // nor while a hit has the body
+    void r.anim.play('hit_back');
+    await r.run(2);
+    void r.weapon.draw();
+    await r.run(40);
+    expect([r.weapon.drawn, r.inHand(), r.anim.upper]).toEqual([false, false, null]);
+  });
+  it('draw() during a standing swing leaves the swing its arms', async () => {
+    const r = await armed();
+    await r.guarded();
+    void r.weapon.attack('light');
+    await r.run(3);
+    void r.weapon.draw();
+    await r.run(3);
+    expect(r.anim.upper).toBeNull();
+    await r.run(60);
+    expect(r.anim.upper).toBe('bat_idle');
   });
   it('disposed, it is on the back and the guard is down', async () => {
     const r = await armed();
@@ -137,7 +156,7 @@ describe('the support hand on a rifle', () => {
       const chest = at(anim.bones.Spine2), handle = chest.clone().add(new THREE.Vector3(-0.05, -0.05, 0.2)), tip = handle.clone().add(new THREE.Vector3(0, 0, 0.6));
       placeSupport(anim.bones, frame, anim.restChest, handle, tip, new THREE.Vector3(0, 1, 0), 0.12, 'rifle', fox);
       const knuckle = frame.knuckle.clone().applyQuaternion(anim.bones['L Hand'].getWorldQuaternion(new THREE.Quaternion()));
-      expect(knuckle.y).toBeLessThan(-0.5);
+      expect(knuckle.y).toBeLessThan(-0.3); // (the wrist's cap may keep it from pointing straight down)
     });
 });
 

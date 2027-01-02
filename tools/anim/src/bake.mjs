@@ -65,7 +65,8 @@ for (const g of GENDERS) {
     else if (meta[s.name].duration !== +s.duration.toFixed(4)) console.warn(`${s.name}: ${g} duration ${s.duration} differs from ${GENDERS[0]}`);
     else {
       // one entry serves both genders: say so when this one's would have been another
-      const was = meta[s.name], late = Math.max(0, ...(m.events ?? []).map((e, i) => Math.abs(e.t - (was.events?.[i]?.t ?? Infinity))));
+      const was = meta[s.name], ev = m.events ?? [], evWas = was.events ?? [];
+      const late = ev.length !== evWas.length ? Infinity : Math.max(0, ...ev.map((e, i) => Math.abs(e.t - evWas[i].t)));
       if (late > 0.05 || Math.abs((m.speed ?? 0) - (was.speed ?? 0)) > 0.05) console.warn(`${s.name}: ${g} has other step times or speed than ${GENDERS[0]} (${JSON.stringify([m.speed, m.events])}); clips.json keeps ${GENDERS[0]}'s`);
     }
   };

@@ -204,7 +204,8 @@ export class RideController {
 
   /**
    * Hop on from the bike's left, from wherever the fox stands (standSpot() is the place; from elsewhere it is moved there
-   * as the hop starts). Resolves when seated, or when bail(), dismount() or dispose() called it off (`state` says which);
+   * as the hop starts). Resolves when seated, or when bail() or dispose() called it off, or dismount() while the clips
+   * still loaded (`state` says which);
    * rejects when the clips don't load or another clip took the body halfway, which leaves the fox off the bike.
    */
   mount(): Promise<void> {
@@ -220,6 +221,7 @@ export class RideController {
     if (op !== this.op) return;
     const fox = this.anim.fox;
     this.bike.attach(fox);
+    this.anim.aboard = true;
     this.from = { p: fox.position.clone(), q: fox.quaternion.clone() };
     this.locks = { L: null, R: null };
     this.lean = 0; this.yaw = 0; // standing beside the bike
@@ -236,7 +238,7 @@ export class RideController {
 
   /** Hop off to the bike's left, then stand there (the fox goes to the bike's parent). Calls off a mount that still loads. */
   async dismount() {
-    if (this.state === 'off') this.callOff();
+    if (this.state === 'off' || this.state === 'bailed') this.callOff();
     if (this.state !== 'riding') return;
     const op = ++this.op;
     this.state = 'dismounting';
@@ -266,7 +268,9 @@ export class RideController {
   /** The fox off the bike where it is in the world, the ride's layers fading; what it does next is the caller's. */
   private leave(state: 'off' | 'bailed', ease: number) {
     this.callOff();
-    for (const n of LAYERS) if (this.anim.additiveWeight(n) > 0) this.anim.additive(n, 0, ease);
+    // every layer, whatever its weight: one that set() turned on this very frame has not begun to show yet
+    for (const n of LAYERS) this.anim.additive(n, 0, ease);
+    this.anim.aboard = false;
     const fox = this.anim.fox;
     if (fox.parent === this.bike) (this.bike.parent ?? this.bike).attach(fox);
     this.state = state;
@@ -333,8 +337,9 @@ export class RideController {
     fox.quaternion.identity();
     // hopping on: from where it stood when it was told to
     const stepIn = this.state === 'mounting' ? 1 - smooth(t, 0, STEP_IN) : 0;
+    const aside = this.from.p.clone().sub(this.standSpot()).multiplyScalar(stepIn);
     if (stepIn > 0) {
-      fox.position.addScaledVector(this.from.p.clone().sub(this.standSpot()), stepIn);
+      fox.position.add(aside);
       fox.quaternion.slerp(this.from.q, stepIn);
     }
     fox.updateMatrixWorld(true);
@@ -424,9 +429,10 @@ export class RideController {
       const pole = leg.root.getWorldPosition(new THREE.Vector3()).add(V(k).applyQuaternion(bq));
       const fw = s === 'L' ? w.footL : w.footR, pw = s === 'L' ? w.plantL : w.plantR;
       if (pw > 0) {
-        // the foot stays where it was when it planted (in the bike's space, so a rolling bike carries it)
-        if (!this.locks[s]) this.locks[s] = this.bike.worldToLocal(leg.end.localToWorld(this.foot[s].ball.clone()));
-        const spot = this.bike.localToWorld(this.locks[s]!.clone());
+        // the foot stays where it was when it planted (in the bike's space, so a rolling bike carries it), but for the
+        // step-in of a hop on, which takes the feet along with the body
+        const lock = (this.locks[s] ??= this.bike.worldToLocal(leg.end.localToWorld(this.foot[s].ball.clone())).sub(aside));
+        const spot = this.bike.localToWorld(lock.clone().add(aside));
         placeFoot(leg, this.foot[s], spot, new THREE.Vector3(0, 0, 1).applyQuaternion(bq).setY(-0.2), pole, pw);
       } else this.locks[s] = null;
       if (fw > 0) {
@@ -438,8 +444,8 @@ export class RideController {
   }
 
   /**
-   * Turns Spine1 and Spine2 about the bike's left-right axis until the mean shoulder-to-grip distance is `reach` of the
-   * arm; the lean is kept between frames so it eases rather than snaps. The search works on points (where a lean would
+   * Turns Spine1 and Spine2 about the bike's left-right axis until the farther shoulder-to-grip distance is `reach` of
+   * the arm; the lean is kept between frames so it eases rather than snaps. The search works on points (where a lean would
    * put each shoulder), so the bones move only once it is done: it runs for every rider, every frame.
    */
   private solveLean(gripW: { L: THREE.Vector3; R: THREE.Vector3 }, reach: number, weight: number, dt: number, from = 0) {

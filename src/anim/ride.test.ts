@@ -1,8 +1,10 @@
-import { describe, expect, it } from 'bun:test';
+import { describe, expect, it, setDefaultTimeout } from 'bun:test';
 import * as THREE from 'three';
 import { gripFrame } from './ik';
 import { RideController, RIDE_IDLE, type BikeRig, type RideInput } from './ride';
 import { at, foxOn, RIGS } from './fixtures/foxes';
+
+setDefaultTimeout(30_000); // every fox samples its clips anew
 
 // A bike sized for the synthetic fox (pelvis 1 m up) and the Dirt Bike (data/traits/manifest.json) for the real rigs: the
 // ride must seat the fox and pin hands and feet within 1 cm. tools/anim's check runs the same on all 11 bikes.
@@ -156,6 +158,15 @@ describe('on the bike', () => {
     expect(Math.abs(r.hips().y - seat)).toBeLessThan(0.01);
     await r.run(20, () => r.ride.set({ rough: 1, speed: 10 }));
     expect(r.anim.additiveWeight('ride_stand')).toBeCloseTo(1, 5);
+    expect(r.hips().y - seat).toBeGreaterThan(0.02);
+  });
+  it('the rider leans to the side of the turn', async () => {
+    const r = await riding('sport');
+    const head = () => r.bike.worldToLocal(at(r.anim.bones.Head)).x;
+    await r.run(20, () => r.ride.set({ lean: 0.6 }));
+    expect(head()).toBeGreaterThan(0.02); // + is the left
+    await r.run(20, () => r.ride.set({ lean: -0.6 }));
+    expect(head()).toBeLessThan(-0.02);
   });
   it('hopping off out of the air brings the hips down over a few frames', async () => {
     const r = await riding('sport');
@@ -192,6 +203,14 @@ describe('leaving the bike', () => {
     await r.run(5, () => { r.bike.position.x += 0.3; });
     expect(r.anim.current).toBe('bail');
     expect(at(r.fox).distanceTo(was.p)).toBeLessThan(1e-4);
+  });
+  it('a crash on the frame the brakes went on leaves no layer on the fox', async () => {
+    const r = await rider('sport');
+    await r.mounted();
+    r.ride.set({ brake: 1, airborne: true, lean: 0.6 });
+    r.ride.bail();
+    await r.run(20);
+    for (const n of ['ride_brace', 'ride_air', 'ride_lean_L']) expect(r.anim.additiveWeight(n)).toBe(0);
   });
   it('disposed while riding, the fox is off the bike and back on its feet', async () => {
     const r = await rider('cruiser');

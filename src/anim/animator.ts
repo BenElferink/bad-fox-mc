@@ -82,6 +82,8 @@ export class FoxAnimator {
   readonly rest: Record<string, THREE.Quaternion>;
   /** the chest's (Spine2) rest rotation in the fox group's space: what the chest has turned is measured from it */
   readonly restChest: THREE.Quaternion;
+  /** on a bike, or hopping on or off (RideController sets it): the bars have the hands */
+  aboard = false;
   private base: BaseEntry[] = [];
   private overlays: Overlay[] = [];
   private additives = new Map<string, Overlay>();
@@ -171,14 +173,17 @@ export class FoxAnimator {
    */
   locomote(speed: number, fade = 0.25) {
     this.speed = Number.isFinite(speed) ? Math.max(0, speed) : 0;
-    const cur = this.heading;
-    if (cur?.action && !cur.loop && !cur.ended) return;
+    if (this.oneShot || this.current === 'locomotion') return;
     this.toLocomotion(fade);
   }
 
   /** Back to the locomotion blend now, cutting off whatever plays (after a respawn or a teleport). */
   toLocomotion(fade = 0.25) {
-    if (this.disposed || (this.heading && !this.heading.action)) return;
+    if (this.disposed) return;
+    if (this.current === 'locomotion') { // on its way already: no slower than asked now
+      for (const e of this.base) e.rate = Math.max(e.rate, rateOf(fade));
+      return;
+    }
     let loco = this.base.find((e) => !e.action);
     if (!loco) {
       for (const n of LOCO) {
@@ -238,6 +243,9 @@ export class FoxAnimator {
 
   /** The clip the base layer is heading to ('locomotion' while blending idle, walk and run). */
   get current() { return this.heading?.name ?? null; }
+
+  /** A full-body one-shot (a standing swing, a hit, a get-up) has the body and has not reached its end. */
+  get oneShot() { const e = this.heading; return !!e?.action && !e.loop && !e.ended; }
 
   /** The clip on the upper layer (null when it is empty or fading out). */
   get upper() { return this.overlays.find((o) => o.target > 0)?.name ?? null; }
@@ -326,8 +334,9 @@ export class FoxAnimator {
 
   /** Turns the head toward a world point, as far as a neck goes; null releases it. */
   lookAt(target: THREE.Vector3 | null, weight = 1) {
-    if (target) this.look.target = target.clone();
-    this.look.goal = target ? weight : 0;
+    const at = target && target.toArray().every(Number.isFinite) ? target : null;
+    if (at) this.look.target = at.clone();
+    this.look.goal = at ? weight : 0;
   }
 
   // ---- frame ------------------------------------------------------------------------------------------------------------
