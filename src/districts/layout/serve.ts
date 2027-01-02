@@ -30,6 +30,7 @@ export function serveDistrict(world: CountyWorld, layout: Layout) {
         const chunk = b.chunk(c.ix, c.iz);
         post({ type: 'chunk', chunk, signs: b.newSigns() }, [...chunk.items.map((i) => i.data.buffer as ArrayBuffer), ...chunk.models.flatMap((m) => m.lods.flatMap(partBuffers)), ...chunk.ridden.flatMap((r) => [r.position.buffer as ArrayBuffer, r.index.buffer as ArrayBuffer])]);
       } catch (e) {
+        b.unsent();
         post({ type: 'error', message: `chunk ${c.key}: ${(e as Error).message}`, chunk: c.key });
       }
     } else if (w) {

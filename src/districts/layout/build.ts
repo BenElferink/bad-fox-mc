@@ -87,6 +87,8 @@ export class DistrictBuilder {
   private models: ReadonlySet<string>;
   private sent = new Set<string>();
   private painted = 0;
+  /** the models the last chunk brought */
+  private fresh: string[] = [];
   private unread: Placement[] | null = null;
 
   /** `models`: the ids of the close-up models the page has loaded (kit/closeups.ts); `resolved`: the layout, if it is worked out already */
@@ -151,11 +153,13 @@ export class DistrictBuilder {
   }
 
   chunk(ix: number, iz: number): BuiltChunk {
+    this.fresh = [];
     const key = chunkKey(ix, iz), items = new Map<string, number[]>(), models: Model[] = [], solids: SolidBox[] = [], ridden = new Merge(0, 0, this.world);
     const put = (kitId: string, p: Params, x: number, y: number, z: number, yaw: number, scale: number, count: number) => {
       const k = modelKey(kitId, p), kit = kitOf(kitId);
       if (!this.sent.has(k)) {
         this.sent.add(k);
+        this.fresh.push(k);
         const closeup = this.closeup(kitId, p);
         models.push({ key: k, range: rangeOf(kit, p), count, lods: LODS.map((l) => buildKit(kit, p, l, this.sheet)), ...(closeup ? { closeup } : {}) });
       }
@@ -183,6 +187,9 @@ export class DistrictBuilder {
     if (p) buildKit(kitOf(p.kit), p.p, 0, this.sheet);
     return !!p;
   }
+
+  /** these models did not reach the page after all: the next chunk that needs one brings it again */
+  unsent() { for (const k of this.fresh) this.sent.delete(k); }
 
   /** the signs booked since the last call */
   newSigns(): Booked[] {

@@ -76,8 +76,8 @@
       "yaw": -103,
       "items": [
         {"id": "deck", "kit": "deck", "at": [0, 0], "p": {"w": 210, "d": 64, "mat": "concrete"}, "y": 1.6},
-        {"id": "ramp0", "kit": "ramp", "at": [-60, -34.5], "p": {"w": 16, "d": 5, "mat": "concrete"}, "level": "quay/deck"},
-        {"id": "ramp1", "kit": "ramp", "at": [60, -34.5], "p": {"w": 16, "d": 5, "mat": "concrete"}, "level": "quay/deck"},
+        {"id": "ramp0", "kit": "ramp", "at": [-100.4, -34.5], "p": {"w": 8, "d": 5, "mat": "concrete"}, "level": "quay/deck"},
+        {"id": "ramp1", "kit": "ramp", "at": [95.2, -34.5], "p": {"w": 8, "d": 5, "mat": "concrete"}, "level": "quay/deck"},
         {
           "id": "crane1",
           "kit": "stscrane",

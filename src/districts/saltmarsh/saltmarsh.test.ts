@@ -15,7 +15,7 @@ import { SignSheet } from '../kit/signs';
 import { boxMesh, DistrictBuilder, LEVELS, solidOf } from '../layout/build';
 import { checkPlacements, checkSown, deckWays } from '../layout/check';
 import { coverBy } from '../layout/masks';
-import { local, roadBed, samples, type Placement } from '../layout/place';
+import { contains, local, roadBed, samples, type Placement } from '../layout/place';
 import { toBuild } from '../layout/protocol';
 import { resolve, scatterChunk, sowable } from '../layout/resolve';
 import { layout } from './layout';
@@ -48,6 +48,13 @@ describe('Saltmarsh Point: the layout', () => {
     expect(without((p) => p.id === 'pier/ramp')).toEqual(['pier/deck', 'pier/head']);
     const ramp = all.find((p) => p.id === 'pier/ramp')!, [x, z] = local(ramp, 0, -ramp.d / 2 - 1);
     expect(without(() => false, [{ ...all.find((p) => p.kit === 'containers')!, id: 'block', x, z, yaw: ramp.yaw + Math.PI / 2 }])).toEqual(['pier/deck', 'pier/head']);
+  });
+  it('leaves room to ride on from the top of every ramp', () => {
+    const solid = all.filter((p) => !['deck', 'ramp', 'seawall'].includes(p.kit) && kitOf(p.kit).solids?.(p.p).length);
+    for (const r of of('ramp')) for (let out = 0.5; out <= 3.5; out += 0.5) { // (room to turn: the boathouse stands just behind its ramp)
+      const [x, z] = local(r, 0, r.d / 2 + out);
+      expect(solid.filter((p) => contains(p, x, z, 0.7)).map((p) => `${r.id}: ${p.id} ${out} m on`)).toEqual([]);
+    }
   });
   it('comes out the same every time', () => {
     expect(resolve(world, layout).placements).toEqual(all);
@@ -267,6 +274,14 @@ describe('Saltmarsh Point: as it is streamed', () => {
       expect(due).toBeGreaterThan(0);
       expect(drawn).toBe(due);
     }
+  });
+  it('brings a model again when the chunk that had it never got through', () => {
+    const fresh = new DistrictBuilder(world, layout, new Set(), done), [ix, iz] = chunks.find((c) => c.models.length)!.key.split(',').map(Number);
+    const first = fresh.chunk(ix, iz).models.map((m) => m.key);
+    expect(first.length).toBeGreaterThan(0);
+    fresh.unsent();
+    expect(fresh.chunk(ix, iz).models.map((m) => m.key)).toEqual(first);
+    expect(fresh.chunk(ix, iz).models).toEqual([]);
   });
   it('gets lighter with distance, and books each sign once', () => {
     const c = b.cellList().reduce((p, q) => (Math.hypot(q.x + 1900, q.z - 400) < Math.hypot(p.x + 1900, p.z - 400) ? q : p)), sizes = ([0, 1, 2, 3] as const).map((l) => triangles(b.cell(c.key, l).parts));

@@ -38,10 +38,14 @@ noted() { # its PID, if that very process still runs
 # (Memory is the sum of what each process has resident, which counts what they share more than once; only when that is
 # over does it ask top, which is slower, for what is theirs alone.)
 JOB=""
-# what is left of a command whose watcher was killed: its whole group
+# what is left of a command whose watcher was killed: its whole group. Its first process may be gone and its children not:
+# the group's number stays taken as long as one of them runs, so within the hour what has it and no leader is ours.
 orphans() {
-  G="$(noted group)"
-  [ -z "$G" ] || { kill -TERM -"$G" 2>/dev/null || true; sleep 3; kill -KILL -"$G" 2>/dev/null || true; }
+  G=""
+  [ ! -f "$WORK/group.pid" ] || read -r G _ < "$WORK/group.pid" || true
+  if [ -n "$G" ] && { [ -n "$(noted group)" ] || { [ -n "$(find "$WORK/group.pid" -mmin -60)" ] && ! ps -p "$G" >/dev/null 2>&1; }; } && kill -TERM -"$G" 2>/dev/null; then
+    sleep 3; kill -KILL -"$G" 2>/dev/null || true
+  fi
   rm -f "$WORK/group.pid"
 }
 limit() {

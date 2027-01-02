@@ -80,6 +80,7 @@ try {
       const f = await page.evaluate(([s, o]) => window.__play.frames(s, o), [budget.seconds, budget.orbitDegPerS]);
       r.views[id] = f;
       console.log(`  ${id}: ${f.frames} frames, ${f.fps.toFixed(0)} fps; median ${check(`${tier} ${id} median ms`, f.medianMs, b.frameMs.median)} ms, p95 ${check(`${tier} ${id} p95 ms`, f.p95Ms, b.frameMs.p95)} ms, max ${f.maxMs.toFixed(1)} ms; ${check(`${tier} ${id} triangles`, f.triangles, b.triangles)} triangles, ${check(`${tier} ${id} draw calls`, f.drawCalls, b.drawCalls)} draws`);
+      await save({ unfinished: true });
     }
     if (errors.length) { console.log('  page errors:\n   ' + [...new Set(errors)].slice(0, 10).join('\n   ')); over.push(`${tier}: page errors`); }
     await ctx.close();

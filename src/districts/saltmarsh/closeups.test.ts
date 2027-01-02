@@ -120,7 +120,9 @@ describe('the scanned things and plants', () => {
   it('are looked up as the manifest names them', () => {
     expect(isPublished({ 'models/fire_hydrant': {} }, 'fire_hydrant')).toBe(true);
     expect(isPublished({ fire_hydrant: {} }, 'fire_hydrant')).toBe(false);
-    for (const key of Object.keys(manifest.files).filter((k) => k.startsWith('models/'))) expect(key).toMatch(/^models\/[a-z0-9_]+$/);
+    // (and no file of the real one goes by an id alone)
+    expect(Object.keys(manifest.files).filter((k) => CLOSEUPS.includes(k))).toEqual([]);
+    expect(Object.keys(manifest.files).some((k) => k.startsWith('models/'))).toBe(true);
   });
   it('all stand somewhere in the town', () => {
     const used = new Set([...code.resolved.placements.filter((p) => p.kit === 'gear').map((p) => p.p.model), ...layout.scatters.flatMap((s) => s.kits.filter((k) => k.kit === 'wild').map((k) => k.p!.model))]);
