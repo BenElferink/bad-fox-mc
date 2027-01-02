@@ -11,9 +11,10 @@ import { chromium } from 'playwright-core';
 import { BUILD } from './config.mjs';
 
 const base = process.argv.slice(2).find((a) => /^https?:\/\//.test(a)) ?? 'http://localhost:5173';
-const out = path.join(BUILD, 'proof', 'stills');
-fs.rmSync(out, { recursive: true, force: true });
-fs.mkdirSync(out, { recursive: true });
+// shot into stills.part, renamed once every sheet is there: a run that is ended halfway leaves no build/proof/stills
+const out = path.join(BUILD, 'proof', 'stills'), part = `${out}.part`;
+for (const d of [out, part]) fs.rmSync(d, { recursive: true, force: true });
+fs.mkdirSync(part, { recursive: true });
 
 // The weapon classes and a female and a male fox carrying each (the viewer's default sample; the sample has no female
 // with a heavy weapon).
@@ -127,7 +128,7 @@ try {
     await page.goto(`${base}/mockups/anim/index.html?baked=local&foxes=${foxes.join(',')}`);
     await page.waitForFunction(() => window.viewer?.actors().length > 0, null, { timeout: 120e3 });
     await page.evaluate(`(${fn})(window.viewer)`);
-    await page.locator('#sheet').screenshot({ path: path.join(out, `${name}.png`) });
+    await page.locator('#sheet').screenshot({ path: path.join(part, `${name}.png`) });
     console.log(`${name}.png`);
   }
   await browser.close();
@@ -135,4 +136,5 @@ try {
   await server.close().catch(() => {});
   kill();
 }
+fs.renameSync(part, out);
 console.log(`${path.relative(process.cwd(), out)}: ${fs.readdirSync(out).length} sheets`);

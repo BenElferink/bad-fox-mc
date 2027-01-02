@@ -156,19 +156,38 @@ cd tools/anim
 bun install                 # after `bun install` at the repo root: the bake runs src/anim on the root's three.js
 bun run fetch -- --pin      # first time: downloads UAL 1 + 2 Standard, records their hashes (then just `bun run fetch`)
 bun src/ual.mjs --list      # writes build/ual.txt: every source clip and the bone map, to check sources.json
-bun run build               # rigs (once) → weapons → bake → check
+bun run build               # rigs (once) → weapons → envelope → bake → check
 bun src/publish.mjs --local # build/manifest.local.json: the local sets, for the viewer's ?baked=local
 bun run upload              # needs Ben's env pull first (below); writes data/anim/manifest.json
 bun run record -- --local   # the proof video of the local bake (--baked: the uploaded one), with `bun run dev` running
 bun run stills              # build/proof/stills/: a contact sheet per clip group, every clip at its key frame
 bun src/envelope.mjs        # build/envelope.json: the body and the widest coat round each torso bone (for the check)
-sh proof.sh                 # all of it in one run: weapons, envelope, bake, local publish, check, the root's lint,
-                            # build and tests, then Vite and the stills and video (logs in build/proof/run/)
+bun src/check.mjs held      # one part of the check (clips, ride, held); `bun run check` runs all three
+sh proof.sh                 # the proof, step by step: lists the steps in order, each with its deadline
+sh proof.sh bake            # runs one step
 ```
 
-`proof.sh` takes `MAC_SLOT_LOCK=<file>` to hold a lock round each heavy step, `CHROMIUM_PATH` for the headless
-browser and `PORT` (5193) for the dev server it starts and stops. A failing measure or bake stops it; a failing
-check or test is logged and the proof is still shot.
+**The proof runs in steps** (`proof.sh <step>`), so that no single job is long. Each ends within its deadline, the dev
+server's start-up included, and exits with its own code (124 when the deadline ended it):
+
+| Step | Deadline | Needs | What it does |
+|---|---|---|---|
+| `weapons` | 300 s | | measures the weapons (`data/anim/weapons.json`, `build/weapon-shapes.json`) |
+| `envelope` | 600 s | | measures the body and the clothes (`build/envelope.json`) |
+| `bake` | 300 s | | bakes the sets (`build/sets/`, `build/clips.json`) |
+| `publish-local` | 120 s | `weapons`, `bake` | `build/manifest.local.json`; uploads nothing |
+| `check-clips` | 300 s | `weapons`, `bake` | the check's keyed clips, baked sets and weapon data |
+| `check-ride` | 600 s | | the check's 11 bikes on both genders |
+| `check-held` | 600 s | `weapons`, `envelope` | the check's held weapons |
+| `lint`, `build`, `test` | 120, 300, 300 s | | the root's lint, build and unit tests |
+| `stills` | 660 s | `publish-local` | the contact sheets, with its own dev server |
+| `record` | 660 s | `publish-local` | the video, with its own dev server |
+
+A step that was ended halfway can run again. It is marked finished (`build/proof/done/`) only when it succeeds, and a
+step refuses to run (exit 3) while one it needs is not. Starting a step again unmarks it and everything made from it.
+The marks do not know about edits: after changing a clip, run `bake` and `publish-local` again before the stills. A
+failing check, lint, build or test keeps nothing back, so the proof can still be shot. Logs go to `build/proof/run/`.
+`CHROMIUM_PATH` picks the headless browser and `PORT` (5193) the dev server's port.
 
 **What the check (`src/check.mjs`) holds the clips to.** Besides the keyed clips, the baked sets and the 11 bikes
 (hands and feet on the grips and pegs within 1 cm, the torso within 70° of upright, the hips at least 2 cm off the

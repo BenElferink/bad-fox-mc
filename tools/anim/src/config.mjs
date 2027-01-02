@@ -17,9 +17,11 @@ export const FPS = 30;
 export const GENDERS = ['F', 'M'];
 
 export const readJSON = (f) => JSON.parse(fs.readFileSync(f, 'utf8'));
+/** Writes beside the file and renames, so a run that is ended halfway never leaves half a file. */
 export const writeJSON = (f, v, pretty = true) => {
   fs.mkdirSync(path.dirname(f), { recursive: true });
-  fs.writeFileSync(f, JSON.stringify(v, null, pretty ? 1 : 0) + '\n');
+  fs.writeFileSync(`${f}.tmp`, JSON.stringify(v, null, pretty ? 1 : 0) + '\n');
+  fs.renameSync(`${f}.tmp`, f);
 };
 
 /** Rounds every number in a JSON-able value (keeps data/anim diffs small and stable). */

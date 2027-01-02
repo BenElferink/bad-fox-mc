@@ -14,7 +14,9 @@ const base = process.argv.slice(2).find((a) => /^https?:\/\//.test(a)) ?? 'http:
 const baked = process.argv.includes('--local') ? '&baked=local' : process.argv.includes('--baked') ? '&baked=1' : '';
 const out = path.join(BUILD, 'proof');
 const raw = path.join(out, 'raw');
-fs.rmSync(raw, { recursive: true, force: true });
+const mp4 = path.join(out, 'anim-tour.mp4');
+// the last video goes first: a run that is ended halfway leaves none, never an old or a cut one
+for (const f of [raw, mp4]) fs.rmSync(f, { recursive: true, force: true });
 fs.mkdirSync(raw, { recursive: true });
 
 const server = await chromium.launchServer({ headless: true, ...(process.env.CHROMIUM_PATH && { executablePath: process.env.CHROMIUM_PATH }), args: ['--mute-audio', '--autoplay-policy=user-gesture-required', '--use-angle=metal', '--ignore-gpu-blocklist'] });
@@ -32,7 +34,8 @@ try {
   await page.goto(`${base}/mockups/anim/index.html?tour=1${baked}`);
   // the tour's progress every 10 s (the HUD's first line), so a stall shows where it is
   for (const t0 = Date.now(); (await page.title()) !== 'tour done'; await page.waitForTimeout(10e3)) {
-    if (Date.now() - t0 > 15 * 60e3) throw new Error('the tour did not finish in 15 minutes');
+    // it takes about 2 minutes; the limit leaves time to encode within proof.sh's deadline for the step
+    if (Date.now() - t0 > 8 * 60e3) throw new Error('the tour did not finish in 8 minutes');
     console.log(`${Math.round((Date.now() - t0) / 1000)} s: ${await page.evaluate(() => document.getElementById('hud')?.textContent?.split('\n')[0] ?? '')}`);
   }
   await page.waitForTimeout(800);
@@ -46,7 +49,8 @@ try {
 }
 const webm = fs.readdirSync(raw).find((f) => f.endsWith('.webm'));
 if (!webm) throw new Error('no video recorded');
-const mp4 = path.join(out, 'anim-tour.mp4');
-execFileSync('ffmpeg', ['-y', '-loglevel', 'error', '-i', path.join(raw, webm), '-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-crf', '24', '-movflags', '+faststart', '-an', mp4]);
+const encoded = path.join(raw, 'tour.mp4');
+execFileSync('ffmpeg', ['-y', '-loglevel', 'error', '-i', path.join(raw, webm), '-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-crf', '24', '-movflags', '+faststart', '-an', encoded]);
+fs.renameSync(encoded, mp4);
 fs.rmSync(raw, { recursive: true, force: true });
 console.log(`${path.relative(process.cwd(), mp4)}: ${(fs.statSync(mp4).size / 1e6).toFixed(1)} MB`);
