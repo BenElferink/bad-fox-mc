@@ -152,7 +152,7 @@ describe('physics simulation', () => {
   // springs that stand at half their travel under the bike's weight, as #22 makes them
   const SPRUNG: VehicleSpec = { ...BIKE, suspension: { travel: 0.15, stiffness: 9.81 / 0.15, damping: 6 } };
 
-  it('has both springs at their rest when the bike stands on flat ground', () => {
+  it('has both springs within a few millimetres of their rest when the bike stands on flat ground, the tyres on it', () => {
     handle({ type: 'vehicle', id: 5, spec: SPRUNG, at: placed(onHighway(0.3), 0.05, 0) });
     for (let k = 0; k < 240; k++) step();
     const w = wheelsOf(5), y = attitude(5).p[1];
@@ -160,9 +160,11 @@ describe('physics simulation', () => {
     expect(w.length).toBe(2);
     for (const { contact, press } of w) {
       expect(contact).toBe(true);
-      expect(Math.abs(press)).toBeLessThan(0.005);
+      // (Rapier adds gravity over its four solver steps after the springs' push, so a bike at rest still shows the damper
+      // three eighths of a step's fall, and stands that much high: 6 mm here, less with a softer damper)
+      expect(Math.abs(press + (0.375 * 9.81 * STEP * SPRUNG.suspension.damping) / SPRUNG.suspension.stiffness)).toBeLessThan(0.001);
+      expect(Math.abs(y + press)).toBeLessThan(0.001); // the tyre's foot, on the ground
     }
-    expect(Math.abs(y)).toBeLessThan(0.005); // so the model stands on the ground
   });
 
   it('hangs the wheels at the full droop in the air, before the first step too, and presses them on a landing, the tyres never in the ground before the springs\' end', () => {
