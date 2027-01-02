@@ -35,6 +35,16 @@ describe('retarget', () => {
     expect(Math.abs(first[2] - last[2])).toBeLessThan(1e-3);
   });
 
+  it('takes a source that lies on its back in centimetres and is twice as tall', () => {
+    const sk = buildSkeleton(fox);
+    const root = new THREE.Matrix4().makeRotationX(Math.PI / 2).scale(new THREE.Vector3(0.01, 0.01, 0.01));
+    const big: SourceRig = { root: root.toArray(), joints: source.joints.map((j) => ({ ...j, t: [j.t[0] * 200, j.t[1] * 200, j.t[2] * 200] })) };
+    const bend = (f: number) => new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), (f / 30) * 1.2);
+    const r = retarget(sk, big, clipOf(31, { 'L Forearm': bend }, (f) => [0, 200, f * 10]), map, { root: 'inPlace' });
+    expect(new THREE.Quaternion().fromArray(r.rot['L Forearm'], 30 * 4).angleTo(bend(30))).toBeLessThan(0.02);
+    expect(r.speed[2]).toBeCloseTo(1.5, 1); // 3 m/s on a source of twice the height
+  });
+
   it('keeps the drift of a knockdown and reports where it ends', () => {
     const sk = buildSkeleton(fox);
     const r = retarget(sk, source, clipOf(31, {}, (f) => [0, 1 - f * 0.02, -f * 0.03]), map, { root: 'keep' });

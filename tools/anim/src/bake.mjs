@@ -12,7 +12,7 @@ import path from 'node:path';
 import { Document } from '@gltf-transform/core';
 import { resample, meshopt } from '@gltf-transform/functions';
 import { MeshoptEncoder } from 'meshoptimizer';
-import { BUILD, DATA, FPS, GENDERS, TOOL, readJSON, writeJSON, round } from './config.mjs';
+import { BUILD, DATA, FPS, GENDERS, TOOL, bakeSources, readJSON, writeJSON, round } from './config.mjs';
 import { io } from './gltf.mjs';
 import { buildSkeleton, UPPER, LOWER } from '../../../src/anim/rig.ts';
 import { sampleClip } from '../../../src/anim/keyed.ts';
@@ -21,6 +21,9 @@ import { measureLocomotion, endsLying, liftOntoFloor } from '../../../src/anim/m
 import { KEYED_CLIPS, setOf } from '../../../src/anim/clips/index.ts';
 
 const KEYED_ONLY = process.argv.includes('--keyed-only');
+// taken before anything is read, and written down once every set is: staleBake() (config.mjs) goes by it
+const sources = bakeSources();
+fs.rmSync(path.join(BUILD, 'bake.json'), { force: true });
 const RIGS = readJSON(path.join(DATA, 'rigs.json'));
 const SOURCES = readJSON(path.join(TOOL, 'src/sources.json')).clips;
 const maskOf = (m) => (m === 'upper' ? UPPER : m === 'lower' ? LOWER : null);
@@ -60,6 +63,11 @@ for (const g of GENDERS) {
     ((sets[set] ??= {})[g] ??= []).push(s);
     if (g === GENDERS[0]) meta[s.name] = m;
     else if (meta[s.name].duration !== +s.duration.toFixed(4)) console.warn(`${s.name}: ${g} duration ${s.duration} differs from ${GENDERS[0]}`);
+    else {
+      // one entry serves both genders: say so when this one's would have been another
+      const was = meta[s.name], late = Math.max(0, ...(m.events ?? []).map((e, i) => Math.abs(e.t - (was.events?.[i]?.t ?? Infinity))));
+      if (late > 0.05 || Math.abs((m.speed ?? 0) - (was.speed ?? 0)) > 0.05) console.warn(`${s.name}: ${g} has other step times or speed than ${GENDERS[0]} (${JSON.stringify([m.speed, m.events])}); clips.json keeps ${GENDERS[0]}'s`);
+    }
   };
   if (!KEYED_ONLY)
     for (const [name, spec] of Object.entries(SOURCES)) {
@@ -137,4 +145,5 @@ for (const [set, byG] of Object.entries(sets))
     console.log(`${set}_${g}: ${clips.length} clips, ${(bytes / 1024).toFixed(0)} KB`);
   }
 writeJSON(path.join(BUILD, 'clips.json'), meta);
+writeJSON(path.join(BUILD, 'bake.json'), { sources, keyedOnly: KEYED_ONLY });
 console.log(`${Object.keys(meta).length} clips, ${Object.keys(sets).length} sets, ${(total / 1e6).toFixed(2)} MB for both genders`);

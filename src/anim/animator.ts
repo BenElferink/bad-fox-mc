@@ -5,6 +5,9 @@
 // Every full-body clip carries all 66 bones, so the mixer rewrites the whole pose each frame and the post-steps never
 // accumulate. Overlays and additives are sampled by hand (three.js blends equal-weight actions as an average, not an
 // override).
+//
+// The base weights always add up to 1: three.js fills anything short of 1 with the rest pose (arms out), which would
+// flash through every cross-fade that has more or fewer than two clips in it.
 import * as THREE from 'three';
 import type { Fox } from '../fox/compose';
 import type { AnimLibrary, ClipMeta } from './library';
@@ -19,7 +22,7 @@ export interface PlayOptions {
   speed?: number;
   /** 'upper' plays over the base layer, upper body only (weapon idles, swings while moving) */
   layer?: 'base' | 'upper';
-  /** keep a one-shot's last frame instead of returning to locomotion when it ends */
+  /** keep a one-shot's last frame when it ends, until something else plays or locomote() is called */
   hold?: boolean;
   /** clip to play when a one-shot ends (instead of locomotion) */
   next?: string;
@@ -33,14 +36,38 @@ type PostStep = (dt: number) => void;
 interface Sampler { obj: THREE.Object3D; kind: 'q' | 'p'; interp: THREE.Interpolant }
 interface Overlay {
   name: string; meta: ClipMeta; samplers: Sampler[]; time: number; speed: number;
-  w: number; target: number; rate: number; done?: () => void;
+  w: number; target: number; rate: number; opts: PlayOptions; prevTime: number;
+  /** resolves play(): true when the clip ran to its end, false when something took its place */
+  done?: (ended: boolean) => void;
 }
 interface BaseEntry {
-  name: string; w: number; target: number; rate: number;
-  action?: THREE.AnimationAction; loco?: boolean; done?: () => void; opts?: PlayOptions; prevTime: number;
+  name: string; w: number; target: number; rate: number; prevTime: number;
+  /** a clip of its own; the locomotion blend has none */
+  action?: THREE.AnimationAction; loop?: boolean; opts?: PlayOptions;
+  /** a one-shot that has reached its last frame */
+  ended?: boolean;
+  done?: (ended: boolean) => void;
 }
 
 const LOCO = ['idle', 'walk', 'jog', 'run'] as const;
+const settle = (e: { done?: (ended: boolean) => void }, ended: boolean) => { const d = e.done; e.done = undefined; d?.(ended); };
+const rateOf = (fade: number) => 1 / Math.max(fade, 1e-3);
+/** an event at the very start of a clip counts as passed on its first frame */
+const BEFORE = 1e-6;
+/** how far the head turns to look at something, degrees to a side and up or down */
+const LOOK_YAW = 50, LOOK_PITCH = 30;
+
+/**
+ * three.js keeps one action per clip, so a clip replayed while it still fades out would cut itself off, and idle played
+ * on its own would take locomotion's. Copies of the clip (the same track arrays) give it more: 0 is the clip itself, for
+ * locomotion; play() takes turns with 1 and 2.
+ */
+const copies = new WeakMap<THREE.AnimationClip, THREE.AnimationClip[]>();
+function copyOf(clip: THREE.AnimationClip, n: 1 | 2) {
+  let c = copies.get(clip);
+  if (!c) copies.set(clip, (c = []));
+  return (c[n] ??= new THREE.AnimationClip(clip.name, clip.duration, clip.tracks, clip.blendMode));
+}
 const _q = new THREE.Quaternion(), _q2 = new THREE.Quaternion(), _qi = new THREE.Quaternion(), _v = new THREE.Vector3();
 
 export class FoxAnimator {
@@ -53,6 +80,8 @@ export class FoxAnimator {
   readonly restPelvis: THREE.Vector3;
   /** every bone's rest rotation (local), as compose() leaves the fox: what a straight wrist is (ik.ts gripFrame) */
   readonly rest: Record<string, THREE.Quaternion>;
+  /** the chest's (Spine2) rest rotation in the fox group's space: what the chest has turned is measured from it */
+  readonly restChest: THREE.Quaternion;
   private base: BaseEntry[] = [];
   private overlays: Overlay[] = [];
   private additives = new Map<string, Overlay>();
@@ -60,12 +89,16 @@ export class FoxAnimator {
   private listeners = new Set<(e: AnimEvent) => void>();
   private speed = 0;
   private phase = 0;
-  private look: { target: THREE.Vector3 | null; w: number; goal: number } = { target: null, w: 0, goal: 0 };
+  private look = { target: null as THREE.Vector3 | null, w: 0, goal: 0, yaw: 0, pitch: 0 };
+  /** clip events passed this frame, told to the listeners once the pose is final */
+  private passed: AnimEvent[] = [];
+  private disposed = false;
 
   readonly lib: AnimLibrary;
   /** the pose as the mixer left it last frame (every bone's rotation, the pelvis' position), put back before the next */
   private readonly mixed: [THREE.Bone, THREE.Quaternion][];
   private readonly mixedPelvis: THREE.Vector3;
+  private readonly restPelvisLocal: THREE.Vector3;
 
   constructor(fox: Fox, lib: AnimLibrary) {
     this.fox = fox;
@@ -78,8 +111,10 @@ export class FoxAnimator {
     fox.updateMatrixWorld(true);
     this.restPelvis = fox.worldToLocal(this.bones.Pelvis.getWorldPosition(new THREE.Vector3()));
     this.rest = Object.fromEntries(Object.entries(this.bones).map(([k, b]) => [k, b.quaternion.clone()]));
+    this.restChest = fox.getWorldQuaternion(new THREE.Quaternion()).invert().multiply(this.bones.Spine2.getWorldQuaternion(new THREE.Quaternion()));
     this.mixed = Object.values(this.bones).map((b) => [b, b.quaternion.clone()]);
     this.mixedPelvis = this.bones.Pelvis.position.clone();
+    this.restPelvisLocal = this.mixedPelvis.clone();
   }
 
   /** Loads the sets this fox needs (core first; ride and its weapon class when it rides or fights). */
@@ -96,50 +131,99 @@ export class FoxAnimator {
   // ---- base layer ---------------------------------------------------------------------------------------------------
 
   private fadeBaseTo(entry: BaseEntry, fade: number) {
-    // replaying a clip restarts its action: drop the old entry instead of fading the same action out
-    if (entry.action) this.base = this.base.filter((e) => e.action !== entry.action);
-    for (const e of this.base) { e.target = 0; e.rate = 1 / Math.max(fade, 1e-3); }
+    for (const e of this.base) if (e !== entry) { e.target = 0; e.rate = rateOf(fade); settle(e, false); }
     entry.target = 1;
-    entry.rate = 1 / Math.max(fade, 1e-3);
-    this.base.push(entry);
+    entry.rate = rateOf(fade);
+    // nothing to fade from: full at once
+    if (!this.base.some((e) => e.w > 0)) entry.w = 1;
+    if (!this.base.includes(entry)) this.base.push(entry);
   }
 
-  /** Idle, walk, jog and run blended by ground speed (metres per second), phase-locked so feet never skip. */
-  locomote(speed: number, fade = 0.25) {
-    this.speed = Math.max(0, speed);
-    const cur = this.base.find((e) => e.target > 0);
-    if (cur?.loco) return;
-    for (const n of LOCO) {
-      if (n === 'jog' && !this.lib.get(n, this.gender)) continue; // optional (the live library has none)
-      const a = this.mixer.clipAction(this.clip(n));
-      if (!a.isRunning()) { a.reset().play(); a.setEffectiveWeight(0); }
-      a.timeScale = n === 'idle' ? 1 : 0; // the gaits are driven by the shared phase
+  /** Starts an action with the bones at rest: three.js takes a channel's value at that moment as its original state. */
+  private start(a: THREE.AnimationAction) {
+    const now = this.mixed.map(([b]) => b.quaternion.clone()), pel = this.bones.Pelvis.position, at = pel.clone();
+    for (const k in this.rest) this.bones[k].quaternion.copy(this.rest[k]);
+    pel.copy(this.restPelvisLocal);
+    a.setEffectiveWeight(0);
+    a.play();
+    this.mixed.forEach(([b], i) => b.quaternion.copy(now[i]));
+    pel.copy(at);
+  }
+
+  /** An action for a clip on its own: one that is free, or else the fainter of its two. */
+  private actionFor(clip: THREE.AnimationClip) {
+    const two = ([1, 2] as const).map((n) => {
+      const action = this.mixer.clipAction(copyOf(clip, n));
+      return { action, entry: this.base.find((e) => e.action === action) };
+    });
+    const pick = two.find((x) => !x.entry) ?? (two[0].entry!.w <= two[1].entry!.w ? two[0] : two[1]);
+    if (pick.entry) {
+      settle(pick.entry, false);
+      this.base = this.base.filter((e) => e !== pick.entry);
     }
-    this.fadeBaseTo({ name: 'locomotion', w: 0, target: 1, rate: 0, loco: true, prevTime: 0 }, fade);
+    return pick.action;
   }
 
-  /** Plays a clip: full body on the base layer (cross-faded), or over it on the upper layer. Resolves when a one-shot ends. */
-  play(name: string, opts: PlayOptions = {}): Promise<void> {
+  /**
+   * Idle, walk, jog and run blended by ground speed (metres per second), phase-locked so feet never skip. Call it every
+   * frame on foot: a one-shot that is still playing (a swing, a hit, a get-up) finishes first, and a loop or a held last
+   * frame gives way at once.
+   */
+  locomote(speed: number, fade = 0.25) {
+    this.speed = Number.isFinite(speed) ? Math.max(0, speed) : 0;
+    const cur = this.heading;
+    if (cur?.action && !cur.loop && !cur.ended) return;
+    this.toLocomotion(fade);
+  }
+
+  /** Back to the locomotion blend now, cutting off whatever plays (after a respawn or a teleport). */
+  toLocomotion(fade = 0.25) {
+    if (this.disposed || (this.heading && !this.heading.action)) return;
+    let loco = this.base.find((e) => !e.action);
+    if (!loco) {
+      for (const n of LOCO) {
+        if (n === 'jog' && !this.lib.get(n, this.gender)) continue; // optional (the live library has none)
+        const a = this.mixer.clipAction(this.clip(n)).reset();
+        a.timeScale = n === 'idle' ? 1 : 0; // the gaits are driven by the shared phase
+        this.start(a);
+      }
+      loco = { name: 'locomotion', w: 0, target: 1, rate: 0, prevTime: 0 };
+    }
+    this.fadeBaseTo(loco, fade);
+  }
+
+  /**
+   * Plays a clip: full body on the base layer (cross-faded), or over it on the upper layer. Resolves when a one-shot ends
+   * or something else takes its place (at once for a loop); rejects when the clip is unknown or not loaded.
+   */
+  async play(name: string, opts: PlayOptions = {}): Promise<void> {
+    await this.run(name, opts);
+  }
+
+  /** play(), telling how it went: true when a one-shot ran to its end, false when something took its place first. */
+  async run(name: string, opts: PlayOptions = {}): Promise<boolean> {
+    if (this.disposed) return false;
     const meta = this.lib.meta(name);
-    if (!meta) return Promise.reject(new Error(`no clip ${name}`));
+    if (!meta) throw new Error(`no clip ${name}`);
     if (opts.layer === 'upper' || meta.mask === 'upper') return this.playOverlay(name, meta, opts);
+    const a = this.actionFor(this.clip(name));
     // a full-body one-shot (a standing swing, a hit, a knockdown) owns the arms too: the upper layer (a weapon's guard)
-    // steps aside while it plays; whoever needs it back plays it again (WeaponRig does after a swing)
+    // steps aside while it plays; whoever needs it back plays it again (WeaponRig does, once the fox stands or walks)
     if (!meta.loop) this.stopUpper(opts.fade ?? 0.18);
-    const clip = this.clip(name);
-    const a = this.mixer.clipAction(clip);
+    const from = opts.from ?? 0;
     a.reset();
     a.setLoop(meta.loop ? THREE.LoopRepeat : THREE.LoopOnce, Infinity);
     a.clampWhenFinished = !meta.loop;
     a.timeScale = opts.speed ?? 1;
-    a.time = opts.from ?? 0;
-    a.setEffectiveWeight(0);
-    a.play();
+    a.time = from;
+    this.start(a);
     return new Promise((resolve) => {
-      this.fadeBaseTo({ name, action: a, w: 0, target: 1, rate: 0, opts, prevTime: a.time, done: meta.loop ? undefined : resolve }, opts.fade ?? 0.18);
-      if (meta.loop) resolve();
+      this.fadeBaseTo({ name, action: a, loop: meta.loop, w: 0, target: 1, rate: 0, opts, prevTime: from - BEFORE, done: meta.loop ? undefined : resolve }, opts.fade ?? 0.18);
+      if (meta.loop) resolve(true);
     });
   }
+
+  private get heading() { return this.base.find((e) => e.target > 0); }
 
   /** Time into a base-layer clip that is playing (null if it is not). */
   timeOf(name: string): number | null {
@@ -153,7 +237,10 @@ export class FoxAnimator {
   }
 
   /** The clip the base layer is heading to ('locomotion' while blending idle, walk and run). */
-  get current() { return this.base.findLast((e) => e.target > 0)?.name ?? null; }
+  get current() { return this.heading?.name ?? null; }
+
+  /** The clip on the upper layer (null when it is empty or fading out). */
+  get upper() { return this.overlays.find((o) => o.target > 0)?.name ?? null; }
 
   // ---- overlays and additives -------------------------------------------------------------------------------------
 
@@ -172,17 +259,18 @@ export class FoxAnimator {
     return out;
   }
 
-  private playOverlay(name: string, meta: ClipMeta, opts: PlayOptions): Promise<void> {
-    for (const o of this.overlays) { o.target = 0; o.rate = 1 / Math.max(opts.fade ?? 0.15, 1e-3); }
+  private playOverlay(name: string, meta: ClipMeta, opts: PlayOptions): Promise<boolean> {
+    const samplers = this.samplers(name, true), fade = opts.fade ?? 0.15, from = opts.from ?? 0;
+    this.stopUpper(fade);
     return new Promise((resolve) => {
-      this.overlays.push({ name, meta, samplers: this.samplers(name, true), time: opts.from ?? 0, speed: opts.speed ?? 1, w: 0, target: 1, rate: 1 / Math.max(opts.fade ?? 0.15, 1e-3), done: meta.loop ? undefined : resolve });
-      if (meta.loop) resolve();
+      this.overlays.push({ name, meta, samplers, time: from, prevTime: from - BEFORE, speed: opts.speed ?? 1, w: 0, target: 1, rate: rateOf(fade), opts, done: meta.loop ? undefined : resolve });
+      if (meta.loop) resolve(true);
     });
   }
 
   /** Fades the upper layer out. */
   stopUpper(fade = 0.2) {
-    for (const o of this.overlays) { o.target = 0; o.rate = 1 / Math.max(fade, 1e-3); }
+    for (const o of this.overlays) { o.target = 0; o.rate = rateOf(fade); settle(o, false); }
   }
 
   /** Sets an additive pose clip's weight (0..1, eased toward over `ease` seconds). */
@@ -191,11 +279,11 @@ export class FoxAnimator {
     if (!o) {
       const meta = this.lib.meta(name);
       if (!meta?.additive) throw new Error(`${name} is not an additive clip`);
-      o = { name, meta, samplers: this.samplers(name), time: meta.duration, speed: 0, w: 0, target: 0, rate: 0 };
+      o = { name, meta, samplers: this.samplers(name), time: meta.duration, speed: 0, w: 0, target: 0, rate: 0, opts: {}, prevTime: 0 };
       this.additives.set(name, o);
     }
-    o.target = THREE.MathUtils.clamp(weight, 0, 1);
-    o.rate = 1 / Math.max(ease, 1e-3);
+    o.target = Number.isFinite(weight) ? THREE.MathUtils.clamp(weight, 0, 1) : 0;
+    o.rate = rateOf(ease);
   }
 
   /** An additive layer's current (eased) weight, 0 when it never played. */
@@ -205,7 +293,10 @@ export class FoxAnimator {
 
   // ---- events, post-steps, look-at -------------------------------------------------------------------------------------
 
-  /** Listens to clip events (impact, grab, release, seated, step_L ...). Returns the unsubscribe. */
+  /**
+   * Listens to clip events (impact, grab, release, seated, step_L ...). They are told at the end of the frame, when the
+   * pose is final: the fox's hands and a weapon's tips() are where they are drawn. Returns the unsubscribe.
+   */
   on(cb: (e: AnimEvent) => void) {
     this.listeners.add(cb);
     return () => this.listeners.delete(cb);
@@ -215,8 +306,14 @@ export class FoxAnimator {
     if (!meta?.events?.length || t1 === t0) return;
     for (const ev of meta.events) {
       const hit = t1 >= t0 ? ev.t > t0 && ev.t <= t1 : loop && (ev.t > t0 || ev.t <= t1);
-      if (hit) for (const l of this.listeners) l({ name: ev.name, clip: name, time: ev.t });
+      if (hit) this.passed.push({ name: ev.name, clip: name, time: ev.t });
     }
+  }
+
+  private tell() {
+    const passed = this.passed;
+    this.passed = [];
+    for (const e of passed) for (const l of [...this.listeners]) l(e);
   }
 
   /** Adds a step that runs after the pose is final each frame (lower order runs first). Returns the remover. */
@@ -227,7 +324,7 @@ export class FoxAnimator {
     return () => { this.post = this.post.filter((p) => p !== e); };
   }
 
-  /** Turns the head (and some of the neck) toward a world point; null releases it. */
+  /** Turns the head toward a world point, as far as a neck goes; null releases it. */
   lookAt(target: THREE.Vector3 | null, weight = 1) {
     if (target) this.look.target = target.clone();
     this.look.goal = target ? weight : 0;
@@ -236,18 +333,13 @@ export class FoxAnimator {
   // ---- frame ------------------------------------------------------------------------------------------------------------
 
   update(dt: number) {
+    if (!(dt > 0)) dt = 0;
     // base weights
     for (const e of this.base) e.w = THREE.MathUtils.clamp(e.w + Math.sign(e.target - e.w) * e.rate * dt, 0, 1);
-    const loco = this.base.find((e) => e.loco);
-    if (loco) this.driveLocomotion(dt, loco.w);
+    const sum = this.base.reduce((a, e) => a + e.w, 0) || 1;
     for (const e of this.base) {
-      if (!e.action) continue;
-      e.action.setEffectiveWeight(e.w);
-      if (e.w === 0 && e.target === 0) e.action.stop();
-    }
-    this.base = this.base.filter((e) => e.target > 0 || e.w > 0);
-    if (loco && !this.base.includes(loco)) {
-      for (const n of LOCO) { const c = this.lib.get(n, this.gender); if (c) this.mixer.existingAction(c)?.stop(); }
+      if (e.action) e.action.setEffectiveWeight(e.w / sum);
+      else this.driveLocomotion(dt, e.w / sum, e.target > 0);
     }
 
     // Back to the pose the mixer made last frame: overlays, additives, IK and the tail work on top of it, and the mixer
@@ -259,45 +351,55 @@ export class FoxAnimator {
     // post steps change the bones in between (and the restore above puts back last frame's mixer pose), so a channel that
     // holds still while a new clip takes over (curled fingers into a swing) would never be written. Clearing the mixer's
     // last blend makes it write every bound channel every frame. (Private API: PropertyMixer's buffer holds the incoming
-    // value, then two blend slots, used in turn as the mixer's _accuIndex flips, which apply() compares; the one in use
-    // now is last frame's. Only that slot is cleared: this frame's slot may still be mixed toward the original state.)
+    // value, then two blend slots, used in turn as the mixer's _accuIndex flips, which apply() compares, then the
+    // original state. The slot in use now is last frame's: cleared. This frame's was cleared the frame before, and a
+    // channel that no weighted clip drives is mixed from it, so it starts at the original state.)
     const mixer = this.mixer as unknown as { _accuIndex: number; _bindings: { buffer: Float64Array | number[]; valueSize: number }[] };
-    for (const pm of mixer._bindings) {
-      const n = pm.valueSize, last = (mixer._accuIndex + 1) * n;
-      for (let i = last; i < last + n; i++) pm.buffer[i] = NaN;
+    for (const { buffer, valueSize: n } of mixer._bindings) {
+      const last = (mixer._accuIndex + 1) * n, next = ((mixer._accuIndex ^ 1) + 1) * n;
+      for (let i = 0; i < n; i++) { buffer[last + i] = NaN; buffer[next + i] = buffer[3 * n + i]; }
     }
     this.mixer.update(dt);
     for (const [b, q] of this.mixed) q.copy(b.quaternion);
     this.mixedPelvis.copy(this.bones.Pelvis.position);
 
-    // base events and one-shot ends
+    // faded out: stopped only now, so the last thing it did to the pose was nothing
     for (const e of this.base) {
-      if (!e.action) continue;
-      const meta = this.lib.meta(e.name);
+      if (e.target > 0 || e.w > 0) continue;
+      if (e.action) e.action.stop();
+      else for (const n of LOCO) { const c = this.lib.get(n, this.gender); if (c) this.mixer.existingAction(c)?.stop(); }
+    }
+    this.base = this.base.filter((e) => e.target > 0 || e.w > 0);
+
+    // base events and one-shot ends (a clip on its way out says nothing more)
+    for (const e of [...this.base]) {
+      if (!e.action || e.target === 0) continue;
       const t = e.action.time;
-      this.emit(e.name, meta, e.prevTime, t, !!meta?.loop);
+      this.emit(e.name, this.lib.meta(e.name), e.prevTime, t, !!e.loop);
       e.prevTime = t;
-      if (e.done && e.target > 0 && !meta?.loop && t >= e.action.getClip().duration - 1e-4) {
-        const done = e.done;
-        e.done = undefined;
-        if (e.opts?.next) void this.play(e.opts.next);
-        else if (!e.opts?.hold) this.locomote(this.speed);
-        done();
+      if (!e.loop && !e.ended && t >= e.action.getClip().duration - 1e-4) {
+        e.ended = true;
+        settle(e, true);
+        if (e.opts?.next) this.run(e.opts.next).catch(() => this.toLocomotion());
+        else if (!e.opts?.hold) this.toLocomotion();
       }
     }
-    if (!this.base.length) return; // nothing posed yet: leave the rest pose alone
+    if (!this.base.length && !this.overlays.length && !this.additives.size) { this.tell(); return; } // nothing posed yet: leave the rest pose alone
 
     // upper overlays
-    for (const o of this.overlays) {
+    for (const o of [...this.overlays]) {
       o.w = THREE.MathUtils.clamp(o.w + Math.sign(o.target - o.w) * o.rate * dt, 0, 1);
-      const t0 = o.time;
       o.time += dt * o.speed;
+      const over = !o.meta.loop && o.time >= o.meta.duration;
       if (o.meta.loop) o.time %= o.meta.duration;
-      else if (o.time >= o.meta.duration) {
-        o.time = o.meta.duration;
-        if (o.done) { const d = o.done; o.done = undefined; o.target = 0; o.rate = 1 / 0.2; d(); }
+      else if (over) o.time = o.meta.duration;
+      if (o.target > 0) this.emit(o.name, o.meta, o.prevTime, o.time, o.meta.loop);
+      o.prevTime = o.time;
+      if (over && o.done) {
+        settle(o, true);
+        if (o.opts.next) this.run(o.opts.next, { layer: 'upper' }).catch(() => this.stopUpper());
+        else if (!o.opts.hold) { o.target = 0; o.rate = rateOf(0.2); }
       }
-      this.emit(o.name, o.meta, t0, o.time, o.meta.loop);
       if (o.w <= 0) continue;
       for (const s of o.samplers) {
         const r = s.interp.evaluate(o.time);
@@ -322,9 +424,10 @@ export class FoxAnimator {
     for (const p of this.post) p.step(dt);
     this.tail.update(dt);
     this.applyLook(dt);
+    this.tell();
   }
 
-  private driveLocomotion(dt: number, w: number) {
+  private driveLocomotion(dt: number, w: number, heard: boolean) {
     // idle -> walk -> jog -> run by speed (jog when the library has it). Each gait's weight is piecewise linear in
     // speed; one phase drives them all, each clip shifted so its left step lands on the same phase (step_L events), and
     // the phase advances by ground covered over the blended stride.
@@ -352,28 +455,35 @@ export class FoxAnimator {
       g.a.setEffectiveWeight(wt[i] * w);
       if (wt[i] > wt[lead]) lead = i;
     });
-    if (s > 0) { const g = gaits[lead], off = stepL(g) - ref; this.emit(g.n, g.m, ((((p0 + off) % 1) + 1) % 1) * g.m.duration, g.a.time, true); }
+    if (s > 0 && heard) { const g = gaits[lead], off = stepL(g) - ref; this.emit(g.n, g.m, ((((p0 + off) % 1) + 1) % 1) * g.m.duration, g.a.time, true); }
     idle.a.setEffectiveWeight(wi * w);
   }
 
   private applyLook(dt: number) {
-    const L = this.look;
+    const L = this.look, fresh = L.w <= 1e-3;
     L.w += THREE.MathUtils.clamp(L.goal - L.w, -dt * 4, dt * 4);
     if (L.w <= 1e-3 || !L.target) return;
-    const head = this.bones.Head, neck = this.bones.Neck;
-    const from = head.getWorldPosition(new THREE.Vector3());
-    const fwd = new THREE.Vector3(0, 0, 1).applyQuaternion(this.fox.getWorldQuaternion(_q));
-    const want = L.target.clone().sub(from).normalize();
-    // limit how far the head turns from the body's forward
-    const ang = fwd.angleTo(want), max = THREE.MathUtils.degToRad(75);
-    if (ang > max) want.copy(fwd).lerp(want, max / ang).normalize();
-    const turn = new THREE.Quaternion().setFromUnitVectors(fwd, want);
-    rotateWorld(neck, _q.copy(_qi).slerp(turn, 0.35 * L.w));
-    rotateWorld(head, _q.copy(_qi).slerp(turn, 0.65 * L.w));
+    const head = this.bones.Head, q = this.fox.getWorldQuaternion(new THREE.Quaternion()), back = q.clone().invert();
+    const to = L.target.clone().sub(head.getWorldPosition(_v)).applyQuaternion(back).normalize();
+    const clamp = (rad: number, deg: number) => THREE.MathUtils.clamp(rad, -deg * THREE.MathUtils.DEG2RAD, deg * THREE.MathUtils.DEG2RAD);
+    const yaw = clamp(Math.atan2(to.x, to.z), LOOK_YAW), pitch = clamp(-Math.asin(THREE.MathUtils.clamp(to.y, -1, 1)), LOOK_PITCH);
+    // eased, so the head swings round when a target passes behind the fox from one shoulder to the other
+    const k = fresh ? 1 : 1 - Math.exp(-dt * 12);
+    L.yaw += (yaw - L.yaw) * k;
+    L.pitch += (pitch - L.pitch) * k;
+    const turn = q.multiply(_q.setFromEuler(new THREE.Euler(L.pitch, L.yaw, 0, 'YXZ'))).multiply(back);
+    // The head alone. The clavicles hang off the neck on this rig, and this runs after the hands are on a bike's grips or a
+    // weapon's shaft: turning the neck would pull them off.
+    rotateWorld(head, _q2.copy(_qi).slerp(turn, L.w));
   }
 
-  /** Stops everything and frees the mixer's cached actions. */
+  /** Stops everything and frees the mixer's cached actions. Whatever waits on a clip is told it was cut off. */
   dispose() {
+    this.disposed = true;
+    for (const e of [...this.base, ...this.overlays]) settle(e, false);
+    this.base = [];
+    this.overlays = [];
+    this.additives.clear();
     this.mixer.stopAllAction();
     this.mixer.uncacheRoot(this.fox);
     this.listeners.clear();

@@ -44,15 +44,16 @@ describe('compile', () => {
 
 describe('mirroring', () => {
   it('mirroring twice gives the clip back', () => {
-    for (const c of KEYED_CLIPS.slice(0, 12)) {
+    for (const c of KEYED_CLIPS) {
       const back = mirrorClip(mirrorClip(c, 'x'), c.name);
       expect(JSON.parse(JSON.stringify(back.keys))).toEqual(JSON.parse(JSON.stringify(c.keys)));
     }
   });
   it('swaps sides and flips X', () => {
-    const m = mirrorClip({ name: 'a', duration: 1, keys: [{ t: 0, aim: { 'L UpperArm': [0.5, -0.8, 0.1] }, curl: { L: 1, R: 0 } }] }, 'b');
+    const m = mirrorClip({ name: 'a', duration: 1, keys: [{ t: 0, aim: { 'L UpperArm': [0.5, -0.8, 0.1] }, curl: { L: 1, R: 0 }, twist: { 'L Forearm': 20 } }] }, 'b');
     expect(m.keys[0].aim).toEqual({ 'R UpperArm': [-0.5, -0.8, 0.1] });
     expect(m.keys[0].curl).toEqual({ L: 0, R: 1 });
+    expect(m.keys[0].twist).toEqual({ 'R Forearm': -20 });
   });
 });
 

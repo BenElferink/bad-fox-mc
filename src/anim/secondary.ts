@@ -31,7 +31,8 @@ export class TailSpring {
   private prevVel = new THREE.Vector3();
   private prevQ = new THREE.Quaternion();
   private t = 0;
-  private primed = false;
+  /** frames of history: one gives a place to measure speed from, two a speed to measure acceleration from */
+  private seen = 0;
 
   private fox: THREE.Object3D;
 
@@ -43,20 +44,36 @@ export class TailSpring {
   }
 
   update(dt: number) {
-    if (!this.bones.length || dt <= 0) return;
-    dt = Math.min(dt, 1 / 20);
-    this.t += dt;
-    const pel = this.bones[0].parent!;
-    const pos = pel.getWorldPosition(new THREE.Vector3());
+    if (!this.bones.length) return;
     const q = this.fox.getWorldQuaternion(new THREE.Quaternion());
-    if (!this.primed) { this.prevPos.copy(pos); this.prevQ.copy(q); this.primed = true; return; }
-    const vel = pos.clone().sub(this.prevPos).divideScalar(dt);
-    const acc = vel.clone().sub(this.prevVel).divideScalar(dt);
-    // yaw rate about world up, and acceleration in the fox's frame (x left, y up, z forward)
+    if (dt > 0) this.swing(dt, q);
+    // apply as small world rotations about the fox's up and left axes, spread down the chain
+    const n = this.bones.length;
+    const up = new THREE.Vector3(0, 1, 0).applyQuaternion(q), left = new THREE.Vector3(1, 0, 0).applyQuaternion(q);
+    const share = 1 / n;
+    for (let i = 0; i < n; i++) {
+      const r = new THREE.Quaternion().setFromAxisAngle(up, this.yaw[i] * share * 2).multiply(new THREE.Quaternion().setFromAxisAngle(left, this.pitch[i] * share * 2));
+      rotateWorld(this.bones[i], r);
+    }
+  }
+
+  /** One step of the springs, driven by how the hips moved over the last `real` seconds. */
+  private swing(real: number, q: THREE.Quaternion) {
+    const dt = Math.min(real, 1 / 20); // the springs' step: a long frame must not blow them up
+    this.t += dt;
+    const pos = this.bones[0].parent!.getWorldPosition(new THREE.Vector3());
+    const vel = pos.clone().sub(this.prevPos).divideScalar(real);
+    const acc = vel.clone().sub(this.prevVel).divideScalar(real);
+    // yaw rate about world up (the short way round), and acceleration in the fox's frame (x left, y up, z forward)
     const dq = q.clone().multiply(this.prevQ.clone().invert());
-    const yawRate = 2 * Math.atan2(dq.y, dq.w) / dt;
-    const local = acc.clone().applyQuaternion(q.clone().invert());
-    this.prevPos.copy(pos); this.prevVel.copy(vel); this.prevQ.copy(q);
+    const yawRate = 2 * Math.atan2(dq.w < 0 ? -dq.y : dq.y, Math.abs(dq.w)) / real;
+    const local = acc.applyQuaternion(q.clone().invert());
+    const seen = this.seen;
+    this.seen = Math.min(2, seen + 1);
+    this.prevPos.copy(pos); this.prevQ.copy(q);
+    if (!seen) return;
+    this.prevVel.copy(vel);
+    if (seen < 2) local.set(0, 0, 0);
 
     const T = this.tuning;
     const driveYaw = THREE.MathUtils.clamp(-T.yaw * yawRate - T.side * local.x + T.wag * Math.sin(this.t * 9), -MAX, MAX);
@@ -71,15 +88,12 @@ export class TailSpring {
       this.yaw[i] = THREE.MathUtils.clamp(this.yaw[i] + this.vy[i] * dt, -MAX, MAX);
       this.pitch[i] = THREE.MathUtils.clamp(this.pitch[i] + this.vp[i] * dt, -MAX, MAX);
     }
-    // apply as small world rotations about the fox's up and left axes, spread down the chain
-    const up = new THREE.Vector3(0, 1, 0).applyQuaternion(q), left = new THREE.Vector3(1, 0, 0).applyQuaternion(q);
-    const share = 1 / n;
-    for (let i = 0; i < n; i++) {
-      const r = new THREE.Quaternion().setFromAxisAngle(up, this.yaw[i] * share * 2).multiply(new THREE.Quaternion().setFromAxisAngle(left, this.pitch[i] * share * 2));
-      rotateWorld(this.bones[i], r);
-    }
   }
 
   /** Forget the motion history (after a teleport, or when the fox is placed on a bike). */
-  reset() { this.primed = false; this.prevVel.set(0, 0, 0); }
+  reset() {
+    this.seen = 0;
+    this.prevVel.set(0, 0, 0);
+    for (const a of [this.yaw, this.pitch, this.vy, this.vp]) a.fill(0);
+  }
 }

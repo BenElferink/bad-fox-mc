@@ -3,7 +3,7 @@
 //   const lib = createAnimLibrary(manifest)            // data/anim/manifest.json
 //   const anim = new FoxAnimator(fox, lib)             // fox from src/fox/compose.ts
 //   await anim.ready(['core'])
-//   anim.locomote(speed)                               // idle / walk / run by ground speed, every frame or on change
+//   anim.locomote(speed)                               // idle / walk / run by ground speed, every frame on foot
 //   const ride = new RideController(anim, bikeScene, rig, ride.class)
 //   await ride.mount(); ride.set({ speed, lean, steer, throttle, brake }); await ride.dismount()
 //   const weapon = new WeaponRig(anim, lib.weaponOf(backSlug)); await weapon.draw(); await weapon.attack('heavy')

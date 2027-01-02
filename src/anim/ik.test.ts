@@ -67,6 +67,11 @@ describe('two-bone IK', () => {
     const miss = placeHand(arm, frame, at, new THREE.Vector3(-1, 0, 0), new THREE.Vector3(), wp(arm.root).add(new THREE.Vector3(0.4, -1, 0)));
     expect(miss).toBeLessThan(1e-3);
     expect(wristBend(arm, frame).bend).toBeLessThan(3);
+    // rolled about the forearm so the fist lies as near the asked axis as it can
+    const fore = wp(arm.end).sub(wp(arm.mid)).normalize();
+    const across = (v: THREE.Vector3) => v.sub(fore.clone().multiplyScalar(v.dot(fore))).normalize();
+    const fist = frame.axis.clone().applyQuaternion(arm.end.getWorldQuaternion(new THREE.Quaternion()));
+    expect(across(fist).dot(across(new THREE.Vector3(-1, 0, 0)))).toBeGreaterThan(0.99);
   });
 
   it('places the ball of a foot on a peg', () => {
@@ -76,6 +81,9 @@ describe('two-bone IK', () => {
     const at = wp(leg.root).add(new THREE.Vector3(-0.05, -0.55, 0.35));
     const miss = placeFoot(leg, ff, at, new THREE.Vector3(0, -0.2, 1), wp(leg.root).add(new THREE.Vector3(0, 0.3, 1)));
     expect(miss).toBeLessThan(1e-3);
+    const ball = wp(sk.bones['R Toe0']);
+    expect(ball.distanceTo(at)).toBeLessThan(1e-3);
+    expect(ball.sub(wp(leg.end)).normalize().dot(new THREE.Vector3(0, -0.2, 1).normalize())).toBeGreaterThan(0.999);
   });
 
   it('a grip frame is orthonormal with the palm on the thumb side', () => {
@@ -84,6 +92,10 @@ describe('two-bone IK', () => {
       const f = gripFrame(sk.bones, s);
       expect(Math.abs(f.axis.length() - 1)).toBeLessThan(1e-6);
       expect(Math.abs(f.axis.dot(f.knuckle))).toBeLessThan(1e-6);
+      const p = (n: string) => sk.bones[`${s} ${n}`].position;
+      const inFront = f.palm.clone().sub(p('Finger1').clone().add(p('Finger3')).multiplyScalar(0.5 * 0.85));
+      expect(inFront.dot(p('Finger0'))).toBeGreaterThan(0);
+      expect(f.axis.dot(p('Finger1').clone().sub(p('Finger3')))).toBeGreaterThan(0); // little finger to index
     }
   });
 });

@@ -8,7 +8,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { put, list } from '@vercel/blob';
-import { BUILD, DATA, FPS, TRAITS, readJSON, writeJSON } from './config.mjs';
+import { BUILD, DATA, FPS, TRAITS, readJSON, staleBake, writeJSON } from './config.mjs';
 
 const DRY = process.argv.includes('--dry');
 // --local: no upload, no Blob: write build/manifest.local.json pointing at build/sets on the dev server, for the preview
@@ -16,6 +16,8 @@ const DRY = process.argv.includes('--dry');
 const LOCAL = process.argv.includes('--local');
 const SETS = path.join(BUILD, 'sets');
 if (!fs.existsSync(SETS)) throw new Error('no build/sets: run `bun run build` first');
+const stale = staleBake();
+if (stale) throw new Error(`${stale}: run \`bun src/bake.mjs\` first`);
 const clips = readJSON(path.join(BUILD, 'clips.json'));
 const weapons = readJSON(path.join(DATA, 'weapons.json'));
 const hash = (buf) => crypto.createHash('sha256').update(buf).digest('hex').slice(0, 12);

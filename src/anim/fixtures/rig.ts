@@ -1,9 +1,10 @@
 // A synthetic fox-like rig for the unit tests: every bone of rig.ts BONES, identity rest rotations, metres, an A-pose
-// with the thighs and tail under Spine as on the real rig. Proportions are roughly a 1.75 m fox's, not exact.
+// with the thighs and tail under Spine and the clavicles under Neck, as on the real rig. Proportions are roughly a 1.75 m
+// fox's, not exact. The real rigs' rest rotations are not identity: what depends on that is tested on data/anim/rigs.json.
 import { BONES, type RigData, type RigJoint, type V3 } from '../rig';
 
 const LEFT: Record<string, [string, V3]> = {
-  Clavicle: ['Spine2', [0.05, 0.12, 0.02]],
+  Clavicle: ['Neck', [0.05, -0.04, 0.01]],
   UpperArm: ['Clavicle', [0.12, 0, 0]],
   Forearm: ['UpperArm', [0.1, -0.24, 0]],
   Hand: ['Forearm', [0.09, -0.22, 0.02]],
@@ -27,7 +28,7 @@ export function syntheticRig(gender: 'F' | 'M' = 'F'): RigData {
     HeadNub: { parent: 'Head', t: [0, 0.22, 0] },
   };
   for (const [s, sx] of [['L', 1], ['R', -1]] as const) {
-    for (const [b, [p, t]] of Object.entries(LEFT)) j[`${s} ${b}`] = { parent: `${s} ${p}`.replace(`${s} Spine`, 'Spine'), t: [t[0] * sx, t[1], t[2]] };
+    for (const [b, [p, t]] of Object.entries(LEFT)) j[`${s} ${b}`] = { parent: `${s} ${p}`.replace(/^[LR] (Spine|Neck)/, '$1'), t: [t[0] * sx, t[1], t[2]] };
     for (let f = 0; f < 4; f++) {
       const seg: V3 = [FINGER_SEG[f][0] * sx, FINGER_SEG[f][1], FINGER_SEG[f][2]];
       j[`${s} Finger${f}`] = { parent: `${s} Hand`, t: [FINGER_BASE[f][0] * sx, FINGER_BASE[f][1], FINGER_BASE[f][2]] };

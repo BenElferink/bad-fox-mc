@@ -185,7 +185,8 @@ server's start-up included, and exits with its own code (124 when the deadline e
 
 A step that was ended halfway can run again. It is marked finished (`build/proof/done/`) only when it succeeds, and a
 step refuses to run (exit 3) while one it needs is not. Starting a step again unmarks it and everything made from it.
-The marks do not know about edits: after changing a clip, run `bake` and `publish-local` again before the stills. A
+The marks do not know about edits: after changing a clip, run `bake` and `publish-local` again before the stills
+(`publish-local` and the check refuse a bake older than the clips). A
 failing check, lint, build or test keeps nothing back, so the proof can still be shot. Logs go to `build/proof/run/`.
 `CHROMIUM_PATH` picks the headless browser and `PORT` (5193) the dev server's port.
 
@@ -225,16 +226,23 @@ token and the store id to the gitignored `.env.local`. Ben runs that step.
 - a keyed clip with keys or events outside it;
 - a NaN anywhere;
 - a baked clip missing from a set, or with non-unit quaternions or the wrong length;
+- a bake older than the clips or the code that bakes them (`build/bake.json` holds a hash of both; the upload and
+  `publish.mjs --local` refuse it too), or a hand-keyed clip whose baked tracks are more than 1° or 2 mm off the clip
+  sampled live;
+- an additive clip that adds nothing;
+- missing weapon data;
 - a hand more than 1 cm off its grip, or a foot more than 1 cm off its peg, on any of the 11 bikes for either gender.
   The ride check uses the real `FoxAnimator` and `RideController` through hop on, sitting still, leaning both ways,
-  steering both ways, braking, tucking and rough ground, then hop off;
+  steering both ways, braking, tucking, rough ground, in the air and looking aside, then hop off. The bike stands turned
+  and away from the origin, and the misses are measured against its own anchors at the end of each frame;
 - a rider whose torso (pelvis to neck) leans more than 70° from upright in any of those scenes (a rider folded over
   the tank still reaches the grips, so the contact check alone misses it).
 
 It warns when a standing fight clip pushes a foot more than 3 cm through the floor.
 
-The unit tests (`bun test`) cover IK, channel interpolation, mirroring, every keyed clip on both rigs, the retargeter
-and riding on a synthetic rig.
+The unit tests (`bun test`) cover IK, channel interpolation, mirroring, every keyed clip, the retargeter, the animator
+(cross-fades, one-shots, events, look-at), riding, weapons, the tail and the loader, on a synthetic rig; riding and
+look-at also run on both real rigs (`data/anim/rigs.json`).
 
 ## Runtime API (for the game, and #22 bike physics)
 
@@ -248,15 +256,25 @@ await anim.ready(['core']);
 anim.locomote(speed);                               // every frame on foot: idle / walk / run blended by m/s, feet phase-locked
 anim.update(dt);                                    // every frame, after the game moves the fox
 anim.on((e) => …);                                  // { name, clip, time }: 'impact', 'step_L', 'grab', 'seated', …
-anim.play('knockdown_back', { hold: true });        // one-shots resolve when they end; then locomotion (or `next`)
+anim.play('knockdown_back', { hold: true });        // resolves when the one-shot ends or is cut off; then locomotion (or `next`)
 anim.play('getup_back');
-anim.lookAt(target, 1);                             // head and neck turn toward a world point
+anim.toLocomotion();                                // cut a one-shot off (a respawn, a teleport)
+anim.lookAt(target, 1);                             // the head turns toward a world point (50° aside, 30° up or down)
 ```
+
+- `locomote()` lets a one-shot finish: a swing, a hit or a get-up keeps the body until it ends. A loop or a held last
+  frame gives way at once. `toLocomotion()` does not wait.
+- `play()` resolves when a one-shot ends or something takes its place, so nothing waits forever. `run()` is the same and
+  says which: `true` when it ran to its end. Both reject for a clip that is unknown or not loaded.
+- Events are told at the end of `update()`, when the pose is final: on `impact`, `weapon.tips()` is what the frame shows.
+  A clip that is fading out tells nothing more.
 
 **Riding (#22).** The physics owns the bike; the rider follows it.
 
 ```ts
 const ride = new RideController(anim, bikeObject3D, bike.rig, bike.ride.class);  // data/traits/manifest.json bikes[id]
+// make it while the bars point straight ahead: the grips are taken from the steer node as it is then
+ride.standSpot();            // the fox's feet to hop on from, in the bike's space; from elsewhere the hop on moves it there
 await ride.mount();          // hop on from the bike's left; resolves when seated (state 'riding')
 // every frame, before anim.update(dt):
 ride.set({ speed, topSpeed, lean, steer, throttle, brake, rough, airborne });
@@ -265,10 +283,15 @@ ride.set({ speed, topSpeed, lean, steer, throttle, brake, rough, airborne });
 // the physics also rotates the bike's steer node (bike.rig.steer.node) by the steer angle: the hands follow the node
 await ride.dismount();       // hop off to the left; the fox stays beside the bike (state 'off')
 ride.bail();                 // thrown off: the fox detaches keeping its world pose, plays bail then airborne;
-                             // the game flies it, then plays knockdown_back or knockdown_front and a get-up
+                             // the game flies it, then plays knockdown_back or knockdown_front and a get-up.
+                             // While the clips still load it only calls the mount off (state 'off')
 ride.miss;                   // { hands, feet } in metres this frame (debug: should stay under 0.01)
-ride.dispose();
+ride.dispose();              // gets a fox that is still on the bike off it
 ```
+
+- `mount()` rejects when its clips don't load or another clip takes the body halfway; the fox is then off the bike. When
+  `bail()`, `dismount()` or `dispose()` called it off, it resolves: read `state`.
+- A one-shot while riding (a hit that does not throw the rider) goes back to the ride loop by itself.
 
 - Seat styles come from the bike class (`STYLE_OF_CLASS`): cruiser (chopper, cruiser, retro), sport (sport,
   lightcycle, hover), offroad (offroad, scrambler), scooter, bicycle (pedals turn with speed).
@@ -287,7 +310,7 @@ ride.dispose();
 - The tuck brings the chest down to the tank. At the tuck layer's weight the lean solver keeps at least the tuck's
   lean (45°) and aims for a shorter reach, so the elbows bend and come in rather than the torso straightening back up.
 - The stand lifts the hips straight over the pegs, on the balls of the feet with the knees still bent (90 % of the leg
-  from hip to ankle), measured per bike and fox when it mounts. The foxes' legs are short against the bikes (seated,
+  from hip to ankle), measured per bike and fox. It comes in with speed (fully at 3 m/s), so a parked rider sits. The foxes' legs are short against the bikes (seated,
   they reach the pegs only by sinking into the seat), so the rise is about 7 cm on the Dirt Bike and 10 cm on the
   Scrambler. A fixed lift would pull the feet off the pegs.
 - In the air (`airborne`, any style) the `ride_air` layer lifts the hips 60 % of the way from the seat to standing on
@@ -304,6 +327,10 @@ weapon.tips();                // world handle and tip per blade on the 'impact' 
 await weapon.holster();
 ```
 
+`weapon.drawn` says where the weapon really is: it turns true at `grab` and false at `release`. Getting on a bike puts
+it on the back, and `draw()` and `attack()` do nothing there. A hit or a fall may cut in at any time: each call still
+resolves, and the guard comes back once the fox stands or walks.
+
 Two-handed classes keep the support hand on the shaft by IK every frame, however the swing bends the arms. Polearms
 and rifles are drawn and put back out by the right side, the far end up and away from the head; the support hand takes
 the shaft only once it is in front (`SUPPORT_HOLD`), since held out there the left arm would cross the face.
@@ -311,6 +338,10 @@ the shaft only once it is in front (`SUPPORT_HOLD`), since held out there the le
 **Layers, per frame:** base clip(s) cross-faded on a three.js `AnimationMixer` → upper-body overlay → additive layers →
 post steps in order (ride IK 10, weapon support hand 20) → tail spring → look-at.
 
+- The base weights always add up to 1. three.js fills anything short of 1 with the rest pose, which showed as a flash of
+  spread arms when a clip replayed or a third one cut in. `play()` uses its own copies of a clip (the same track
+  arrays), so a clip can fade into itself and `idle` can play on its own beside locomotion.
+- The look-at turns the head only: the neck carries the clavicles, and would pull the hands off the grips.
 - Before the mixer runs, the animator puts back the pose the mixer made last frame, and after it runs it saves the
   result. So the layers on top never accumulate. A paused or clamped action holds its pose (a knockdown with `hold`).
 - three.js writes a channel only when its blend differs from the one it made the frame before. A channel that holds

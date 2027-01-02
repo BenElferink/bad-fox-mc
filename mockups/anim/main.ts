@@ -121,11 +121,18 @@ async function spawn(ids: number[]) {
   actors = next;
 }
 
+let mounts = 0;
 async function mountAll(bikeId: string) {
-  const b = bikes[bikeId];
+  const b = bikes[bikeId], n = ++mounts;
   const scn = (await gltf.loadAsync(b.full)).scene;
+  if (n !== mounts) return; // another bike was picked while this one loaded
   await Promise.all(actors.map(async (a) => {
-    if (a.ride) { await a.ride.dismount(); a.ride.dispose(); if (a.bike) scene.remove(a.bike); }
+    if (a.ride) {
+      await a.ride.dismount();
+      if (n !== mounts) return; // the later pick takes it from here
+      a.ride.dispose();
+      if (a.bike) scene.remove(a.bike);
+    }
     // the rider works in a ground-level holder; the bike's mesh rides groundOffset above it (the Hover Bike floats)
     const bike = new THREE.Group();
     const mesh = scn.clone(true);
@@ -136,11 +143,14 @@ async function mountAll(bikeId: string) {
     scene.add(bike);
     a.bike = bike;
     a.ride = new RideController(a.anim, bike, b.rig, b.ride.class);
-    await a.ride.mount();
+    a.fox.position.copy(bike.localToWorld(a.ride.standSpot()));
+    a.fox.quaternion.identity();
+    await a.ride.mount().catch((e: unknown) => console.warn(a.label, e)); // another clip was played mid-hop
   }));
 }
 
 async function dismountAll() {
+  mounts++; // a bike that is still loading is not mounted any more
   await Promise.all(actors.map(async (a) => {
     if (!a.ride) return;
     await a.ride.dismount();
@@ -326,7 +336,7 @@ Object.assign(window, { viewer: {
     frozen = true;
     for (const a of actors) {
       a.fox.position.copy(a.home);
-      if (clip === 'loco') a.anim.locomote(speed); else void a.anim.play(clip, { fade: 0, hold: true }).catch(() => {});
+      if (clip === 'loco') { a.anim.locomote(speed); a.anim.toLocomotion(0); } else void a.anim.play(clip, { fade: 0, hold: true }).catch(() => {});
     }
     for (let k = 0; k < t - 1e-6; ) { const d = Math.min(1 / 60, t - k); for (const a of actors) a.anim.update(d); k += d; }
   },
@@ -347,8 +357,9 @@ Object.assign(window, { viewer: {
     frozen = true;
     const tick = () => new Promise((r) => setTimeout(r, 0));
     const run = runFrames;
-    for (const a of actors) { a.fox.position.copy(a.home); void a.anim.play('idle', { fade: 0 }); }
-    if (actors.some((a) => !a.weapon.drawn)) { for (const a of actors) void a.weapon.draw(); await tick(); await run(2); }
+    for (const a of actors) { a.fox.position.copy(a.home); a.anim.locomote(0); a.anim.toLocomotion(0); }
+    // on guard first, whatever the cell before left behind (a swing cut off, half a draw)
+    if (actors.some((a) => a.anim.upper !== a.weapon.clips.idle)) { for (const a of actors) void a.weapon.draw(); await tick(); await run(2); }
     if (attack) { for (const a of actors) void a.weapon.attack(attack); await tick(); }
     await run(t);
   },

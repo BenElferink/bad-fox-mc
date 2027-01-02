@@ -2,12 +2,16 @@
 // Fails (exit 1) on:
 //  1. keyed clips: keys out of order or outside the clip, events outside the clip, NaN in a sampled pose (both genders)
 //  2. baked sets (when built): a clip of clips.json missing from its set on either gender, NaN or non-unit quaternions,
-//     a duration that differs from clips.json
+//     a duration that differs from clips.json, a bake older than the clips, a hand-keyed clip whose baked tracks are more
+//     than a degree (or 2 mm) off the clip as the runtime samples it live (so what 3 checks live holds for the bake too),
+//     an additive clip that adds nothing
 //  3. riding: on all 11 bikes x both genders, through the real FoxAnimator and RideController (live keyed clips):
 //     hop on, then riding still, leaning, steering both ways, braking, tucking (the torso must stay within 70 degrees of
 //     upright: a reach solver that folds the rider over the bars to touch the grips fails); the worst hand and foot miss after the
 //     hands have settled must stay under 1 cm; hop off must end standing beside the bike; in the air the hips must come
-//     at least 2 cm off the seat. On the Tron it reports how far the rider's joints stand above its glass canopy
+//     at least 2 cm off the seat. The bike stands turned and away from the origin, its bars are turned as the fox gets
+//     on, it banks in the leans, and the misses are measured here against the bike's own anchors, not taken from the
+//     controller, after everything that runs in a frame (the head looking aside too). On the Tron it reports how far the rider's joints stand above its glass canopy
 //  4. weapons (when measured): every armed back part has its blades, dual ones two (weapons.mjs itself fails when a palm
 //     is off the weapon, on the blade side of a guard, on what a shaft carries, or a pair splits unevenly)
 //  5. held weapons (build/envelope.json from envelope.mjs, build/weapon-shapes.json from weapons.mjs): every class clip
@@ -20,7 +24,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import * as THREE from 'three';
-import { BUILD, DATA, GENDERS, TRAITS, readJSON } from './config.mjs';
+import { BUILD, DATA, GENDERS, TRAITS, readJSON, staleBake } from './config.mjs';
 import { io, readGLB } from './gltf.mjs';
 import { foxFromRig } from '../../../src/anim/headless.ts';
 import { compile, poseAt, sampleClip, skeletonContext } from '../../../src/anim/keyed.ts';
@@ -29,9 +33,9 @@ import { heldMatrix, placeSupport, supportWeight } from '../../../src/anim/weapo
 import { groundPenetration } from '../../../src/anim/measure.ts';
 import { KEYED_CLIPS, FIGHT_CLIPS, classClips, WEAPON_CLASSES } from '../../../src/anim/clips/index.ts';
 import { FoxAnimator } from '../../../src/anim/animator.ts';
-import { RideController } from '../../../src/anim/ride.ts';
+import { RideController, RIDE_IDLE } from '../../../src/anim/ride.ts';
 import { createLiveLibrary } from '../../../src/anim/live.ts';
-import { UPPER, LOWER } from '../../../src/anim/rig.ts';
+import { UPPER, LOWER, buildSkeleton, canonical } from '../../../src/anim/rig.ts';
 
 const RIGS = readJSON(path.join(DATA, 'rigs.json'));
 const WEAPONS = path.join(DATA, 'weapons.json');
@@ -41,6 +45,19 @@ const warn = (m) => { warns.push(m); console.log('warn', m); };
 const bad = (arr) => arr.some((v) => !Number.isFinite(v));
 const maskOf = (m) => (m === 'upper' ? UPPER : m === 'lower' ? LOWER : null);
 const tick = () => new Promise((r) => setImmediate(r));
+
+/** degrees between two rotations */
+const angle = (a, b) => THREE.MathUtils.radToDeg(new THREE.Quaternion(...a).normalize().angleTo(new THREE.Quaternion(...b).normalize()));
+/** a baked track (linear) at time t */
+function trackAt(smp, t) {
+  const I = smp.getInput(), O = smp.getOutput(), n = I.getCount();
+  let i = 0;
+  while (i < n - 1 && I.getScalar(i + 1) < t) i++;
+  const a = O.getElement(i, []);
+  if (i >= n - 1) return a;
+  const b = O.getElement(i + 1, []), t0 = I.getScalar(i), t1 = I.getScalar(i + 1), u = THREE.MathUtils.clamp((t - t0) / (t1 - t0), 0, 1);
+  return a.length === 4 ? new THREE.Quaternion(...a).slerp(new THREE.Quaternion(...b), u).toArray() : a.map((x, k) => x + (b[k] - x) * u);
+}
 
 // 1. keyed clips
 async function keyedClips() {
@@ -55,6 +72,12 @@ async function keyedClips() {
     for (const c of KEYED_CLIPS) {
       const s = sampleClip(sk, c, 30, maskOf);
       if (Object.values(s.rot).some(bad) || (s.pelvis && bad(s.pelvis))) fail(`${c.name} (${g}): NaN in the sampled pose`);
+      if (c.additive) {
+        // what it adds is its last frame against its first
+        const turned = Math.max(...Object.values(s.rot).map((r) => angle(r.slice(0, 4), r.slice(-4))));
+        const moved = s.pelvis ? Math.hypot(...[0, 1, 2].map((k) => s.pelvis.at(k - 3) - s.pelvis[k])) : 0;
+        if (turned < 1 && moved < 0.005) fail(`${c.name} (${g}): an additive clip that adds nothing`);
+      }
     }
     for (const c of FIGHT_CLIPS.filter((c) => !c.additive && (c.mask ?? 'full') === 'full' && !/getup/.test(c.name))) {
       const d = groundPenetration(sk, sampleClip(sk, c, 30, maskOf));
@@ -68,6 +91,10 @@ async function keyedClips() {
 async function bakedSets() {
   const SETS = path.join(BUILD, 'sets');
   if (fs.existsSync(SETS)) {
+    const stale = staleBake(true); // (a --keyed-only bake can be checked, not published)
+    if (stale) { fail(`baked: ${stale} (run bun src/bake.mjs)`); return; }
+    const keyed = new Map(KEYED_CLIPS.map((c) => [c.name, c]));
+    const rigs = Object.fromEntries(GENDERS.map((g) => [g, buildSkeleton(RIGS[g])]));
     const meta = readJSON(path.join(BUILD, 'clips.json'));
     const bySet = {};
     for (const [n, m] of Object.entries(meta)) (bySet[m.set] ??= []).push(n);
@@ -90,7 +117,24 @@ async function bakedSets() {
               if (Math.abs(l - 1) > 0.01) { fail(`${n} (${g}): quaternion of length ${l.toFixed(3)}`); break; }
             }
           }
-          if (Math.abs(end - meta[n].duration) > 1 / 30 + 1e-3) fail(`${n} (${g}): ${end.toFixed(3)} s baked, ${meta[n].duration} s in clips.json`);
+          if (Math.abs(end - meta[n].duration) > 2e-3) fail(`${n} (${g}): ${end.toFixed(3)} s baked, ${meta[n].duration} s in clips.json`);
+          const live = keyed.get(n);
+          if (!live) continue;
+          const s = sampleClip(rigs[g], live, 30, maskOf), last = s.times.length - 1;
+          const tracks = new Map(a.listChannels().map((ch) => [`${canonical(ch.getTargetNode().getName())}.${ch.getTargetPath()}`, ch.getSampler()]));
+          let off = '', worst = 0;
+          for (const i of new Set([0, 0.25, 0.5, 0.75, 1].map((u) => Math.round(u * last)))) {
+            for (const [bone, r] of Object.entries(s.rot)) {
+              const smp = tracks.get(`${bone}.rotation`);
+              const d = smp ? angle(trackAt(smp, s.times[i]), r.slice(i * 4, i * 4 + 4)) : Infinity;
+              if (d > Math.max(1, worst)) { worst = d; off = smp ? `${bone} is ${d.toFixed(1)} degrees off at ${s.times[i].toFixed(2)} s` : `${bone} has no track`; }
+            }
+            if (!s.pelvis || off) continue;
+            const smp = tracks.get('Pelvis.translation'), p = smp && trackAt(smp, s.times[i]);
+            const d = p ? Math.hypot(...p.map((x, k) => x - s.pelvis[i * 3 + k])) * rigs[g].unitM : Infinity;
+            if (d > 0.002) off = `the pelvis is ${(d * 1000).toFixed(0)} mm off at ${s.times[i].toFixed(2)} s`;
+          }
+          if (off) fail(`${n} (${g}): the bake is not the clip: ${off}`);
         }
       }
     console.log(`baked: ${Object.keys(meta).length} clips in ${Object.keys(bySet).length} sets`);
@@ -103,7 +147,7 @@ async function riding() {
   const SCENES = [
     ['still', {}], ['lean left', { lean: 0.6 }], ['lean right', { lean: -0.6 }], ['steer left', { steer: 0.35 }], ['steer right', { steer: -0.35 }],
     ['brake', { brake: 1 }], ['tuck', { speed: 28, throttle: 1 }], ['rough', { rough: 1, speed: 10 }],
-    ['airborne', { airborne: true, speed: 14 }],
+    ['airborne', { airborne: true, speed: 14 }], ['looking aside', { speed: 8 }],
   ];
   // the Tron's glass canopy (its own mesh, Tr_Glass): bike-space vertices, to say how far the rider stands through it
   const canopy = [];
@@ -126,8 +170,8 @@ async function riding() {
   const CANOPY_JOINTS = ['Spine1', 'Spine2', 'Neck', 'Head', 'HeadNub', 'L UpperArm', 'R UpperArm', 'L Forearm', 'R Forearm'];
   /** How far each joint stands above the glass over it (cm; negative: under the glass), from the canopy's top surface
    *  within 5 cm across. Joints with no glass over or under them are left out. */
-  const throughCanopy = (bones) => CANOPY_JOINTS.flatMap((j) => {
-    const p = bones[j].getWorldPosition(new THREE.Vector3());
+  const throughCanopy = (bones, bike) => CANOPY_JOINTS.flatMap((j) => {
+    const p = bike.worldToLocal(bones[j].getWorldPosition(new THREE.Vector3()));
     let top = -Infinity;
     for (const v of canopy) if (Math.hypot(v.x - p.x, v.z - p.z) < 0.05) top = Math.max(top, v.y);
     return top > -Infinity ? [`${j} ${((p.y - top) * 100).toFixed(0)}`] : [];
@@ -152,17 +196,40 @@ async function riding() {
       }
       scene.add(fox);
       const ride = new RideController(anim, root, bike.rig, bike.ride.class);
+      // a bike parked anywhere, its bars turned, the fox beside it
+      root.rotation.order = 'YXZ';
+      root.position.set(14, 0, -9);
+      root.rotation.y = 2.2;
+      if (steer) steer.rotation.y = 0.4;
+      root.updateMatrixWorld(true);
+      fox.position.copy(root.localToWorld(ride.standSpot()));
+      fox.quaternion.copy(root.quaternion);
+      // where the hands and feet belong, worked out from the bike's rig alone
+      const gf = { L: gripFrame(anim.bones, 'L', anim.rest), R: gripFrame(anim.bones, 'R', anim.rest) };
+      const side = (v, s) => new THREE.Vector3(s === 'L' ? v[0] : -v[0], v[1] + bike.rig.groundOffset, v[2]);
+      const offBy = () => {
+        const d = { hands: 0, feet: bike.ride.class === 'bicycle' ? ride.miss.feet : 0 }; // (a bicycle's pedals go round)
+        for (const s of ['L', 'R']) {
+          const grip = side(bike.rig.anchors.grip, s);
+          if (steer) grip.sub(steer.position).applyQuaternion(steer.quaternion).add(steer.position);
+          d.hands = Math.max(d.hands, root.localToWorld(grip).distanceTo(anim.bones[`${s} Hand`].localToWorld(gf[s].palm.clone())));
+          if (bike.ride.class !== 'bicycle') d.feet = Math.max(d.feet, root.localToWorld(side(bike.rig.anchors.peg, s)).distanceTo(anim.bones[`${s} Toe0`].getWorldPosition(new THREE.Vector3())));
+        }
+        return d;
+      };
       const up = new THREE.Vector3(), a = new THREE.Vector3();
       let stoop = 0, stoopAt = '';
       const frames = async (n, input = {}, name = '') => {
         let worst = { hands: 0, feet: 0 };
         for (let i = 0; i < n; i++) {
-          ride.set({ ...input });
+          ride.set({ ...RIDE_IDLE, ...input });
           if (steer) steer.rotation.y = input.steer ?? 0;
+          root.rotation.z = -(input.lean ?? 0); // the physics banks the bike by the lean (+ left)
+          anim.lookAt(name === 'looking aside' ? root.localToWorld(new THREE.Vector3(6, 2, 3)) : null);
           anim.update(1 / 30);
           await tick();
-          if (i > n / 2) worst = { hands: Math.max(worst.hands, ride.miss.hands), feet: Math.max(worst.feet, ride.miss.feet) };
-          const torso = up.copy(anim.bones.Neck.getWorldPosition(a)).sub(anim.bones.Pelvis.getWorldPosition(new THREE.Vector3())).normalize();
+          if (i > n / 2) { const d = offBy(); worst = { hands: Math.max(worst.hands, d.hands), feet: Math.max(worst.feet, d.feet) }; }
+          const torso = up.copy(anim.bones.Neck.getWorldPosition(a)).sub(anim.bones.Pelvis.getWorldPosition(new THREE.Vector3())).applyQuaternion(root.quaternion.clone().invert()).normalize(); // from the bike's own upright
           const deg = THREE.MathUtils.radToDeg(Math.acos(THREE.MathUtils.clamp(torso.y, -1, 1)));
           if (deg > stoop) { stoop = deg; stoopAt = name; }
         }
@@ -178,7 +245,7 @@ async function riding() {
         const hips = anim.bones.Pelvis.getWorldPosition(new THREE.Vector3()).y;
         if (name === 'still') seated = hips;
         if (name === 'airborne' && hips - seated < 0.02) fail(`${id} (${g}): in the air the hips rise only ${((hips - seated) * 100).toFixed(1)} cm off the seat`);
-        if (id === 'tron' && canopy.length && (name === 'still' || name === 'tuck')) canopyRows.push(`tron ${g} ${name}: cm above the glass: ${throughCanopy(anim.bones).join(', ') || 'no joint over or under it'}`);
+        if (id === 'tron' && canopy.length && (name === 'still' || name === 'tuck')) canopyRows.push(`tron ${g} ${name}: cm above the glass: ${throughCanopy(anim.bones, root).join(', ') || 'no joint over or under it'}`);
         if (m.hands > worst.hands || m.feet > worst.feet) where = name;
         worst = { hands: Math.max(worst.hands, m.hands), feet: Math.max(worst.feet, m.feet) };
       }
@@ -188,6 +255,8 @@ async function riding() {
       for (let i = 0; i < 90 && ride.state !== 'off'; i++) { anim.update(1 / 30); await tick(); }
       await Promise.race([off, tick()]);
       if (ride.state !== 'off') fail(`${id} (${g}): still ${ride.state} after 3 s of hop_off`);
+      const beside = fox.getWorldPosition(new THREE.Vector3()).distanceTo(root.localToWorld(ride.standSpot()));
+      if (fox.parent === root || beside > 0.02) fail(`${id} (${g}): the hop off ends ${(beside * 100).toFixed(0)} cm from the spot beside the bike`);
       rows.push(`${id.padEnd(11)} ${g}  hands ${(worst.hands * 100).toFixed(2)} cm  feet ${(worst.feet * 100).toFixed(2)} cm  (worst: ${where})  torso ${stoop.toFixed(0)}° (${stoopAt})`);
       if (worst.hands > 0.01) fail(`${id} (${g}): a hand misses its grip by ${(worst.hands * 100).toFixed(1)} cm (${where})`);
       if (worst.feet > 0.01) fail(`${id} (${g}): a foot misses its peg by ${(worst.feet * 100).toFixed(1)} cm (${where})`);
@@ -209,7 +278,7 @@ async function weaponData() {
       for (const b of m.blades) if (bad([...b.handle, ...b.tip, ...b.edge])) fail(`${slug}: NaN in a blade`);
     }
     console.log(`weapons: ${Object.keys(w).length} armed back parts`);
-  }
+  } else fail('weapons: data/anim/weapons.json missing (bun src/weapons.mjs)');
 }
 
 // 5. held weapons
@@ -275,7 +344,7 @@ async function heldWeapons() {
               const supW = meta?.support && held.length ? supportWeight(cls, name.endsWith('_draw') ? t : null, name.endsWith('_holster') ? t : null) : 0;
               if (supW > 0) {
                 const h = held[0];
-                placeSupport(b, grips.L, h.handle, h.tip, h.edge, meta.support * b.Spine2.getWorldScale(new THREE.Vector3()).x, cls, sk.root, supW);
+                placeSupport(b, grips.L, skeletonContext(sk).chestRest, h.handle, h.tip, h.edge, meta.support * b.Spine2.getWorldScale(new THREE.Vector3()).x, cls, sk.root, supW);
                 sk.root.updateMatrixWorld(true);
                 invs = new Map();
               }

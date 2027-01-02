@@ -27,7 +27,11 @@ export interface BikeRig {
   wheels?: { rear?: { radius: number } };
 }
 
-/** What the bike physics (#22) tells the rider each frame. Angles in radians; + lean and + steer are to the left. */
+/**
+ * What the bike physics (#22) tells the rider each frame. Angles in radians; + lean and + steer are to the left. The
+ * hands follow the steer node itself, which the physics turns: `steer` is here for the game's own use and moves nothing
+ * (a bike without a steer node, the Chopper, keeps its bars and the hands still).
+ */
 export interface RideInput {
   speed: number;
   topSpeed: number;
@@ -58,8 +62,14 @@ const STAND_LEG = 0.9;
  * and how far back they shift (metres), so the body comes off the seat and the arms take the bars */
 const AIR_RISE = 0.6, AIR_BACK = 0.04;
 const LAYERS = ['ride_lean_L', 'ride_lean_R', 'ride_tuck', 'ride_brace', 'ride_stand', 'ride_air'];
+/** metres per second: from standstill to this, rough ground gets an offroad rider up off the seat (parked, it sits) */
+const STAND_SPEED = 3;
+/** seconds of the hop on over which the fox moves from where it stood to the clip's spot beside the bike */
+const STEP_IN = 0.25;
 /** seconds: how fast the torso's lean follows the bars (a time constant) */
 const LEAN_TAU = 0.1;
+/** how much of a lean Spine1 takes; Spine2 takes the rest */
+const LEAN_SHARE = 0.55;
 
 interface StyleTune {
   /** elbow and knee bend directions (left side, bike space) */
@@ -88,6 +98,7 @@ const sample = (curve: [number, number][] | undefined, t: number, dflt = 1) => {
   }
   return curve[curve.length - 1][1];
 };
+const smooth = THREE.MathUtils.smoothstep;
 const V = (a: V3) => new THREE.Vector3(a[0], a[1], a[2]);
 const mirror = (a: V3): V3 => [-a[0], a[1], a[2]];
 
@@ -115,11 +126,20 @@ export class RideController {
   lean = 0;
   /** chest twist toward the far grip, radians, kept between frames */
   private yaw = 0;
+  /** where the fox stood when the hop on began, bike space */
+  private from = { p: new THREE.Vector3(), q: new THREE.Quaternion() };
+  /** the latest mount, dismount or bail: an older one that wakes up after it does nothing more */
+  private op = 0;
+  private mounting: Promise<void> | null = null;
 
   readonly anim: FoxAnimator;
   readonly bike: THREE.Object3D;
   readonly rig: BikeRig;
 
+  /**
+   * Make it while the bars point straight ahead (as the bike loads): the grips are taken from the steer node as it is now.
+   * From then on they turn with it, mounted or not.
+   */
   constructor(anim: FoxAnimator, bike: THREE.Object3D, rig: BikeRig, rideClass: string) {
     this.anim = anim;
     this.bike = bike;
@@ -128,6 +148,7 @@ export class RideController {
     this.steerNode = (rig.steer && bike.getObjectByName(rig.steer.node)) || bike;
     this.grip = { L: gripFrame(anim.bones, 'L', anim.rest), R: gripFrame(anim.bones, 'R', anim.rest) };
     this.foot = { L: footFrame(anim.bones, 'L'), R: footFrame(anim.bones, 'R') };
+    this.fit();
     this.removePost = anim.addPost((dt) => this.step(dt), 10);
   }
 
@@ -140,12 +161,17 @@ export class RideController {
     return new THREE.Vector3(half + STAND_OFF, this.anim.restPelvis.y, this.rig.anchors.seat[2] + this.slide);
   }
 
+  /** Where the fox stands to hop on and after hopping off: its feet, in the bike's space, facing the way the bike does. */
+  standSpot() { return this.standPelvis().sub(this.anim.restPelvis); }
+
   /**
    * Slide along the seat so the legs reach the pegs without locking the knees and the arms reach the grips: measured on
-   * the fox at rest (its hips, shoulders and limb lengths), once per mount.
+   * the fox at rest (its hips, shoulders and limb lengths), whatever it is doing now.
    */
-  fit() {
+  private fit() {
     const b = this.anim.bones, fox = this.anim.fox;
+    const now = Object.entries(this.anim.rest).map(([k, q]) => { const was = b[k].quaternion.clone(); b[k].quaternion.copy(q); return [b[k], was] as const; });
+    fox.updateWorldMatrix(true, true);
     const local = (o: THREE.Object3D) => fox.worldToLocal(o.getWorldPosition(new THREE.Vector3()));
     const pel = local(b.Pelvis);
     const hip = local(b['L Thigh']).sub(pel), shoulder = local(b['L UpperArm']).sub(pel);
@@ -170,78 +196,119 @@ export class RideController {
     this.bike.updateMatrixWorld(true);
     this.gripLocal.L = this.steerNode.worldToLocal(this.bike.localToWorld(this.anchor(this.rig.anchors.grip)));
     this.gripLocal.R = this.steerNode.worldToLocal(this.bike.localToWorld(this.anchor(mirror(this.rig.anchors.grip))));
+    for (const [bone, q] of now) bone.quaternion.copy(q);
+    fox.updateMatrixWorld(true);
   }
 
   // ---- states -----------------------------------------------------------------------------------------------------------
 
-  /** Hop on from the bike's left. Resolves when seated. */
-  async mount() {
+  /**
+   * Hop on from the bike's left, from wherever the fox stands (standSpot() is the place; from elsewhere it is moved there
+   * as the hop starts). Resolves when seated, or when bail(), dismount() or dispose() called it off (`state` says which);
+   * rejects when the clips don't load or another clip took the body halfway, which leaves the fox off the bike.
+   */
+  mount(): Promise<void> {
+    if (this.mounting) return this.mounting;
+    if (this.state === 'riding') return Promise.resolve();
+    const p: Promise<void> = this.hopOn().finally(() => { if (this.mounting === p) this.mounting = null; });
+    return (this.mounting = p);
+  }
+
+  private async hopOn() {
+    const op = ++this.op;
     await this.anim.ready(['core', 'ride']);
-    this.fit();
+    if (op !== this.op) return;
     const fox = this.anim.fox;
-    this.bike.add(fox);
-    fox.quaternion.identity();
-    fox.position.copy(this.standPelvis()).sub(this.anim.restPelvis);
+    this.bike.attach(fox);
+    this.from = { p: fox.position.clone(), q: fox.quaternion.clone() };
     this.locks = { L: null, R: null };
     this.lean = 0; this.yaw = 0; // standing beside the bike
     this.anim.tail.reset();
     this.state = 'mounting';
-    await this.anim.play('hop_on', { hold: true, fade: 0.15 });
-    this.state = 'riding';
-    await this.anim.play(`ride_${this.style}`, { fade: 0.25 });
+    const ended = await this.anim.run('hop_on', { hold: true, fade: 0.15 });
+    if (op !== this.op) return;
+    if (!ended) {
+      this.leave('off', 0.1);
+      throw new Error('another clip cut the hop on short');
+    }
+    this.state = 'riding'; // the seated loop starts with the next frame's step
   }
 
-  /** Hop off to the bike's left, then stand there (the fox stays a child of the bike's parent). */
+  /** Hop off to the bike's left, then stand there (the fox goes to the bike's parent). Calls off a mount that still loads. */
   async dismount() {
+    if (this.state === 'off') this.callOff();
     if (this.state !== 'riding') return;
+    const op = ++this.op;
     this.state = 'dismounting';
     this.locks = { L: null, R: null };
     for (const n of LAYERS) this.anim.additive(n, 0, 0.1);
-    await this.anim.play('hop_off', { hold: true, fade: 0.15 });
-    this.detach();
-    this.anim.locomote(0);
+    const ended = await this.anim.run('hop_off', { hold: true, fade: 0.15 });
+    if (op !== this.op) return;
+    this.leave('off', 0.1);
+    if (ended) this.anim.toLocomotion();
   }
 
-  /** Thrown off: the fox leaves the bike (keeping where it is in the world); the game moves it, then plays a knockdown. */
+  /**
+   * Thrown off: the fox leaves the bike (keeping where it is in the world); the game moves it, then plays a knockdown.
+   * Before the hop on has started (the clips still load) it only calls the mount off.
+   */
   bail() {
-    if (this.state === 'off' || this.state === 'bailed') return;
-    for (const n of LAYERS) this.anim.additive(n, 0, 0.05);
-    this.detach();
-    this.state = 'bailed';
+    if (this.state === 'off' || this.state === 'bailed') { this.callOff(); return; }
+    this.leave('bailed', 0.05);
     void this.anim.play('bail', { fade: 0.06, next: 'airborne' });
   }
 
-  private detach() {
+  private callOff() {
+    this.op++;
+    this.mounting = null;
+  }
+
+  /** The fox off the bike where it is in the world, the ride's layers fading; what it does next is the caller's. */
+  private leave(state: 'off' | 'bailed', ease: number) {
+    this.callOff();
+    for (const n of LAYERS) if (this.anim.additiveWeight(n) > 0) this.anim.additive(n, 0, ease);
     const fox = this.anim.fox;
     if (fox.parent === this.bike) (this.bike.parent ?? this.bike).attach(fox);
-    if (this.state !== 'bailed') this.state = 'off';
+    this.state = state;
     this.miss = { hands: 0, feet: 0 };
   }
 
-  /** The physics' latest numbers; the rider's layers follow them. */
+  /** The physics' latest numbers; the rider's layers follow them. Anything that is not a number is left as it was. */
   set(input: Partial<RideInput>) {
-    Object.assign(this.input, input);
+    const to = this.input as unknown as Record<string, unknown>;
+    for (const [k, v] of Object.entries(input)) if (typeof v === 'boolean' || Number.isFinite(v)) to[k] = v;
     if (this.state !== 'riding') return;
-    const i = this.input, st = STYLE[this.style];
+    const i = this.input, st = STYLE[this.style], speed = Math.abs(i.speed);
     const lean = THREE.MathUtils.clamp(i.lean / 0.7, -1, 1);
     this.anim.additive('ride_lean_L', Math.max(0, lean));
     this.anim.additive('ride_lean_R', Math.max(0, -lean));
     const fast = THREE.MathUtils.clamp((i.speed / Math.max(i.topSpeed, 1) - 0.5) / 0.4, 0, 1);
-    this.anim.additive('ride_tuck', fast * (0.4 + 0.6 * i.throttle) * st.tuck, 0.35);
+    this.anim.additive('ride_tuck', fast * (0.4 + 0.6 * THREE.MathUtils.clamp(i.throttle, 0, 1)) * st.tuck, 0.35);
     this.anim.additive('ride_brace', THREE.MathUtils.clamp(i.brake, 0, 1), 0.1);
-    this.anim.additive('ride_stand', this.style === 'offroad' && !i.airborne ? THREE.MathUtils.clamp(i.rough, 0, 1) : 0, 0.2);
+    this.anim.additive('ride_stand', this.style === 'offroad' && !i.airborne ? THREE.MathUtils.clamp(i.rough, 0, 1) * Math.min(1, speed / STAND_SPEED) : 0, 0.2);
     // in the air (any style): off the seat, the knees giving (it looked seated when this only added to ride_stand)
     this.anim.additive('ride_air', i.airborne ? 1 : 0, 0.12);
   }
 
-  /** Stops driving the fox (call when the fox or the bike goes away). */
-  dispose() { this.removePost(); }
+  /** Stops driving the fox (call when the fox or the bike goes away). A fox still on the bike gets off where it is. */
+  dispose() {
+    const aboard = this.state !== 'off' && this.state !== 'bailed';
+    if (aboard) this.leave('off', 0.1);
+    else this.callOff();
+    this.removePost();
+    if (aboard) this.anim.toLocomotion();
+  }
 
   // ---- per frame ------------------------------------------------------------------------------------------------------
 
   private step(dt: number) {
     if (this.state === 'off' || this.state === 'bailed') return;
     const fox = this.anim.fox, b = this.anim.bones;
+    // the game put the fox somewhere else without a word: it is off the bike
+    if (fox.parent !== this.bike) { this.leave('off', 0.1); return; }
+    // the seated loop: at the end of the hop on, and again after a one-shot (a hit that did not throw the rider) is over
+    const at = this.anim.current;
+    if (this.state === 'riding' && (at === 'hop_on' || at === 'locomotion')) void this.anim.play(`ride_${this.style}`, { fade: 0.25 });
     const clipName = this.state === 'mounting' ? 'hop_on' : this.state === 'dismounting' ? 'hop_off' : null;
     const meta = clipName ? this.anim.lib.meta(clipName) : undefined;
     const t = clipName ? this.anim.timeOf(clipName) ?? 0 : 0;
@@ -255,14 +322,21 @@ export class RideController {
     // 1. pelvis: on the seat, or on the hop's path between the stand spot and the seat
     const path = clipName ? sample(c?.path, t) : 1, lift = clipName ? sample(c?.lift, t, 0) : 0;
     const pelvis = this.standPelvis().lerp(this.seatPelvis(), path).add(new THREE.Vector3(0, lift, 0));
-    // up on the pegs, by the stand layer's weight (the layer itself only bends the spine)
-    if (this.state === 'riding') {
-      pelvis.lerp(this.standOnPegs, this.anim.additiveWeight('ride_stand'));
-      // in the air: up off the seat part of the way to the pegs, and back
-      const air = this.seatPelvis().lerp(this.standOnPegs, AIR_RISE).add(new THREE.Vector3(0, 0, -AIR_BACK));
-      pelvis.lerp(air, this.anim.additiveWeight('ride_air'));
-    }
+    // up on the pegs, by the stand layer's weight (the layer itself only bends the spine). The weights fade out into a hop
+    // off, so the hips come down with them
+    const aboard = THREE.MathUtils.clamp(path, 0, 1);
+    const stand = this.anim.additiveWeight('ride_stand') * aboard, air = this.anim.additiveWeight('ride_air') * aboard;
+    pelvis.lerp(this.standOnPegs, stand);
+    // in the air: up off the seat part of the way to the pegs, and back
+    pelvis.lerp(this.seatPelvis().lerp(this.standOnPegs, AIR_RISE).add(new THREE.Vector3(0, 0, -AIR_BACK)), air);
     fox.position.copy(pelvis).sub(this.anim.restPelvis);
+    fox.quaternion.identity();
+    // hopping on: from where it stood when it was told to
+    const stepIn = this.state === 'mounting' ? 1 - smooth(t, 0, STEP_IN) : 0;
+    if (stepIn > 0) {
+      fox.position.addScaledVector(this.from.p.clone().sub(this.standSpot()), stepIn);
+      fox.quaternion.slerp(this.from.q, stepIn);
+    }
     fox.updateMatrixWorld(true);
     this.sink = 0;
 
@@ -271,8 +345,7 @@ export class RideController {
     if (w.footL > 0 || w.footR > 0) {
       const lift = Math.max(0, this.bike.worldToLocal(b.Pelvis.getWorldPosition(new THREE.Vector3())).y - this.seatPelvis().y);
       // (standing on the pegs sinks nothing: standOnPegs already counts the pointed toes this check leaves out)
-      const up = this.state === 'riding' ? Math.max(this.anim.additiveWeight('ride_stand'), this.anim.additiveWeight('ride_air')) : 0;
-      const maxSink = (SEAT_SINK * Math.min(1, path) + lift) * (1 - up);
+      const maxSink = (SEAT_SINK * Math.min(1, path) + lift) * (1 - Math.max(stand, air));
       for (let it = 0; it < 3; it++) {
         let excess = 0;
         for (const s of ['L', 'R'] as const) {
@@ -327,7 +400,8 @@ export class RideController {
     }
 
     // 4. feet: pegs (pedals on a bicycle), planted spots during a hop
-    if (this.style === 'bicycle') this.crank += (this.input.speed / (this.rig.wheels?.rear?.radius ?? 0.3)) / GEAR * dt;
+    // (the crank's angle goes from ahead up to the top: pedalling forward, the top pedal moves ahead, so it turns down)
+    if (this.style === 'bicycle') this.crank -= (this.input.speed / (this.rig.wheels?.rear?.radius ?? 0.3)) / GEAR * dt;
     let footMiss = 0;
     for (const s of ['L', 'R'] as const) {
       const sx = s === 'L' ? 1 : -1;
@@ -365,27 +439,36 @@ export class RideController {
 
   /**
    * Turns Spine1 and Spine2 about the bike's left-right axis until the mean shoulder-to-grip distance is `reach` of the
-   * arm. A few secant steps; the lean is kept between frames so it eases rather than snaps.
+   * arm; the lean is kept between frames so it eases rather than snaps. The search works on points (where a lean would
+   * put each shoulder), so the bones move only once it is done: it runs for every rider, every frame.
    */
   private solveLean(gripW: { L: THREE.Vector3; R: THREE.Vector3 }, reach: number, weight: number, dt: number, from = 0) {
     const b = this.anim.bones;
     const axis = new THREE.Vector3(1, 0, 0).applyQuaternion(this.bike.getWorldQuaternion(new THREE.Quaternion()));
     // Spine1 and Spine2: the thighs and the tail hang off Spine on this rig, so bending above it leaves the hips alone
     const spine = b.Spine1, spine1 = b.Spine2;
-    const q0 = spine.quaternion.clone(), q1 = spine1.quaternion.clone();
     const lenL = limbLength(limbs(b, 'L').arm), lenR = limbLength(limbs(b, 'R').arm);
-    const apply = (a: number) => {
-      spine.quaternion.copy(q0); spine1.quaternion.copy(q1);
-      spine.updateMatrixWorld(true);
-      rotateWorld(spine, new THREE.Quaternion().setFromAxisAngle(axis, a * 0.55));
-      rotateWorld(spine1, new THREE.Quaternion().setFromAxisAngle(axis, a * 0.45));
+    const P1 = new THREE.Vector3(), P12 = new THREE.Vector3(), toL = new THREE.Vector3(), toR = new THREE.Vector3(), p = new THREE.Vector3(), o = new THREE.Vector3();
+    /** the pivots and shoulders as they are now */
+    const measure = () => {
+      spine.getWorldPosition(P1);
+      spine1.getWorldPosition(P12);
+      b['L UpperArm'].getWorldPosition(toL).sub(P12);
+      b['R UpperArm'].getWorldPosition(toR).sub(P12);
+      P12.sub(P1);
     };
-    const err = (a: number) => {
-      apply(a);
-      const dl = gripW.L.distanceTo(b['L UpperArm'].getWorldPosition(new THREE.Vector3())) / lenL;
-      const dr = gripW.R.distanceTo(b['R UpperArm'].getWorldPosition(new THREE.Vector3())) / lenR;
-      return Math.max(dl, dr) - reach; // the farther arm: an average lets a near grip hide an over-stretched arm
+    /** how far a shoulder is from its grip, in arms, with the spine turned `a` about `ax`, Spine1 taking `share` of it */
+    const far = (side: 'L' | 'R', ax: THREE.Vector3, a: number, share: number) => {
+      p.copy(P12).applyAxisAngle(ax, a * share).add(P1).add(o.copy(side === 'L' ? toL : toR).applyAxisAngle(ax, a));
+      return gripW[side].distanceTo(p) / (side === 'L' ? lenL : lenR);
     };
+    const turn = (ax: THREE.Vector3, a: number, share: number) => {
+      rotateWorld(spine, new THREE.Quaternion().setFromAxisAngle(ax, a * share));
+      rotateWorld(spine1, new THREE.Quaternion().setFromAxisAngle(ax, a * (1 - share)));
+    };
+    measure();
+    // the farther arm: an average lets a near grip hide an over-stretched arm
+    const err = (a: number) => Math.max(far('L', axis, a, LEAN_SHARE), far('R', axis, a, LEAN_SHARE)) - reach;
     // The reach is not monotonic in the lean: far enough forward the shoulders pass over the grips and the arms reach
     // again, which folds the rider in half. So take the most upright lean that gives the reach: walk out from upright
     // (forward when the grips are too far, back when they are too close) to the first crossing, then bisect it. With no
@@ -413,7 +496,7 @@ export class RideController {
     // at least `from` forward (the tuck: the chest stays down and the elbows bend instead)
     lean = Math.max(lean, from);
     this.lean += (lean - this.lean) * (1 - Math.exp(-dt / LEAN_TAU));
-    apply(this.lean * weight);
+    turn(axis, this.lean * weight, LEAN_SHARE);
     // eyes on the road: the head takes back most of a forward lean (not a lean back, where the chin would lift). The head
     // only: the clavicles hang off the neck on this rig, so turning the neck would move the shoulders off their reach.
     const gaze = Math.max(0, this.lean * weight);
@@ -422,14 +505,8 @@ export class RideController {
     // turn the chest toward the far grip (the bars turned, one grip went forward): Spine1 and Spine2 about the bike's
     // up axis until both shoulders sit the same fraction of an arm from their grips
     const up = new THREE.Vector3(0, 1, 0).applyQuaternion(this.bike.getWorldQuaternion(new THREE.Quaternion()));
-    const p0 = spine.quaternion.clone(), p1 = spine1.quaternion.clone();
-    const twist = (y: number) => {
-      spine.quaternion.copy(p0); spine1.quaternion.copy(p1);
-      spine.updateMatrixWorld(true);
-      rotateWorld(spine, new THREE.Quaternion().setFromAxisAngle(up, y * 0.5));
-      rotateWorld(spine1, new THREE.Quaternion().setFromAxisAngle(up, y * 0.5));
-      return gripW.L.distanceTo(b['L UpperArm'].getWorldPosition(new THREE.Vector3())) / lenL - gripW.R.distanceTo(b['R UpperArm'].getWorldPosition(new THREE.Vector3())) / lenR;
-    };
+    measure();
+    const twist = (y: number) => far('L', up, y, 0.5) - far('R', up, y, 0.5);
     const ylim = THREE.MathUtils.degToRad(30);
     let y0 = this.yaw, y1 = this.yaw + 0.03, f0 = twist(y0), f1 = twist(y1);
     for (let i = 0; i < 4 && Math.abs(f1) > 0.005; i++) {
@@ -439,6 +516,6 @@ export class RideController {
       y0 = y1; f0 = f1; y1 = y2; f1 = twist(y1);
     }
     this.yaw = y1;
-    twist(y1 * weight);
+    turn(up, y1 * weight, 0.5);
   }
 }
