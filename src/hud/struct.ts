@@ -7,7 +7,7 @@ const list = <T>(xs: readonly T[], f: (x: T) => string | number): string => xs.m
  *  (a chat on the road, a listing while riding) never redraws it, and what it does draw always does. */
 export function structureKey(s: HudState, screen: Screen): string {
   // every screen: who rides (the patches), the district (the rocker), the rival (its colour) and the club
-  const base = [list(s.crew, (u) => `${u.n}${u.kind}${u.you ? 'y' : ''}`), s.district.key, s.district.name, s.turf.rival, s.player.club, s.phase === 'taken' ? 1 : 0];
+  const base = [list(s.crew, (u) => `${u.n}${u.kind}${u.you ? 'y' : ''}`), s.district.key, s.district.name, s.turf.name, s.turf.rival, s.player.club, s.phase === 'taken' ? 1 : 0];
   switch (screen) {
     case 'ride': return base.join('|');
     case 'junction': return [...base, s.junction ? list(s.junction.branches, (b) => `${b.dir}:${b.to}:${b.note}:${b.eta}`) : '-'].join('|');

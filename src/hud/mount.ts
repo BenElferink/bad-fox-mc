@@ -10,7 +10,6 @@ import { roadScreen } from './state';
 import { structureKey } from './struct';
 import { createHeld } from './held';
 import { mapGeometry } from './art';
-import { cleanCounty } from './mapview';
 import { PAN_UNITS_H, panWindow, viewBoxOf } from './mapview';
 
 export type HudCommand =
@@ -259,8 +258,10 @@ export function mountHud(parent: HTMLElement, opts: HudOptions): HudHandle {
     input = i; draw();
   }
   /** the prompts change to the device just used, but only once its press is over: a redraw between a press and its click would lose the click */
-  const modeAfter = (i: InputMode): void => { if (i !== input) pendingMode = i; };
-  const settleMode = (): void => { if (pendingMode) setInput(pendingMode); };
+  const modeAfter = (i: InputMode): void => { pendingMode = i !== input ? i : null; };
+  const settleMode = (): void => { if (!destroyed && pendingMode) setInput(pendingMode); };
+  /** (a key's click comes on its release, after the window's listeners: wait a moment) */
+  const laterMode = (): void => { if (pendingMode) setTimeout(settleMode, 60); };
 
   // ---------- events ----------
   const onKey = (e: KeyboardEvent): void => {
@@ -328,7 +329,7 @@ export function mountHud(parent: HTMLElement, opts: HudOptions): HudHandle {
     const c = held.release(e.pointerId);
     if (c) stage.querySelector(`[data-touch="${c}"]`)?.classList.remove('on');
     // the press is over (and its click, a moment later): now the prompts may change
-    if (pendingMode) setTimeout(settleMode, 60);
+    laterMode();
   };
   /** buttons a second finger may press while a thumb holds the gas: browsers send no click for it, so they act on the press, like the taps */
   let swallowClickUntil = 0;
@@ -347,12 +348,13 @@ export function mountHud(parent: HTMLElement, opts: HudOptions): HudHandle {
     if (open?.dataset.go) { e.preventDefault(); swallowClickUntil = performance.now() + 400; go(open.dataset.go as Screen); }
   };
 
-  stage.addEventListener('click', (e) => { if (performance.now() < swallowClickUntil) { e.preventDefault(); return; } onClick(e); });
+  // (only the click of the press that already acted is swallowed)
+  stage.addEventListener('click', (e) => { if (performance.now() < swallowClickUntil) { swallowClickUntil = 0; e.preventDefault(); return; } onClick(e); });
   stage.addEventListener('pointerdown', onDown);
   // (on the window, so the end of a touch counts wherever it ends, and a HUD redrawn under the finger still hears it)
   for (const n of ['pointerup', 'pointercancel'] as const) addEventListener(n, holdUp, true);
   addEventListener('keydown', onKey);
-  addEventListener('keyup', settleMode);
+  addEventListener('keyup', laterMode);
   const onHide = (): void => releaseAll();
   const onVisible = (): void => { if (document.hidden) releaseAll(); };
   addEventListener('blur', onHide);
@@ -421,7 +423,7 @@ export function mountHud(parent: HTMLElement, opts: HudOptions): HudHandle {
     destroy() {
       destroyed = true; releaseAll(); held.setMenu(false); cancelAnimationFrame(raf); ro.disconnect(); removeEventListener('keydown', onKey);
       for (const n of ['pointerup', 'pointercancel'] as const) removeEventListener(n, holdUp, true);
-      removeEventListener('blur', onHide); document.removeEventListener('visibilitychange', onVisible); removeEventListener('keyup', settleMode);
+      removeEventListener('blur', onHide); document.removeEventListener('visibilitychange', onVisible); removeEventListener('keyup', laterMode);
       root.remove();
     },
   };

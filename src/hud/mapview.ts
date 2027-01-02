@@ -31,7 +31,6 @@ export const labelBox = (p: Place, text: string, font = LABEL_FIT): Box => {
   return { x0, x1: x0 + w, y0: p.y - font * 0.8, y1: p.y + (lines.length - 1) * LINE * font + font * 0.25 };
 };
 
-/** the text drawn for a node: the clubhouse is labelled "Clubhouse", not its long name */
 const cleaned = new WeakMap<County, County>();
 /** the county as the map can draw it: a turf or a road that names a node the state does not carry is left out, and a county with no clubhouse gets one in the middle (the game's frame must not throw on one bad id) */
 export function cleanCounty(C: County): County {
@@ -43,6 +42,7 @@ export function cleanCounty(C: County): County {
   }
   return c;
 }
+/** the text drawn for a node: the clubhouse is labelled "Clubhouse", not its long name */
 export const labelOf = (C: County, k: string): string => (k === 'hq' ? 'Clubhouse' : C.nodes[k]!.name);
 /** distance from a node to a label box (0 inside it) */
 export const boxDist = (n: { x: number; y: number }, r: Box): number => Math.hypot(Math.max(r.x0 - n.x, 0, n.x - r.x1), Math.max(r.y0 - n.y, 0, n.y - r.y1));
