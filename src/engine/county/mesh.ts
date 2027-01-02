@@ -6,7 +6,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { fbm, smooth } from '../noise';
 import type { Surface } from '../look/surface';
 import { BED, lineLevels, lineTaper, SEA, VERGE, type CountyWorld, type Roadway } from './world';
-import { polylineNearest } from './geom';
+import { polylineNearest, polySigned } from './geom';
 import type { RoadClass, Water, XZ } from './types';
 
 const tag = (m: THREE.Mesh, s: Surface, cast = !s.flat) => {
@@ -116,16 +116,32 @@ export function tileHeight(world: CountyWorld, x: number, z: number, step: numbe
     if (step > 4) { if (r.d < half + step * 1.5) y = Math.min(y, r.y - 0.3); }
     else if (r.d < half + VERGE) y = Math.min(y, r.y - BED);
   }
+  // and under a junction's apron, out past its kerb arcs as under a deck's edge: round the arcs there is no verge, and
+  // the land's cells, standing above the plate where a junction sits in a cutting, cut its edge in teeth
+  for (const ap of junctions(world).apronsNear(x, z)) {
+    const reach = step > 4 ? step * 1.5 : VERGE;
+    if (polySigned(x, z, ap.poly) < -reach) continue;
+    // (under the lowest of the plate's roads there: the plate follows whichever road is nearest each of its points)
+    let top = Infinity;
+    for (const r of world.roadsNear(x, z, 40)) if (!r.road.bridge[r.i]) top = Math.min(top, r.y);
+    if (top < Infinity) y = Math.min(y, top - (step > 4 ? 0.3 : BED));
+  }
+  // a coarse tile's corner next to a river stays under its water: a cell wider than the channel, spanning it from bank to
+  // bank, drew the land over the river in ragged patches (a fine tile's cells follow the channel itself)
+  if (step > 4) {
+    const lv = world.riverNear(x, z, step);
+    if (lv !== null) y = Math.min(y, lv - 0.3);
+  }
   return y;
 }
 
-/** the cell size of the finest ground tiles, those near the view (scene.ts DETAIL[0]); their grid is the world's */
+/** the cell size of the finest ground tiles, those near the view (stream/chunks.ts DETAIL[0]); their grid is the world's */
 const FINE = 4;
 /**
  * The finest ground tile's own surface at (x, z): the height its triangles draw there, and (into `n`) its shading
  * normal, interpolated the way the tile's are. `memo` keeps the grid corners' heights between calls.
  */
-function fineGround(world: CountyWorld, memo: Map<number, number>, x: number, z: number, n?: THREE.Vector3) {
+export function fineGround(world: CountyWorld, memo: Map<number, number>, x: number, z: number, n?: THREE.Vector3) {
   const H = (i: number, j: number) => {
     const k = (i + 8192) * 16384 + (j + 8192);
     let y = memo.get(k);
@@ -308,6 +324,21 @@ function away(r: Roadway, node: string): [number, number] {
 }
 
 /**
+ * A point on a road's deck edge `d` metres from `node` along it, as the deck draws it (each deck vertex is its frame's
+ * point plus its normal times the offset, and the edge runs straight between them), and the edge's direction there,
+ * away from the node. `side` 1 is the left edge looking away from the node, -1 the right.
+ */
+function deckEdge(r: Roadway, f: ReturnType<typeof frames>, node: string, d: number, side: number) {
+  const L = r.cum[r.cum.length - 1], s = r.from === node ? Math.min(d, L) : Math.max(0, L - d), sg = r.from === node ? 1 : -1;
+  let i = 0;
+  while (i < r.cum.length - 2 && r.cum[i + 1] < s) i++;
+  const o = (r.width / 2) * side * sg, u = (s - r.cum[i]) / (r.cum[i + 1] - r.cum[i] || 1);
+  const ax = f[i].x + f[i].nx * o, az = f[i].z + f[i].nz * o, bx = f[i + 1].x + f[i + 1].nx * o, bz = f[i + 1].z + f[i + 1].nz * o;
+  const len = Math.hypot(bx - ax, bz - az) || 1;
+  return { x: ax + (bx - ax) * u, z: az + (bz - az) * u, ux: (sg * (bx - ax)) / len, uz: (sg * (bz - az)) / len };
+}
+
+/**
  * A strip along a road between two offsets across it (metres along the road's left normal), each at its own height
  * above the road. Its face points up when `to` > `from`, and toward the left normal when the strip falls from `from`
  * to `to` (and the other way when it rises).
@@ -453,16 +484,17 @@ export function roadSurface(world: CountyWorld, id: string): Surface {
 const BRIDGE: Surface = { key: 'bridge-concrete', color: '#a7a299', tex: 'brushed_concrete', tile: 3, grime: 0.6 };
 
 /**
- * The road network as a few merged meshes: decks per surface, junction plates, and for bridges the deck's sides and
- * underside, parapets and piers. `keep` picks which roads to build, so the network can stream in pieces.
+ * The county's junctions, once per world: the widest road at each node, the roads meeting there, and the aprons. The
+ * ground tiles read the aprons too (`tileHeight`), so the land stays under a junction's plate as it does under a deck.
  */
-export function roadMeshes(world: CountyWorld, keep?: (r: Roadway) => boolean) {
-  const decks = new Map<string, THREE.BufferGeometry[]>(), bridge: THREE.BufferGeometry[] = [];
-  const add = (id: string, g: THREE.BufferGeometry) => {
-    let l = decks.get(id);
-    if (!l) decks.set(id, (l = []));
-    l.push(g);
-  };
+const junctionsOf = new WeakMap<CountyWorld, ReturnType<typeof findJunctions>>();
+export function junctions(world: CountyWorld) {
+  let j = junctionsOf.get(world);
+  if (!j) junctionsOf.set(world, (j = findJunctions(world)));
+  return j;
+}
+interface OnEdge { r: Roadway; s: number }
+function findJunctions(world: CountyWorld) {
   // the widest road at each junction: its plate is that wide, in that surface, and narrower roads stop at its edge
   const widest = new Map<string, Roadway>();
   for (const r of world.roads)
@@ -473,21 +505,16 @@ export function roadMeshes(world: CountyWorld, keep?: (r: Roadway) => boolean) {
   const nodes = new Map(world.county.nodes.map((n) => [n.id, n]));
   const meeting = new Map<string, Roadway[]>();
   for (const r of world.roads) for (const n of [r.from, r.to]) meeting.set(n, [...(meeting.get(n) ?? []), r]);
-  // where just two roads join (a bend, or a bridge's two halves), both ends share the mean direction: no wedge, no plate
-  const mitre = (r: Roadway, node: string): [number, number] | undefined => {
-    const m = meeting.get(node)!;
-    if (m.length !== 2) return undefined;
-    const o = m[0] === r ? m[1] : m[0], [ax, az] = away(r, node), [bx, bz] = away(o, node);
-    // the tangent in this road's own direction of travel
-    const [tx, tz] = r.from === node ? [ax - bx, az - bz] : [bx - ax, bz - az];
-    const L = Math.hypot(tx, tz);
-    return L > 1e-6 ? [tx / L, tz / L] : undefined;
-  };
-  const all = () => true;
   // junction aprons: where three or more roads meet, one plate in the widest road's surface, its outline each road's
   // edges joined to the next road's by an arc tangent to both (a kerb radius), so no corner shows a notch or a stub. Each
   // road's mouth, straight across it, sits where its arcs leave its edges.
-  const aprons = new Map<string, { poly: XZ[]; mouth: Map<Roadway, number> }>();
+  // The radius and where each arc leaves its roads are found on each arm's straight chord; the arc itself then runs
+  // from the deck's own edge to the next deck's own edge, leaving each along it (a curve tangent to both edges where
+  // they are, not where the chords put them), and the outline follows each deck's edge on out to its mouth. An arc
+  // drawn on the chords alone met a road that bends near the node off its edge, in a kink or a notch.
+  const edgeFrames = new Map(world.roads.map((r) => [r, frames(r)]));
+  // (`on`: for each point of the outline that lies on a road's deck edge, that road and how far along it from the node)
+  const aprons = new Map<string, { poly: XZ[]; on: (OnEdge | null)[]; mouth: Map<Roadway, number>; kerbs: { a: Roadway; b: Roadway; pts: XZ[] }[] }>();
   for (const [id, w] of widest) {
     const m = meeting.get(id)!;
     if (m.length < 3 || UNPAVED.has(w.surface)) continue;
@@ -499,6 +526,9 @@ export function roadMeshes(world: CountyWorld, keep?: (r: Roadway) => boolean) {
       return { r, ux, uz, h: r.width / 2, a: Math.atan2(uz, ux) };
     }).sort((p, q) => p.a - q.a);
     const mouth = new Map<Roadway, number>(arms.map((a) => [a.r, base]));
+    // (how far from the node each arm's arcs leave its right and left edges; none: the outline meets the edge at the mouth)
+    const leave = new Map(arms.map((a) => [a, { right: Infinity, left: Infinity }]));
+    const kerbs: { a: Roadway; b: Roadway; pts: XZ[] }[] = [];
     const arcs: XZ[][] = arms.map((A, k) => {
       const B = arms[(k + 1) % arms.length];
       let gap = B.a - A.a;
@@ -522,27 +552,89 @@ export function roadMeshes(world: CountyWorld, keep?: (r: Roadway) => boolean) {
       if (Math.abs(det) < 1e-6) return [];
       const t = (-rx * B.uz + B.ux * rz) / det, sB = (A.ux * rz - A.uz * rx) / det;
       if (!(t > 0 && sB > 0 && t < 60 && sB < 60)) return [];
-      const cx = n.x + nA[0] * (A.h + Rk) + A.ux * t, cz = n.z + nA[1] * (A.h + Rk) + A.uz * t;
-      let a0 = Math.atan2(-nA[1], -nA[0]), a1 = Math.atan2(-nB[1], -nB[0]);
-      while (a1 - a0 > Math.PI) a1 -= Math.PI * 2;
-      while (a0 - a1 > Math.PI) a1 += Math.PI * 2;
       mouth.set(A.r, Math.max(mouth.get(A.r)!, t));
       mouth.set(B.r, Math.max(mouth.get(B.r)!, sB));
+      leave.set(A, { ...leave.get(A)!, left: t });
+      leave.set(B, { ...leave.get(B)!, right: sB });
+      // from A's left deck edge, heading in toward the node, round to B's right deck edge, heading out along B: a cubic
+      // with the circle's handles (4/3 tan(θ/4) of the radius that spans its ends), on the circle when the roads are
+      // straight
+      const pa = deckEdge(A.r, edgeFrames.get(A.r)!, id, t, 1), pb = deckEdge(B.r, edgeFrames.get(B.r)!, id, sB, -1);
+      const turn = Math.acos(Math.max(-1, Math.min(1, -pa.ux * pb.ux - pa.uz * pb.uz)));
+      const chord = Math.hypot(pb.x - pa.x, pb.z - pa.z);
+      const hl = turn > 1e-3 ? (4 / 3) * Math.tan(turn / 4) * (chord / (2 * Math.sin(turn / 2))) : chord / 3;
+      const c1: XZ = [pa.x - pa.ux * hl, pa.z - pa.uz * hl], c2: XZ = [pb.x - pb.ux * hl, pb.z - pb.uz * hl];
       const out: XZ[] = [], N = 10;
       for (let j = 0; j <= N; j++) {
-        const a = a0 + ((a1 - a0) * j) / N;
-        out.push([cx + Math.cos(a) * Rk, cz + Math.sin(a) * Rk]);
+        const u = j / N, v = 1 - u, w0 = v * v * v, w1 = 3 * v * v * u, w2 = 3 * v * u * u, w3 = u * u * u;
+        out.push([w0 * pa.x + w1 * c1[0] + w2 * c2[0] + w3 * pb.x, w0 * pa.z + w1 * c1[1] + w2 * c2[1] + w3 * pb.z]);
       }
+      kerbs.push({ a: A.r, b: B.r, pts: out });
       return out;
     });
-    const poly: XZ[] = [];
+    const poly: XZ[] = [], on: (OnEdge | null)[] = [];
     arms.forEach((A, k) => {
-      // (the mouth's corners on the road's own edges where its deck begins, so the two join with no step)
-      const c = at(A.r, id, mouth.get(A.r)! + 0.25), nx = -c.uz, nz = c.ux;
-      poly.push([c.x - nx * A.h, c.z - nz * A.h], [c.x + nx * A.h, c.z + nz * A.h], ...arcs[k]);
+      // out along the right deck edge from where the last arc left it, across the mouth (its corners on the deck's own
+      // edges, so the two join with no step), and back in along the left edge to where the next arc leaves it, a point
+      // every 2 m so the outline bends with the deck
+      const f = edgeFrames.get(A.r)!, m = mouth.get(A.r)! + 0.25, { right, left } = leave.get(A)!;
+      const along = (from: number, to: number, side: number) => {
+        const n = Math.max(1, Math.ceil(Math.abs(to - from) / 2));
+        for (let j = 1; j < n; j++) {
+          const s = from + ((to - from) * j) / n, e = deckEdge(A.r, f, id, s, side);
+          poly.push([e.x, e.z]);
+          on.push({ r: A.r, s });
+        }
+      };
+      if (right < m) along(right, m, -1);
+      const cr = deckEdge(A.r, f, id, m, -1), cl = deckEdge(A.r, f, id, m, 1);
+      poly.push([cr.x, cr.z], [cl.x, cl.z]);
+      on.push({ r: A.r, s: m }, { r: A.r, s: m });
+      if (left < m) along(m, left, 1);
+      poly.push(...arcs[k]);
+      // (a kerb arc starts on this deck's left edge and ends on the next one's right edge)
+      const B = arms[(k + 1) % arms.length], kerb = kerbs.some((c) => c.pts === arcs[k]), last = arcs[k].length - 1;
+      on.push(...arcs[k].map((_, j) => (!kerb ? null : j === 0 ? { r: A.r, s: left } : j === last ? { r: B.r, s: leave.get(B)!.right } : null)));
     });
-    aprons.set(id, { poly, mouth });
+    aprons.set(id, { poly, on, mouth, kerbs });
   }
+  // (each apron's box, grown by the reach any tile looks for it, in 64 m cells, for the tiles' lookups)
+  const cells = new Map<string, { poly: XZ[]; road: Roadway; node: string }[]>(), REACH = 40;
+  for (const [id, ap] of aprons) {
+    const xs = ap.poly.map((p) => p[0]), zs = ap.poly.map((p) => p[1]);
+    for (let cx = Math.floor((Math.min(...xs) - REACH) / 64); cx <= Math.floor((Math.max(...xs) + REACH) / 64); cx++)
+      for (let cz = Math.floor((Math.min(...zs) - REACH) / 64); cz <= Math.floor((Math.max(...zs) + REACH) / 64); cz++) {
+        const k = `${cx},${cz}`;
+        cells.set(k, [...(cells.get(k) ?? []), { poly: ap.poly, road: widest.get(id)!, node: id }]);
+      }
+  }
+  const apronsNear = (x: number, z: number) => cells.get(`${Math.floor(x / 64)},${Math.floor(z / 64)}`) ?? [];
+  return { widest, nodes, meeting, aprons, apronsNear };
+}
+
+/**
+ * The road network as a few merged meshes: decks per surface, junction plates, and for bridges the deck's sides and
+ * underside, parapets and piers. `keep` picks which roads to build, so the network can stream in pieces.
+ */
+export function roadMeshes(world: CountyWorld, keep?: (r: Roadway) => boolean) {
+  const decks = new Map<string, THREE.BufferGeometry[]>(), bridge: THREE.BufferGeometry[] = [];
+  const add = (id: string, g: THREE.BufferGeometry) => {
+    let l = decks.get(id);
+    if (!l) decks.set(id, (l = []));
+    l.push(g);
+  };
+  const { widest, nodes, meeting, aprons } = junctions(world);
+  // where just two roads join (a bend, or a bridge's two halves), both ends share the mean direction: no wedge, no plate
+  const mitre = (r: Roadway, node: string): [number, number] | undefined => {
+    const m = meeting.get(node)!;
+    if (m.length !== 2) return undefined;
+    const o = m[0] === r ? m[1] : m[0], [ax, az] = away(r, node), [bx, bz] = away(o, node);
+    // the tangent in this road's own direction of travel
+    const [tx, tz] = r.from === node ? [ax - bx, az - bz] : [bx - ax, bz - az];
+    const L = Math.hypot(tx, tz);
+    return L > 1e-6 ? [tx / L, tz / L] : undefined;
+  };
+  const all = () => true;
   // painted lines stop at a junction's apron (from the node, along the road)
   const trimAt = (node: string, road: Roadway) => {
     const ap = aprons.get(node);
@@ -552,23 +644,32 @@ export function roadMeshes(world: CountyWorld, keep?: (r: Roadway) => boolean) {
   const dust = new THREE.Color();
   // a verge is ground: painted like the ground round it, in the ground's own material, so the road's edge meets the land
   const groundAt = groundPaint(world), gc = new THREE.Color(), gw = [0, 0, 0, 0], fineMemo = new Map<number, number>(), fn = new THREE.Vector3();
+  // (a road's strips share their edges, each strip's vertices there the very same points as the next one's: each point's
+  // ground paint and normal are worked out once a road, the most expensive part of building the roads)
+  const paintMemo = new Map<string, number[]>();
   const painted = (g: THREE.BufferGeometry, track?: { half: number; surface: string }, fine = false) => {
     const p = g.getAttribute('position'), uvs = g.getAttribute('uv'), col = new Float32Array(p.count * 4), sp = new Float32Array(p.count * 4), nrm = new Float32Array(p.count * 3);
     for (let i = 0; i < p.count; i++) {
-      const st = groundAt(p.getX(i), p.getZ(i), 1, gc, gw);
-      if (track) dirt(p.getX(i), p.getZ(i), uvs.getX(i) / track.half, uvs.getY(i), track.surface, gc, gw);
-      col.set([gc.r, gc.g, gc.b, st], i * 4);
-      sp.set(gw, i * 4);
-      // and shaded like it: the ground's own normal there, so where the land's mesh cuts through the verge no seam shows
-      // (a verge takes the fine tile's own interpolated normal, the very one the land beside it is shaded with)
-      const x = p.getX(i), z = p.getZ(i), e = 1.5;
-      if (fine) {
-        fineGround(world, fineMemo, x, z, fn);
-        nrm.set([fn.x, fn.y, fn.z], i * 3);
-        continue;
+      const x = p.getX(i), z = p.getZ(i), key = `${fine ? 'f' : 'c'}${x},${z}`;
+      let m = paintMemo.get(key);
+      if (!m) {
+        const st = groundAt(x, z, 1, gc, gw);
+        // and shaded like it: the ground's own normal there, so where the land's mesh cuts through the verge no seam
+        // shows (a verge takes the fine tile's own interpolated normal, the very one the land beside it is shaded with)
+        const e = 1.5;
+        if (fine) fineGround(world, fineMemo, x, z, fn);
+        else {
+          const nx = world.height(x - e, z) - world.height(x + e, z), nz = world.height(x, z - e) - world.height(x, z + e), L = Math.hypot(nx, 2 * e, nz);
+          fn.set(nx / L, (2 * e) / L, nz / L);
+        }
+        paintMemo.set(key, (m = [st, gc.r, gc.g, gc.b, ...gw, fn.x, fn.y, fn.z]));
       }
-      const nx = world.height(x - e, z) - world.height(x + e, z), nz = world.height(x, z - e) - world.height(x, z + e), L = Math.hypot(nx, 2 * e, nz);
-      nrm.set([nx / L, (2 * e) / L, nz / L], i * 3);
+      gc.setRGB(m[1], m[2], m[3], THREE.LinearSRGBColorSpace);
+      for (let k = 0; k < 4; k++) gw[k] = m[4 + k];
+      if (track) dirt(x, z, uvs.getX(i) / track.half, uvs.getY(i), track.surface, gc, gw);
+      col.set([gc.r, gc.g, gc.b, m[0]], i * 4);
+      sp.set(gw, i * 4);
+      nrm.set([m[8], m[9], m[10]], i * 3);
     }
     g.setAttribute('color', new THREE.BufferAttribute(col, 4));
     g.setAttribute('splat', new THREE.BufferAttribute(sp, 4));
@@ -600,6 +701,7 @@ export function roadMeshes(world: CountyWorld, keep?: (r: Roadway) => boolean) {
   };
   for (const road of world.roads) {
     if (keep && !keep(road)) continue;
+    paintMemo.clear();
     const half = road.width / 2, lift = LIFT[road.class] ?? 0.05;
     // a road narrower than the junction's widest starts inside that road's plate, square across, its corners tucked
     // under the plate (radius: the wider road's half width plus 0.6 m)
@@ -740,13 +842,27 @@ export function roadMeshes(world: CountyWorld, keep?: (r: Roadway) => boolean) {
     if (keep && !keep(r)) continue;
     const n = nodes.get(id)!, yAt = (x: number, z: number) => (world.nearestRoad(x, z, 40)?.y ?? (r.from === id ? r.y[0] : r.y[r.y.length - 1])) + 0.075;
     const pos: number[] = [n.x, yAt(n.x, n.z), n.z], uv: number[] = [n.x, n.z], idx: number[] = [];
-    for (const [x, z] of ap.poly) pos.push(x, yAt(x, z), z), uv.push(x, z);
+    // A narrower road in another tone of the plate's own scan (worn asphalt into asphalt) is blended in on the plate,
+    // from the node out to its mouth: its edge and mouth vertices carry its colour, and how much (as minus the vertex
+    // alpha: the material reads a negative alpha as a surface blend, a positive one as drifted dust), so the deck's
+    // tone runs on into the junction instead of stepping where the plate ends. Every other vertex carries the plate's
+    // own colour: colour and alpha are interpolated apart, so a black one would darken the plate halfway to the mouth.
+    const own = S[r.surface], tone = new THREE.Color(), plain = new THREE.Color(own?.color ?? '#ffffff');
+    const blends = meeting.get(id)!.filter((q) => q !== r && !UNPAVED.has(q.surface) && S[q.surface]?.tex === own?.tex && S[q.surface]?.color !== own?.color);
+    const blend = (e: OnEdge | null) => {
+      if (!e || !blends.includes(e.r)) return [plain.r, plain.g, plain.b, 0];
+      tone.set(S[e.r.surface].color);
+      return [tone.r, tone.g, tone.b, -Math.min(1, Math.max(0, e.s / (ap.mouth.get(e.r)! + 0.25)))];
+    };
+    const col = blend(null);
+    ap.poly.forEach(([x, z], k) => { pos.push(x, yAt(x, z), z); uv.push(x, z); col.push(...blend(ap.on[k])); });
     const P = ap.poly.length;
     // (the outline runs anticlockwise seen from above when x is east and z south, so the fan faces up as (0, k + 1, k))
     for (let k = 0; k < P; k++) idx.push(0, ((k + 1) % P) + 1, k + 1);
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
     g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+    g.setAttribute('color', new THREE.Float32BufferAttribute(col, 4));
     g.setIndex(idx);
     g.computeVertexNormals();
     if ((g.getAttribute('normal') as THREE.BufferAttribute).getY(0) < 0) {
@@ -763,7 +879,11 @@ export function roadMeshes(world: CountyWorld, keep?: (r: Roadway) => boolean) {
     m.name = `roads-${id}`;
     out.add(m);
   }
-  if (bridge.length) out.add(tag(new THREE.Mesh(merge(bridge)), BRIDGE));
+  if (bridge.length) {
+    const b = tag(new THREE.Mesh(merge(bridge)), BRIDGE);
+    b.name = 'bridge';
+    out.add(b);
+  }
   if (verges.length) {
     const v = tag(new THREE.Mesh(merge(verges, ['color', 'splat'])), groundSurface(world), false);
     v.name = 'verges';

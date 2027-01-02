@@ -73,6 +73,8 @@ export interface CountyWorld {
   height(x: number, z: number): number;
   /** what is under (x, z): road deck or ground, its surface and any open water */
   ground(x: number, z: number): Ground;
+  /** the same with no bridges: the land or the water under them */
+  land(x: number, z: number): Ground;
   /** nearest road within `max` metres */
   nearestRoad(x: number, z: number, max?: number): { road: Roadway; d: number; s: number; i: number; y: number } | null;
   /** every road within `max` of (x, z): its nearest point's distance, surface height and segment */
@@ -96,6 +98,8 @@ export interface CountyWorld {
   /** 0..1: how much (x, z) lies on a mesa's walls or ledges, inside the foot of its talus */
   mesaWall(x: number, z: number): number;
   waterLevel(id: string, x?: number, z?: number): number;
+  /** the level of a river whose water lies within `reach` metres of (x, z) (the lowest, if several), else null */
+  riverNear(x: number, z: number, reach: number): number | null;
 }
 
 /** like smooth(), but with no jump in curvature where it starts and ends (6t⁵ - 15t⁴ + 10t³) */
@@ -359,7 +363,9 @@ export function buildWorld(county: County, rules: Rules, surfaces: SurfaceTable)
     }
     for (const w of marsh) {
       const s = lakeSigned(w, x, z, 45);
-      if (s > -40) h += (0.22 + 0.32 * fbm(x * 0.035, z * 0.035, 3) - h) * smooth(-40, 40, s);
+      // mud flats a little above and below the pools' level, in broad shapes: their finest bumps (once 7 m across) were
+      // finer than a far ground tile's cells, which sampled them into ragged dark patches standing in the water
+      if (s > -40) h += (0.22 + 0.32 * fbm(x * 0.012, z * 0.012, 2) - h) * smooth(-40, 40, s);
     }
     for (const r of reservoirs) {
       // the bed shelves gently down from the shore, which stands just above the water and eases up into the land
@@ -396,6 +402,18 @@ export function buildWorld(county: County, rules: Rules, surfaces: SurfaceTable)
       if (n && n.d < Math.max(0.6, (L.width / 2) * lineTaper('river', n.s, L.cum[L.cum.length - 1]))) return { id: L.w.id, level: along(L.cum, L.level, n.s) };
     }
     return null;
+  }
+
+  // the level of a river whose water's edge lies within `reach` of (x, z): a coarse ground tile keeps its corners under
+  // it, or its cells, wider than the channel, would draw land over the water in patches
+  function riverNear(x: number, z: number, reach: number): number | null {
+    let lv = Infinity;
+    for (const L of lines) {
+      if (L.w.kind !== 'river') continue;
+      const n = nearLine(L, x, z, L.width / 2 + reach);
+      if (n && n.d < Math.max(0.6, (L.width / 2) * lineTaper('river', n.s, L.cum[L.cum.length - 1])) + reach) lv = Math.min(lv, along(L.cum, L.level, n.s));
+    }
+    return lv < Infinity ? lv : null;
   }
 
   // ---- 3. roads
@@ -586,8 +604,16 @@ export function buildWorld(county: County, rules: Rules, surfaces: SurfaceTable)
   }
 
   function ground(x: number, z: number): Ground {
-    const n = roadHere(x, z);
-    if (n && n.d <= n.road.width / 2) return { y: n.y, surface: n.road.surface, road: n.road, water: null };
+    return onRoad(roadHere(x, z)) ?? offRoad(x, z);
+  }
+  function land(x: number, z: number): Ground {
+    // (a road whose nearest point is on a bridge is left out whole, as height() leaves it: the rounded end of its first
+    // stretch on land would reach back under the bridge)
+    const roads = roadsNear(x, z, ROAD_REACH).filter((n) => !(n.road.bridge[n.i] && n.road.bridge[n.i + 1]));
+    return onRoad(nearestOf(roads.map((n): [Roadway, number] => [n.road, n.i]), x, z, ROAD_REACH)) ?? offRoad(x, z);
+  }
+  const onRoad = (n: Near | null): Ground | null => (n && n.d <= n.road.width / 2 ? { y: n.y, surface: n.road.surface, road: n.road, water: null } : null);
+  function offRoad(x: number, z: number): Ground {
     const y = height(x, z);
     const water = waterAt(x, z);
     if (water && y < water.level) return { y, surface: WATER, road: null, water };
@@ -640,7 +666,7 @@ export function buildWorld(county: County, rules: Rules, surfaces: SurfaceTable)
     throw new Error(`no water ${id}`);
   }
 
-  return { county, rules, surfaces, roads, baseHeight, height, ground, nearestRoad, roadsNear, districtAt, districtWeights, groundDistrict, shore, wetness, seaPolygons: sea.map((w) => w.polygon!), shoreline: (id) => shores.get(id), mesaCap, mesaWall, waterLevel };
+  return { county, rules, surfaces, roads, baseHeight, height, ground, land, nearestRoad, roadsNear, districtAt, districtWeights, groundDistrict, shore, wetness, seaPolygons: sea.map((w) => w.polygon!), shoreline: (id) => shores.get(id), mesaCap, mesaWall, waterLevel, riverNear };
 }
 
 /** the level along a river or wash at each of its smoothed points (for drawing its water) */

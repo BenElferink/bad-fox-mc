@@ -23,6 +23,8 @@ export interface SurfaceSpec {
   dust?: string;
   /** loose enough to drift over the edges of the paved roads through it (in its dust colour) */
   drifts?: boolean;
+  /** ground cover growing on it (grass blades, engine/cover): density 0..1 of the tier's full blade count, blade height in metres, colour */
+  cover?: { density: number; height: number };
 }
 export interface SurfaceTable { version: number; surfaces: Record<string, SurfaceSpec> }
 

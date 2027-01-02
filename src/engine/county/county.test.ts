@@ -4,9 +4,9 @@ import rulesJson from '../../../data/county/rules.json';
 import surfacesJson from '../../../data/surfaces.json';
 import assetsJson from '../assets.json';
 import { checkCounty, CountyDataError } from './load';
-import { polySigned } from './geom';
+import { polylineNearest, polySigned } from './geom';
 import type { County, Rules, SurfaceTable } from './types';
-import { groundTile, horizonGround, roadMeshes, tileHeight } from './mesh';
+import { groundTile, horizonGround, junctions, roadMeshes, tileHeight } from './mesh';
 import { BED, buildWorld, lineLevels, lineTaper, SHOULDER } from './world';
 
 const county = countyJson as unknown as County, rules = rulesJson as unknown as Rules, surfaces = surfacesJson as unknown as SurfaceTable;
@@ -189,6 +189,86 @@ describe('the ground', () => {
       }
     expect(worst).toBeLessThanOrEqual(-BED + 0.01);
   });
+  it('draws no coarse ground over a river: at 8 m and 16 m cells the land under its water stays below its level', () => {
+    // (a coarse cell wider than the channel spans it bank to bank; its triangles drew the land over the water in patches)
+    const at = (x: number, z: number, step: number) => {
+      const x0 = Math.floor(x / step) * step, z0 = Math.floor(z / step) * step, fx = (x - x0) / step, fz = (z - z0) / step;
+      const a = tileHeight(world, x0, z0, step), b = tileHeight(world, x0 + step, z0, step);
+      const c = tileHeight(world, x0, z0 + step, step), d = tileHeight(world, x0 + step, z0 + step, step);
+      // (the tile's two triangles split the cell along its b–c diagonal, as groundTile indexes them)
+      return fx + fz <= 1 ? a + (b - a) * fx + (c - a) * fz : d + (c - d) * (1 - fx) + (b - d) * (1 - fz);
+    };
+    let over = 0, worst = 0, n = 0;
+    for (const w of county.water.filter((v) => v.kind === 'river' && v.line)) {
+      const { pts, levels } = lineLevels(world, w);
+      for (let k = 0; k < pts.length; k++)
+        for (const step of [8, 16]) {
+          const dy = at(pts[k][0], pts[k][1], step) - levels[k];
+          n++;
+          if (dy > 0) {
+            over++;
+            worst = Math.max(worst, dy);
+          }
+        }
+    }
+    expect(n).toBeGreaterThan(100);
+    expect({ over, worst: +worst.toFixed(2) }).toEqual({ over: 0, worst: 0 });
+  });
+
+  it('keeps the land under every junction apron out to its kerbs: the fine tiles\' surface stays below the plate', () => {
+    // (round the kerb arcs there is no verge; the land's 4 m cells stood above the plate and cut its edge in teeth)
+    const at = (x: number, z: number) => {
+      const step = 4, x0 = Math.floor(x / step) * step, z0 = Math.floor(z / step) * step, fx = (x - x0) / step, fz = (z - z0) / step;
+      const a = tileHeight(world, x0, z0, step), b = tileHeight(world, x0 + step, z0, step);
+      const c = tileHeight(world, x0, z0 + step, step), d = tileHeight(world, x0 + step, z0 + step, step);
+      return fx + fz <= 1 ? a + (b - a) * fx + (c - a) * fz : d + (c - d) * (1 - fx) + (b - d) * (1 - fz);
+    };
+    const { aprons, nodes } = junctions(world);
+    let over = 0, worst = 0, n = 0;
+    for (const [id, ap] of aprons) {
+      const nd = nodes.get(id)!;
+      for (const [px, pz] of ap.poly) {
+        // (just inside the outline, toward the node)
+        const L = Math.hypot(nd.x - px, nd.z - pz) || 1, x = px + ((nd.x - px) / L) * 0.3, z = pz + ((nd.z - pz) / L) * 0.3;
+        const r = world.nearestRoad(x, z, 40);
+        if (!r || r.road.bridge[r.i]) continue;
+        const dy = at(x, z) - (r.y + 0.075);
+        n++;
+        if (dy > 0) {
+          over++;
+          worst = Math.max(worst, dy);
+        }
+      }
+    }
+    expect(n).toBeGreaterThan(100);
+    expect({ over, worst: +worst.toFixed(2) }).toEqual({ over: 0, worst: 0 });
+  });
+  it('leaves each road\'s deck edge along it at every kerb arc: the arc starts and ends on the deck\'s own edges', () => {
+    // (an arc found on each arm's straight chord alone met a road that bends near the node off its edge: a notch, or a
+    // kink where the outline turned sharply onto the arc)
+    let n = 0, off = 0, worst = 0, kinks = 0;
+    const edge = (r: { pts: [number, number][]; cum: number[]; width: number }, p: [number, number]) => {
+      const q = polylineNearest(p[0], p[1], r.pts, r.cum), a = r.pts[q.i], b = r.pts[q.i + 1] ?? a, L = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
+      return { gap: Math.abs(q.d - r.width / 2), t: [(b[0] - a[0]) / L, (b[1] - a[1]) / L] };
+    };
+    for (const ap of junctions(world).aprons.values())
+      for (const k of ap.kerbs) {
+        const P = k.pts, ends = [[k.a, P[0], P[1]], [k.b, P[P.length - 1], P[P.length - 2]]] as const;
+        for (const [r, p, q] of ends) {
+          n++;
+          const e = edge(r, p);
+          if (e.gap > 0.03) off++;
+          worst = Math.max(worst, e.gap);
+          // the arc's first step leaves along the edge: it leans at most half a step off it (a half turn split ten ways:
+          // 9°), and 2° for the edge's own bends
+          const dx = q[0] - p[0], dz = q[1] - p[1], L = Math.hypot(dx, dz) || 1;
+          if (Math.abs(dx * e.t[0] + dz * e.t[1]) / L < Math.cos(((9 + 2) * Math.PI) / 180)) kinks++;
+        }
+      }
+    expect(n).toBeGreaterThan(100);
+    expect({ off, kinks, worst: off ? +worst.toFixed(3) : 0 }).toEqual({ off: 0, kinks: 0, worst: 0 });
+  });
+
   it('gives the river natural banks: the water meets the ground at its level, and the sides rise gently', () => {
     const river = county.water.find((w) => w.id === 'river')!;
     let steepest = 0, edgeOff = 0;
@@ -231,6 +311,28 @@ describe('the ground', () => {
 });
 
 describe('lakes and mesas', () => {
+  it('shapes the marsh flats broadly enough for a far tile\'s 16 m cells: they draw the same pools as the 4 m cells', () => {
+    // (flats with bumps finer than the cells came out as ragged patches of mud standing in the far water)
+    const lv = world.waterLevel('marsh'), shore = world.shoreline('marsh')!;
+    let n = 0, wrong = 0;
+    for (let z = -620; z < -330; z += 16)
+      for (let x = -2180; x < -1500; x += 16) {
+        // a 16 m cell's two triangles (split on the b-c diagonal), against the ground at 4 m inside it
+        const h00 = world.baseHeight(x, z), h10 = world.baseHeight(x + 16, z), h01 = world.baseHeight(x, z + 16), h11 = world.baseHeight(x + 16, z + 16);
+        for (let v = 2; v < 16; v += 4)
+          for (let u = 2; u < 16; u += 4) {
+            // (the flats themselves, clear of the shore, where they blend into the land)
+            if (polySigned(x + u, z + v, shore) < 40) continue;
+            const a = u / 16, b = v / 16, coarse = a + b <= 1 ? h00 + (h10 - h00) * a + (h01 - h00) * b : h11 + (h01 - h11) * (1 - a) + (h10 - h11) * (1 - b);
+            n++;
+            if (coarse > lv !== world.baseHeight(x + u, z + v) > lv) wrong++;
+          }
+      }
+    expect(n).toBeGreaterThan(1000);
+    // (the share of the marsh where the far cells put mud for water or water for mud: about 0.09 with the old 7 m bumps
+    // and 0.03 with these, worked out from a copy of the formulas, not yet from a run of this test)
+    expect(wrong / n).toBeLessThan(0.055);
+  });
   it('gives the reservoir and the marsh natural shores: no straight runs, wandering off the data outline', () => {
     for (const id of ['reservoir', 'marsh']) {
       const sh = world.shoreline(id)!, poly = county.water.find((w) => w.id === id)!.polygon!;
@@ -293,6 +395,37 @@ describe('road and horizon meshes', () => {
     expect(r.verts).toBeGreaterThan(1000);
     expect(r.bad).toBe(0);
   }, 30_000); // every road in the county: ~6 s
+  it('blends a narrower road\'s tone of the same scan onto a junction\'s plate, out to its mouth', () => {
+    // (worn asphalt meeting asphalt: the plate is asphalt, and a step in tone showed where it ended on the worn road)
+    const J = junctions(world), S = world.surfaces.surfaces;
+    const node = [...J.aprons.keys()].find((id) => {
+      const w = J.widest.get(id)!;
+      return J.meeting.get(id)!.some((q) => q !== w && S[q.surface].tex === S[w.surface].tex && S[q.surface].color !== S[w.surface].color);
+    });
+    expect(node).toBeDefined();
+    const w = J.widest.get(node!)!, mesh = roadMeshes(world, (q) => q === w).getObjectByName(`roads-${w.surface}`) as unknown as {
+      geometry: { getAttribute: (k: string) => { count: number; getX: (i: number) => number; getW: (i: number) => number } };
+    };
+    const c = mesh.geometry.getAttribute('color');
+    // its mouth corners carry the narrower road's tone in full, and no corner of a blended triangle is black (colour and
+    // alpha are interpolated apart: a black corner darkened the plate halfway to the mouth)
+    let lo = 0, blended = 0, black = 0;
+    for (let i = 0; i < c.count; i += 3) {
+      const t = [i, i + 1, i + 2], low = Math.min(...t.map((k) => c.getW(k)));
+      lo = Math.min(lo, low);
+      if (low >= 0) continue;
+      blended++;
+      black += t.filter((k) => c.getX(k) === 0).length;
+    }
+    expect(lo).toBe(-1);
+    expect(blended).toBeGreaterThan(0);
+    expect(black).toBe(0);
+    // and both corners of every mouth are known to lie on their road's edge, at its end
+    for (const ap of J.aprons.values()) {
+      expect(ap.on.length).toBe(ap.poly.length);
+      for (const [r, m] of ap.mouth) expect(ap.on.filter((e) => e?.r === r && e.s === m + 0.25).length).toBeGreaterThanOrEqual(2);
+    }
+  });
   it('builds the horizon with finite positions, out to 32 km', () => {
     const m = horizonGround(world, { x0: -3584, z0: -2560, x1: 3584, z1: 2560 }, 256);
     expect(finite({ traverse: (f) => f(m) }).bad).toBe(0);

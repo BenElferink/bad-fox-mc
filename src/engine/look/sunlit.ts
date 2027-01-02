@@ -11,7 +11,7 @@ import { ao } from 'three/addons/tsl/display/GTAONode.js';
 import { bloom } from 'three/addons/tsl/display/BloomNode.js';
 import { fxaa } from 'three/addons/tsl/display/FXAANode.js';
 import { sky } from '../assets';
-import { addPointLights, addSun, CORNER_SHADOW, richer, sunDir, turnSky, type Light, type PointSpec, type ShadowArea } from './light';
+import { addPointLights, addSun, CORNER_SHADOW, richer, sunDir, sunlitEl, turnSky, type Light, type PointSpec, type ShadowArea } from './light';
 import { loadSurfaceTextures, pbrMaterial, rippleMap } from './materials';
 import type { Surface } from './surface';
 
@@ -147,12 +147,13 @@ export function sunlitMaterial(s: Surface): THREE.Material {
 
 /**
  * Lights the scene in Sunlit (sky, sun, fill, fog) and builds its post-processing (AO, bloom, tone mapping, grade).
- * Returns the pipeline to render with, and the sun (the game moves its shadow area with the camera: `followSun`).
+ * Returns the pipeline to render with, the sun (the game moves its shadow area with the camera: `followSun`), and
+ * `compile`, for what joins the scene while it shows.
  */
-export async function sunlitStage(ctx: LookCtx): Promise<{ pipeline: THREE.RenderPipeline; sun: THREE.DirectionalLight }> {
+export async function sunlitStage(ctx: LookCtx): Promise<{ pipeline: THREE.RenderPipeline; sun: THREE.DirectionalLight; compile: (root: THREE.Object3D) => Promise<void> }> {
   const { renderer, scene, camera, light: d, quality } = ctx;
   // a higher, warmer and brighter sun than the place's own
-  const sd: Light = { ...d, sun: { ...d.sun, el: Math.max(d.sun.el + 14, 50), color: '#' + new THREE.Color(d.sun.color).lerp(new THREE.Color('#ffd9a6'), 0.35).getHexString() } };
+  const sd: Light = { ...d, sun: { ...d.sun, el: sunlitEl(d.sun.el), color: '#' + new THREE.Color(d.sun.color).lerp(new THREE.Color('#ffd9a6'), 0.35).getHexString() } };
   const dir = sunDir(sd);
   const { light } = await sky(d.sky);
   const pmrem = new THREE.PMREMGenerator(renderer);
@@ -172,8 +173,11 @@ export async function sunlitStage(ctx: LookCtx): Promise<{ pipeline: THREE.Rende
   const dist = positionView.z.negate(), far = dist.sub(70).max(0).mul(d.fog[1] * 0.45);
   const haze = far.mul(far).negate().exp().oneMinus().mul(0.65);
   if (ctx.horizon) {
-    // past `from` the haze turns into the sky's own horizon colour and closes in completely by `to`
-    const t = smoothstep(ctx.horizon.from, ctx.horizon.to, dist);
+    // past `from` the haze turns into the sky's own horizon colour and closes in completely by `to`, by the distance
+    // from the eye (by the depth along the view, the ground toward a tall or wide screen's edges, seen off its axis,
+    // closed in later: from high up on a phone the land still showed a fifth of itself near the horizon, where the
+    // haze should have hidden it)
+    const t = smoothstep(ctx.horizon.from, ctx.horizon.to, positionView.length());
     scene.fogNode = fog(mix(tslColor(new THREE.Color('#a4c3e4')), tslColor(new THREE.Color(HORIZON)), t), max(haze, t));
   } else scene.fogNode = fog(tslColor(new THREE.Color('#a4c3e4')), haze);
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -215,5 +219,28 @@ export async function sunlitStage(ctx: LookCtx): Promise<{ pipeline: THREE.Rende
   const pipeline = new THREE.RenderPipeline(renderer);
   pipeline.outputColorTransform = false;
   pipeline.outputNode = fxaa(vec4(graded.mul(vig).add(grain), 1));
-  return { pipeline, sun };
+  /**
+   * Builds the shaders of `root`, which isn't in the scene yet, and sends its geometry and textures to the GPU in small
+   * steps between frames, so adding it doesn't stop a frame for all of that. For the scene pass's own target: three
+   * builds a shader per target, and one built for the canvas is no use to the pass. While it runs, three leaves that
+   * target set on the renderer between its steps: a frame drawn meanwhile sets the canvas back first (play/main.ts).
+   */
+  const compile = async (root: THREE.Object3D) => {
+    // (out of view counts too: three would leave it for the frame it first shows in)
+    const culled: THREE.Object3D[] = [];
+    root.traverse((o) => { if (o.frustumCulled) culled.push(o); });
+    for (const o of culled) o.frustumCulled = false;
+    renderer.setRenderTarget(scenePass.renderTarget);
+    renderer.setMRT(scenePass.getMRT());
+    try {
+      const done = renderer.compileAsync(root, camera, scene);
+      // (three lists what to build before it first waits)
+      for (const o of culled) o.frustumCulled = true;
+      await done;
+    } finally {
+      renderer.setRenderTarget(null);
+      renderer.setMRT(null);
+    }
+  };
+  return { pipeline, sun, compile };
 }
