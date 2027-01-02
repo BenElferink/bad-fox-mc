@@ -20,7 +20,7 @@ how it feels: what each bike does with your hands, how its body moves, when the 
 | `view.ts`, `fox.ts` | Those interfaces over three.js and over #19's `FoxAnimator` and `RideController` |
 | `still.ts`, `hold.ts` | A fox with no animations, until #19's clips are in the build; its hands stay round the grips as the bars turn |
 | `under.ts`, `tuck.ts` | What of each bike comes near the road as it leans; the inside foot off its peg (`bones.ts`: the fox's bones in the bike's space) |
-| `lie.ts` | How the ground lies under a bike: the road it is shown standing on |
+| `lie.ts` | The ground under a bike as it is drawn, from how far the physics' springs are pressed |
 | `play.ts` | The ride in `/play`; `src/play/plugins/ride.ts` registers it |
 | `bench.ts` | A bike on a flat plain without Rapier, to compare bikes in tests |
 
@@ -64,7 +64,8 @@ const cam = ride.update(input.read(dt, navigator.getGamepads()), dt, real); // `
 camera.position.set(...cam.pos); camera.lookAt(...cam.look); camera.rotateZ(-cam.roll); camera.fov = cam.fov; // then updateProjectionMatrix()
 ```
 
-Call `ride.hide()` when the page is hidden: the physics runs on without frames, so the bike brakes and the fox stands still until the next `update`.
+Call `ride.hide()` when the page is hidden: the physics runs on without frames, so the bike brakes and the fox stands still until the next `update`. Call `input.release()` with it:
+a key let go meanwhile is never heard.
 
 `input.enabled = false` while a menu is open (`{ menu: true }` does it). `ride.frame` has the slide, the loose ground, the acceleration and the landing for
 dust and sound.
@@ -111,14 +112,16 @@ reports 46° at most, so the Ninja's `leanLook` stretches that to its 56°. The 
 
 **Nothing goes through the road.** `under.ts` holds what of each bike comes near the road as it leans, measured on its model: the tyres'
 cross-sections and the low points of the frame. From it `view.ts` stands a leaning bike on the edge of its tyres, up to 4 cm higher, and stops
-the springs where the frame would touch. The road is the ground under its two wheels and across it (`lie.ts`), not the physics' own floor: the
-chassis there tips on its springs under power and brakes, and stays level across a side slope. A dropped bike lies on what sticks out of it.
-Only the slope is the ground's: when a landing or a dip pushes the whole bike down on its springs, its tyres still go in by as much for a moment,
-as the physics does not report how far each spring is pressed.
+the springs where the frame would touch. The road is where the two tyres stand (`lie.ts`): the physics says how far each spring is pressed
+(`WheelState.press`), so the body moves as it does there while each tyre stays on the ground, on a landing or a dip too, and hangs under the bike
+in the air. Across the bike the road is the ground's own slope, as the physics stays level on it. A dropped bike lies on what sticks out of it.
 A wheelie or a stoppie turns it about the hub of the wheel that stays down. Where the frame scrapes before the lean limit, `leanLook` shows
 less of the lean (Tron 3°, Steampunk 13°, Chopper 26°, Champ 36°); the bike turns as before. The foot on the inside comes up off its peg to
 stay 1 cm clear (`tuck.ts`), up to 9 cm on the Vespa; it works on the bones after the rider has posed them, so it serves the stand-in and
 #19's rider alike. A new model of a bike needs new numbers in `under.ts`.
+
+**Decks.** What is under the bike and the fox comes from the engine's `Floor`: a pier or a quay is ridden and walked on as what it is made of,
+and is dry. Under it, or off its side, is the water.
 
 **Ground.** How loose a surface is comes from its `rolling` in `data/surfaces.json`: up to 0.02 it is firm, from 0.04 it gives way.
 Loose ground lets the back slide on the throttle and pushes the bars about, less on a bike with more `offroadGrip`. Grip, rolling

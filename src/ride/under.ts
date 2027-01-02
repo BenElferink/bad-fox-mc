@@ -100,9 +100,9 @@ export const UNDER: Record<string, Under> = {
   },
 };
 
-/** how far a tyre rolled about the middle of its tread would go into the road at a lean, metres */
+/** how far a tyre rolled about the middle of its tread would go into the road at a lean, metres; less than 0 is off it */
 export const sink = (tyre: Edge[], lean: number) =>
-  Math.max(0, ...tyre.map(([out, up]) => out * Math.sin(Math.abs(lean)) - up * Math.cos(lean)));
+  (tyre.length ? Math.max(...tyre.map(([out, up]) => out * Math.sin(Math.abs(lean)) - up * Math.cos(lean))) : 0);
 
 /** The road under a bike as it is drawn, seen from the bike's own space: a point is `up`·p + `off` above it. */
 export interface Road { up: Vec3; off: number }

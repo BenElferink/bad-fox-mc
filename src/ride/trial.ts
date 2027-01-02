@@ -1,7 +1,7 @@
 // A bike on the real physics without a page: the game's own simulation (engine/physics/sim.ts, Rapier) stepped here
 // instead of in its worker, behind the game's own client. For the tests and for tuning; bench.ts is the quick version
 // that needs no Rapier.
-import type { CountyWorld, Ground } from '../engine/county/world';
+import type { Ground } from '../engine/county/world';
 import { redtail } from '../engine/county/redtail';
 import { Physics, type Vehicle } from '../engine/physics/client';
 import type { FromPhysics, Impact, Pose, ToPhysics, VehicleState } from '../engine/physics/protocol';
@@ -26,12 +26,16 @@ export async function simulation() {
 }
 export type Simulation = Awaited<ReturnType<typeof simulation>>;
 
+/** another ground everywhere, with no bridges, until the returned call puts the county back */
+export function instead(at: (x: number, z: number) => Ground): () => void {
+  const world = redtail(), { ground, land } = world;
+  world.ground = world.land = at;
+  return () => { Object.assign(world, { ground, land }); };
+}
 /** one surface everywhere, flat at y = 0, until the returned call puts the county back */
 export function plain(surface: string, road = true): () => void {
-  const world = redtail(), was = world.ground;
-  const flat = { y: 0, surface, road: road ? world.roads[0] : null, water: null } satisfies Ground;
-  world.ground = (() => flat) as CountyWorld['ground'];
-  return () => { world.ground = was; };
+  const flat = { y: 0, surface, road: road ? redtail().roads[0] : null, water: null } satisfies Ground;
+  return instead(() => flat);
 }
 /** flat ground at y = 0, `reach` chunks each way from the origin */
 export function flatChunks(physics: Physics, reach: number) {

@@ -209,7 +209,7 @@ describe('the feel', () => {
   it('comes to nearly the same place at 30, 60 and 144 frames a second', () => {
     const run = (hz: number) => {
       const p = new Plain(bike('hog'), bike('hog').ride, surfaces);
-      const s = { speed: 15, steer: 0.1, lean: 0.4, airborne: false, rough: 0 }, w = [{ contact: true, slip: 0, surface: 'asphalt' }];
+      const s = { speed: 15, steer: 0.1, lean: 0.4, airborne: false, rough: 0 }, w = [{ contact: true, slip: 0, surface: 'asphalt', press: 0 }];
       let f = p.feel.step({ throttle: 1, brake: 0, steer: 1, pull: 0, boost: false }, s, w, 1 / hz);
       for (let i = 1; i < hz / 2; i++) f = p.feel.step({ throttle: 1, brake: 0, steer: 1, pull: 0, boost: false }, s, w, 1 / hz);
       return f;

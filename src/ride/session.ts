@@ -1,13 +1,13 @@
 // One fox and one bike, from hands to camera: reads the player's intent, feeds the physics, runs the rider's states, and
 // tells the bike's view, the fox and the camera where to be. Everything it touches is behind a small interface, so the
 // rules run in tests without three.js, Rapier or the animation runtime.
-import type { CountyWorld } from '../engine/county/world';
+import { Floor, type County } from '../engine/physics/floor';
 import type { Body as FreeBody, Physics, Vehicle } from '../engine/physics/client';
 import type { Impact, Pose, Vec3, VehicleSpec, VehicleState, WheelState } from '../engine/physics/protocol';
 import { otherVariant, RIDER_KG, variantOf, vehicleSpec, type GuestBike, type VariantName } from './bikes';
 import { CAMERA_RADIUS, ChaseCamera, type ChaseFrame } from './camera';
 import { CrashJudge, foxShare, KNOCKDOWN, RUN_OVER, struckBy, throwOff } from './crash';
-import { BikeFeel, HANDS_OFF, type Body, type FeelFrame, type RiderPose } from './feel';
+import { BikeFeel, BOTTOM, HANDS_OFF, type Body, type FeelFrame, type RiderPose } from './feel';
 import { feelOf } from './feels';
 import { Approach, CAPSULE, OnFoot, standSpot, walk } from './foot';
 import type { RideIntent } from './input';
@@ -19,12 +19,12 @@ import type { Road } from './under';
 // ---- what it drives ----------------------------------------------------------------------------------------------------
 
 /** what the ride uses of the physics client (docs/game/engine.md) */
-export type PhysicsHandle = Pick<Physics, 'addVehicle' | 'addBody' | 'addWalker' | 'remove' | 'probe' | 'on'>;
+export type PhysicsHandle = Pick<Physics, 'addVehicle' | 'addBody' | 'addWalker' | 'remove' | 'probe' | 'on' | 'solids'>;
 
 /** the bike you see (view.ts) */
 export interface BikeView {
   /**
-   * `pose`: the bike's place on the ground, its floor being the ground's own slope (lie.ts); `body` leans from there.
+   * `pose`: the bike's place on the ground, its floor being the ground's own slope (lie.ts); `body` leans and bounces from there.
    * `rolled`: metres since the last frame, to turn the wheels. `fallen`: radians it lies over on its side, + left.
    * Gives the road under it, for its rider's feet.
    */
@@ -56,9 +56,7 @@ export interface RideOptions {
   bike: GuestBike;
   variant?: VariantName;
   physics: PhysicsHandle;
-  world: Pick<CountyWorld, 'height' | 'ground' | 'surfaces'>;
-  /** the ground's height as it is drawn and solid, in 4 m triangles: in a steep hollow well over the land's own, used without it */
-  solid?: (x: number, z: number) => number;
+  world: County & { height(x: number, z: number): number };
   view: BikeView;
   /** with its `core` clips loaded (anim.ready(['core'])) */
   actor: Actor;
@@ -106,6 +104,8 @@ export class RideSession {
   frame: FeelFrame | null = null;
   /** the fox's legs, while it uses them */
   feet: OnFoot | null = null;
+  /** what is under a point: a bridge or a pier when on it, the land when under it */
+  readonly ground: Floor;
 
   private o: RideOptions;
   private feel: BikeFeel;
@@ -152,6 +152,7 @@ export class RideSession {
     this.bike = o.bike;
     this.variant = o.variant ?? 'base';
     this.camera = new ChaseCamera(o.calm);
+    this.ground = new Floor(o.world, o.physics);
     const ride = variantOf(o.bike, this.variant).ride;
     this.spec = vehicleSpec(o.bike, ride);
     this.feel = new BikeFeel(feelOf(o.bike.id, ride.class), this.spec, o.world.surfaces.surfaces);
@@ -203,17 +204,11 @@ export class RideSession {
 
   // ---- the ground --------------------------------------------------------------------------------------------------------
 
-  /** what to stand on near a point: a bridge's deck when on it, the ground when under it */
-  private floor = (p: Vec3) => {
-    const g = this.o.world.ground(p[0], p[2]), land = this.o.solid?.(p[0], p[2]) ?? this.o.world.height(p[0], p[2]);
-    return g.road && g.y > land && g.y <= p[1] + 1 ? g.y : land;
-  };
-  private water = (p: Vec3) => {
-    const w = this.o.world.ground(p[0], p[2]).water;
-    return !!w && p[1] < w.level - 0.5;
-  };
+  /** the height of what it stands on or is over */
+  private floor = (p: Vec3) => this.ground.height(...p);
+  private water = (p: Vec3) => { const { water } = this.ground.at(...p); return !!water && p[1] < water.level - 0.5; };
   /** wading stops at the knees */
-  private deep = (p: Vec3) => { const w = this.o.world.ground(p[0], p[2]).water; return !!w && this.floor(p) < w.level - 0.3; };
+  private deep = (p: Vec3) => { const { y, water } = this.ground.at(...p); return !!water && y < water.level - 0.3; };
 
   // ---- the fox's legs ----------------------------------------------------------------------------------------------------
 
@@ -332,18 +327,19 @@ export class RideSession {
       grounded: !!flyer && ((this.rider.t > 0.12 && flyer.p[1] - this.floor(flyer.p) < FOX.middle + 0.12) || (this.rider.t > 0.5 && this.flyer!.atRest())),
       faceDown: !!flyer && rotate(flyer.q, [0, 0, 1])[1] < 0,
       atRest: this.flyer?.atRest() ?? true,
-      lost: i.recover || (this.settle === 0 && (this.water(at) || at[1] < this.o.world.height(at[0], at[2]) - UNDER)),
+      lost: i.recover || (this.settle === 0 && (this.water(at) || at[1] < this.floor(at) - UNDER)),
     }, dt);
     this.rider = next.state;
     for (const e of next.effects) this.apply(e, yaw);
     this.blow = null;
     this.fall(dt);
     // (a bike the physics has not answered for yet has no wheels to ask)
-    const { wheels: hubs } = this.bike.rig, down = !!this.held || (wheels.length > 0 && wheels.every((w) => w.contact));
-    const lying = this.lie.step(this.pose, down && !this.spec.hover, [hubs.front?.center[2] ?? 0.5, hubs.rear?.center[2] ?? -0.5], this.floor, dt);
+    const lying = this.lie.step(this.pose, this.spec, this.held || !wheels.length ? null : wheels, this.floor, dt);
     // (on its side it lies along the slope, whichever way it fell)
     const camber = lying.camber * (1 - Math.abs(this.fallen) / ON_ITS_SIDE);
-    const road = this.o.view.show(lying.pose, { ...f.body, lean: f.body.lean + camber }, f.bars, state.speed * dt, this.fallen);
+    // the springs are the physics' and the feel's together, and bottom out like the feel's own
+    const body = { ...f.body, lean: f.body.lean + camber, pitch: f.body.pitch + lying.pitch, heave: Math.max(f.body.heave + lying.heave, BOTTOM * this.spec.suspension.travel) };
+    const road = this.o.view.show(lying.pose, body, f.bars, state.speed * dt, this.fallen);
     this.moveFox(i, f, road, dt);
     this.o.actor.update(dt);
     return this.shoot(i, f, verdict !== 'none' ? clamp01(this.judge.severity) : 0, dt);
@@ -394,7 +390,7 @@ export class RideSession {
     this.safeAt += dt;
     // where it stands still, or rocks to and fro, may be where it is stuck, against a wall
     if (Math.abs(this.state.speed) < STILL || length(sub(pose.p, this.safe[1].p)) < APART) return;
-    if (this.safeAt < 0.5 || f.rider.airborne || wheels.some((w) => !w.contact) || this.o.world.ground(pose.p[0], pose.p[2]).water) return;
+    if (this.safeAt < 0.5 || f.rider.airborne || wheels.some((w) => !w.contact) || this.ground.at(...pose.p).water) return;
     this.safeAt = 0;
     this.safe = [this.safe[1], { p: pose.p, q: yawQuat(yawOf(pose.q)) }];
   }
@@ -418,7 +414,7 @@ export class RideSession {
     if (this.held) return;
     // far off, any drop is the ground missing, on a bridge too, and nothing it does there says where it was left
     const far = length(sub(this.where(), pose.p)) > FAR;
-    if (pose.p[1] < (far ? this.parked.p[1] - 0.5 : this.o.world.height(pose.p[0], pose.p[2]) - UNDER)) this.put(this.parked);
+    if (pose.p[1] < (far ? this.parked.p[1] - 0.5 : this.floor(pose.p) - UNDER)) this.put(this.parked);
     else if (!far && this.velocity[1] > -0.5) this.parked = pose;
   }
 

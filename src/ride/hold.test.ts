@@ -3,14 +3,14 @@ import * as THREE from 'three';
 import surfacesJson from '../../data/surfaces.json';
 import manifestJson from '../../data/traits/manifest.json';
 import type { SurfaceSpec } from '../engine/county/types';
-import type { Pose, Vec3 } from '../engine/physics/protocol';
+import type { Pose, Vec3, VehicleSpec, WheelState } from '../engine/physics/protocol';
 import type { Fox } from '../fox/compose';
 import { guestBikes, vehicleSpec, type BikeEntry, type GuestBike } from './bikes';
 import { BikeFeel, HANDS_OFF, type RiderPose } from './feel';
 import { feelOf } from './feels';
 import { FoxActor } from './fox';
 import { Lie } from './lie';
-import { rad, rotate, yawQuat } from './math';
+import { add, clamp, rad, rotate, yawQuat } from './math';
 import { StillFox } from './still';
 import { SOLE, Tuck } from './tuck';
 import { FLAT, sink, UNDER } from './under';
@@ -129,6 +129,13 @@ function fullLean(bike: GuestBike) {
   for (let t = 0; t < 5; t += DT) lean = feel.step(HANDS_OFF, { speed: 20, steer: 0.3, lean: 0.8, airborne: false, rough: 0 }, [], DT).body.lean;
   return lean;
 }
+/** the wheels of a bike in the physics: each spring as far pressed as the ground under it does, metres */
+function standing(pose: Pose, { wheels, suspension: { travel } }: VehicleSpec, floor: (p: Vec3) => number): WheelState[] {
+  return wheels.map(({ center: [, y, z], radius }) => {
+    const p = add(pose.p, rotate(pose.q, [0, y - radius, z])), by = (floor(p) - p[1]) / rotate(pose.q, [0, 1, 0])[1];
+    return { contact: by > -travel / 2, slip: 0, surface: 'asphalt', press: clamp(by, -travel / 2, travel / 2) };
+  });
+}
 /** how far over the road the lowest of a bike's frame is, standing on the edge of its tyres, metres */
 function frameGap(bike: GuestBike, lean: number) {
   const { front, rear, body } = UNDER[bike.id], f = sink(front, lean), r = sink(rear, lean), zf = bike.rig.wheels.front?.center[2] ?? 1, zr = bike.rig.wheels.rear?.center[2] ?? -1;
@@ -175,16 +182,19 @@ describe('nothing goes through the road', () => {
     }
   });
 
-  it.each(bikes.map((b) => [b.id, b] as const))('nor of the %s leaning up a side slope, or braking hard on its springs', async (_, bike) => {
-    const s = await seated(bike), { body } = UNDER[bike.id], { wheels } = bike.rig, full = fullLean(bike), v = new THREE.Vector3();
-    const hubs: [number, number] = [wheels.front?.center[2] ?? 0.5, wheels.rear?.center[2] ?? -0.5];
-    for (const [across, pitch, side] of [[10, 0, 1], [10, 0, 0], [10, 0, -1], [-10, 0, -1], [0, -0.06, 1], [0, 0.06, 0], [5, -0.06, 1]]) {
+  const wheeled = bikes.filter((b) => !b.ride.hover).map((b) => [b.id, b] as const);
+  it.each(wheeled)('nor of the %s leaning up a side slope, or with its springs at either end', async (_, bike) => {
+    const s = await seated(bike), { body } = UNDER[bike.id], spec = vehicleSpec(bike, bike.ride), { travel } = spec.suspension, full = fullLean(bike), v = new THREE.Vector3();
+    const hubs = spec.wheels.map((w) => w.center[2]);
+    // (the slope across, how far each spring is pressed, of half its travel, and the lean)
+    for (const [across, f, r, side] of [[10, 0, 0, 1], [10, 0, 0, 0], [10, 0, 0, -1], [-10, 0, 0, -1], [0, 0.9, -0.9, 1], [0, -0.9, 0.9, 0], [5, 0.9, -0.9, 1], [0, 1, 1, 1], [0, 1, 1, 0]]) {
       const slope = Math.tan(rad(across)), floor = (p: Vec3) => p[0] * slope, lie = new Lie();
       // as the physics has it: level across the slope, its nose down or up on its springs
-      const pose: Pose = { p: [0, (-Math.sin(pitch) * (hubs[0] + hubs[1])) / 2, 0], q: [-Math.sin(pitch / 2), 0, 0, Math.cos(pitch / 2)] };
-      let on = lie.step(pose, true, hubs, floor, DT);
-      for (let n = 0; n < 30; n++) on = lie.step(pose, true, hubs, floor, DT);
-      const road = s.model.show(on.pose, { pitch: 0, lean: full * side + on.camber, yaw: 0, lift: 0, heave: 0 }, 0, 0, 0);
+      const pitch = (((r - f) * travel) / 2) / (hubs[0] - hubs[1]), pose: Pose = { p: [0, (-(f + r) * travel) / 4 - pitch * ((hubs[0] + hubs[1]) / 2), 0], q: [-Math.sin(pitch / 2), 0, 0, Math.cos(pitch / 2)] };
+      const wheels = standing(pose, spec, floor);
+      let on = lie.step(pose, spec, wheels, floor, DT);
+      for (let n = 0; n < 30; n++) on = lie.step(pose, spec, wheels, floor, DT);
+      const road = s.model.show(on.pose, { pitch: on.pitch, lean: full * side + on.camber, yaw: 0, lift: 0, heave: on.heave }, 0, 0, 0);
       s.actor.ride(RIDING, road);
       s.actor.update(DT);
       s.scene.updateMatrixWorld(true);
@@ -196,24 +206,43 @@ describe('nothing goes through the road', () => {
         for (const [x, y, z] of SOLE) expect(over(s.fox.userData.bones[foot], x * n, y, z)).toBeGreaterThan(0.003);
     }
   });
-  it('leaves a bike in the air the way the physics has it, and turns it to the ground over a moment', () => {
-    const pose: Pose = { p: [1, 5, 2], q: [-Math.sin(0.1), 0, 0, Math.cos(0.1)] }, lie = new Lie(), step = (down: boolean) => lie.step(pose, down, [0.7, -0.7], () => 0, DT);
-    for (let n = 0; n < 10; n++) step(false);
-    expect(step(false)).toEqual({ pose, camber: 0 });
-    const nose = () => rotate(step(true).pose.q, [0, 0, 1])[1];
-    const first = nose();
-    expect(first).toBeGreaterThan(0.1);
-    for (let n = 0; n < 30; n++) nose();
-    expect(nose()).toBeCloseTo(0, 4);
+  const ninja = bikes.find((b) => b.id === 'ninja')!, spec = vehicleSpec(ninja, ninja.ride), half = spec.suspension.travel / 2;
+  it.each(wheeled)('the body of the %s is drawn where the physics has it, in the air and as it lands, and its tyres on the road or hanging under it', async (_, bike) => {
+    const s = await seated(bike), its = vehicleSpec(bike, bike.ride), drop = its.suspension.travel / 2, lie = new Lie(), nose = 0.02, v = new THREE.Vector3();
+    let last = Infinity;
+    for (let y = 0.5; y > -drop; y -= drop / 10) {
+      const pose: Pose = { p: [0, y, 0], q: [-Math.sin(nose / 2), 0, 0, Math.cos(nose / 2)] }, wheels = standing(pose, its, () => 0), on = lie.step(pose, its, wheels, () => 0, DT);
+      s.model.show(on.pose, { pitch: on.pitch, lean: on.camber, yaw: 0, lift: 0, heave: on.heave }, 0, 0, 0);
+      s.scene.updateMatrixWorld(true);
+      // (up to a centimetre: where the model's own tyres are not its rig's)
+      const body = s.model.chassis.localToWorld(v.set(0, 0.3, 0)).y;
+      if (y > -drop * 0.5) expect(Math.abs(body - y - 0.3)).toBeLessThan(0.012);
+      expect(body).toBeLessThan(last + 1e-6);
+      last = body;
+      for (const [k, w] of [bike.rig.wheels.front!, bike.rig.wheels.rear!].entries()) {
+        const low = s.scene.getObjectByName(w.node)!.getWorldPosition(v).y - w.radius;
+        expect(low).toBeGreaterThan(-0.003);
+        if (wheels[k].contact) expect(low).toBeLessThan(0.006);
+      }
+    }
+  });
+  it('past the end of its springs, and before the physics has answered for it, the ground itself says where the tyres are', () => {
+    const pose: Pose = { p: [0, 0, 0], q: yawQuat(0) }, hub = { slip: 0, surface: 'asphalt', contact: true, press: half };
+    for (const wheels of [[hub, hub], null]) {
+      const on = new Lie().step(pose, spec, wheels, () => half + 0.04, DT);
+      expect(on.pose.p[1]).toBeCloseTo(half + 0.04, 6);
+      expect(on.heave).toBeCloseTo(-half - 0.04, 6);
+    }
+    expect(new Lie().step(pose, spec, null, () => -9, DT).pose.p[1]).toBeCloseTo(-half, 6);
   });
   it('a ledge beside it is no side slope: near the edge of a bridge the bike stays level on its deck', () => {
-    const pose: Pose = { p: [0, 4, 0], q: yawQuat(0) }, run = (floor: (p: Vec3) => number) => { const lie = new Lie(); let c = 0; for (let n = 0; n < 60; n++) c = lie.step(pose, true, [0.7, -0.7], floor, DT).camber; return c; };
+    const pose: Pose = { p: [0, 4, 0], q: yawQuat(0) }, run = (floor: (p: Vec3) => number) => { const lie = new Lie(); let c = 0; for (let n = 0; n < 60; n++) c = lie.step(pose, spec, null, floor, DT).camber; return c; };
     expect(run((p) => (p[0] > 0.25 ? -5 : 4))).toBe(0);
     expect(run((p) => (Math.abs(p[0]) > 0.25 ? -5 : 4))).toBe(0);
     // on a deck that slopes, the side that is there says how much
     expect(run((p) => (p[0] > 0.25 ? -5 : 4 + p[0] * 0.1))).toBeCloseTo(Math.atan(0.1), 4);
   });
-  it.each(bikes.filter((b) => !b.ride.hover).map((b) => [b.id, b] as const))('a dropped %s lies on the road, not in it', async (_, bike) => {
+  it.each(wheeled)('a dropped %s lies on the road, not in it', async (_, bike) => {
     const s = await seated(bike), { front, rear, body } = UNDER[bike.id], v = new THREE.Vector3();
     for (const fallen of [0.3, 0.8, 1.32, -0.3, -0.8, -1.32]) {
       s.model.show({ p: [0, 0, 0], q: yawQuat(0) }, { pitch: 0, lean: 0, yaw: 0, lift: 0, heave: 0 }, 0, 0, fallen);

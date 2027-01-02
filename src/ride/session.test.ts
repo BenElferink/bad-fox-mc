@@ -2,13 +2,13 @@ import { describe, expect, it } from 'bun:test';
 import * as THREE from 'three';
 import manifestJson from '../../data/traits/manifest.json';
 import surfacesJson from '../../data/surfaces.json';
-import type { CountyWorld } from '../engine/county/world';
+import { Solids } from '../engine/physics/floor';
 import type { BodySpec, Impact, Pose, Vec3, VehicleInput, VehicleSpec, WalkerSpec, WalkInput } from '../engine/physics/protocol';
 import { guestBikes, type BikeEntry } from './bikes';
 import type { Body } from './feel';
 import type { RideIntent } from './input';
-import { rad, rotate, yawQuat } from './math';
-import { RideSession, type Actor, type BikeView } from './session';
+import { clamp, rad, rotate, yawQuat } from './math';
+import { RideSession, type Actor, type BikeView, type RideOptions } from './session';
 import type { Road } from './under';
 import { BikeModel } from './view';
 
@@ -25,7 +25,12 @@ function setup(id = 'hog', lag = 2, solid?: (x: number, z: number) => number) {
   const walkers: { id: number; spec: WalkerSpec; p: Vec3; input: WalkInput; removed: boolean; past: Vec3[] }[] = [];
   const log: string[] = [];
   let ids = 0;
+  const solids = new Solids();
+  if (solid) solids.land = solid;
+  /** how far a wheel's spring is pressed by the solid ground, the bike being level */
+  const press = ({ suspension: { travel } }: VehicleSpec, [x, y, z]: Vec3, hub: number) => (solid ? clamp(solid(x, z + hub) - y, -travel / 2, travel / 2) : 0);
   const physics = {
+    solids,
     addVehicle(spec: VehicleSpec, at: Pose) {
       const v = { id: ++ids, spec, p: [...at.p] as Vec3, speed: 0, input: { throttle: 0, brake: 0, steer: 0 } as VehicleInput, removed: false, past: [] as { p: Vec3; speed: number }[] };
       const behind = lag, seen = () => v.past[v.past.length - 1 - behind];
@@ -35,7 +40,7 @@ function setup(id = 'hog', lag = 2, solid?: (x: number, z: number) => number) {
         input(i: VehicleInput) { v.input = i; },
         pose: (): Pose => ({ p: seen()?.p ?? at.p, q: yawQuat(0) }),
         state: () => ({ speed: seen()?.speed ?? 0, steer: 0, lean: 0, airborne: false, rough: 0 }),
-        wheels: () => (seen() ? spec.wheels.map(() => ({ contact: true, slip: 0, surface: 'asphalt' })) : []),
+        wheels: () => (seen() ? spec.wheels.map((w) => ({ contact: true, slip: 0, surface: 'asphalt', press: press(spec, seen().p, w.center[2]) })) : []),
         teleport(to: Pose, velocity?: Vec3) { v.p = [...to.p]; if (velocity) v.speed = velocity[2]; },
       };
     },
@@ -66,12 +71,9 @@ function setup(id = 'hog', lag = 2, solid?: (x: number, z: number) => number) {
   };
   const shown: { p: Vec3; q: Pose['q']; fallen: number; body: Body }[] = [];
   const view: BikeView = { show: (pose, body, _b, _r, fallen) => { shown.push({ p: pose.p, q: pose.q, fallen, body }); said.push({ up: [0, 1, 0], off: said.length }); return said[said.length - 1]; }, use: (v) => { log.push(`use ${v}`); } };
-  const world = {
-    height: () => 0,
-    ground: (x: number) => ({ y: 0, surface: 'asphalt', road: null, water: x > 100 ? { id: 'lake', level: 2 } : null }),
-    surfaces: surfacesJson,
-  } as unknown as Pick<CountyWorld, 'height' | 'ground' | 'surfaces'>;
-  const s = new RideSession({ bike: bikes.find((b) => b.id === id)!, physics, world, solid, view, actor, at: { p: [0, 0, 0], q: yawQuat(0) } });
+  const ground = (x: number) => ({ y: 0, surface: 'asphalt', road: null, water: x > 100 ? { id: 'lake', level: 2 } : null });
+  const world = { height: () => 0, ground, land: ground, surfaces: surfacesJson } as unknown as RideOptions['world'];
+  const s = new RideSession({ bike: bikes.find((b) => b.id === id)!, physics, world, view, actor, at: { p: [0, 0, 0], q: yawQuat(0) } });
   const bike = () => vehicles[vehicles.length - 1];
   const step = async (i: Partial<RideIntent> = {}, seconds = DT) => {
     for (let t = 0; t < seconds - 1e-9; t += DT) {
@@ -90,7 +92,7 @@ function setup(id = 'hog', lag = 2, solid?: (x: number, z: number) => number) {
   const report = (i: Omit<Impact, 'point'>) => listeners.forEach((fn) => fn({ ...i, point: [0, 0, 0] }));
   /** the walkers still in the physics */
   const afoot = () => walkers.filter((w) => !w.removed);
-  return { s, actor, step, mount, crash, report, log, vehicles, bodies, afoot, bike, shown, fox, listeners, walkers, said, roads, /** how late the next new vehicle answers */ late(n: number) { lag = n; } };
+  return { s, solids, actor, step, mount, crash, report, log, vehicles, bodies, afoot, bike, shown, fox, listeners, walkers, said, roads, /** how late the next new vehicle answers */ late(n: number) { lag = n; } };
 }
 
 describe('a ride, start to finish', () => {
@@ -166,6 +168,36 @@ describe('a ride, start to finish', () => {
     await g.step({}, 0.1);
     expect(g.s.rider.mode).toBe('riding');
     expect(g.bike().p[0]).toBe(0);
+  });
+  it('rides a pier over the lake, and only off it has to come back', async () => {
+    const g = setup(), pier = (to: Solids) => to.addDeck('pier', new Float32Array([120, 3, -50, 180, 3, -50, 180, 3, 500, 120, 3, 500]), new Uint32Array([0, 2, 1, 0, 3, 2]), 'planks');
+    pier(g.solids);
+    await g.mount();
+    g.bike().p = [150, 3, 0];
+    await g.step({ throttle: 1 }, 2);
+    expect(g.s.rider.mode).toBe('riding');
+    expect(g.bike().p[0]).toBe(150);
+    expect({ ...g.s.ground.at(...g.bike().p) }).toEqual({ y: 3, surface: 'planks', water: null });
+    // what it remembers as firm is on the pier too
+    await g.step({ recover: true });
+    await g.step({}, 0.7);
+    expect(g.bike().p.slice(0, 2)).toEqual([150, 3]);
+    // in the water beside it, it comes back to the pier
+    g.bike().p = [190, 0, 0];
+    await g.step({}, 0.1);
+    expect(g.bike().p.slice(0, 2)).toEqual([150, 3]);
+    // walking, the fox stops at the lake's edge but not on the pier over it
+    for (const deck of [true, false]) {
+      const h = setup();
+      h.actor.where = () => ({ p: [150, 3, 0], yaw: 0 });
+      if (deck) pier(h.solids);
+      await h.mount();
+      await h.step({ hop: true });
+      await h.step({}, 0.1);
+      const from = h.afoot()[0].p[2];
+      await h.step({ throttle: 1 }, 1);
+      expect(Math.abs(h.afoot()[0].p[2] - from) > 0.8).toBe(deck);
+    }
   });
   it('goes back to before it got stuck, not to where it stands against a wall', async () => {
     const g = setup();
@@ -362,7 +394,7 @@ describe('a ride, start to finish', () => {
     expect(g.bike().speed).toBeLessThan(speed * 1.15);
   });
   it('shows the bike on the slope under its wheels, upright against the world, whatever its springs do', async () => {
-    const side = rad(10), up = rad(6);
+    const side = rad(10), up = rad(2);
     // it faces +Z, its left is +X: the left side is up, and so is the road ahead
     const g = setup('ninja', 0, (x, z) => x * Math.tan(side) + z * Math.tan(up));
     await g.step({}, 0.5);
@@ -371,6 +403,9 @@ describe('a ride, start to finish', () => {
     // both lie in the slope
     for (const d of [l, f]) expect(d[1]).toBeCloseTo(d[0] * Math.tan(side) + d[2] * Math.tan(up), 4);
     expect(Math.abs(p[1])).toBeLessThan(0.05);
+    // its body stays level, where the physics has it
+    expect(body.pitch).toBeCloseTo(-up, 3);
+    expect(Math.abs(body.heave)).toBeLessThan(0.005);
     // leaning back by as much, it stands upright across the slope
     const c = Math.cos(body.lean), s = Math.sin(body.lean), left = rotate(q, [c, -s, 0]);
     expect(left[1]).toBeCloseTo(0, 3);

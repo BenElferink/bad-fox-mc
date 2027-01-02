@@ -66,6 +66,8 @@ const BREATH = 0.4;
 const SUB = 1 / 120;
 /** the shortest hop that counts as a landing, seconds */
 const MIN_AIR = 0.12;
+/** the furthest the body is drawn down on its springs, of their whole travel */
+export const BOTTOM = -0.6;
 
 export class BikeFeel {
   readonly feel: Feel;
@@ -204,7 +206,7 @@ export class BikeFeel {
       this.body.heave += this.heaveV * h;
     }
     // it bottoms out rather than sinking through its own wheels
-    const bottom = -this.spec.suspension.travel * 0.6;
+    const bottom = this.spec.suspension.travel * BOTTOM;
     if (this.body.heave < bottom) { this.body.heave = bottom; this.heaveV = Math.max(0, this.heaveV); }
     this.shake = (this.shake + (f.rumbleHz + v * 0.4) * TAU * dt) % TAU;
 

@@ -5,12 +5,13 @@ import manifestJson from '../../data/traits/manifest.json';
 import { guestBikes, variantOf, type BikeEntry } from './bikes';
 import { feelOf } from './feels';
 import type { RideIntent } from './input';
-import { add, ahead, G, length, rad, sub, yawOf, yawQuat } from './math';
+import { add, ahead, G, leftOf, length, rad, rotate, sub, yawOf, yawQuat } from './math';
 import { RideSession, type Actor } from './session';
-import { flatChunks, plain, simulation, Trial } from './trial';
+import { flatChunks, instead, plain, simulation, Trial, type Simulation } from './trial';
 import { BikeModel } from './view';
 import { redtail } from '../engine/county/redtail';
 import type { Vec3 } from '../engine/physics/protocol';
+import { chunkKey, TILE } from '../engine/stream/chunks';
 
 /** seconds a test may take on a busy machine */
 const SLOW = 60_000;
@@ -103,9 +104,9 @@ describe('a whole ride on the real physics', () => {
   const IDLE: RideIntent = { throttle: 0, brake: 0, steer: 0, pull: 0, boost: false, hop: false, hopHeld: 0, variant: false, recover: false, look: [0, 0], lookBack: false, away: false };
 
   /** the session, the bike as it is drawn, and a fox whose animations end at once */
-  async function outing(id: string) {
+  async function outing(id: string, lay = ({ physics }: Simulation) => flatChunks(physics, 4)) {
     const sim = await simulation(), bike = bikes.find((b) => b.bike.id === id)!.bike, model = new BikeModel(bike), glb = new THREE.Group();
-    flatChunks(sim.physics, 4);
+    lay(sim);
     for (const w of [bike.rig.wheels.front, bike.rig.wheels.rear]) {
       if (!w) continue;
       const hub = new THREE.Object3D();
@@ -116,11 +117,13 @@ describe('a whole ride on the real physics', () => {
     model.add('base', glb);
     const fox = { p: [0, 0, 0] as Vec3, yaw: 0 };
     const actor: Actor = {
-      mount: async () => {}, dismount: async () => {}, getUp: async () => {}, ride() {}, bail() {}, fall() {}, walk() {}, knockdown() {}, update() {},
+      mount: async () => {}, dismount: async () => {}, getUp: async () => {}, bail() {}, fall() {}, walk() {}, knockdown() {}, update() {},
       place(p, q) { fox.p = p; fox.yaw = yawOf(q); }, where: () => fox,
+      // it gets off on the left
+      ride() { const { p, q } = s.vehicle.pose(); fox.yaw = yawOf(q); fox.p = add(p, leftOf(fox.yaw), 0.7); },
     };
-    const { ground, surfaces } = redtail();
-    const s = new RideSession({ bike, physics: sim.physics, world: { height: () => 0, ground, surfaces }, view: model, actor, at: { p: [100.3, 0.05, 37.7], q: yawQuat(0) } });
+    const { ground, land, surfaces } = redtail();
+    const s: RideSession = new RideSession({ bike, physics: sim.physics, world: { height: () => 0, ground, land, surfaces }, view: model, actor, at: { p: [100.3, 0.05, 37.7], q: yawQuat(0) } });
     /** the same hands until `ok`, or for that long; whether it came to that */
     const run = async (seconds: number, i: Partial<RideIntent> = {}, ok?: () => boolean) => {
       for (let t = 0; t < seconds; t += 1 / 60) {
@@ -132,10 +135,13 @@ describe('a whole ride on the real physics', () => {
       return !ok;
     };
     const mount = async () => { await run(0.5); await run(1 / 60, { hop: true }); return run(8, {}, () => s.rider.mode === 'riding'); };
-    /** how far each tyre is over the road: none is, but the one a wheelie or a stoppie holds up */
+    /** how far each tyre is over what is under it: none is, but the one a wheelie or a stoppie holds up */
     const tyres = () => {
       model.chassis.updateMatrixWorld(true);
-      return [bike.rig.wheels.front!, bike.rig.wheels.rear!].map((w) => glb.getObjectByName(w.node)!.getWorldPosition(new THREE.Vector3()).y - w.center[1] - bike.rig.groundOffset);
+      return [bike.rig.wheels.front!, bike.rig.wheels.rear!].map((w) => {
+        const { x, y, z } = glb.getObjectByName(w.node)!.getWorldPosition(new THREE.Vector3());
+        return y - w.radius - s.ground.height(x, y - w.radius, z);
+      });
     };
     return { sim, s, run, mount, tyres, model };
   }
@@ -148,8 +154,67 @@ describe('a whole ride on the real physics', () => {
     await g.run(3, { throttle: 1, boost: true }, look);
     expect(g.s.vehicle.state().speed).toBeGreaterThan(5);
     await g.run(3, { brake: 1 }, look);
-    expect(low).toBeGreaterThan(-0.02);
+    expect(low).toBeGreaterThan(-0.01);
     expect(high).toBeLessThan(0.03);
+  }, SLOW);
+
+  it.each(['dirt_bike', 'ninja', 'hog'])('the tyres of the %s stay out of the road as it lands from a metre up', async (id) => {
+    const g = await outing(id);
+    expect(await g.mount()).toBe(true);
+    await g.run(2, { throttle: 1 });
+    const { p, q } = g.s.vehicle.pose(), v = g.s.vehicle.state().speed;
+    g.s.vehicle.teleport({ p: [p[0], p[1] + 1, p[2]], q }, [0, 0, v]);
+    let low = Infinity, flew = false, pressed = 0;
+    await g.run(2, {}, () => {
+      const wheels = g.s.vehicle.wheels();
+      low = Math.min(low, ...g.tyres());
+      flew ||= wheels.every((w) => !w.contact);
+      pressed = Math.max(pressed, ...wheels.map((w) => w.press));
+      return false;
+    });
+    expect(flew).toBe(true);
+    expect(pressed).toBeGreaterThan(g.s.spec.suspension.travel * 0.2);
+    expect(low).toBeGreaterThan(-0.01);
+    expect(g.s.rider.mode).toBe('riding');
+  }, SLOW);
+
+  it('a bike rides from the land onto a pier and along it, level, dry and on its planks, and its fox walks on along it', async () => {
+    const road = redtail().roads[0], sea = { id: 'sea', level: 0 }, bed = (z: number) => (z > 60 ? -4 : 0);
+    const undo = instead((_, z) => (z > 60 ? { y: bed(z), surface: 'water', road: null, water: sea } : { y: 0, surface: 'asphalt', road, water: null }));
+    try {
+      const pier = 0.1, lay = ({ physics }: Simulation) => {
+        for (let ix = -2; ix < 2; ix++) for (let iz = -2; iz < 2; iz++) {
+          const heights = new Float32Array(65 * 65);
+          for (let j = 0; j < 65; j++) heights.fill(bed(iz * TILE + (j * TILE) / 64), j * 65, j * 65 + 65);
+          physics.addChunk(chunkKey(ix, iz), ix * TILE, iz * TILE, TILE, 64, heights);
+        }
+        physics.addDeck('pier', new Float32Array([95, pier, 52, 106, pier, 52, 106, pier, 400, 95, pier, 400]), new Uint32Array([0, 2, 1, 0, 3, 2]), 'planks');
+      };
+      const g = await outing('scrambler', lay), z = () => g.s.where()[2];
+      // on foot first
+      expect(await g.run(12, { throttle: 1, boost: true }, () => z() > 75)).toBe(true);
+      expect(g.s.feet!.p[1]).toBeCloseTo(pier, 1);
+      await g.run(1 / 60, { recover: true });
+      await g.run(0.6);
+      expect(z()).toBeLessThan(40);
+      expect(await g.mount()).toBe(true);
+      expect(await g.run(15, { throttle: 0.6 }, () => z() > 70)).toBe(true);
+      for (let n = 0; n < 3; n++) {
+        await g.run(0.5, { throttle: 0.4 });
+        const { p, q } = g.s.vehicle.pose();
+        expect(Math.abs(p[1] - pier)).toBeLessThan(0.05);
+        expect(Math.abs(rotate(q, [0, 0, 1])[1])).toBeLessThan(0.03);
+        expect(g.s.vehicle.wheels().map((w) => w.surface)).toEqual(['planks', 'planks']);
+        expect(Math.min(...g.tyres())).toBeGreaterThan(-0.01);
+      }
+      expect(g.s.rider.mode).toBe('riding');
+      await g.run(1 / 60, { hop: true });
+      expect(await g.run(8, {}, () => g.s.rider.mode === 'foot')).toBe(true);
+      const from = z();
+      await g.run(2, { throttle: 1 });
+      expect(z() - from).toBeGreaterThan(2);
+      expect(g.s.feet!.p[1]).toBeCloseTo(pier, 1);
+    } finally { undo(); }
   }, SLOW);
 
   it('a wall throws the fox off; it gets up, and back on the road it stands by its bike', async () => {

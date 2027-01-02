@@ -36,7 +36,7 @@ export class Plain {
   step(c: Partial<RideControls>): FeelFrame {
     const { spec } = this.feel, v = this.speed, base = this.bike.rig.wheelbase ?? this.bike.rig.length * 0.7;
     const state: VehicleState = { speed: v, steer: this.steer, lean: this.lean, airborne: this.airborne, rough: Math.min(1, this.ground.bumps / 0.05) };
-    const wheels: WheelState[] = spec.wheels.map(() => ({ contact: !this.airborne, slip: 0, surface: this.airborne ? '' : this.surface }));
+    const wheels: WheelState[] = spec.wheels.map(() => ({ contact: !this.airborne, slip: 0, surface: this.airborne ? '' : this.surface, press: 0 }));
     const f = (this.frame = this.feel.step({ ...HANDS_OFF, ...c }, state, wheels, DT));
     if (!this.airborne) {
       const drive = f.input.throttle * (f.input.boost ? BOOST : 1), top = spec.engine.topSpeed * Math.max(1, drive) * this.ground.speed;

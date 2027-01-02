@@ -63,7 +63,8 @@ export class BikeModel implements BikeView {
     // it leans over onto the edge of its tyres, which lifts it, and more at the wider one, so it tips a little too. A
     // tyre that is up in the air (a wheelie, a stoppie) lifts nothing
     const up = Math.sin(body.lift) * base * Math.cos(body.lean);
-    const f = Math.max(0, sink(this.under.front, body.lean) - Math.max(0, up)), r = Math.max(0, sink(this.under.rear, body.lean) - Math.max(0, -up));
+    const stood = (tyre: Under['front'], up: number) => { const s = sink(tyre, body.lean); return Math.max(Math.min(0, s), s - Math.max(0, up)); };
+    const f = stood(this.under.front, up), r = stood(this.under.rear, -up);
     const slope = Math.asin((f - r) / base), rise = r - rear.z * Math.sin(slope);
 
     // the slide turns it about the front tyre; a wheelie about the back hub, a stoppie about the front one; it leans
