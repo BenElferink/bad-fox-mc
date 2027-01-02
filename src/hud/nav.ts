@@ -17,6 +17,9 @@ export type Intent =
 export function recoverEvents(menuOpen: boolean): ({ menu: false } | { tap: 'recover' })[] {
   return menuOpen ? [{ menu: false }, { tap: 'recover' }] : [{ tap: 'recover' }];
 }
+/** a phone in landscape: up to 900 px wide, or (an iPhone Pro Max is 932 to 956) no more than 500 px tall; the CSS container queries say the same */
+export const COMPACT_W = 900, COMPACT_H = 500;
+export const isCompact = (w: number, h: number): boolean => w > 0 && (w <= COMPACT_W || h <= COMPACT_H);
 export const isRoad = (s: Screen): boolean => ROAD_SCREENS.includes(s);
 export const isApp = (s: Screen): boolean => BURNER_APPS.includes(s);
 
@@ -72,7 +75,8 @@ export function padIntents(prev: readonly boolean[], now: readonly boolean[], ax
   const [ax, ay] = axes, [px, py] = prevAxes, T = 0.6;
   if (screen === 'junction') {
     // (the left stick up and down are the bike's wheel controls, so straight and back are the right and bottom buttons)
-    const dir: Direction | null = ax < -T ? 'left' : ax > T ? 'right' : edge(1) ? 'straight' : edge(0) ? 'back' : null;
+    // (a fresh push only: a stick already over when the fork appears, or still held after a choice, chooses nothing)
+    const dir: Direction | null = ax < -T && px >= -T ? 'left' : ax > T && px <= T ? 'right' : edge(1) ? 'straight' : edge(0) ? 'back' : null;
     if (dir) out.push({ t: 'branch', dir });
   } else if (!isRoad(screen)) {
     // the stick steps focus once per push, not once per frame

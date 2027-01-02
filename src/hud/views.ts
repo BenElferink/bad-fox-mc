@@ -6,7 +6,7 @@ import { panWindow, viewBoxOf } from './mapview';
 import { ACTIONS, esc, glyph, prompt } from './input';
 import type { ActionId } from './input';
 import type { Branch, Direction, HudState, InputMode, Note, Screen } from './state';
-import { crewLabel, crewState, fill, mmss, pad4, rival, standings } from './state';
+import { clubOf, crewLabel, crewState, fill, mmss, nodeName, pad4, rival, standings } from './state';
 
 export interface Ctx { input: InputMode; /** a landscape phone: the Burner is the whole screen */ compact: boolean }
 const ADA = '₳';
@@ -29,7 +29,7 @@ function frame(s: HudState, c: Ctx, { peek = true }: { peek?: boolean } = {}): s
 
 /** the district rocker, only on the way in; the controller adds it for a few seconds after you enter a district */
 function enterRocker(s: HudState): string {
-  const owner = `${(s.phase === 'taken' ? s.clubs[s.player.club]!.short : rival(s).name).toUpperCase()} TURF`;
+  const owner = `${(s.phase === 'taken' ? clubOf(s, s.player.club).short : rival(s).name).toUpperCase()} TURF`;
   return `<div class="ab-enter" data-hud="enter" role="status" hidden><div>${rocker(s.district.name.toUpperCase(), { w: 440, cls: 'top' })}<span>${esc(owner)}</span></div></div>`;
 }
 
@@ -94,21 +94,21 @@ function alert(s: HudState, c: Ctx): string {
 function panView(s: HudState): string { const G = mapGeometry(s); return viewBoxOf(panWindow(G.here, 0.9, G.box)); }
 
 function mapApp(s: HudState, c: Ctx): string {
-  const a = s.attack, node = a ? s.county.nodes[a.turf]! : null, holder = a ? s.clubs[s.owners[a.turf] ?? s.player.club]! : null;
+  const a = s.attack, node = a ? s.county.nodes[a.turf] ?? null : null, holder = a ? clubOf(s, s.owners[a.turf] ?? s.player.club) : null;
   const sheet = a && holder && node
     ? `<div class="row"><i class="sw" style="background:${esc(holder.color)}"></i><div><b>${esc(node.name)}</b><small>${s.owners[a.turf] === s.player.club || !s.owners[a.turf] ? 'Yours' : esc(holder.short)} · under attack · <span data-hud="attack-left">${mmss(a.left)}</span></small></div><button class="btn" data-cmd="route" data-turf="${esc(a.turf)}">Set route</button></div>`
-    : `<div class="row"><i class="sw" style="background:${esc(s.clubs[s.player.club]!.color)}"></i><div><b>${esc(s.district.name)}</b><small class="calm">No turf under attack</small></div></div>`;
+    : `<div class="row"><i class="sw" style="background:${esc(clubOf(s, s.player.club).color)}"></i><div><b>${esc(s.district.name)}</b><small class="calm">No turf under attack</small></div></div>`;
   return `<div class="a-dim"></div>${phone('map', s, c, `<div class="app map"><header><b>Map</b><span>${esc(s.district.name)}</span></header>
     <div class="mapwrap">${countySVG(s, c.compact ? { id: 'hud-county' } : { id: 'hud-county', view: panView(s) })}</div>
     <div class="sheet"><i class="grab"></i>${sheet}<div class="legend" role="list" aria-label="Turf held by club">${standings(s).map((t) => `<span role="listitem"><i style="background:${esc(t.color)}"></i>${esc(t.short)} ${t.n}</span>`).join('')}</div></div></div>`)}`;
 }
 
 function jobsApp(s: HudState, c: Ctx): string {
-  return `<div class="a-dim"></div>${phone('jobs', s, c, `<div class="app jobs"><header><b>Jobs</b><span>${s.objectives.length} open</span></header><ul>${s.objectives.map((o) => `<li class="${o.urgent ? 'urgent' : ''}${o.live ? ' live' : ''}"><i class="k k-${esc(o.kind.toLowerCase().replace(' ', ''))}">${esc(o.kind)}</i><b>${esc(fill(o.title, s))}</b><p>${esc(fill(o.sub, s))}</p><small>${esc(o.reward)}${o.at !== 'slice' && !o.reward.includes(s.county.nodes[o.at]!.name) ? ' · ' + esc(s.county.nodes[o.at]!.name) : ''}</small></li>`).join('')}</ul></div>`)}`;
+  return `<div class="a-dim"></div>${phone('jobs', s, c, `<div class="app jobs"><header><b>Jobs</b><span>${s.objectives.length} open</span></header><ul>${s.objectives.map((o) => `<li class="${o.urgent ? 'urgent' : ''}${o.live ? ' live' : ''}"><i class="k k-${esc(o.kind.toLowerCase().replace(' ', ''))}">${esc(o.kind)}</i><b>${esc(fill(o.title, s))}</b><p>${esc(fill(o.sub, s))}</p><small>${esc(o.reward)}${o.at !== 'slice' && nodeName(s, o.at) && !o.reward.includes(nodeName(s, o.at)) ? ' · ' + esc(nodeName(s, o.at)) : ''}</small></li>`).join('')}</ul></div>`)}`;
 }
 
 function crewApp(s: HudState, c: Ctx): string {
-  return `<div class="a-dim"></div>${phone('crew', s, c, `<div class="app crew"><header><div class="faces" aria-hidden="true">${s.crew.map((u) => `<img data-fox="${u.n}" alt="">`).join('')}</div><b>${esc(s.clubs[s.player.club]!.name)} · road crew</b><span>${s.crew.length} riding</span></header>
+  return `<div class="a-dim"></div>${phone('crew', s, c, `<div class="app crew"><header><div class="faces" aria-hidden="true">${s.crew.map((u) => `<img data-fox="${u.n}" alt="">`).join('')}</div><b>${esc(clubOf(s, s.player.club).name)} · road crew</b><span>${s.crew.length} riding</span></header>
     <ul class="roster">${s.crew.map((u, i) => `<li class="mem"><img data-fox="${u.n}" alt=""><div><b>${esc(crewLabel(u))}${u.kind === 'prospect' ? '<em>prospect</em>' : u.kind === 'own' && !u.you ? '<em>yours</em>' : ''}</b><small data-hud="crew-state-${i}">${esc(crewState(u))}</small></div><span class="hpr" role="progressbar" aria-label="Health" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${u.hp}"><i data-hud="crew-hp-${i}" style="width:${u.hp}%"></i></span></li>`).join('')}</ul>
     <div class="chat" role="log" aria-label="Crew chat">${s.chat.map((x) => `<p class="${x.from === 'you' ? 'me' : ''}"><small>${esc(x.from)}</small>${esc(x.text)}</p>`).join('')}</div>
     <button class="cta" data-cmd="rally">${c.input === 'touch' ? '<span class="prompt"><span>Rally: everyone to me</span></span>' : prompt('rally', c.input, 'Rally: everyone to me')}</button></div>`)}`;
@@ -118,7 +118,7 @@ function marketApp(s: HudState, c: Ctx): string {
   const chips = s.market.chips;
   return `<div class="a-dim"></div>${phone('burner', s, c, `<div class="app market"><header><b>Backlot</b><span>Floor ${ADA}${s.floor}</span></header>
     <div class="chips" role="group" aria-label="Filter">${chips.map((t, i) => `<button data-chip="${i}" aria-pressed="${i === 0}" class="${i === 0 ? 'on' : ''}">${esc(t)}</button>`).join('')}</div>
-    <ul class="grid">${s.listings.map((l) => `<li class="lst"><img data-fox="${l.n}" alt="Bad Fox ${l.n}"><b>${pad4(l.n)}</b><small>${esc(s.county.nodes[l.where]!.name)}</small><span>${ADA}${l.price.toLocaleString('en')}</span></li>`).join('')}</ul>
+    <ul class="grid">${s.listings.map((l) => `<li class="lst"><img data-fox="${l.n}" alt="Bad Fox ${l.n}"><b>${pad4(l.n)}</b><small>${esc(nodeName(s, l.where))}</small><span>${ADA}${l.price.toLocaleString('en')}</span></li>`).join('')}</ul>
     ${s.market.note ? `<p class="mock">${esc(s.market.note)}</p>` : ''}</div>`)}`;
 }
 
@@ -143,7 +143,7 @@ function pauseScreen(s: HudState, c: Ctx): string {
   const items: [string, string][] = [['resume', 'RESUME'], ['recover', 'BACK ON THE ROAD'], ['controls', 'CONTROLS'], ['settings', 'SETTINGS'], ['leave', 'LEAVE TO CLUBHOUSE']];
   const title = c.input === 'pad' ? 'GAMEPAD' : c.input === 'touch' ? 'TOUCH' : 'KEYBOARD';
   return `<div class="b-dim deep"></div><div class="b-cut" role="dialog" aria-modal="true" aria-label="Paused">
-    <div class="back">${rocker(s.clubs[s.player.club]!.name.toUpperCase(), { w: 560, cls: 'top' })}<img src="/brand/bfmc-badge-1200.webp" alt="" class="crest"><div class="menu">${items.map(([k, t], i) => `<button data-cmd="${k}" class="${i === 0 ? 'on' : ''}">${t}</button>`).join('')}</div>${rocker(s.district.name.toUpperCase(), { w: 560, top: false, cls: 'bottom' })}</div>
+    <div class="back">${rocker(clubOf(s, s.player.club).name.toUpperCase(), { w: 560, cls: 'top' })}<img src="/brand/bfmc-badge-1200.webp" alt="" class="crest"><div class="menu">${items.map(([k, t], i) => `<button data-cmd="${k}" class="${i === 0 ? 'on' : ''}">${t}</button>`).join('')}</div>${rocker(s.district.name.toUpperCase(), { w: 560, top: false, cls: 'bottom' })}</div>
     <aside class="binds"><h3>${title}</h3><dl>${show.map((k) => `<dt>${esc(ACTIONS[k].label)}</dt><dd>${glyph(k, c.input)}</dd>`).join('')}</dl></aside></div>`;
 }
 

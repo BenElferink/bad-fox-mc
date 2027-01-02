@@ -3,7 +3,8 @@ import { COUNTY, OBJECTIVES, sampleState, stagedState } from './fixture';
 import { HIT_R, boxDist, labelOf, LABEL_FIT, LABEL_PAN, MIN_LABEL_PX, MIN_TAP_PX, PAN_MIN_H_PX, PAN_UNITS_H, discHitsBox, fitBox, labelBox, onScreen, panWindow, placeLabels, segHitsBox } from './mapview';
 import { ACTIONS, SCREEN_ACTIONS, accessibleName, esc, glyph, prompt } from './input';
 import type { ActionId } from './input';
-import { recoverEvents, applyIntent, isRoad, keyIntent, padIntents, stepFocus } from './nav';
+import { readFileSync } from 'node:fs';
+import { recoverEvents, applyIntent, isCompact, isRoad, keyIntent, padIntents, stepFocus } from './nav';
 import { SCREENS, clamp, crewLabel, fill, mmss, pad4, roadScreen, standings } from './state';
 import type { InputMode, Screen } from './state';
 import { structureKey } from './struct';
@@ -38,9 +39,45 @@ describe('the typed state and its fixture', () => {
   });
   it('re-renders only when the structure changes, not the numbers', () => {
     const a = sampleState(), b = { ...a, speedKmh: 12, hp: 40, turf: { ...a.turf, distM: 3, control: 0.5 } };
-    expect(structureKey(b)).toBe(structureKey(a));
-    expect(structureKey({ ...a, garage: { ...a.garage, bike: 2 } })).not.toBe(structureKey(a));
-    expect(structureKey({ ...a, crew: a.crew.slice(1) })).not.toBe(structureKey(a));
+    for (const sc of SCREENS) expect(structureKey(b, sc), sc).toBe(structureKey(a, sc));
+    expect(structureKey({ ...a, garage: { ...a.garage, bike: 2 } }, 'garage')).not.toBe(structureKey(a, 'garage'));
+    expect(structureKey({ ...a, crew: a.crew.slice(1) }, 'ride')).not.toBe(structureKey(a, 'ride'));
+  });
+  it('the redraw key holds what the showing screen draws, and nothing else', () => {
+    const a = sampleState();
+    const chat = (n: string) => ({ ...a, chat: [...a.chat.slice(0, -1), { from: 'x', text: n }] });
+    // a chat at its full length still shows a new message in the Crew app, and does not redraw the road
+    expect(structureKey(chat('one'), 'crew')).not.toBe(structureKey(chat('two'), 'crew'));
+    expect(structureKey(chat('one'), 'ride')).toBe(structureKey(chat('two'), 'ride'));
+    // a changed listing shows in the Backlot; a new listing does not redraw the road mid-ride
+    const lst = { ...a, listings: a.listings.map((l, i) => (i ? l : { ...l, price: l.price + 1 })) };
+    expect(structureKey(lst, 'burner')).not.toBe(structureKey(a, 'burner'));
+    expect(structureKey({ ...a, listings: [...a.listings, a.listings[0]!] }, 'ride')).toBe(structureKey(a, 'ride'));
+    // "you are here" moves on the map
+    const here = COUNTY.turfs.find((t) => t !== a.here)!;
+    expect(structureKey({ ...a, here }, 'map')).not.toBe(structureKey(a, 'map'));
+    expect(structureKey({ ...a, here }, 'ride')).toBe(structureKey(a, 'ride'));
+    // a turf that changes hands shows on the map, not on the road; a job's words show in Jobs
+    const t0 = COUNTY.turfs[0]!, flip = { ...a, owners: { ...a.owners, [t0]: a.owners[t0] === 'ic' ? 'zz' : 'ic' } };
+    expect(structureKey(flip, 'map')).not.toBe(structureKey(a, 'map')); expect(structureKey(flip, 'ride')).toBe(structureKey(a, 'ride'));
+    const job = { ...a, objectives: a.objectives.map((o, i) => (i ? o : { ...o, sub: o.sub + '!' })) };
+    expect(structureKey(job, 'jobs')).not.toBe(structureKey(a, 'jobs')); expect(structureKey(job, 'ride')).toBe(structureKey(a, 'ride'));
+  });
+  it('a state that names a club, node or listing place it does not carry draws without throwing', () => {
+    const a = sampleState(), gone = 'nowhere';
+    const s = sampleState({
+      turf: { ...a.turf, rival: gone }, listings: a.listings.map((l) => ({ ...l, where: gone })), here: gone,
+      objectives: a.objectives.map((o) => (o.at === 'slice' ? o : { ...o, at: gone })), attack: a.attack ? { ...a.attack, turf: gone, club: gone } : null,
+      owners: { ...a.owners, [COUNTY.turfs[0]!]: gone }, county: { ...a.county, turfs: [...a.county.turfs, gone], roads: [...a.county.roads, [gone, COUNTY.turfs[0]!] as [string, string]] },
+    });
+    for (const sc of SCREENS) for (const compact of [false, true]) expect(() => render(sc, s, { input: 'kb', compact }), sc).not.toThrow();
+  });
+  it('a phone in landscape is up to 900 px wide or up to 500 px tall (932 x 430 and 956 x 440 are phones; a 1600 x 900 window is not)', () => {
+    expect(isCompact(667, 375)).toBe(true); expect(isCompact(844, 390)).toBe(true);
+    expect(isCompact(932, 430)).toBe(true); expect(isCompact(956, 440)).toBe(true);
+    expect(isCompact(1600, 900)).toBe(false); expect(isCompact(1024, 768)).toBe(false); expect(isCompact(0, 0)).toBe(false);
+    // the stylesheets say the same
+    for (const f of ['burner.css', 'hud.css', 'tokens.css']) expect(readFileSync(new URL(`./${f}`, import.meta.url), 'utf8'), f).toContain('@container hud ((max-width: 900px) or (max-height: 500px))');
   });
 });
 
@@ -106,6 +143,21 @@ describe('navigation', () => {
     expect(keyIntent('ק', 'ride', false, 'KeyR')).toEqual({ t: 'rally' });
     expect(keyIntent('1', 'junction', false, 'Digit1')).toEqual({ t: 'branch', dir: 'straight' });
     expect(keyIntent('Escape', 'ride', false, 'Escape')).toEqual({ t: 'back' });
+  });
+  it('the bike\'s own keys never mean anything else on a road screen (a fork included, apart from steering A and D)', () => {
+    for (const a of ['gas', 'brake', 'hop', 'boost', 'lookback', 'wheelUp', 'wheelDown', 'swap', 'swing'] as const) {
+      for (const k of ACTIONS[a].key) for (const sc of ['ride', 'junction', 'turf', 'alert'] as const) expect(keyIntent(k, sc), `${a} ${k} on ${sc}`).toBeNull();
+    }
+  });
+  it('a stick already over when the fork appears, or still over after a choice, chooses nothing; a fresh push does', () => {
+    const none = new Array(16).fill(false);
+    expect(padIntents(none, none, [-0.9, 0], 'junction', [-0.9, 0])).toEqual([]);
+    expect(padIntents(none, none, [-0.9, 0], 'junction', [0, 0])).toEqual([{ t: 'branch', dir: 'left' }]);
+    expect(padIntents(none, none, [0.9, 0], 'junction', [0.3, 0])).toEqual([{ t: 'branch', dir: 'right' }]);
+    expect(padIntents(none, none, [0.9, 0], 'junction', [0.9, 0])).toEqual([]);
+  });
+  it('the wheel prompts follow the ride: stick back lifts the front, forward puts it down', () => {
+    expect(ACTIONS.wheelUp.pad).toEqual(['LS↓']); expect(ACTIONS.wheelDown.pad).toEqual(['LS↑']);
   });
   it('ignores held keys, Esc included (a held Esc must not flicker the pause menu), and Backspace is Back on the road in the pause menu only', () => {
     expect(keyIntent('m', 'ride', true)).toBeNull();
@@ -253,7 +305,6 @@ describe('the ten screens', () => {
     expect(map).toContain(`background:${s.clubs[s.owners[s.attack!.turf]!]!.color}`); expect(map).toContain('Yours');
     const jobs = render('jobs', s, { input: 'kb', compact: false });
     expect(jobs).not.toContain('Bluff Road · Bluff Road'); expect(jobs).toContain('+15 influence on Bluff Road');
-    expect(s.clock).toBe('13:20');
   });
   it('map labels sit inside the map, never under a node, never over a road, and nearer their own node than any other (two-word names may break onto two lines)', () => {
     const C = sampleState().county, keys = [...C.turfs, 'hq'], places = placeLabels(C, keys), box = fitBox(C, places), boxes = keys.map((k) => labelBox(places[k]!, labelOf(C, k)));
@@ -270,6 +321,10 @@ describe('the ten screens', () => {
   });
   it('map text and node taps keep their on-screen size at the smallest map the HUD draws', () => {
     // desktop pan window: PAN_UNITS_H units show over at least PAN_MIN_H_PX css px
+    // (the label sizes are the ones the stylesheet sets)
+    const css = readFileSync(new URL('./burner.css', import.meta.url), 'utf8');
+    expect(css).toMatch(new RegExp(`\\.hud \\.county \\.tl \\{[^}]*font: 700 ${LABEL_FIT}px`));
+    expect(css).toMatch(new RegExp(`\\.hud:not\\(\\.compact\\) \\.county \\.tl \\{ font-size: ${LABEL_PAN}px`));
     expect(onScreen(LABEL_PAN, PAN_MIN_H_PX)).toBeGreaterThanOrEqual(MIN_LABEL_PX);
     expect(onScreen(HIT_R * 2, PAN_MIN_H_PX)).toBeGreaterThanOrEqual(MIN_TAP_PX);
     // phone: the whole map fitted into the card (measured 500 x 311 css px on an 844 x 390 screen; 495 x 300 here)

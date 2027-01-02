@@ -25,8 +25,8 @@ export const ACTIONS: Record<ActionId, Binding> = {
   /** the same call inside the Crew app, where RB already means next app */
   rally: { label: 'Rally', key: ['R'], pad: ['north'], touch: 'Rally' },
   lookback: { label: 'Look back', key: ['B'], pad: ['RS●'], touch: 'Look back' },
-  wheelUp: { label: 'Front wheel up', key: ['F'], pad: ['LS↑'], touch: 'Front wheel up' },
-  wheelDown: { label: 'Front wheel down', key: ['V'], pad: ['LS↓'], touch: 'Front wheel down' },
+  wheelUp: { label: 'Front wheel up', key: ['F'], pad: ['LS↓'], touch: 'Front wheel up' },
+  wheelDown: { label: 'Front wheel down', key: ['V'], pad: ['LS↑'], touch: 'Front wheel down' },
   swap: { label: 'Swap traits', key: ['T'], pad: ['LS●'], touch: 'Swap traits' },
   /** in the pause menu on every input; Backspace on a keyboard */
   recover: { label: 'Back on the road', key: ['Backspace'], pad: ['Pause menu'], touch: 'Pause menu' },

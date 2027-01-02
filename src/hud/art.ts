@@ -2,17 +2,17 @@
 // county map. All plain SVG strings; every piece takes the same tokens from hud.css.
 import { esc } from './input';
 import type { HudState } from './state';
-import { HIT_R, LINE, fitBox, linesOf, placeLabels, viewBoxOf } from './mapview';
+import { HIT_R, LINE, cleanCounty, fitBox, linesOf, placeLabels, viewBoxOf } from './mapview';
 
 /** the map's geometry: where every label goes, the tight box round it all, and where the player is */
 const placed = new WeakMap<object, { places: ReturnType<typeof placeLabels>; box: ReturnType<typeof fitBox> }>();
 export function mapGeometry(s: HudState) {
   // (the county is fixed, so where its labels go is worked out once; this runs on every pan step)
-  const C = s.county;
+  const C = cleanCounty(s.county);
   let got = placed.get(C);
   if (!got) { const places = placeLabels(C, [...C.turfs, 'hq']); got = { places, box: fitBox(C, places) }; placed.set(C, got); }
   const { places, box } = got;
-  const hq = C.nodes.hq!, at = C.nodes[s.here]!;
+  const hq = C.nodes.hq!, at = C.nodes[s.here] ?? hq;
   return { places, box, here: [at.x + (hq.x - at.x) * 0.22, at.y + (hq.y - at.y) * 0.22] as [number, number] };
 }
 
@@ -76,7 +76,7 @@ const OBJ_ICON: Record<string, string> = {
 
 /** The county map. Every part is a class (.d district, .rd road, .t turf with data-o its owner, .hq) so one stylesheet skins it. */
 export function countySVG(s: HudState, { labels = true, here = true, objectives = true, id = 'county', view = null as string | null } = {}): string {
-  const C = s.county, poly = (p: [number, number][]) => p.map((q) => q.join(',')).join(' ');
+  const C = cleanCounty(s.county), poly = (p: [number, number][]) => p.map((q) => q.join(',')).join(' ');
   const node = (k: string) => C.nodes[k]!;
   const hq = node('hq');
   const G = mapGeometry(s), [hereX, hereY] = G.here, lab = (k: string, n: { x: number; y: number; name: string }) => {
@@ -97,7 +97,7 @@ export function countySVG(s: HudState, { labels = true, here = true, objectives 
         ${labels ? lab(t, n) : ''}</g>`;
     }).join('')}
     <g class="hq" transform="translate(${hq.x} ${hq.y})"><rect x="-11" y="-11" width="22" height="22" rx="4" transform="rotate(45)"/>${labels ? lab('hq', { ...hq, name: 'Clubhouse' }) : ''}</g>
-    ${objectives ? s.objectives.filter((o) => o.at !== 'slice' && o.id !== 'def').map((o) => { const n = node(o.at); return `<g class="ob ob-${esc(o.kind.toLowerCase().replace(' ', ''))}" transform="translate(${n.x + 24} ${n.y - 26})"><circle r="12"/><path d="${OBJ_ICON[o.icon] ?? ''}"/></g>`; }).join('') : ''}
+    ${objectives ? s.objectives.filter((o) => o.at !== 'slice' && o.id !== 'def').map((o) => { const n = C.nodes[o.at]; if (!n) return ''; return `<g class="ob ob-${esc(o.kind.toLowerCase().replace(' ', ''))}" transform="translate(${n.x + 24} ${n.y - 26})"><circle r="12"/><path d="${OBJ_ICON[o.icon] ?? ''}"/></g>`; }).join('') : ''}
     ${here ? `<g class="you" transform="translate(${hereX} ${hereY})"><circle r="16" class="halo"/><path d="M0-9 7 7 0 3-7 7z"/></g>` : ''}
   </svg>`;
 }

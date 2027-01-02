@@ -28,6 +28,6 @@
   --edge: 24px;            /* the gap from the screen edge, before the safe area */
   --hit: 44px;             /* the smallest touch target */
 }
-@container hud (max-width: 900px) {
+@container hud ((max-width: 900px) or (max-height: 500px)) {
   .hud-stage { --edge: 12px; }
 }

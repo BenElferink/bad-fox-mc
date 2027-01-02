@@ -2,7 +2,7 @@
 // touches what changed (text and styles), never the structure, so focus and scroll stay where they are.
 import { drawMinimap } from './minimap';
 import type { HudState, Pin } from './state';
-import { clamp, crewState, mmss, rival, standings } from './state';
+import { clamp, clubOf, crewLabel, crewState, mmss, rival, standings } from './state';
 
 const setText = (el: Element | null, v: string): void => { if (el && el.textContent !== v) el.textContent = v; };
 const setAttr = (el: Element | null, k: string, v: string): void => { if (el && el.getAttribute(k) !== v) el.setAttribute(k, v); };
@@ -25,8 +25,9 @@ function placePin(el: HTMLElement | null, pin: Pin | undefined, w: number, h: nu
 export interface Built { mini: CanvasRenderingContext2D | null }
 export const mountCanvases = (root: ParentNode): Built => ({ mini: root.querySelector<HTMLCanvasElement>('.ab-mini canvas')?.getContext('2d') ?? null });
 
-export function update(root: HTMLElement, s: HudState, built: Built | null, now: number): void {
-  const w = root.clientWidth, h = root.clientHeight, mine = s.clubs[s.player.club]!, rv = rival(s);
+/** `size`: the stage's size as the mount's ResizeObserver keeps it (no layout read here), and whether motion is off */
+export function update(root: HTMLElement, s: HudState, built: Built | null, now: number, size: { w: number; h: number; still?: boolean }): void {
+  const { w, h } = size, mine = clubOf(s, s.player.club), rv = rival(s);
   setText(q(root, 'speed'), String(Math.round(s.mounted ? s.speedKmh : 0)));
   const hp = q(root, 'hp');
   if (hp) { hp.style.width = `${clamp(s.hp, 0, 100)}%`; setAttr(hp.parentElement, 'aria-valuenow', String(Math.round(s.hp))); }
@@ -39,7 +40,13 @@ export function update(root: HTMLElement, s: HudState, built: Built | null, now:
   // crew patches: the stitched health ring, and a grey-out when someone is down
   s.crew.forEach((u, i) => {
     const ring = root.querySelector<SVGElement>(`[data-ph="${i}"]`);
-    if (ring) { ring.style.strokeDasharray = `${clamp(u.hp, 0, 100)} 100`; ring.closest('.pt')?.classList.toggle('down', u.down); }
+    if (ring) {
+      ring.style.strokeDasharray = `${clamp(u.hp, 0, 100)} 100`;
+      const pt = ring.closest('.pt');
+      pt?.classList.toggle('down', u.down);
+      setAttr(pt ?? null, 'aria-label', `${crewLabel(u)}, ${crewState(u)}, ${Math.round(clamp(u.hp, 0, 100))} percent health`);
+    }
+    setAttr(q(root, `crew-hp-${i}`)?.parentElement ?? null, 'aria-valuenow', String(Math.round(clamp(u.hp, 0, 100))));
     setText(q(root, `crew-state-${i}`), crewState(u));
     const bar = q(root, `crew-hp-${i}`); if (bar) bar.style.width = `${clamp(u.hp, 0, 100)}%`;
   });
@@ -70,5 +77,5 @@ export function update(root: HTMLElement, s: HudState, built: Built | null, now:
   }
 
   // the chrome minimap
-  if (built?.mini) drawMinimap(built.mini, s.minimap, { rival: rv.color, mine: mine.color, taken: s.phase === 'taken', forkNear: s.junction !== null, objective: s.phase !== 'taken' }, 440, 440, now);
+  if (built?.mini) drawMinimap(built.mini, s.minimap, { rival: rv.color, mine: mine.color, taken: s.phase === 'taken', forkNear: s.junction !== null, objective: s.phase !== 'taken' }, 440, 440, size.still ? 0 : now);
 }

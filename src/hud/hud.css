@@ -160,7 +160,7 @@
 .hud.in-touch .b-crew { bottom: auto; top: 96px; flex-direction: column; transform: scale(0.7); transform-origin: top left; }
 
 /* ---------- phone (landscape): the stage is narrow ---------- */
-@container hud (max-width: 900px) {
+@container hud ((max-width: 900px) or (max-height: 500px)) {
   .hud .ab-strip { grid-template-columns: auto 150px; bottom: max(10px, var(--sa-b)); }
   .hud .ab-strip .a-spd b, .hud .a-spd b { font-size: 42px; }
   .hud .ab-strip .wpn { font-size: 11px; }

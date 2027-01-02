@@ -171,7 +171,12 @@ export function standings(s: HudState): Standing[] {
     .sort((a, b) => b.n - a.n || (a.me ? -1 : b.me ? 1 : 0));
 }
 export const myClub = (s: HudState): ClubKey => s.player.club;
-export const rival = (s: HudState): Club => s.clubs[s.turf.rival]!;
+/** a club the state names but does not carry draws without a name, not with a throw inside the game's frame */
+const NO_CLUB: Club = { name: '', short: '', color: '#888' };
+export const clubOf = (s: HudState, k: ClubKey): Club => s.clubs[k] ?? NO_CLUB;
+/** a county node's name, or nothing for a node the state does not carry */
+export const nodeName = (s: HudState, k: string): string => s.county.nodes[k]?.name ?? '';
+export const rival = (s: HudState): Club => clubOf(s, s.turf.rival);
 export const pad4 = (n: number): string => '#' + String(n).padStart(4, '0');
 export const mmss = (sec: number): string => `${Math.floor(Math.max(0, sec) / 60)}:${String(Math.floor(Math.max(0, sec) % 60)).padStart(2, '0')}`;
 export const clamp = (x: number, a: number, b: number): number => Math.max(a, Math.min(b, x));
