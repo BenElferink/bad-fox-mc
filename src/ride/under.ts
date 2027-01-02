@@ -2,12 +2,14 @@
 // edge of its tyres with nothing through the road (view.ts), and its rider can keep a foot off it (tuck.ts).
 import type { Vec3 } from '../engine/physics/protocol';
 
+/** how far up or down the nose goes on the springs at the most, radians: `Under.body` is measured that far */
+export const NOSE = (13 * Math.PI) / 180;
 /** a point of a tyre's cross-section, where it meets the road: metres out from the middle, and up from the bottom */
 type Edge = [out: number, up: number];
 /**
  * Only the points that are the lowest at some lean from upright to 60° (70° for a tyre), of either side: `out` has no sign.
  * `body` is everything but the wheels, in the bike's own space with its ground at 0: [out, up, ahead], also with its nose up
- * to 13° up or down, and as far as it goes in a wheelie or a stoppie. The Champ's are of both its models together. The Hover Bike has no tyres: its ground is what it hovers over.
+ * to 13° up or down (NOSE), and as far as it goes in a wheelie or a stoppie. The Champ's are of both its models together. The Hover Bike has no tyres: its ground is what it hovers over.
  * Measured on the GLBs' vertices, rounded outward to 0.1 mm: a new model of a bike needs new numbers.
  */
 export interface Under { front: Edge[]; rear: Edge[]; body: Vec3[] }

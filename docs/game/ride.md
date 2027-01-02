@@ -114,14 +114,14 @@ reports 46° at most, so the Ninja's `leanLook` stretches that to its 56°. The 
 cross-sections and the low points of the frame. From it `view.ts` stands a leaning bike on the edge of its tyres, up to 4 cm higher, and stops
 the springs where the frame would touch. The road is where the two tyres stand (`lie.ts`): the physics says how far each spring is pressed
 (`WheelState.press`), so the body moves as it does there while each tyre stays on the ground, on a landing or a dip too, and hangs under the bike
-in the air. Across the bike the road is the ground's own slope, as the physics stays level on it. A dropped bike lies on what sticks out of it.
+in the air. Across the bike the road is the ground's own slope, as the physics stays level on it. A brow between the tyres lifts the frame off it. A dropped bike lies on what sticks out of it.
 A wheelie or a stoppie turns it about the hub of the wheel that stays down. Where the frame scrapes before the lean limit, `leanLook` shows
-less of the lean (Tron 3°, Steampunk 13°, Chopper 26°, Champ 36°); the bike turns as before. The foot on the inside comes up off its peg to
+less of the lean (Tron 2°, Steampunk 13°, Chopper 26°, Champ 36°); the bike turns as before. The foot on the inside comes up off its peg to
 stay 1 cm clear (`tuck.ts`), up to 9 cm on the Vespa; it works on the bones after the rider has posed them, so it serves the stand-in and
 #19's rider alike. A new model of a bike needs new numbers in `under.ts`.
 
 **Decks.** What is under the bike and the fox comes from the engine's `Floor`: a pier or a quay is ridden and walked on as what it is made of,
-and is dry. Under it, or off its side, is the water.
+and is dry. Under it, or off its side, is the water. At its edge the fox gets off on the side that is there, and never walks over the edge to its bike.
 
 **Ground.** How loose a surface is comes from its `rolling` in `data/surfaces.json`: up to 0.02 it is firm, from 0.04 it gives way.
 Loose ground lets the back slide on the throttle and pushes the bars about, less on a bike with more `offroadGrip`. Grip, rolling

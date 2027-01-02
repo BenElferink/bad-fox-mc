@@ -552,8 +552,20 @@ describe('input', () => {
       expect(i.read(DT, up).hop).toBe(true);
     }
   });
+  it('a hidden tab lets go of every control', () => {
+    const on: Record<string, (e: unknown) => void> = {}, to = { addEventListener: (k: string, f: (e: unknown) => void) => { on[k] = f; }, removeEventListener() {} };
+    const document = { ...to, hidden: false }, i = new RideInput(), stop = listen(i, { ...to, document } as unknown as Window);
+    i.key('KeyW', true);
+    expect(i.read(1).throttle).toBeGreaterThan(0.9);
+    on.visibilitychange({});
+    expect(i.read(DT).throttle).toBeGreaterThan(0.9); // it shows again
+    document.hidden = true;
+    on.visibilitychange({});
+    expect(i.read(DT).throttle).toBe(0);
+    stop();
+  });
   it('Backspace never leaves the page, but still types in a text field', () => {
-    const on: Record<string, (e: unknown) => void> = {}, w = { addEventListener: (k: string, f: (e: unknown) => void) => { on[k] = f; }, removeEventListener() {} };
+    const on: Record<string, (e: unknown) => void> = {}, to = { addEventListener: (k: string, f: (e: unknown) => void) => { on[k] = f; }, removeEventListener() {} }, w = { ...to, document: to };
     const g = globalThis as { HTMLElement?: unknown }, was = g.HTMLElement;
     class Field { tagName = 'INPUT'; }
     g.HTMLElement = Field;

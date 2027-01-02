@@ -119,7 +119,7 @@ export const FEELS: Record<RideClass, Feel> = {
   // on rails: full power at once, corners nearly flat, never steps out of line, and stops dead when you shut off
   lightcycle: {
     spool: 0.02, spoolDown: 0.02, coast: 4.5, brake: 10, boost: { push: 1.3, ramp: 0.02 }, steerLag: 0.02,
-    maxLean: rad(47), leanLag: 0.06, leanLook: 0.056,
+    maxLean: rad(47), leanLag: 0.06, leanLook: 0.044,
     springHz: 4.5, damping: 1, absorb: 0.05, squat: 0.01, dive: 0.01, rumble: 0, rumbleHz: 0,
     wheelieAt: NEVER, wheelie: 0, stoppie: 0, brakeSlide: 0, powerSlide: 0, slideAngle: 0, wander: 0.7, tough: 1,
   },

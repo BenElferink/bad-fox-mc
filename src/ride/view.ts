@@ -55,7 +55,7 @@ export class BikeModel implements BikeView {
     for (const [name, m] of this.models) m.holder.visible = name === variant;
   }
 
-  show(pose: Pose, body: Body, bars: number, rolled: number, fallen: number): Road {
+  show(pose: Pose, body: Body, bars: number, rolled: number, fallen: number, bump = 0): Road {
     const { wheels, wheelbase } = this.rig, half = (wheelbase ?? this.rig.length * 0.7) / 2;
     const front = new THREE.Vector3(0, 0, wheels.front?.center[2] ?? half), rear = new THREE.Vector3(0, 0, wheels.rear?.center[2] ?? -half);
     const base = front.z - rear.z;
@@ -81,7 +81,7 @@ export class BikeModel implements BikeView {
     const over = tip.clone().multiply(new THREE.Quaternion().setFromAxisAngle(Z, -body.lean)), whole = over.clone().multiply(lift).multiply(pitch);
     const least = this.under.body.map(([x, y, z]) => new THREE.Vector3(body.lean < 0 ? -x : x, y, z).applyQuaternion(whole).y);
     const still = raised.clone().applyQuaternion(over).y + rise, along = Y.clone().applyQuaternion(over).y;
-    const heave = Math.max(body.heave, -(still + Math.min(...least)) / along);
+    const heave = Math.max(body.heave, (bump - still - Math.min(...least)) / along);
 
     const roll = new THREE.Quaternion().setFromAxisAngle(Z, -(body.lean + fallen));
     raised.y += heave;

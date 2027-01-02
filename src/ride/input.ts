@@ -154,7 +154,7 @@ export class RideInput {
 
 const typing = (t: EventTarget | null) => t instanceof HTMLElement && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName));
 
-/** Listens to the window's keys. Returns how to stop. */
+/** Listens to the window's keys, and lets go of every control when it loses the keyboard or its tab is hidden. Returns how to stop. */
 export function listen(input: RideInput, w: Window = window): () => void {
   const down = (e: KeyboardEvent) => {
     if (e.ctrlKey || e.metaKey || e.altKey || typing(e.target)) return;
@@ -162,14 +162,16 @@ export function listen(input: RideInput, w: Window = window): () => void {
     if (input.key(e.code, true, e.repeat) || e.code === 'Backspace') e.preventDefault();
   };
   const up = (e: KeyboardEvent) => { input.key(e.code, false); };
-  const blur = () => input.release();
+  const blur = () => input.release(), seen = () => { if (w.document.hidden) input.release(); };
   w.addEventListener('keydown', down);
   w.addEventListener('keyup', up);
   w.addEventListener('blur', blur);
+  w.document.addEventListener('visibilitychange', seen);
   return () => {
     w.removeEventListener('keydown', down);
     w.removeEventListener('keyup', up);
     w.removeEventListener('blur', blur);
+    w.document.removeEventListener('visibilitychange', seen);
     input.release();
   };
 }

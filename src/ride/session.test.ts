@@ -199,6 +199,25 @@ describe('a ride, start to finish', () => {
       expect(Math.abs(h.afoot()[0].p[2] - from) > 0.8).toBe(deck);
     }
   });
+  it('at the edge of a pier the fox gets off on the side that is there, and on again from where it can', async () => {
+    const g = setup();
+    // its left is over the water
+    g.solids.addDeck('pier', new Float32Array([120, 3, -50, 150.3, 3, -50, 150.3, 3, 500, 120, 3, 500]), new Uint32Array([0, 2, 1, 0, 3, 2]), 'planks');
+    await g.mount();
+    g.bike().p = [150, 3, 0];
+    await g.step({}, 0.2);
+    g.fox.p = [150.7, 3, 0];
+    await g.step({ hop: true });
+    await g.step({}, 0.5);
+    expect(g.s.rider.mode).toBe('foot');
+    expect(g.afoot()[0].p[0]).toBeCloseTo(149.3, 1);
+    await g.step({ hop: true });
+    for (let t = 0; t < 8 && g.s.rider.mode !== 'riding'; t += DT) {
+      await g.step();
+      for (const w of g.afoot()) expect(w.p[0]).toBeLessThan(150.3);
+    }
+    expect(g.s.rider.mode).toBe('riding');
+  });
   it('goes back to before it got stuck, not to where it stands against a wall', async () => {
     const g = setup();
     await g.mount();

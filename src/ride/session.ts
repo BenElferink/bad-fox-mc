@@ -12,9 +12,9 @@ import { feelOf } from './feels';
 import { Approach, CAPSULE, OnFoot, standSpot, walk } from './foot';
 import type { RideIntent } from './input';
 import { Lie } from './lie';
-import { add, ahead, blend, clamp01, damp, dot, leftOf, length, rotate, scale, sub, toward, yawOf, yawQuat } from './math';
+import { add, ahead, blend, clamp, clamp01, damp, dot, leftOf, length, rotate, scale, sub, toward, yawOf, yawQuat } from './math';
 import { driving, ON_FOOT, stepRider, type Face, type RiderEffect, type RiderState } from './rider';
-import type { Road } from './under';
+import { NOSE, type Road } from './under';
 
 // ---- what it drives ----------------------------------------------------------------------------------------------------
 
@@ -26,9 +26,10 @@ export interface BikeView {
   /**
    * `pose`: the bike's place on the ground, its floor being the ground's own slope (lie.ts); `body` leans and bounces from there.
    * `rolled`: metres since the last frame, to turn the wheels. `fallen`: radians it lies over on its side, + left.
+   * `bump`: how far the road between its tyres sticks up over that, metres.
    * Gives the road under it, for its rider's feet.
    */
-  show(pose: Pose, body: Body, bars: number, rolled: number, fallen: number): Road;
+  show(pose: Pose, body: Body, bars: number, rolled: number, fallen: number, bump?: number): Road;
   use(variant: VariantName): void;
 }
 /** the fox (fox.ts). Its origin is between its feet. */
@@ -76,6 +77,8 @@ const lowest = (b: Pose) => b.p[1] - Math.abs(rotate(b.q, [0, 1, 0])[1]) * FOX.h
 const LIFT = 0.12;
 /** how close to a bike you can get on it, metres, and how fast it may still be rolling */
 const REACH = 2.6, STILL = 1;
+/** the fox is not stood, nor walked to its bike, over a drop of more than this, metres: off the edge of a pier */
+const DROP = 1;
 /** the least between two spots to go back to, m */
 const APART = 4;
 /** how far over a dropped bike lies */
@@ -163,7 +166,7 @@ export class RideSession {
     this.parked = o.at;
     this.off = o.physics.on('impact', (i) => this.felt(i));
     const spot = standSpot(o.at, o.bike.rig);
-    this.stand(spot.p, spot.yaw);
+    this.stand(this.beside(spot.p), spot.yaw);
     o.view.use(this.variant);
   }
 
@@ -221,6 +224,14 @@ export class RideSession {
     const inside = body.kind === 'box' && Math.abs(dot(d, leftOf(y))) < body.half[0] + gap
       && Math.abs(dot(d, ahead(y)) - (body.at?.[2] ?? 0)) < body.half[2] + gap && Math.abs(d[1]) < 2;
     this.feet = new OnFoot(this.o.physics, [p[0], Math.max(this.floor(p), p[1]), p[2]], yaw, inside ? [this.vehicle.id] : undefined, LIFT);
+  }
+
+  /** nothing to stand on at `p`, as off the edge of a pier: deep water, or a drop */
+  private gone = (p: Vec3) => this.deep(p) || this.floor(p) < p[1] - DROP;
+  /** a spot by the bike for the fox to stand: `p`, on its left, or if nothing is there, as far on its right, or where the bike is */
+  private beside(p: Vec3): Vec3 {
+    const at = this.pose.p, l = leftOf(yawOf(this.pose.q)), d = sub(p, at);
+    return length(d) > REACH ? p : ([p, add(p, l, -2 * dot(d, l)), at].find((q) => !this.gone(q)) ?? p);
   }
 
   /** the camera's probe on its way does not know to ignore a body made after it: its answer is dropped */
@@ -314,7 +325,8 @@ export class RideSession {
     let arrived = false;
     if (this.rider.mode === 'approach' && this.approach && this.feet) {
       const a = this.approach.step(this.feet, pose, this.bike.rig, dt);
-      this.feet.take(a);
+      // never off an edge: it gets on from as near as it came (`Approach` sees it stand still)
+      this.feet.take(this.gone(add(this.feet.p, [a.vx, 0, a.vz], 0.3 / Math.max(Math.hypot(a.vx, a.vz), 1))) ? { ...a, vx: 0, vz: 0, pace: 0 } : a);
       arrived = a.arrived && Math.abs(this.fallen) < 0.02;
     }
     const flyer = this.flyer?.pose() ?? null, at = flyer?.p ?? this.feet?.p ?? pose.p, away = length(sub(at, pose.p));
@@ -333,13 +345,13 @@ export class RideSession {
     for (const e of next.effects) this.apply(e, yaw);
     this.blow = null;
     this.fall(dt);
-    // (a bike the physics has not answered for yet has no wheels to ask)
-    const lying = this.lie.step(this.pose, this.spec, this.held || !wheels.length ? null : wheels, this.floor, dt);
+    // (a bike the physics has not answered for yet, or is not yet seen where it has it, has no wheels to ask)
+    const lying = this.lie.step(this.pose, this.spec, this.held || this.mend || !wheels.length ? null : wheels, this.floor, dt);
     // (on its side it lies along the slope, whichever way it fell)
     const camber = lying.camber * (1 - Math.abs(this.fallen) / ON_ITS_SIDE);
     // the springs are the physics' and the feel's together, and bottom out like the feel's own
-    const body = { ...f.body, lean: f.body.lean + camber, pitch: f.body.pitch + lying.pitch, heave: Math.max(f.body.heave + lying.heave, BOTTOM * this.spec.suspension.travel) };
-    const road = this.o.view.show(lying.pose, body, f.bars, state.speed * dt, this.fallen);
+    const body = { ...f.body, lean: f.body.lean + camber, pitch: clamp(f.body.pitch + lying.pitch, -NOSE, NOSE), heave: Math.max(f.body.heave + lying.heave, BOTTOM * this.spec.suspension.travel) };
+    const road = this.o.view.show(lying.pose, body, f.bars, state.speed * dt, this.fallen, this.fallen ? 0 : lying.bump);
     this.moveFox(i, f, road, dt);
     this.o.actor.update(dt);
     return this.shoot(i, f, verdict !== 'none' ? clamp01(this.judge.severity) : 0, dt);
@@ -489,7 +501,7 @@ export class RideSession {
         this.approach = null;
         if (this.feet) break;
         const at = actor.where();
-        this.stand(at.p, at.yaw);
+        this.stand(this.beside(at.p), at.yaw);
         break;
       }
       case 'recover': {
@@ -502,7 +514,7 @@ export class RideSession {
         const afoot = !!this.flyer || !!this.feet, spot = standSpot(at, this.bike.rig);
         this.flyer = null;
         this.approach = null;
-        if (afoot) this.stand(spot.p, spot.yaw);
+        if (afoot) this.stand(this.beside(spot.p), spot.yaw);
         this.camera.cut();
         this.newBody();
         this.clear = 1;

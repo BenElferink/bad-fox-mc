@@ -101,11 +101,7 @@ export async function startRide(ctx: PlayContext, id: string): Promise<PlayRide>
   await landAt(ctx, at.p);
   const ride = new RideSession({ bike, physics, world, view: model, actor, at, calm: matchMedia('(prefers-reduced-motion: reduce)').matches });
   const input = new RideInput(), deaf = listen(input), untouched = onRideControl(hud, (c) => input.touch(c));
-  const unseen = () => {
-    if (!document.hidden) return;
-    input.release();
-    ride.hide();
-  };
+  const unseen = () => { if (document.hidden) ride.hide(); }; // (`listen` lets go of the controls)
   document.addEventListener('visibilitychange', unseen);
   let before = 0;
   window.__ride = () => {
