@@ -330,8 +330,9 @@ export function mountHud(parent: HTMLElement, opts: HudOptions): HudHandle {
     stage.querySelector(`[data-touch="${c}"]`)?.classList.remove('on');
   };
   const onDown = (e: PointerEvent): void => {
-    if (e.pointerType === 'touch') setInput(modeFor('pointer-touch'));
+    // (held first: switching the prompts redraws the stage, which puts `.on` back from what is held)
     holdDown(e);
+    if (e.pointerType === 'touch') setInput(modeFor('pointer-touch'));
     const tap = (e.target as HTMLElement).closest<HTMLElement>('[data-tap]');
     if (tap) { e.preventDefault(); opts.onControl?.({ tap: tap.dataset.tap as 'swing' | 'hop' }); }
     if ((e.target as HTMLElement).closest('[data-toggle="boost"]')) {
@@ -355,7 +356,9 @@ export function mountHud(parent: HTMLElement, opts: HudOptions): HudHandle {
   const onRideReady = (): void => {
     menuSent = null;
     syncMenu(current());
-    if (boostOn && isRoad(current())) opts.onControl?.({ control: 'boost', down: true });
+    if (!isRoad(current())) return;
+    if (boostOn) opts.onControl?.({ control: 'boost', down: true });
+    for (const c of new Set(held.values())) opts.onControl?.({ control: c as 'l' | 'r' | 'gas' | 'brake', down: true });
   };
   addEventListener('ride-ready', onRideReady);
 
