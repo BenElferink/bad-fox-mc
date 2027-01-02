@@ -157,8 +157,12 @@ at the start: the worker sends the roads round the first focus (any whose triang
 with the water and horizon, then the finest ground nearest first, then the other roads, then the rest of the ground; the
 first view shows once the finest ring (420 m) is in, and the rest streams in while it shows. The two parts of the roads
 are the very meshes one build of them makes (`stream/split.test.ts`); no finest chunk beyond the first ring is built
-before the rest of the roads, whose decks it may collide with. `__play.info().stages` says when each
-start-up stage ended and `worker` where the worker's time went.
+before the rest of the roads, whose decks it may collide with. The other roads join the scene after the first view shows,
+once their shaders are built and their geometry is on the GPU, in small steps between frames (`compile` in `look/sunlit.ts`);
+only a ride that starts away from the view waits for them. `__play.info().stages` says when each start-up stage ended and
+`worker` where the worker's time went; `roadsRest` is when the other roads were in, and `all` when they and every ground
+tile were. `all`, `__play.view()` and `__play.look()` wait for the other roads for at most 90 s after the first part
+arrived: if they fail or don't come, the card and the console say so and the wait ends.
 
 ### Interfaces
 

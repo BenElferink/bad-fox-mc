@@ -147,9 +147,10 @@ export function sunlitMaterial(s: Surface): THREE.Material {
 
 /**
  * Lights the scene in Sunlit (sky, sun, fill, fog) and builds its post-processing (AO, bloom, tone mapping, grade).
- * Returns the pipeline to render with, and the sun (the game moves its shadow area with the camera: `followSun`).
+ * Returns the pipeline to render with, the sun (the game moves its shadow area with the camera: `followSun`), and
+ * `compile`, for what joins the scene while it shows.
  */
-export async function sunlitStage(ctx: LookCtx): Promise<{ pipeline: THREE.RenderPipeline; sun: THREE.DirectionalLight }> {
+export async function sunlitStage(ctx: LookCtx): Promise<{ pipeline: THREE.RenderPipeline; sun: THREE.DirectionalLight; compile: (root: THREE.Object3D) => Promise<void> }> {
   const { renderer, scene, camera, light: d, quality } = ctx;
   // a higher, warmer and brighter sun than the place's own
   const sd: Light = { ...d, sun: { ...d.sun, el: Math.max(d.sun.el + 14, 50), color: '#' + new THREE.Color(d.sun.color).lerp(new THREE.Color('#ffd9a6'), 0.35).getHexString() } };
@@ -218,5 +219,28 @@ export async function sunlitStage(ctx: LookCtx): Promise<{ pipeline: THREE.Rende
   const pipeline = new THREE.RenderPipeline(renderer);
   pipeline.outputColorTransform = false;
   pipeline.outputNode = fxaa(vec4(graded.mul(vig).add(grain), 1));
-  return { pipeline, sun };
+  /**
+   * Builds the shaders of `root`, which isn't in the scene yet, and sends its geometry and textures to the GPU in small
+   * steps between frames, so adding it doesn't stop a frame for all of that. For the scene pass's own target: three
+   * builds a shader per target, and one built for the canvas is no use to the pass. While it runs, three leaves that
+   * target set on the renderer between its steps: a frame drawn meanwhile sets the canvas back first (play/main.ts).
+   */
+  const compile = async (root: THREE.Object3D) => {
+    // (out of view counts too: three would leave it for the frame it first shows in)
+    const culled: THREE.Object3D[] = [];
+    root.traverse((o) => { if (o.frustumCulled) culled.push(o); });
+    for (const o of culled) o.frustumCulled = false;
+    renderer.setRenderTarget(scenePass.renderTarget);
+    renderer.setMRT(scenePass.getMRT());
+    try {
+      const done = renderer.compileAsync(root, camera, scene);
+      // (three lists what to build before it first waits)
+      for (const o of culled) o.frustumCulled = true;
+      await done;
+    } finally {
+      renderer.setRenderTarget(null);
+      renderer.setMRT(null);
+    }
+  };
+  return { pipeline, sun, compile };
 }
