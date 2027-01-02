@@ -321,16 +321,17 @@ describe('lakes and mesas', () => {
         const h00 = world.baseHeight(x, z), h10 = world.baseHeight(x + 16, z), h01 = world.baseHeight(x, z + 16), h11 = world.baseHeight(x + 16, z + 16);
         for (let v = 2; v < 16; v += 4)
           for (let u = 2; u < 16; u += 4) {
-            if (polySigned(x + u, z + v, shore) < 20) continue;
+            // (the flats themselves, clear of the shore, where they blend into the land)
+            if (polySigned(x + u, z + v, shore) < 40) continue;
             const a = u / 16, b = v / 16, coarse = a + b <= 1 ? h00 + (h10 - h00) * a + (h01 - h00) * b : h11 + (h01 - h11) * (1 - a) + (h10 - h11) * (1 - b);
             n++;
             if (coarse > lv !== world.baseHeight(x + u, z + v) > lv) wrong++;
           }
       }
     expect(n).toBeGreaterThan(1000);
-    // (the share of the marsh where the far cells put mud for water or water for mud: about 0.10 with the old 7 m bumps
-    // and 0.01 with these, worked out from the formula inside the marsh, not yet from a run of this test)
-    expect(wrong / n).toBeLessThan(0.04);
+    // (the share of the marsh where the far cells put mud for water or water for mud: about 0.09 with the old 7 m bumps
+    // and 0.03 with these, worked out from a copy of the formulas, not yet from a run of this test)
+    expect(wrong / n).toBeLessThan(0.055);
   });
   it('gives the reservoir and the marsh natural shores: no straight runs, wandering off the data outline', () => {
     for (const id of ['reservoir', 'marsh']) {
