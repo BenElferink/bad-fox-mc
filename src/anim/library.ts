@@ -23,7 +23,8 @@ export interface ClipMeta {
   /** clips that move the body ('keep' root): where the root ends, metres, fox space */
   rootOffset?: V3;
   events?: ClipEvent[];
-  /** runtime curves (hop on/off: path, lift, ikHands, ikFootL/R, plantL/R): [time, value] */
+  /** runtime curves (hop on/off: path, lift, ikHands, ikFootL/R, plantL/R; clips that travel: rootX, rootZ, which
+   *  FoxAnimator.travel reads): [time, value] */
   curves?: Record<string, [number, number][]>;
   about?: string;
 }

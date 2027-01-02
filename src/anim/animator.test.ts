@@ -16,6 +16,9 @@ const CLIPS = [
   pose('hold_up', AHEAD, { mask: 'upper', loop: true }), pose('jab', AHEAD, { mask: 'upper', duration: 0.5 }),
   // from up to ahead
   { name: 'arc', about: 'arc', duration: 1, floor: false, keys: [{ t: 0, aim: { 'L UpperArm': UP } }, { t: 1, ease: 'linear', aim: { 'L UpperArm': AHEAD } }] } satisfies KeyedClip,
+  // travel: 2 m/s back, then 1 m/s, and a little to the left; and a loop that goes 1.2 m a lap
+  pose('thrown', UP, { curves: { rootX: [[0, 0], [1, 0.3]], rootZ: [[0, 0], [0.5, -1], [1, -1.5]] } }),
+  pose('glide', UP, { loop: true, curves: { rootZ: [[0, 0], [1, 1.2]] } }),
   // sinks the hips: most clips have no track for the pelvis' place
   { name: 'crouch', about: 'crouch', duration: 1, floor: false, keys: [{ t: 0, height: -0.3, aim: { 'L UpperArm': UP } }, { t: 1, height: -0.3, aim: { 'L UpperArm': UP } }] } satisfies KeyedClip,
 ];
@@ -246,3 +249,82 @@ for (const [name, rig] of Object.entries(RIGS))
       (['L', 'R'] as const).forEach((s, i) => expect(at(f.anim.bones[`${s} Hand`]).distanceTo(hands[i])).toBeLessThan(1e-3));
     });
   });
+
+describe('travel', () => {
+  /** n frames, and the travel of each */
+  const go = async (f: Fox, n: number, dt = 1 / 30) => {
+    const out: THREE.Vector3[] = [];
+    for (let i = 0; i < n; i++) { await f.run(1, undefined, dt); out.push(f.anim.travel.clone()); }
+    return out;
+  };
+  const sum = (v: THREE.Vector3[]) => v.reduce((a, b) => a.add(b), new THREE.Vector3());
+  const near = (v: THREE.Vector3, x: number, z: number) => expect(v.distanceTo(new THREE.Vector3(x, 0, z))).toBeLessThan(1e-6);
+
+  it('adds up to the clip\'s own distance, whatever it fades from and however long the frames are', async () => {
+    for (const [fade, dt, n] of [[0, 1 / 30, 40], [0.18, 1 / 30, 40], [0.5, 1 / 30, 40], [0.18, 0.13, 10], [0.18, 3, 1]]) {
+      const f = await fox();
+      f.anim.locomote(1);
+      await f.run(5);
+      void f.anim.play('thrown', { fade });
+      near(sum(await go(f, n, dt)), 0.3, -1.5);
+    }
+  });
+  it('is in the fox\'s own space, frame by frame, and moves nothing itself', async () => {
+    const f = await fox();
+    f.fox.position.set(4, 1, -2);
+    f.fox.rotation.y = 2;
+    void f.anim.play('thrown', { fade: 0.2 });
+    near((await go(f, 1))[0], 0.01, -2 / 30);
+    await go(f, 40);
+    expect(f.fox.position.toArray()).toEqual([4, 1, -2]);
+  });
+  it('is nothing on a held last frame, in a frame of no time, on foot, or for a clip on the upper layer', async () => {
+    const f = await fox();
+    f.anim.locomote(3);
+    for (const v of await go(f, 5)) near(v, 0, 0);
+    void f.anim.play('thrown', { layer: 'upper' });
+    for (const v of await go(f, 5)) near(v, 0, 0);
+    void f.anim.play('thrown', { hold: true });
+    await go(f, 5);
+    near((await go(f, 1, 0))[0], 0, 0);
+    await go(f, 35);
+    for (const v of await go(f, 10)) near(v, 0, 0);
+  });
+  it('dies down with a clip that is cut off halfway, and stops at once when there is no fade', async () => {
+    const f = await fox();
+    void f.anim.play('thrown');
+    await go(f, 8);
+    f.anim.toLocomotion(0.2);
+    const moved = await go(f, 10), z = moved.map((v) => Math.abs(v.z));
+    for (const v of moved) expect(v.z).toBeLessThanOrEqual(0);
+    expect(z[0]).toBeGreaterThan(0.03);
+    expect(z[0]).toBeLessThan(2 / 30);
+    for (let i = 1; i < 6; i++) expect(z[i]).toBeLessThan(z[i - 1]);
+    expect(z.slice(7)).toEqual([0, 0, 0]);
+    void f.anim.play('thrown');
+    await go(f, 8);
+    f.anim.toLocomotion(0);
+    near((await go(f, 1))[0], 0, 0);
+  });
+  it('a clip played again goes its whole way again, and never jumps back', async () => {
+    const f = await fox();
+    void f.anim.play('thrown');
+    await go(f, 20);
+    void f.anim.play('thrown', { fade: 0.2 });
+    const all = await go(f, 40);
+    for (const v of all) expect(v.z).toBeLessThanOrEqual(0);
+    expect(sum(all).z).toBeLessThan(-1.5); // and what was left of the first
+    expect(sum(all).z).toBeGreaterThan(-1.7);
+  });
+  it('a clip started partway goes only the rest of its way', async () => {
+    const f = await fox();
+    void f.anim.play('thrown', { from: 0.5 });
+    near(sum(await go(f, 20)), 0.15, -0.5);
+  });
+  it('a loop keeps going over its seam, and over several laps in one frame', async () => {
+    const f = await fox();
+    void f.anim.play('glide');
+    for (const v of await go(f, 40)) near(v, 0, 0.04);
+    near((await go(f, 1, 2.5))[0], 0, 3);
+  });
+});

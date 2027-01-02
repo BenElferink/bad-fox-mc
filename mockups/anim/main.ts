@@ -81,19 +81,12 @@ function sampleFoxes(): number[] {
   return out;
 }
 
-interface Actor { fox: Fox; anim: FoxAnimator; weapon: WeaponRig; ride: RideController | null; bike: THREE.Object3D | null; home: THREE.Vector3; label: string; travel: { clip: string; from: THREE.Vector3 } | null }
+interface Actor { fox: Fox; anim: FoxAnimator; weapon: WeaponRig; ride: RideController | null; bike: THREE.Object3D | null; home: THREE.Vector3; label: string }
 
-/** Plays a clip; one that travels (rootX/rootZ curves: knockdowns) moves the fox along them, as the game will. */
-function play(a: Actor, name: string, o: Parameters<FoxAnimator['play']>[1] = {}) {
-  const c = lib.meta(name)?.curves;
-  a.travel = c?.rootX || c?.rootZ ? { clip: name, from: a.fox.position.clone() } : null;
-  return a.anim.play(name, o);
-}
-function sampleCurve(k: [number, number][] | undefined, t: number) {
-  if (!k?.length) return 0;
-  if (t <= k[0][0]) return k[0][1];
-  for (let i = 1; i < k.length; i++) if (t <= k[i][0]) { const [t0, v0] = k[i - 1], [t1, v1] = k[i]; return v0 + ((v1 - v0) * (t - t0)) / Math.max(t1 - t0, 1e-6); }
-  return k[k.length - 1][1];
+/** one frame of a fox; on foot it goes where its clip takes it, as the game will move it (a knockdown) */
+function step(a: Actor, dt: number) {
+  a.anim.update(dt);
+  if (!a.ride) a.fox.position.add(a.anim.travel.clone().applyQuaternion(a.fox.quaternion));
 }
 let actors: Actor[] = [];
 
@@ -114,7 +107,7 @@ async function spawn(ids: number[]) {
     const weapon = new WeaponRig(anim, lib.weaponOf(backSlug));
     await anim.ready(['core', 'ride', weapon.set]);
     anim.locomote(0);
-    next.push({ fox, anim, weapon, ride: null, bike: null, home, label: `#${n} ${t.gender} ${weapon.cls}`, travel: null });
+    next.push({ fox, anim, weapon, ride: null, bike: null, home, label: `#${n} ${t.gender} ${weapon.cls}` });
   }
   for (const a of actors) { a.ride?.dispose(); a.weapon.dispose(); a.anim.dispose(); if (a.bike) scene.remove(a.bike); scene.remove(a.fox); disposeFox(a.fox); }
   for (const a of next) a.fox.visible = true;
@@ -166,7 +159,7 @@ async function dismountAll() {
 const clipSel = $<HTMLSelectElement>('clip'), bikeSel = $<HTMLSelectElement>('bike');
 for (const n of Object.keys(lib.manifest.clips).sort()) clipSel.add(new Option(n, n));
 for (const [id, b] of Object.entries(bikes)) bikeSel.add(new Option(`${b.name} (${b.ride.class})`, id));
-$('play').onclick = () => { for (const a of actors) { if (!a.ride) a.fox.position.copy(a.home); void play(a, clipSel.value, { fade: 0.15, hold: !!lib.meta(clipSel.value)?.rootOffset }); } };
+$('play').onclick = () => { for (const a of actors) { if (!a.ride) a.fox.position.copy(a.home); void a.anim.play(clipSel.value, { fade: 0.15, hold: !!lib.meta(clipSel.value)?.rootOffset }); } };
 $('ride').onclick = () => void (actors.some((a) => a.ride) ? dismountAll() : mountAll(bikeSel.value));
 $('draw').onclick = () => { for (const a of actors) void (a.weapon.drawn ? a.weapon.holster() : a.weapon.draw()); };
 $('light').onclick = () => { for (const a of actors) void a.weapon.attack('light'); };
@@ -185,7 +178,7 @@ function tourGroups() {
   return groups;
 }
 async function tour() {
-  const all = (n: string, o = {}) => Promise.all(actors.map((a) => play(a, n, { fade: 0.15, ...o })));
+  const all = (n: string, o = {}) => Promise.all(actors.map((a) => a.anim.play(n, { fade: 0.15, ...o })));
   const groups = tourGroups();
   let shown = '';
   // a few foxes at a time, close, from the front three-quarter side: the camera follows them (follow, the render loop)
@@ -296,16 +289,7 @@ renderer.setAnimationLoop(() => {
   const dt = Math.min(clock.getDelta(), 1 / 20);
   for (const a of actors) {
     if (frozen) break;
-    a.anim.update(dt);
-    if (a.travel && !a.ride) {
-      const t = a.anim.timeOf(a.travel.clip);
-      if (t == null) a.travel = null;
-      else {
-        const c = lib.meta(a.travel.clip)!.curves!;
-        const d = new THREE.Vector3(sampleCurve(c.rootX, t), 0, sampleCurve(c.rootZ, t)).applyQuaternion(a.fox.quaternion);
-        a.fox.position.copy(a.travel.from).add(d);
-      }
-    }
+    step(a, dt);
   }
   if (follow) {
     const f = frameActors(follow);
@@ -326,7 +310,7 @@ if (TOUR) void tour();
 
 // for tuning from the browser console (preview only)
 Object.assign(window, { viewer: {
-  actors: () => actors, camera, controls, play, lib, scene, spawn, mountAll, dismountAll, setCaption: (c: string) => (caption = c),
+  actors: () => actors, camera, controls, play: (a: Actor, name: string, o: Parameters<FoxAnimator['play']>[1] = {}) => a.anim.play(name, o), lib, scene, spawn, mountAll, dismountAll, setCaption: (c: string) => (caption = c),
   /** stop the clock (true) and step every fox by hand: viewer.step(1/30) */
   freeze: (f: boolean) => (frozen = f),
   step: (dt: number) => { for (const a of actors) a.anim.update(dt); },

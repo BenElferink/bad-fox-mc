@@ -8,6 +8,7 @@
 //   await ride.mount(); ride.set({ speed, lean, steer, throttle, brake }); await ride.dismount()
 //   const weapon = new WeaponRig(anim, lib.weaponOf(backSlug)); await weapon.draw(); await weapon.attack('heavy')
 //   anim.update(dt)                                    // once per frame, after the game moved the fox and the bike
+//   anim.travel                                        // then: how far a knockdown moved the fox (the game moves it)
 export { FoxAnimator, type AnimEvent, type PlayOptions } from './animator';
 export { createAnimLibrary, type AnimLibrary, type AnimManifest, type ClipMeta, type WeaponMeta, type Blade } from './library';
 export { RideController, RIDE_IDLE, SEAT_DROP, type BikeRig, type RideInput, type RideState } from './ride';

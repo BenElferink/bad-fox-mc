@@ -44,6 +44,8 @@ interface BaseEntry {
   name: string; w: number; target: number; rate: number; prevTime: number;
   /** a clip of its own; the locomotion blend has none */
   action?: THREE.AnimationAction; loop?: boolean; opts?: PlayOptions;
+  /** the clip time its travel has been counted up to; a loop's runs on past its end */
+  moved?: number;
   /** a one-shot that has reached its last frame */
   ended?: boolean;
   done?: (ended: boolean) => void;
@@ -68,6 +70,22 @@ function copyOf(clip: THREE.AnimationClip, n: 1 | 2) {
   if (!c) copies.set(clip, (c = []));
   return (c[n] ??= new THREE.AnimationClip(clip.name, clip.duration, clip.tracks, clip.blendMode));
 }
+
+/** A curve's value at time t, straight lines between its points (the bake samples the travel densely enough for it). */
+function along(curve: [number, number][] | undefined, t: number) {
+  if (!curve?.length) return 0;
+  const i = curve.findIndex(([at]) => at >= t);
+  if (i <= 0) return curve[i < 0 ? curve.length - 1 : 0][1];
+  const [t0, v0] = curve[i - 1], [t1, v1] = curve[i];
+  return v0 + ((v1 - v0) * (t - t0)) / Math.max(t1 - t0, BEFORE);
+}
+/** How far a clip has carried the fox along one of its curves by time t; a loop starts each lap where the last ended. */
+function carried(meta: ClipMeta, key: 'rootX' | 'rootZ', t: number) {
+  const c = meta.curves?.[key];
+  if (!meta.loop) return along(c, t);
+  const lap = Math.floor(t / meta.duration);
+  return lap * (along(c, meta.duration) - along(c, 0)) + along(c, t - lap * meta.duration);
+}
 const _q = new THREE.Quaternion(), _q2 = new THREE.Quaternion(), _qi = new THREE.Quaternion(), _v = new THREE.Vector3();
 
 export class FoxAnimator {
@@ -84,6 +102,17 @@ export class FoxAnimator {
   readonly restChest: THREE.Quaternion;
   /** on a bike, or hopping on or off (RideController sets it): the bars have the hands */
   aboard = false;
+  /**
+   * How far the clips moved the fox in the last update(): metres, in the fox's own space (+X its left, +Z forward, Y always
+   * 0). Nothing here moves it: whoever owns the fox's place does, by this much after each update(), and may be stopped by a
+   * wall. Zero unless a clip that travels plays (a knockdown: rootX and rootZ in its curves). Read it, don't keep it: the
+   * next update() writes over it.
+   *
+   * The clip being played counts in full from its first frame, however long it fades in, so a blow always carries the fox
+   * the distance it was made for. A clip that something else took over from counts by what is left of its weight, so the
+   * fox slows down as the clip fades instead of stopping dead. Upper-body clips never travel.
+   */
+  readonly travel = new THREE.Vector3();
   private base: BaseEntry[] = [];
   private overlays: Overlay[] = [];
   private additives = new Map<string, Overlay>();
@@ -223,7 +252,7 @@ export class FoxAnimator {
     a.time = from;
     this.start(a);
     return new Promise((resolve) => {
-      this.fadeBaseTo({ name, action: a, loop: meta.loop, w: 0, target: 1, rate: 0, opts, prevTime: from - BEFORE, done: meta.loop ? undefined : resolve }, opts.fade ?? 0.18);
+      this.fadeBaseTo({ name, action: a, loop: meta.loop, w: 0, target: 1, rate: 0, opts, prevTime: from - BEFORE, moved: from, done: meta.loop ? undefined : resolve }, opts.fade ?? 0.18);
       if (meta.loop) resolve(true);
     });
   }
@@ -339,6 +368,18 @@ export class FoxAnimator {
     this.look.goal = at ? weight : 0;
   }
 
+  private measureTravel(dt: number, sum: number) {
+    this.travel.set(0, 0, 0);
+    for (const e of this.base) {
+      const meta = this.lib.meta(e.name);
+      if (!e.action || e.moved === undefined || !(meta?.curves?.rootX || meta?.curves?.rootZ)) continue;
+      const t0 = e.moved, t1 = (e.moved = meta.loop ? t0 + dt * e.action.timeScale : e.action.time);
+      const share = e.target > 0 ? 1 : e.w / sum;
+      this.travel.x += share * (carried(meta, 'rootX', t1) - carried(meta, 'rootX', t0));
+      this.travel.z += share * (carried(meta, 'rootZ', t1) - carried(meta, 'rootZ', t0));
+    }
+  }
+
   // ---- frame ------------------------------------------------------------------------------------------------------------
 
   update(dt: number) {
@@ -371,6 +412,7 @@ export class FoxAnimator {
     this.mixer.update(dt);
     for (const [b, q] of this.mixed) q.copy(b.quaternion);
     this.mixedPelvis.copy(this.bones.Pelvis.position);
+    this.measureTravel(dt, sum);
 
     // faded out: stopped only now, so the last thing it did to the pose was nothing
     for (const e of this.base) {
@@ -489,6 +531,7 @@ export class FoxAnimator {
   /** Stops everything and frees the mixer's cached actions. Whatever waits on a clip is told it was cut off. */
   dispose() {
     this.disposed = true;
+    this.travel.set(0, 0, 0);
     for (const e of [...this.base, ...this.overlays]) settle(e, false);
     this.base = [];
     this.overlays = [];

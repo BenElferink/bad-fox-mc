@@ -59,8 +59,8 @@ The UAL clips (`tools/anim/src/sources.json`), from the root-motion (`_RM`) file
 
 A gait's speed is its authored root motion (the distance the source moves the hips per loop). The planted-feet
 estimate is the fallback, and the bake prints both. Clips that travel (the knockdown) keep their root motion as
-`curves.rootX` / `rootZ` in the manifest. The clip itself stays in place, and the game moves the fox along those
-curves (the viewer does), so a knocked-down fox ends where it fell. The bake lifts each clip on its feet until the lowest
+`curves.rootX` / `rootZ` in the manifest. The clip itself stays in place, and the game moves the fox by
+`anim.travel` (see Runtime API; the viewer does), so a knocked-down fox ends where it fell. The bake lifts each clip on its feet until the lowest
 ball of the foot meets the rest floor (the retargeted gaits sank 2 to 4 cm).
 
 Mixamo was ruled out (it needs an Adobe account). The UAL zips are fetched into `tools/anim/.cache/`, which git
@@ -268,6 +268,20 @@ anim.lookAt(target, 1);                             // the head turns toward a w
   says which: `true` when it ran to its end. Both reject for a clip that is unknown or not loaded.
 - Events are told at the end of `update()`, when the pose is final: on `impact`, `weapon.tips()` is what the frame shows.
   A clip that is fading out tells nothing more.
+- `anim.travel` is how far the clips moved the fox in the last `update()`, in metres in the fox's own space (+X left,
+  +Z forward, Y always 0). The animator never moves the fox by it: the owner of the fox's place does, so a wall still
+  stops it. The clip being played counts in full from its first frame, however long it fades in, so a blow carries the
+  fox the whole distance at any fade and frame rate. A clip that was cut off counts by what is left of its weight, so the
+  fox slows down with the fade. On a held last frame it is zero. Live and baked clips are read alike, but only the
+  retargeted clips have the curves today (`knockdown_back`, 1.76 m back, and `hit_front`, 1.5 cm), so a library of live
+  clips alone never travels; `knockdown_front` falls on the spot.
+
+```ts
+anim.update(dt);
+const go = anim.travel.clone().applyQuaternion(fox.quaternion);   // metres over the ground, this frame
+if (dt > 0) walker.move({ vx: go.x / dt, vz: go.z / dt });         // a physics body: a wall stops it
+// or, with no physics: fox.position.add(go)
+```
 
 **Riding (#22).** The physics owns the bike; the rider follows it.
 
