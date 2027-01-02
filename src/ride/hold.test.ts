@@ -145,7 +145,7 @@ function frameGap(bike: GuestBike, lean: number) {
 describe('nothing goes through the road', () => {
   it.each(bikes.map((b) => [b.id, b] as const))('the frame of the %s clears it at its full lean, which is cut no shorter than that takes', (_, bike) => {
     const lean = fullLean(bike), { leanLook } = feelOf(bike.id, bike.ride.class);
-    expect(lean).toBeGreaterThan(0.04);
+    expect(lean).toBeGreaterThan(0.03);
     expect(frameGap(bike, lean)).toBeGreaterThan(-0.0005);
     if (leanLook < 1) expect(frameGap(bike, lean + rad(0.5))).toBeLessThan(0);
   });

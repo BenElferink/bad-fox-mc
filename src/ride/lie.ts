@@ -5,8 +5,8 @@ import { add, clamp, leftOf, rotate, times, toward, yawOf } from './math';
 
 /** how far to each side the ground is felt for, metres; further up or down than this from there, it is a ledge, like a bridge's edge */
 const SIDE = 0.4, LEDGE = 0.3;
-/** how high the road between the tyres counts, metres: more is a kerb on its way under the bike */
-const BUMP = 0.06;
+/** how high the road between the tyres counts, metres: no kerb is higher */
+const BUMP = 0.12;
 /** the steepest side slope, radians, and how fast it follows one, radians a second */
 const MOST = 0.5, TURN = 1.2;
 
