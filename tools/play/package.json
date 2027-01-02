@@ -2,11 +2,12 @@
   "name": "@bad-fox-mc/play",
   "private": true,
   "type": "module",
-  "description": "Proof screenshots of /play and its frame-rate budget check, from one muted headless Chromium.",
+  "description": "Proof screenshots of /play, its frame-rate budget check, and a check that rides its bikes, from one muted headless Chromium.",
   "scripts": {
     "capture": "bun src/capture.mjs",
     "budget": "bun src/budget.mjs",
-    "cost": "bun src/cost.mjs"
+    "cost": "bun src/cost.mjs",
+    "ride": "bun src/ride.mjs"
   },
   "devDependencies": {
     "playwright-core": "1.66.0"
