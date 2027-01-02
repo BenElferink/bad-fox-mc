@@ -33,8 +33,8 @@ export const ACTIONS: Record<ActionId, Binding> = {
   pause: { label: 'Pause', key: ['Esc'], pad: ['menu'], touch: 'Phone › Settings' },
   left: { label: 'Take the left', key: ['A'], pad: ['LS←'], touch: 'Steer left' },
   right: { label: 'Take the right', key: ['D'], pad: ['LS→'], touch: 'Steer right' },
-  straight: { label: 'Go straight', key: ['W'], pad: ['LS↑'], touch: 'Hold straight' },
-  turnback: { label: 'Turn back', key: ['S'], pad: ['LS↓'], touch: 'Brake and turn' },
+  straight: { label: 'Go straight', key: ['1'], pad: ['east'], touch: 'Hold straight' },
+  turnback: { label: 'Turn back', key: ['2'], pad: ['south'], touch: 'Brake and turn' },
   tabL: { label: 'Previous tab', key: ['Q'], pad: ['LB'], touch: 'Swipe' },
   tabR: { label: 'Next tab', key: ['E'], pad: ['RB'], touch: 'Swipe' },
 };

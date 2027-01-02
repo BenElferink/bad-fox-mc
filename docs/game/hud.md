@@ -62,14 +62,14 @@ placed on the node side with no road, node or label under them and inside the ma
 holds the on-screen label (11 px) and tap (44 px) minimums.
 | pause | your back patch, the menu (Resume, Back on the road, Controls, Settings, Leave to Clubhouse) and the controls for the input in use |
 
-`{ menu: true }` goes to `onControl` when a non-road screen opens (and `{ menu: false }` when it closes, on mount and on dispose), so the ride knows the game is not being driven. Back on the road closes the menu first, then sends `{ tap: 'recover' }`.
+`{ menu: true }` goes to `onControl` when a non-road screen opens (and `{ menu: false }` when it closes, on mount and on dispose), so the ride knows the game is not being driven. Back on the road closes the menu first, then sends `{ tap: 'recover' }` (the button, Enter on it, the pad's bottom button and Backspace all take that path). Opening a menu clears the HUD's copy of what is held and the Boost latch (the ride lets go of them too); a hidden tab, a window that loses focus and `destroy()` release every held control, gas and boost included. The HUD may mount before the ride has loaded, so the ride dispatches `window` event `ride-ready` once it listens: the HUD then sends `{ menu }` again (and a latched boost).
 
 The smallest phone the HUD is drawn and checked for is **667 x 375** CSS px landscape (the layout is a container query at 900 px wide); the shots cover it and 844 x 390.
 
 ## Keys
 
 `R` (or RB) rallies the crew on the road screens. `M` map · `P` Burner · `C` crew · `O` objectives · `G` garage · `Esc` pause or back · `Q`/`E` previous/next Burner app · at a fork `A`
-`D` `W` `S` (or the arrows) choose a road. Arrow keys and Tab move focus in a menu; Tab stays inside the open screen.
+`D` (or the side arrows) take the left and right road, `1` goes straight and `2` turns back (W, S and the up and down arrows are the bike's gas and brake, so they never choose; on a pad the left stick steers into a side road, the right button goes straight and the bottom button turns back). Hotkeys are read by key code (`KeyM`), so they work on any keyboard layout; a held key fires once, Esc included. `Backspace` in the pause menu is Back on the road. Arrow keys and Tab move focus in a menu; Tab stays inside the open screen.
 
 ## Legibility and accessibility
 

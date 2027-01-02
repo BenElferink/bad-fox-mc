@@ -10,7 +10,8 @@ export type Intent =
   | { t: 'branch'; dir: Direction }     // choose a road at the fork
   | { t: 'tab'; delta: 1 | -1 }         // previous / next Burner app
   | { t: 'focus'; delta: 1 | -1 }
-  | { t: 'rally' };                     // Rally, inside the Crew app      // move focus within the screen
+  | { t: 'rally' }                      // Rally, on the road and inside the Crew app
+  | { t: 'recover' };                   // Backspace in the pause menu: the same as its "Back on the road" button
 
 /** "Back on the road" sends the menu closing first and the tap second: the ride drops every tap while it thinks a menu is open */
 export function recoverEvents(menuOpen: boolean): ({ menu: false } | { tap: 'recover' })[] {
@@ -20,13 +21,21 @@ export const isRoad = (s: Screen): boolean => ROAD_SCREENS.includes(s);
 export const isApp = (s: Screen): boolean => BURNER_APPS.includes(s);
 
 const OPEN: Record<string, Screen> = { m: 'map', p: 'burner', c: 'crew', o: 'jobs', g: 'garage' };
-const BRANCH: Record<string, Direction> = { a: 'left', arrowleft: 'left', d: 'right', arrowright: 'right', w: 'straight', arrowup: 'straight', s: 'back', arrowdown: 'back' };
+/** W and S (and the up and down arrows) are the bike's gas and brake, so they never choose at a fork: 1 and 2 do */
+const BRANCH: Record<string, Direction> = { a: 'left', arrowleft: 'left', d: 'right', arrowright: 'right', '1': 'straight', '2': 'back' };
 
-/** a keyboard key on a screen, as an intent (or none: the engine's own controls handle the rest) */
-export function keyIntent(key: string, screen: Screen, repeat = false): Intent | null {
-  const k = key.toLowerCase();
-  if (k === 'escape') return { t: 'back' };
+/** the key a letter or digit press means whatever the keyboard layout (`e.code`, as the ride reads it), else `e.key` */
+export function keyName(key: string, code = ''): string {
+  const m = /^(?:Key([A-Z])|Digit([0-9]))$/.exec(code);
+  return (m ? m[1] ?? m[2]! : key).toLowerCase();
+}
+
+/** a keyboard key on a screen, as an intent (or none: the engine's own controls handle the rest); `code` is `e.code` */
+export function keyIntent(key: string, screen: Screen, repeat = false, code = ''): Intent | null {
+  const k = keyName(key, code);
   if (repeat) return null;
+  if (k === 'escape') return { t: 'back' };
+  if (k === 'backspace' && screen === 'pause') return { t: 'recover' };
   if (screen === 'junction' && BRANCH[k]) return { t: 'branch', dir: BRANCH[k]! };
   if (OPEN[k]) return { t: 'open', screen: OPEN[k]! };
   if ((screen === 'crew' || isRoad(screen)) && k === 'r') return { t: 'rally' };
@@ -62,7 +71,8 @@ export function padIntents(prev: readonly boolean[], now: readonly boolean[], ax
   if (isApp(screen) && screen !== 'pause') { if (edge(4)) out.push({ t: 'tab', delta: -1 }); if (edge(5)) out.push({ t: 'tab', delta: 1 }); }
   const [ax, ay] = axes, [px, py] = prevAxes, T = 0.6;
   if (screen === 'junction') {
-    const dir: Direction | null = ax < -T ? 'left' : ax > T ? 'right' : ay < -T ? 'straight' : ay > T ? 'back' : null;
+    // (the left stick up and down are the bike's wheel controls, so straight and back are the right and bottom buttons)
+    const dir: Direction | null = ax < -T ? 'left' : ax > T ? 'right' : edge(1) ? 'straight' : edge(0) ? 'back' : null;
     if (dir) out.push({ t: 'branch', dir });
   } else if (!isRoad(screen)) {
     // the stick steps focus once per push, not once per frame

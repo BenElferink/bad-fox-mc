@@ -5,8 +5,13 @@ import type { HudState } from './state';
 import { HIT_R, LINE, fitBox, linesOf, placeLabels, viewBoxOf } from './mapview';
 
 /** the map's geometry: where every label goes, the tight box round it all, and where the player is */
+const placed = new WeakMap<object, { places: ReturnType<typeof placeLabels>; box: ReturnType<typeof fitBox> }>();
 export function mapGeometry(s: HudState) {
-  const C = s.county, places = placeLabels(C, [...C.turfs, 'hq']), box = fitBox(C, places);
+  // (the county is fixed, so where its labels go is worked out once; this runs on every pan step)
+  const C = s.county;
+  let got = placed.get(C);
+  if (!got) { const places = placeLabels(C, [...C.turfs, 'hq']); got = { places, box: fitBox(C, places) }; placed.set(C, got); }
+  const { places, box } = got;
   const hq = C.nodes.hq!, at = C.nodes[s.here]!;
   return { places, box, here: [at.x + (hq.x - at.x) * 0.22, at.y + (hq.y - at.y) * 0.22] as [number, number] };
 }

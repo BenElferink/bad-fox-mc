@@ -95,7 +95,20 @@ export function mountHud(parent: HTMLElement, opts: HudOptions): HudHandle {
     const open = !isRoad(screen);
     if (menuSent === open) return;
     menuSent = open;
+    // (the ride lets go of every control when a menu opens, so the HUD's copy of what is held goes with them)
+    if (open) { held.clear(); boostOn = false; }
     opts.onControl?.({ menu: open });
+  }
+  /** everything the fingers hold, as the ride has it */
+  const held = new Map<number, string>();
+  /** lets go of every held control (a tab that is hidden, a HUD that is taken down), the gas first of all */
+  function releaseAll(): void {
+    for (const c of new Set(held.values())) opts.onControl?.({ control: c as 'l' | 'r' | 'gas' | 'brake', down: false });
+    held.clear();
+    if (boostOn) opts.onControl?.({ control: 'boost', down: false });
+    boostOn = false;
+    stage.querySelectorAll('[data-touch].on').forEach((b) => b.classList.remove('on'));
+    syncBoost();
   }
 
   function draw(): void {
@@ -110,6 +123,7 @@ export function mountHud(parent: HTMLElement, opts: HudOptions): HudHandle {
     chosen = false;
     fillPortraits();
     syncBoost();
+    for (const c of new Set(held.values())) stage.querySelector(`[data-touch="${c}"]`)?.classList.add('on');
     if (screen !== 'map') mapAt = null;
     wireMap(screen);
     if (shown === screen && keep) restoreFocus(keep);
@@ -121,7 +135,7 @@ export function mountHud(parent: HTMLElement, opts: HudOptions): HudHandle {
       shown = screen;
       opts.onScreen?.(screen);
     }
-    syncEnter();
+    syncEnter(true);
     update(stage, state, built, performance.now());
   }
 
@@ -188,12 +202,14 @@ export function mountHud(parent: HTMLElement, opts: HudOptions): HudHandle {
   }
   function restoreFocus(sel: string): void { stage.querySelector<HTMLElement>(sel)?.focus({ preventScroll: true }); }
 
-  function syncEnter(): void {
+  /** `fresh`: the rocker was just drawn, so its animation starts now and is put back by the time already gone (once,
+   *  never per frame: the delay adds to the time the animation has really run) */
+  function syncEnter(fresh = false): void {
     const el = stage.querySelector<HTMLElement>('[data-hud="enter"]');
     if (!el) return;
     const t = performance.now() - enterAt, on = t < enterMs && current() !== 'pause';
     if (el.hidden === on) el.hidden = !on;
-    if (on) (el.firstElementChild as HTMLElement | null)?.style.setProperty('animation-delay', `-${Math.round(t)}ms`);
+    if (on && fresh) (el.firstElementChild as HTMLElement | null)?.style.setProperty('animation-delay', `-${Math.round(t)}ms`);
   }
 
   function go(next: Screen | null): void {
@@ -206,9 +222,17 @@ export function mountHud(parent: HTMLElement, opts: HudOptions): HudHandle {
     if (i.t === 'branch') { choose(i.dir); return; }
     if (i.t === 'focus') { moveFocus(i.delta); return; }
     if (i.t === 'rally') { emit({ type: 'rally' }); return; }
+    if (i.t === 'recover') { recover(); return; }
     const next = applyIntent(current(), i);
     if (next === undefined) return;
     go(next);
+  }
+
+  /** "Back on the road": the button, Enter on it, the pad's bottom button and Backspace all come here */
+  function recover(): void {
+    go(null);
+    // go(null) has already sent { menu: false } when the road is showing; if it could not (a staged screen), send it here, then the tap
+    for (const ev of recoverEvents(menuSent === true)) { if ('menu' in ev) menuSent = false; opts.onControl?.(ev); }
   }
 
   function choose(dir: Direction): void {
@@ -219,8 +243,10 @@ export function mountHud(parent: HTMLElement, opts: HudOptions): HudHandle {
     emit({ type: 'branch', dir });
   }
 
+  /** what a menu's focus steps through: its buttons and the map's turfs, the ones that are showing */
+  const focusables = (): HTMLElement[] => [...stage.querySelectorAll<HTMLElement>('.burner:not(.peek) button, .b-cut button, .burner:not(.peek) [role="button"][tabindex]')].filter((b) => !b.hidden && (b.getClientRects().length > 0 || b.closest('svg') !== null));
   function moveFocus(delta: 1 | -1): void {
-    const items = [...stage.querySelectorAll<HTMLElement>(`.burner:not(.peek) button, .b-cut button`)].filter((b) => b.offsetParent !== null || b.getClientRects().length);
+    const items = focusables();
     const i = items.indexOf(document.activeElement as HTMLElement);
     items[stepFocus(i, delta, items.length)]?.focus();
   }
@@ -236,19 +262,25 @@ export function mountHud(parent: HTMLElement, opts: HudOptions): HudHandle {
     if (e.key === 'Tab' && !isRoad(current())) { trapTab(e); return; }
     if (e.metaKey || e.ctrlKey || e.altKey) return;
     if (input !== 'kb') setInput(modeFor('key'));
-    const intent = keyIntent(e.key, current(), e.repeat);
+    // Enter and Space press a map turf (an SVG element, which does not turn them into a click by itself)
+    const svgBtn = e.target instanceof Element && e.target.closest('svg [role="button"]');
+    if (svgBtn && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); if (!e.repeat) svgBtn.dispatchEvent(new MouseEvent('click', { bubbles: true })); return; }
+    const intent = keyIntent(e.key, current(), e.repeat, e.code);
     if (!intent) return;
     // Enter and Space on a focused control belong to that control
     e.preventDefault();
     apply(intent);
   };
   function trapTab(e: KeyboardEvent): void {
-    const items = [...stage.querySelectorAll<HTMLElement>('.burner:not(.peek) button, .b-cut button')];
+    const items = focusables();
     if (!items.length) return;
     const first = items[0]!, last = items[items.length - 1]!, a = document.activeElement;
     if (e.shiftKey && (a === first || !items.includes(a as HTMLElement))) { e.preventDefault(); last.focus(); }
     else if (!e.shiftKey && (a === last || !items.includes(a as HTMLElement))) { e.preventDefault(); first.focus(); }
   }
+
+  /** a click on whatever has focus: HTML elements have `click()`, SVG ones do not */
+  const press = (el: Element | null): void => { if (el instanceof HTMLElement) el.click(); else el?.dispatchEvent(new MouseEvent('click', { bubbles: true })); };
 
   const onClick = (e: MouseEvent): void => {
     const t = e.target as HTMLElement;
@@ -269,28 +301,37 @@ export function mountHud(parent: HTMLElement, opts: HudOptions): HudHandle {
       case 'ride-out': emit({ type: 'ride-out' }); go(null); break;
       case 'resume': emit({ type: 'resume' }); go(null); break;
       // Enter on the focused button and the gamepad's bottom button both arrive here as a click, so one path covers all three
-      case 'recover': {
-        go(null);
-        // go(null) has already sent { menu: false } when the road is showing; if it could not (a staged screen), send it here, then the tap
-        for (const ev of recoverEvents(menuSent === true)) { if ('menu' in ev) menuSent = false; opts.onControl?.(ev); }
-        break;
-      }
+      case 'recover': recover(); break;
       case 'controls': emit({ type: 'controls' }); break;
       case 'settings': emit({ type: 'settings' }); break;
       case 'leave': emit({ type: 'leave' }); break;
     }
   };
 
-  const hold = (e: PointerEvent, down: boolean): void => {
+  /** a finger (or pen, or mouse button) goes down on a touch control or comes up: tracked per pointer, so a redraw under the
+   *  finger, a second thumb on the same control or a cancelled touch can never leave one held */
+  const holdDown = (e: PointerEvent): void => {
     const t = (e.target as HTMLElement).closest<HTMLElement>('[data-touch]');
     if (!t) return;
     e.preventDefault();
-    opts.onControl?.({ control: t.dataset.touch as 'l' | 'r' | 'gas' | 'brake', down });
-    t.classList.toggle('on', down);
+    const c = t.dataset.touch!;
+    try { t.setPointerCapture(e.pointerId); } catch { /* a pointer that is already gone */ }
+    const already = [...held.values()].includes(c);
+    held.set(e.pointerId, c);
+    if (!already) opts.onControl?.({ control: c as 'l' | 'r' | 'gas' | 'brake', down: true });
+    t.classList.add('on');
+  };
+  const holdUp = (e: PointerEvent): void => {
+    const c = held.get(e.pointerId);
+    if (c === undefined) return;
+    held.delete(e.pointerId);
+    if ([...held.values()].includes(c)) return;
+    opts.onControl?.({ control: c as 'l' | 'r' | 'gas' | 'brake', down: false });
+    stage.querySelector(`[data-touch="${c}"]`)?.classList.remove('on');
   };
   const onDown = (e: PointerEvent): void => {
     if (e.pointerType === 'touch') setInput(modeFor('pointer-touch'));
-    hold(e, true);
+    holdDown(e);
     const tap = (e.target as HTMLElement).closest<HTMLElement>('[data-tap]');
     if (tap) { e.preventDefault(); opts.onControl?.({ tap: tap.dataset.tap as 'swing' | 'hop' }); }
     if ((e.target as HTMLElement).closest('[data-toggle="boost"]')) {
@@ -300,12 +341,23 @@ export function mountHud(parent: HTMLElement, opts: HudOptions): HudHandle {
       opts.onControl?.({ control: 'boost', down: boostOn });
     }
   };
-  const onUp = (e: PointerEvent): void => hold(e, false);
 
   stage.addEventListener('click', onClick);
   stage.addEventListener('pointerdown', onDown);
-  for (const n of ['pointerup', 'pointercancel', 'pointerout'] as const) stage.addEventListener(n, onUp);
+  // (on the window, so the end of a touch counts wherever it ends, and a HUD redrawn under the finger still hears it)
+  for (const n of ['pointerup', 'pointercancel'] as const) addEventListener(n, holdUp, true);
   addEventListener('keydown', onKey);
+  const onHide = (): void => releaseAll();
+  const onVisible = (): void => { if (document.hidden) releaseAll(); };
+  addEventListener('blur', onHide);
+  document.addEventListener('visibilitychange', onVisible);
+  /** the ride (#22) says so when it starts listening, which can be long after the HUD mounted: the menu and a held boost are sent again */
+  const onRideReady = (): void => {
+    menuSent = null;
+    syncMenu(current());
+    if (boostOn && isRoad(current())) opts.onControl?.({ control: 'boost', down: true });
+  };
+  addEventListener('ride-ready', onRideReady);
 
   // phone landscape = a compact stage, decided by the HUD's own width (not the window: it may sit in a frame)
   const ro = new ResizeObserver(() => {
@@ -322,7 +374,9 @@ export function mountHud(parent: HTMLElement, opts: HudOptions): HudHandle {
   function pollPad(): void {
     const nowMs = performance.now(), dt = padAt ? Math.min(0.1, (nowMs - padAt) / 1000) : 0;
     padAt = nowMs;
-    const p = [...(navigator.getGamepads?.() ?? [])].find((g): g is Gamepad => !!g);
+    // (the same pad the ride reads: a full standard one, else the first there is)
+    const pads = [...(navigator.getGamepads?.() ?? [])].filter((g): g is Gamepad => !!g);
+    const p = pads.find((g) => g.connected && g.buttons.length > 11) ?? pads[0];
     if (!p) return;
     if (current() === 'map' && mapWrap) { const sx = p.axes[2] ?? 0, sy = p.axes[3] ?? 0; if (Math.abs(sx) > 0.2 || Math.abs(sy) > 0.2) panMap(sx * PAN_SPEED * dt, sy * PAN_SPEED * dt); }
     const now = p.buttons.map((b) => b.pressed), axes: [number, number] = [p.axes[0] ?? 0, p.axes[1] ?? 0];
@@ -332,7 +386,7 @@ export function mountHud(parent: HTMLElement, opts: HudOptions): HudHandle {
     padPrev = now; padAxes = axes;
     for (const i of intents) apply(i);
     // the bottom button presses whatever has focus in a menu
-    if (south && !isRoad(current())) (document.activeElement as HTMLElement | null)?.click();
+    if (south && !isRoad(current())) press(document.activeElement);
   }
 
   const frame = (t: number): void => {
@@ -360,7 +414,9 @@ export function mountHud(parent: HTMLElement, opts: HudOptions): HudHandle {
     setScreen(s) { overlay = null; forced = s; draw(); },
     setInput,
     destroy() {
-      destroyed = true; opts.onControl?.({ menu: false }); cancelAnimationFrame(raf); ro.disconnect(); removeEventListener('keydown', onKey);
+      destroyed = true; releaseAll(); opts.onControl?.({ menu: false }); cancelAnimationFrame(raf); ro.disconnect(); removeEventListener('keydown', onKey);
+      for (const n of ['pointerup', 'pointercancel'] as const) removeEventListener(n, holdUp, true);
+      removeEventListener('blur', onHide); document.removeEventListener('visibilitychange', onVisible); removeEventListener('ride-ready', onRideReady);
       root.remove();
     },
   };

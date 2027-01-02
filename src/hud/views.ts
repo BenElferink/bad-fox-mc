@@ -30,7 +30,7 @@ function frame(s: HudState, c: Ctx, { peek = true }: { peek?: boolean } = {}): s
 /** the district rocker, only on the way in; the controller adds it for a few seconds after you enter a district */
 function enterRocker(s: HudState): string {
   const owner = `${(s.phase === 'taken' ? s.clubs[s.player.club]!.short : rival(s).name).toUpperCase()} TURF`;
-  return `<div class="ab-enter" data-hud="enter" role="status" hidden><div>${rocker(esc(s.district.name.toUpperCase()), { w: 440, cls: 'top' })}<span>${esc(owner)}</span></div></div>`;
+  return `<div class="ab-enter" data-hud="enter" role="status" hidden><div>${rocker(s.district.name.toUpperCase(), { w: 440, cls: 'top' })}<span>${esc(owner)}</span></div></div>`;
 }
 
 function touchPads(): string {
@@ -78,13 +78,13 @@ function junction(s: HudState, c: Ctx): string {
 }
 
 function note(n: Note, s: HudState): string {
-  const clock = n.urgent && s.attack ? `<div class="clock"><span>Hold for</span><b data-hud="attack-left">${mmss(s.attack.left)}</b></div><button class="a-answer touch" data-go="burner">Answer</button>` : '';
-  return `<div class="note${n.urgent ? ' urgent' : ''}"><header><i${n.color ? ` style="background:${esc(n.color)}"` : ''}></i><span>${esc(n.from)}</span><time>${esc(n.time)}</time></header>${n.title ? `<b>${esc(n.title)}</b>` : ''}<p>${esc(n.text)}</p>${clock}</div>`;
+  const clock = n.urgent && s.attack ? `<div class="clock" role="timer" aria-live="off"><span>Hold for</span><b data-hud="attack-left">${mmss(s.attack.left)}</b></div><button class="a-answer touch" data-go="burner">Answer</button>` : '';
+  return `<div class="note${n.urgent ? ' urgent' : ''}"><header><i${n.color ? ` style="background:${esc(n.color)}"` : ''}></i><span>${esc(n.from)}</span><time>${esc(n.time)}</time></header>${n.title ? `<b>${esc(n.title)}</b>` : ''}<p${n.urgent ? ' role="alert"' : ''}>${esc(n.text)}</p>${clock}</div>`;
 }
 
 function alert(s: HudState, c: Ctx): string {
   if (!s.attack) return ride(s, c); // nothing is hitting a turf: there is nothing to buzz about
-  return `${frame(s, c, { peek: false })}<div class="a-buzz" role="alert">${phone('home', s, c, `<div class="ph-lock"><b data-hud="clock">${esc(s.clock)}</b><span>${esc(s.week.day)}, ${esc(s.week.label.toLowerCase())}</span>
+  return `${frame(s, c, { peek: false })}<div class="a-buzz" role="group" aria-label="Turf under attack">${phone('home', s, c, `<div class="ph-lock"><b data-hud="clock">${esc(s.clock)}</b><span>${esc(s.week.day)}, ${esc(s.week.label.toLowerCase())}</span>
       ${s.inbox.map((n) => note(n, s)).join('')}</div>`, 'half')}
       <div class="a-acts-k no-touch">${prompt('phone', c.input, 'Answer')}${prompt('call', c.input, 'Send the crew')}</div></div>`;
 }
@@ -117,7 +117,7 @@ function crewApp(s: HudState, c: Ctx): string {
 function marketApp(s: HudState, c: Ctx): string {
   const chips = s.market.chips;
   return `<div class="a-dim"></div>${phone('burner', s, c, `<div class="app market"><header><b>Backlot</b><span>Floor ${ADA}${s.floor}</span></header>
-    <div class="chips" role="group" aria-label="Filter">${chips.map((t, i) => `<button data-chip="${i}" aria-pressed="${i === 0}" class="${i === 0 ? 'on' : ''}">${t}</button>`).join('')}</div>
+    <div class="chips" role="group" aria-label="Filter">${chips.map((t, i) => `<button data-chip="${i}" aria-pressed="${i === 0}" class="${i === 0 ? 'on' : ''}">${esc(t)}</button>`).join('')}</div>
     <ul class="grid">${s.listings.map((l) => `<li class="lst"><img data-fox="${l.n}" alt="Bad Fox ${l.n}"><b>${pad4(l.n)}</b><small>${esc(s.county.nodes[l.where]!.name)}</small><span>${ADA}${l.price.toLocaleString('en')}</span></li>`).join('')}</ul>
     ${s.market.note ? `<p class="mock">${esc(s.market.note)}</p>` : ''}</div>`)}`;
 }
@@ -143,7 +143,7 @@ function pauseScreen(s: HudState, c: Ctx): string {
   const items: [string, string][] = [['resume', 'RESUME'], ['recover', 'BACK ON THE ROAD'], ['controls', 'CONTROLS'], ['settings', 'SETTINGS'], ['leave', 'LEAVE TO CLUBHOUSE']];
   const title = c.input === 'pad' ? 'GAMEPAD' : c.input === 'touch' ? 'TOUCH' : 'KEYBOARD';
   return `<div class="b-dim deep"></div><div class="b-cut" role="dialog" aria-modal="true" aria-label="Paused">
-    <div class="back">${rocker(esc(s.clubs[s.player.club]!.name.toUpperCase()), { w: 560, cls: 'top' })}<img src="/brand/bfmc-badge-1200.webp" alt="" class="crest"><div class="menu">${items.map(([k, t], i) => `<button data-cmd="${k}" class="${i === 0 ? 'on' : ''}">${t}</button>`).join('')}</div>${rocker(esc(s.district.name.toUpperCase()), { w: 560, top: false, cls: 'bottom' })}</div>
+    <div class="back">${rocker(s.clubs[s.player.club]!.name.toUpperCase(), { w: 560, cls: 'top' })}<img src="/brand/bfmc-badge-1200.webp" alt="" class="crest"><div class="menu">${items.map(([k, t], i) => `<button data-cmd="${k}" class="${i === 0 ? 'on' : ''}">${t}</button>`).join('')}</div>${rocker(s.district.name.toUpperCase(), { w: 560, top: false, cls: 'bottom' })}</div>
     <aside class="binds"><h3>${title}</h3><dl>${show.map((k) => `<dt>${esc(ACTIONS[k].label)}</dt><dd>${glyph(k, c.input)}</dd>`).join('')}</dl></aside></div>`;
 }
 

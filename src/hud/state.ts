@@ -176,7 +176,7 @@ export const pad4 = (n: number): string => '#' + String(n).padStart(4, '0');
 export const mmss = (sec: number): string => `${Math.floor(Math.max(0, sec) / 60)}:${String(Math.floor(Math.max(0, sec) % 60)).padStart(2, '0')}`;
 export const clamp = (x: number, a: number, b: number): number => Math.max(a, Math.min(b, x));
 /** fills {turf} and {club} in objective and branch text */
-export const fill = (text: string, s: HudState): string => text.replace('{turf}', s.turf.name).replace('{club}', rival(s).name);
+export const fill = (text: string, s: HudState): string => text.replaceAll('{turf}', () => s.turf.name).replaceAll('{club}', () => rival(s).name);
 export const crewLabel = (u: CrewMember): string => (u.you ? 'You' : pad4(u.n));
 export const crewState = (u: CrewMember): string => (u.down ? 'Down' : u.mounted ? 'Riding' : 'On foot');
 

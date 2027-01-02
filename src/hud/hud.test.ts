@@ -83,15 +83,37 @@ describe('navigation', () => {
     expect(keyIntent('e', 'ride')).toBeNull();
     expect(keyIntent('q', 'turf')).toBeNull();
   });
-  it('A, D, W and S choose the road at a fork, and only at a fork', () => {
+  it('A and D (and the side arrows) take the left and right road at a fork, 1 and 2 go straight or turn back, and only at a fork', () => {
     expect(keyIntent('a', 'junction')).toEqual({ t: 'branch', dir: 'left' });
-    expect(keyIntent('ArrowUp', 'junction')).toEqual({ t: 'branch', dir: 'straight' });
-    expect(keyIntent('s', 'junction')).toEqual({ t: 'branch', dir: 'back' });
+    expect(keyIntent('ArrowRight', 'junction')).toEqual({ t: 'branch', dir: 'right' });
+    expect(keyIntent('1', 'junction')).toEqual({ t: 'branch', dir: 'straight' });
+    expect(keyIntent('2', 'junction')).toEqual({ t: 'branch', dir: 'back' });
     expect(keyIntent('a', 'ride')).toBeNull();
   });
-  it('ignores held keys except Esc', () => {
+  it('the bike\'s gas and brake keys (W, S, up, down) never choose a road at a fork', () => {
+    for (const k of ['w', 'W', 's', 'S', 'ArrowUp', 'ArrowDown']) expect(keyIntent(k, 'junction')).toBeNull();
+    // (and the pad's stick up and down, which are the bike's wheel controls)
+    const none = new Array(16).fill(false);
+    expect(padIntents(none, none, [0, -0.9], 'junction')).toEqual([]);
+    expect(padIntents(none, none, [0, 0.9], 'junction')).toEqual([]);
+    const press = (i: number) => none.map((_, j) => j === i);
+    expect(padIntents(none, press(1), [0, 0], 'junction')).toEqual([{ t: 'branch', dir: 'straight' }]);
+    expect(padIntents(none, press(0), [0, 0], 'junction')).toEqual([{ t: 'branch', dir: 'back' }]);
+  });
+  it('keys mean the same on any keyboard layout: the key code wins over the letter', () => {
+    // a Hebrew layout types 'צ' on the M key
+    expect(keyIntent('צ', 'ride', false, 'KeyM')).toEqual({ t: 'open', screen: 'map' });
+    expect(keyIntent('ק', 'ride', false, 'KeyR')).toEqual({ t: 'rally' });
+    expect(keyIntent('1', 'junction', false, 'Digit1')).toEqual({ t: 'branch', dir: 'straight' });
+    expect(keyIntent('Escape', 'ride', false, 'Escape')).toEqual({ t: 'back' });
+  });
+  it('ignores held keys, Esc included (a held Esc must not flicker the pause menu), and Backspace is Back on the road in the pause menu only', () => {
     expect(keyIntent('m', 'ride', true)).toBeNull();
-    expect(keyIntent('Escape', 'ride', true)).toEqual({ t: 'back' });
+    expect(keyIntent('Escape', 'ride', true)).toBeNull();
+    expect(keyIntent('Escape', 'ride')).toEqual({ t: 'back' });
+    expect(keyIntent('Backspace', 'pause')).toEqual({ t: 'recover' });
+    expect(keyIntent('Backspace', 'pause', true)).toBeNull();
+    expect(keyIntent('Backspace', 'ride')).toBeNull();
   });
   it('arrow keys step focus in menus, not on the road', () => {
     expect(keyIntent('ArrowDown', 'pause')).toEqual({ t: 'focus', delta: 1 });
@@ -294,6 +316,27 @@ describe('the ten screens', () => {
   it('escapes anything the game feeds it', () => {
     const s = sampleState({ chat: [{ from: '<img src=x onerror=1>', text: '"><script>1</script>' }] }), html = render('crew', s, { input: 'kb', compact: false });
     expect(html).not.toContain('<script>'); expect(html).not.toContain('<img src=x');
+  });
+  it('escapes the market chips, and a name with an ampersand or a quote is escaped once, not twice', () => {
+    const evil = '<img src=x onerror=1>';
+    const base = sampleState(), s = sampleState({ market: { ...base.market, chips: [evil, 'B'] } });
+    expect(render('burner', s, { input: 'kb', compact: false })).not.toContain('<img src=x');
+    const b0 = sampleState(), t = sampleState({ district: { ...b0.district, name: `Tom & Jerry's` }, clubs: { ...b0.clubs, [b0.player.club]: { ...b0.clubs[b0.player.club]!, name: `A "B" & C` } } });
+    for (const sc of ['ride', 'pause'] as const) {
+      const html = render(sc, t, { input: 'kb', compact: false });
+      expect(html).not.toContain('&amp;amp;'); expect(html).not.toContain('&amp;#39;'); expect(html).not.toContain('&amp;quot;');
+    }
+    expect(render('pause', t, { input: 'kb', compact: false })).toContain('TOM &amp; JERRY&#39;S');
+  });
+  it('fills {turf} and {club} everywhere, and a name with $ patterns in it comes out as written', () => {
+    const b1 = sampleState(), s = sampleState({ turf: { ...b1.turf, name: "A$&B$'C" } });
+    expect(fill('{turf} and {turf}', s)).toBe("A$&B$'C and A$&B$'C");
+  });
+  it('the alert is one announcement (the note), and its ticking clock is a timer, not part of it', () => {
+    const html = render('alert', sampleState(), { input: 'kb', compact: false });
+    expect(html.match(/role="alert"/g)?.length).toBe(1);
+    expect(html).toMatch(/role="timer"[^>]*>[\s\S]*?data-hud="attack-left"/);
+    expect(html).not.toMatch(/role="alert"[^>]*class="a-buzz"|class="a-buzz"[^>]*role="alert"/);
   });
   it('every Burner app has the six-app dock, with the current one marked', () => {
     for (const app of ['map', 'jobs', 'crew', 'burner', 'garage', 'pause'] as Screen[]) {
