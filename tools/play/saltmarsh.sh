@@ -13,34 +13,63 @@
 #   sh tools/play/saltmarsh.sh model-budget <desktop|phone>  the same with the models
 # The order for a window: install, checks, test, shots desktop 1, 2, 3 and close (the layout can be judged from here on),
 # art, art-build, the vehicles, then the shots and the budget with the models.
-# Each runs alone under a hard deadline; whatever it started is stopped with it. MAC_SLOT_LOCK=<file> makes it wait for
-# that lock first and hold it until it ends, so other heavy jobs on the machine take turns with it.
+# Each runs alone, under a hard deadline and a memory limit (MEM_MB, 2500); whatever it started is stopped with it, and
+# a step that was killed outright is cleared up by the next one. Every step can be run again after it was ended halfway.
 # WORK (default: a folder in the system's temp) keeps shots, numbers, art and logs; nothing is written to the repo
 # except dist/ and node_modules/. The browser is muted.
 set -eu
-if [ -n "${MAC_SLOT_LOCK:-}" ] && [ -z "${SLOT_HELD:-}" ]; then
-  SLOT_HELD=1 exec lockf -k -t 3000 "$MAC_SLOT_LOCK" sh "$0" "$@"
-fi
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 WORK="${WORK:-${TMPDIR:-/tmp}/bfmc-saltmarsh}"
 PORT="${PORT:-5238}"
 mkdir -p "$WORK"
 export ASSETS="${ASSETS:-$WORK/art}" CACHE="${CACHE:-$WORK/blob-cache}"
 
-# limit <seconds> <command ...>: in a process group of its own, so that stopping it stops its children too
+# What this script started is noted in $WORK with its start time, which tells it from a later process with its number.
+started() { LC_ALL=C ps -o lstart= -p "$1" 2>/dev/null | xargs || true; }
+note() { echo "$2 $(started "$2")" > "$WORK/$1.pid"; }
+noted() { # its PID, if that very process still runs
+  [ -f "$WORK/$1.pid" ] || return 0
+  read -r P AT < "$WORK/$1.pid" || return 0
+  if [ -n "$AT" ] && [ "$(started "$P")" = "$AT" ]; then echo "$P"; fi
+}
+
+# limit <seconds> <command ...>: in a process group of its own, so that stopping it stops its children too (and its
+# browser, which has a group of its own). Says the most memory it held, and stops it when that stays over MEM_MB.
 JOB=""
 limit() {
   CODE=0
   perl -e '
-    my $s = shift; my $pid = fork; die "fork: $!" unless defined $pid;
-    if (!$pid) { setpgrp(0, 0); exec @ARGV or exit 127 }
-    my $stop = sub { my ($why, $code) = @_; print STDERR "$why\n"; kill "-TERM", $pid; sleep 5; kill "-KILL", $pid; exit $code };
-    $SIG{ALRM} = sub { $stop->("stopped at its $s s deadline", 142) };
+    use POSIX ":sys_wait_h";
+    my ($mb, $s) = (shift, shift); my $pid = fork; die "fork: $!" unless defined $pid;
+    # (the alarm outlives exec: it ends the command even when this watcher was killed)
+    if (!$pid) { setpgrp(0, 0); alarm $s + 15; exec @ARGV or exit 127 }
+    my ($peak, $over, $end) = (0, 0, time + $s);
+    my $tree = sub {
+      my (%kids, %kb, @all);
+      for (`ps -axo pid=,ppid=,rss=`) { my ($p, $up, $k) = split; push @{$kids{$up}}, $p; $kb{$p} = $k }
+      my ($sum, @q) = (0, $pid);
+      while (@q) { my $p = shift @q; push @all, $p if exists $kb{$p}; $sum += $kb{$p} || 0; push @q, @{$kids{$p} || []} }
+      return ($sum / 1024, @all);
+    };
+    my $say = sub { printf STDERR "(%s: %d s, at most %d MB)\n", $ARGV[0], $s - ($end - time), $peak };
+    my $stop = sub {
+      my ($why, $code) = @_; $SIG{$_} = "IGNORE" for qw(INT TERM HUP);
+      print STDERR "$why\n"; my (undef, @all) = $tree->(); kill "-TERM", $pid;
+      for (1 .. 10) { last if waitpid($pid, WNOHANG) != 0; select undef, undef, undef, 0.5 }
+      kill "-KILL", $pid; kill "KILL", @all if @all; $say->(); exit $code;
+    };
     $SIG{$_} = sub { $stop->("stopped", 130) } for qw(INT TERM HUP);
-    alarm $s; waitpid $pid, 0; exit($? & 127 ? 128 + ($? & 127) : $? >> 8)' "$@" &
+    while (1) {
+      if (waitpid($pid, WNOHANG) != 0) { my $c = $?; $say->(); exit($c & 127 ? 128 + ($c & 127) : $c >> 8) }
+      $stop->("stopped at its $s s deadline", 142) if time >= $end;
+      my ($now) = $tree->(); $peak = $now if $now > $peak; $over = $now > $mb ? $over + 1 : 0;
+      $stop->(sprintf("stopped: %d MB, over its $mb MB", $now), 137) if $over > 4;
+      sleep 1;
+    }' "${MEM_MB:-2500}" "$@" &
   JOB=$!
+  note job "$JOB"
   wait "$JOB" || CODE=$?
-  JOB=""
+  JOB=""; rm -f "$WORK/job.pid"
   return "$CODE"
 }
 
@@ -49,14 +78,22 @@ SERVER=""
 stop() {
   for P in $JOB $SERVER; do kill -TERM "$P" 2>/dev/null || true; wait "$P" 2>/dev/null || true; done
   JOB=""; SERVER=""
+  rm -f "$WORK/job.pid" "$WORK/server.pid" "$WORK/step.pid"
 }
+# one step at a time; what a step that was killed outright left running is stopped first
+[ -z "$(noted step)" ] || { echo "another step is running (PID $(noted step))" >&2; exit 1; }
+for LEFT in "$(noted job)" "$(noted server)"; do
+  [ -z "$LEFT" ] || { echo "stopping what an earlier step left running: PID $LEFT" >&2; kill -TERM "$LEFT" 2>/dev/null || true; sleep 7; kill -KILL "$LEFT" 2>/dev/null || true; }
+done
+note step "$$"
 trap stop EXIT
 trap 'exit 130' INT TERM HUP
 serve() {
-  [ -f "$ROOT/dist/play/index.html" ] || { echo "no dist/play: run the checks step first" >&2; exit 1; }
+  [ -f "$ROOT/dist/.built" ] && [ -f "$ROOT/dist/play/index.html" ] || { echo "no finished build in dist/: run the checks step first" >&2; exit 1; }
   cd "$ROOT"
   perl -e 'alarm shift; exec @ARGV' "$1" ./node_modules/.bin/vite preview --port "$PORT" --strictPort > "$WORK/preview.log" 2>&1 &
   SERVER=$!
+  note server "$SERVER"
   for _ in $(seq 1 40); do
     sleep 0.5
     kill -0 "$SERVER" 2>/dev/null || break # (the port is another server's)
@@ -82,8 +119,10 @@ case "$STEP" in
     cd "$ROOT/tools/play" && limit 180 bun install --frozen-lockfile ;;
   checks)
     cd "$ROOT"
+    rm -rf "$ROOT/dist" # (a build that fails or is ended halfway must not leave the last one to be shot in its place)
     limit 90 bun run lint
-    limit 450 bun run build ;;
+    limit 450 bun run build
+    : > "$ROOT/dist/.built" ;;
   test)
     cd "$ROOT" && limit 420 bun test src/districts ;;
   shots|model-shots)
@@ -108,8 +147,10 @@ case "$STEP" in
   art-build)
     case "${1:-}" in 1) HALF=1,11p ;; 2) HALF=12,21p ;; *) usage ;; esac
     cd "$ROOT/tools/art"
-    # shellcheck disable=SC2046
-    limit 540 bun src/build.mjs $(bun src/fetch.mjs saltmarsh --plan | sed -n "$HALF" | cut -d' ' -f1) ;;
+    IDS="$(bun src/fetch.mjs saltmarsh --plan | sed -n "$HALF" | cut -d' ' -f1)"
+    [ -n "$IDS" ] || { echo "no list of models" >&2; exit 1; } # (without names build.mjs would build the whole lab)
+    # shellcheck disable=SC2086
+    limit 540 bun src/build.mjs $IDS ;;
   vehicle)
     case "${1:-}" in car|hatch|pickup|van) KIND="$1" ;; *) usage ;; esac
     cd "$ROOT"

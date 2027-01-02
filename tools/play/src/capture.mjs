@@ -8,7 +8,7 @@
 // ART=<dir> shows models built here and not uploaded (local.mjs).
 // Stills only: the frame-rate budget is budget.mjs.
 import { createHash } from 'node:crypto';
-import { mkdir, readFile, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, rename, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { chromium } from 'playwright-core';
 import { localModels } from './local.mjs';
@@ -40,7 +40,7 @@ async function blob(route) {
   if (hit) return route.fulfill({ body: hit, headers: { 'access-control-allow-origin': '*', 'content-type': TYPES[url.pathname.split('.').pop()] ?? 'application/octet-stream' } });
   const r = await route.fetch({ timeout: 0 }).catch(() => null);
   if (!r) return route.abort();
-  if (r.ok()) await writeFile(file, await r.body());
+  if (r.ok()) { await writeFile(`${file}.part`, await r.body()); await rename(`${file}.part`, file); } // (ended halfway, it must not stay as a hit)
   served[served.length - 1] += ` ${r.status()}`;
   return route.fulfill({ response: r });
 }

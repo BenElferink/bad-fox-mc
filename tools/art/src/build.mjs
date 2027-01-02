@@ -5,7 +5,7 @@
 //   at most 512 px, welded, quantized and meshopt-compressed
 // - our own models (Blender, $ASSETS/raw/own): packed the same way, their levels of detail left as they are
 // Usage: bun src/build.mjs [an id or a set's name ...]   (default: everything the lab uses)
-import { access, mkdir, readdir, readFile, writeFile, copyFile, stat } from 'node:fs/promises';
+import { access, mkdir, readdir, readFile, writeFile, copyFile, rename, stat } from 'node:fs/promises';
 import path from 'node:path';
 import sharp from 'sharp';
 import { NodeIO } from '@gltf-transform/core';
@@ -49,6 +49,9 @@ function decodeHDR(buf) {
 // ACES fit (Narkowicz) then sRGB: the background is shown unlit, so it carries its own tone curve
 const aces = (x) => Math.min(1, Math.max(0, (x * (2.51 * x + 0.03)) / (x * (2.43 * x + 0.59) + 0.14)));
 const srgb = (x) => (x <= 0.0031308 ? 12.92 * x : 1.055 * Math.pow(x, 1 / 2.4) - 0.055);
+
+// whole or not at all: a file cut short by a stopped run would be taken for a finished one
+const save = async (file, data) => { await writeFile(`${file}.part`, data); await rename(`${file}.part`, file); };
 
 const sizes = {};
 const note = async (key, file) => { sizes[key] = (await stat(file)).size; };
@@ -102,7 +105,7 @@ for (const id of Object.keys(ALL_MODELS).filter(want)) {
     quantize(), meshopt({ encoder: MeshoptEncoder, level: 'medium' }),
   );
   const file = path.join(OUT, 'models', `${id}.glb`);
-  await writeFile(file, await io.writeBinary(doc));
+  await save(file, await io.writeBinary(doc));
   await note(`models/${id}.glb`, file);
 }
 
@@ -112,11 +115,11 @@ for (const id of Object.keys(OWN).filter(want)) {
   const doc = await io.read(src);
   await doc.transform(dedup(), prune(), weld(), quantize(), meshopt({ encoder: MeshoptEncoder, level: 'medium' }));
   const file = path.join(OUT, 'models', `${id}.glb`);
-  await writeFile(file, await io.writeBinary(doc));
+  await save(file, await io.writeBinary(doc));
   await note(`models/${id}.glb`, file);
   console.log('own model', id, Math.round(tris(doc)), 'triangles over its levels');
 }
 
 const total = Object.values(sizes).reduce((a, b) => a + b, 0);
-await writeFile(path.join(OUT, 'sizes.json'), JSON.stringify({ ...JSON.parse(await readFile(path.join(OUT, 'sizes.json'), 'utf8').catch(() => '{}')), ...sizes }, null, 1));
+await save(path.join(OUT, 'sizes.json'), JSON.stringify({ ...JSON.parse(await readFile(path.join(OUT, 'sizes.json'), 'utf8').catch(() => '{}')), ...sizes }, null, 1));
 console.log(`built ${Object.keys(sizes).length} files, ${(total / 1e6).toFixed(1)} MB, into ${OUT}`);
