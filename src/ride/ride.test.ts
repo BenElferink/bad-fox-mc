@@ -238,6 +238,12 @@ describe('crashes', () => {
     expect(seen[0]).not.toBe('thrown');
     expect(seen).toContain('thrown');
   });
+  it('a frame that took half a second judges its steps one by one: leaning on a wall is no crash, hitting one in the middle is', () => {
+    const push = hit(MASS * 0.9, [0, 0, -1]), wall = hit(MASS * 12, [0, 0, -1]), j = new CrashJudge();
+    for (let i = 0; i < 60; i++) expect(j.judge([push], MASS, 0, 1, DT)).not.toBe('thrown');
+    expect(j.judge(Array(30).fill(push), MASS, 0, 1, 0.1)).not.toBe('thrown');
+    expect(new CrashJudge().judge([...Array(10).fill(push), wall, ...Array(20).fill(push)], MASS, 0, 1, 0.1)).toBe('thrown');
+  });
   it('takes less from the side than head on, and more on a tough bike', () => {
     const side = hit(MASS * 6.5, [1, 0, 0]), head = hit(MASS * 6.5, [0, 0, -1]);
     expect(new CrashJudge().judge([side], MASS, 0, 1, DT)).toBe('thrown');
@@ -328,6 +334,11 @@ describe('the rider', () => {
     expect(play({ mode: 'down' }, [[{}, 5]]).s.mode).toBe('rising');
     expect(play({ mode: 'approach' }, [[{}, 6]]).s.mode).toBe('foot');
     expect(play({ mode: 'mounting' }, [[{ failed: true }]]).s.mode).toBe('foot');
+    // nor in a hop or a getting up whose animation never says it has ended
+    for (const mode of ['mounting', 'dismounting', 'rising'] as const) {
+      expect(play({ mode }, [[{}, 5]]).s.mode).toBe(mode);
+      expect(play({ mode }, [[{}, 7]]).s.mode).toBe('foot');
+    }
   });
   it('put back on the road, it is still riding, or standing by the bike; never in the middle of a hop', () => {
     expect(play({ mode: 'riding', seated: 3 }, [[{ lost: true }]])).toMatchObject({ s: { mode: 'riding' }, asked: ['recover'] });

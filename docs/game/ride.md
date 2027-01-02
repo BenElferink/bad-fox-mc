@@ -20,6 +20,7 @@ how it feels: what each bike does with your hands, how its body moves, when the 
 | `view.ts`, `fox.ts` | Those interfaces over three.js and over #19's `FoxAnimator` and `RideController` |
 | `still.ts`, `hold.ts` | A fox with no animations, until #19's clips are in the build; its hands stay round the grips as the bars turn |
 | `under.ts`, `tuck.ts` | What of each bike comes near the road as it leans; the inside foot off its peg (`bones.ts`: the fox's bones in the bike's space) |
+| `lie.ts` | How the ground lies under a bike: the road it is shown standing on |
 | `play.ts` | The ride in `/play`; `src/play/plugins/ride.ts` registers it |
 | `bench.ts` | A bike on a flat plain without Rapier, to compare bikes in tests |
 
@@ -47,20 +48,23 @@ Back on the road is Backspace (`R` is the HUD's). It goes to the last firm groun
 ## Using it
 
 ```ts
-import { BikeModel, FoxActor, guestBikes, listen, RideInput, RideSession } from '../ride';
+import { BikeModel, FoxActor, guestBikes, listen, RideInput, RideSession, Tuck } from '../ride';
 
-const model = new BikeModel(bike.rig);
+const model = new BikeModel(bike);
 model.add('base', gltf.scene);                    // and 'traited' for the Champ
 scene.add(model.chassis);                         // straight into the scene: the fox leaves the bike into its parent
 await anim.ready(['core', 'ride']);
 const rider = new RideController(anim, model.chassis, bike.rig, bike.ride.class);
-const ride = new RideSession({ bike, physics, world, view: model, actor: new FoxActor(anim, rider, scene), at, calm: reducedMotion });
+const actor = new FoxActor(anim, rider, scene, new Tuck(fox, model.chassis)); // the tuck keeps its feet off the road
+const ride = new RideSession({ bike, physics, world, view: model, actor, at, calm: reducedMotion });
 const input = new RideInput();
 const stop = listen(input);                       // and onRideControl(ctx.hud, (c) => input.touch(c))
 // every frame, after physics.frame():
-const cam = ride.update(input.read(dt, navigator.getGamepads()), dt);
+const cam = ride.update(input.read(dt, navigator.getGamepads()), dt, real); // `dt` may be capped; `real` seconds since the last frame
 camera.position.set(...cam.pos); camera.lookAt(...cam.look); camera.rotateZ(-cam.roll); camera.fov = cam.fov; // then updateProjectionMatrix()
 ```
+
+Call `ride.hide()` when the page is hidden: the physics runs on without frames, so the bike brakes and the fox stands still until the next `update`.
 
 `input.enabled = false` while a menu is open (`{ menu: true }` does it). `ride.frame` has the slide, the loose ground, the acceleration and the landing for
 dust and sound.
@@ -107,10 +111,12 @@ reports 46° at most, so the Ninja's `leanLook` stretches that to its 56°. The 
 
 **Nothing goes through the road.** `under.ts` holds what of each bike comes near the road as it leans, measured on its model: the tyres'
 cross-sections and the low points of the frame. From it `view.ts` stands a leaning bike on the edge of its tyres, up to 4 cm higher, and stops
-the springs where the frame would touch. A wheelie or a stoppie turns it about the hub of the wheel that stays down. Where the frame scrapes
-before the lean limit, `leanLook` shows less of the lean (Tron 3°, Steampunk 13°, Chopper 26°, Champ 36°); the bike turns as before. The foot
-on the inside comes up off its peg to stay 1 cm clear (`tuck.ts`), up to 9 cm on the Vespa; it works on the bones after the rider has posed
-them, so it serves the stand-in and #19's rider alike. A new model of a bike needs new numbers in `under.ts`.
+the springs where the frame would touch. The road is the ground under its two wheels and across it (`lie.ts`), not the physics' own floor: the
+chassis there tips on its springs under power and brakes, and stays level across a side slope. A dropped bike lies on what sticks out of it.
+A wheelie or a stoppie turns it about the hub of the wheel that stays down. Where the frame scrapes before the lean limit, `leanLook` shows
+less of the lean (Tron 3°, Steampunk 13°, Chopper 26°, Champ 36°); the bike turns as before. The foot on the inside comes up off its peg to
+stay 1 cm clear (`tuck.ts`), up to 9 cm on the Vespa; it works on the bones after the rider has posed them, so it serves the stand-in and
+#19's rider alike. A new model of a bike needs new numbers in `under.ts`.
 
 **Ground.** How loose a surface is comes from its `rolling` in `data/surfaces.json`: up to 0.02 it is firm, from 0.04 it gives way.
 Loose ground lets the back slide on the throttle and pushes the bars about, less on a bike with more `offroadGrip`. Grip, rolling

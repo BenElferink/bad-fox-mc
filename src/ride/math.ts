@@ -31,6 +31,10 @@ export function rotate(q: Pose['q'], v: Vec3): Vec3 {
   const tx = 2 * (y * vz - z * vy), ty = 2 * (z * vx - x * vz), tz = 2 * (x * vy - y * vx);
   return [vx + w * tx + y * tz - z * ty, vy + w * ty + z * tx - x * tz, vz + w * tz + x * ty - y * tx];
 }
+/** the turn `b`, then the turn `a` */
+export const times = ([ax, ay, az, aw]: Pose['q'], [bx, by, bz, bw]: Pose['q']): Pose['q'] => [
+  aw * bx + ax * bw + ay * bz - az * by, aw * by - ax * bz + ay * bw + az * bx, aw * bz + ax * by - ay * bx + az * bw, aw * bw - ax * bx - ay * by - az * bz,
+];
 /** which way a pose faces on the ground: 0 along +Z, growing to the left (+X) */
 export const yawOf = (q: Pose['q']) => {
   const f = rotate(q, [0, 0, 1]);

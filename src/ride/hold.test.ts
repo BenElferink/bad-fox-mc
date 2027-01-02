@@ -3,12 +3,14 @@ import * as THREE from 'three';
 import surfacesJson from '../../data/surfaces.json';
 import manifestJson from '../../data/traits/manifest.json';
 import type { SurfaceSpec } from '../engine/county/types';
+import type { Pose, Vec3 } from '../engine/physics/protocol';
 import type { Fox } from '../fox/compose';
 import { guestBikes, vehicleSpec, type BikeEntry, type GuestBike } from './bikes';
 import { BikeFeel, HANDS_OFF, type RiderPose } from './feel';
 import { feelOf } from './feels';
 import { FoxActor } from './fox';
-import { rad, yawQuat } from './math';
+import { Lie } from './lie';
+import { rad, rotate, yawQuat } from './math';
 import { StillFox } from './still';
 import { SOLE, Tuck } from './tuck';
 import { FLAT, sink, UNDER } from './under';
@@ -52,7 +54,7 @@ function rigged(): Fox {
 }
 
 async function seated(bike: GuestBike) {
-  const model = new BikeModel(bike.rig, bike.id), scene = new THREE.Scene(), fox = rigged(), glb = new THREE.Group();
+  const model = new BikeModel(bike), scene = new THREE.Scene(), fox = rigged(), glb = new THREE.Group();
   for (const w of [bike.rig.wheels.front, bike.rig.wheels.rear]) {
     if (!w) continue;
     const hub = new THREE.Object3D();
@@ -173,6 +175,47 @@ describe('nothing goes through the road', () => {
     }
   });
 
+  it.each(bikes.map((b) => [b.id, b] as const))('nor of the %s leaning up a side slope, or braking hard on its springs', async (_, bike) => {
+    const s = await seated(bike), { body } = UNDER[bike.id], { wheels } = bike.rig, full = fullLean(bike), v = new THREE.Vector3();
+    const hubs: [number, number] = [wheels.front?.center[2] ?? 0.5, wheels.rear?.center[2] ?? -0.5];
+    for (const [across, pitch, side] of [[10, 0, 1], [10, 0, 0], [10, 0, -1], [-10, 0, -1], [0, -0.06, 1], [0, 0.06, 0], [5, -0.06, 1]]) {
+      const slope = Math.tan(rad(across)), floor = (p: Vec3) => p[0] * slope, lie = new Lie();
+      // as the physics has it: level across the slope, its nose down or up on its springs
+      const pose: Pose = { p: [0, (-Math.sin(pitch) * (hubs[0] + hubs[1])) / 2, 0], q: [-Math.sin(pitch / 2), 0, 0, Math.cos(pitch / 2)] };
+      let on = lie.step(pose, true, hubs, floor, DT);
+      for (let n = 0; n < 30; n++) on = lie.step(pose, true, hubs, floor, DT);
+      const road = s.model.show(on.pose, { pitch: 0, lean: full * side + on.camber, yaw: 0, lift: 0, heave: 0 }, 0, 0, 0);
+      s.actor.ride(RIDING, road);
+      s.actor.update(DT);
+      s.scene.updateMatrixWorld(true);
+      /** over the slope */
+      const over = (o: THREE.Object3D, x: number, y: number, z: number) => { o.localToWorld(v.set(x, y, z)); return (v.y - floor([v.x, v.y, v.z])) * Math.cos(rad(across)); };
+      for (const z of hubs) { const h = rotate(on.pose.q, [0, 0, z]); expect(on.pose.p[1] + h[1]).toBeCloseTo(0, 3); }
+      for (const [x, y, z] of body) for (const o of [x, -x]) expect(over(s.model.chassis, o, y, z)).toBeGreaterThan(-0.002);
+      for (const [n, foot] of [[1, 'L Foot'], [-1, 'R Foot']] as const)
+        for (const [x, y, z] of SOLE) expect(over(s.fox.userData.bones[foot], x * n, y, z)).toBeGreaterThan(0.003);
+    }
+  });
+  it('leaves a bike in the air the way the physics has it, and turns it to the ground over a moment', () => {
+    const pose: Pose = { p: [1, 5, 2], q: [-Math.sin(0.1), 0, 0, Math.cos(0.1)] }, lie = new Lie(), step = (down: boolean) => lie.step(pose, down, [0.7, -0.7], () => 0, DT);
+    for (let n = 0; n < 10; n++) step(false);
+    expect(step(false)).toEqual({ pose, camber: 0 });
+    const nose = () => rotate(step(true).pose.q, [0, 0, 1])[1];
+    const first = nose();
+    expect(first).toBeGreaterThan(0.1);
+    for (let n = 0; n < 30; n++) nose();
+    expect(nose()).toBeCloseTo(0, 4);
+  });
+  it.each(bikes.filter((b) => !b.ride.hover).map((b) => [b.id, b] as const))('a dropped %s lies on the road, not in it', async (_, bike) => {
+    const s = await seated(bike), { front, rear, body } = UNDER[bike.id], v = new THREE.Vector3();
+    for (const fallen of [0.3, 0.8, 1.32, -0.3, -0.8, -1.32]) {
+      s.model.show({ p: [0, 0, 0], q: yawQuat(0) }, { pitch: 0, lean: 0, yaw: 0, lift: 0, heave: 0 }, 0, 0, fallen);
+      s.scene.updateMatrixWorld(true);
+      for (const [x, y, z] of body) for (const o of [x, -x]) expect(s.model.chassis.localToWorld(v.set(o, y, z)).y).toBeGreaterThan(-0.0005);
+      for (const [x, y] of [...front, ...rear]) for (const o of [x, -x]) expect(s.model.chassis.localToWorld(v.set(o, y, 0)).y).toBeGreaterThan(-0.0005);
+    }
+  });
+
   it('stays clear on a hillside, the road there being the slope', async () => {
     const bike = bikes.find((b) => b.id === 'ninja')!, s = await seated(bike), lean = fullLean(bike), body = { pitch: 0, lean, yaw: 0.2, lift: 0, heave: 0 };
     const flat = s.model.show({ p: [0, 0, 0], q: yawQuat(0) }, body, 0, 0, 0);
@@ -205,7 +248,8 @@ describe('nothing goes through the road', () => {
     // #19's runtime puts the feet on the pegs every frame; here they stay where the seat left them
     const legs = ['L Calf', 'L Foot'].map((b) => s.fox.userData.bones[b]).concat(s.fox.userData.bones['L Calf'].parent as THREE.Bone).map((b) => [b, b.quaternion.clone()] as const);
     const anim = { fox: s.fox, locomote() {}, play: async () => {}, update() { for (const [b, q] of legs) b.quaternion.copy(q); } };
-    const actor = new FoxActor(anim, { mount: async () => {}, dismount: async () => {}, bail() {}, set() {} }, s.scene, new Tuck(s.fox, s.model.chassis));
+    let left = 0;
+    const actor = new FoxActor(anim, { mount: async () => {}, dismount: async () => {}, bail() { left++; }, set() {} }, s.scene, new Tuck(s.fox, s.model.chassis));
     const road = s.model.show({ p: [0, 0, 0], q: yawQuat(0) }, { pitch: 0, lean: fullLean(bike), yaw: 0, lift: 0, heave: 0 }, 0, 0, 0);
     const frame = () => { actor.ride(RIDING, road); actor.update(DT); return foot() - was; };
     const on = actor.mount();
@@ -215,7 +259,17 @@ describe('nothing goes through the road', () => {
     actor.ride(RIDING, FLAT);
     actor.update(DT);
     expect(foot()).toBeCloseTo(was, 6);
-    actor.bail();
+    // getting off, the clips have the feet again from the first frame
+    expect(frame()).toBeGreaterThan(0.05);
+    const off = actor.dismount();
     expect(frame()).toBeCloseTo(0, 6);
+    await off;
+    // put on its feet while a hop on never ended, it leaves the bike first
+    await actor.mount();
+    expect(frame()).toBeGreaterThan(0.05);
+    actor.place([0, 0, 0], yawQuat(0));
+    expect(left).toBe(1);
+    actor.place([0, 0, 0], yawQuat(0));
+    expect(left).toBe(1);
   });
 });

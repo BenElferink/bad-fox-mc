@@ -11,6 +11,7 @@ import { BikeFeel, HANDS_OFF, type Body, type FeelFrame, type RiderPose } from '
 import { feelOf } from './feels';
 import { Approach, CAPSULE, OnFoot, standSpot, walk } from './foot';
 import type { RideIntent } from './input';
+import { Lie } from './lie';
 import { add, ahead, blend, clamp01, damp, dot, leftOf, length, rotate, scale, sub, toward, yawOf, yawQuat } from './math';
 import { driving, ON_FOOT, stepRider, type Face, type RiderEffect, type RiderState } from './rider';
 import type { Road } from './under';
@@ -23,6 +24,7 @@ export type PhysicsHandle = Pick<Physics, 'addVehicle' | 'addBody' | 'addWalker'
 /** the bike you see (view.ts) */
 export interface BikeView {
   /**
+   * `pose`: the bike's place on the ground, its floor being the ground's own slope (lie.ts); `body` leans from there.
    * `rolled`: metres since the last frame, to turn the wheels. `fallen`: radians it lies over on its side, + left.
    * Gives the road under it, for its rider's feet.
    */
@@ -85,8 +87,11 @@ const REMEMBER = 0.15;
 const UNDER = 4;
 /** the ground, solid only round the fox, can be gone from under a bike this far from it, metres (175 at the least) */
 const FAR = 150;
-/** the physics' answer to a new vehicle or a teleport is about this many seconds away, and never this many */
-const ROUND_TRIP = 2 / 60, LOST_TRIP = 0.15;
+/** The physics' answer to a new vehicle or a teleport is about this many seconds away, and as good as always within the
+ *  second; where an answer can be told from none it is waited for, up to the third */
+const ROUND_TRIP = 2 / 60, LONG_TRIP = 0.15, LOST_TRIP = 1;
+/** a bike sent this near to where it is now seen has arrived, metres */
+const ARRIVED = 1;
 /** what is left between the two when it lands somewhere else is eased out at this rate, unless it is this far, metres */
 const MEND = 10, TOO_FAR = 4;
 
@@ -104,6 +109,7 @@ export class RideSession {
 
   private o: RideOptions;
   private feel: BikeFeel;
+  private lie = new Lie();
   private judge = new CrashJudge();
   private impacts: Impact[] = [];
   /** the hardest hit on the fox on foot since the last frame */
@@ -115,7 +121,7 @@ export class RideSession {
   /** the bike this frame. `held` stands in for the physics until its answer to a swap or a teleport is back */
   private pose: Pose;
   private state: VehicleState = { speed: 0, steer: 0, lean: 0, airborne: false, rough: 0 };
-  private held: { from: Pose; velocity: Vec3; state: VehicleState; t: number; swap: boolean } | null = null;
+  private held: { from: Pose; velocity: Vec3; state: VehicleState; t: number; swap: boolean; /** where it was sent, when that is somewhere else */ to?: Vec3 } | null = null;
   /** how far the bike you see still is from the physics' bike, and the way it faced when the physics took over again */
   private mend: { p: Vec3; q: Pose['q']; k: number } | null = null;
   private last: Vec3;
@@ -128,6 +134,8 @@ export class RideSession {
   private fallV = 0;
   private waiting = 0;
   private done = false;
+  /** nobody has seen it since hide() */
+  private hidden = false;
   private failed = false;
   private clear = 1;
   private probing = false;
@@ -168,6 +176,28 @@ export class RideSession {
     this.cuts++;
   }
 
+  /**
+   * The page is hidden: no frame comes until it shows again, while the physics runs on with the last it was told. So the
+   * bike brakes and the fox stands still, and what hits them meanwhile is nobody's crash.
+   */
+  hide() {
+    this.hidden = true;
+    this.vehicle.input({ throttle: 0, brake: 1, steer: 0 });
+    if (this.feet) this.feet.take({ vx: 0, vz: 0, yaw: this.feet.yaw, pace: 0 });
+  }
+  private shown(away: number) {
+    this.hidden = false;
+    this.velocity = scale(ahead(yawOf(this.pose.q)), this.state.speed);
+    this.last = add(this.pose.p, this.velocity, -away);
+    this.past = [];
+    this.impacts = [];
+    this.blow = null;
+    this.judge.reset();
+    this.camera.cut();
+    this.newBody();
+    this.clear = 1;
+  }
+
   /** where the fox is: what the world should be built around */
   where(): Vec3 { return this.flyer?.pose().p ?? this.feet?.p ?? this.pose.p; }
 
@@ -203,6 +233,7 @@ export class RideSession {
 
   /** an impact from the physics: on the bike, or on the fox on foot */
   private felt(i: Impact) {
+    if (this.hidden) return;
     const own = i.id === this.vehicle.id;
     // while the bike rides on over a fox it knocked down, what is left of that hit is old news
     if (own && !(this.held && i.hit.kind === 'walker')) this.impacts.push(i);
@@ -257,14 +288,18 @@ export class RideSession {
 
   // ---- each frame --------------------------------------------------------------------------------------------------------
 
-  /** Once a frame, after the physics client has picked this frame's poses. */
-  update(i: RideIntent, dt: number): ChaseFrame {
+  /**
+   * Once a frame, after the physics client has picked this frame's poses. `dt` may be capped, so that a hitch is no leap;
+   * `real` is how long it really was since the last one: the bike has moved on for all of it.
+   */
+  update(i: RideIntent, dt: number, real = dt): ChaseFrame {
     this.t += dt;
-    this.look(dt);
+    this.look(real);
     this.feet?.look(dt);
+    if (this.hidden) this.shown(real);
     if (i.variant) this.toggle();
     const { pose, state } = this, wheels = this.vehicle.wheels(), yaw = yawOf(pose.q);
-    this.track(pose, dt);
+    this.track(pose, real);
 
     // the bike
     const on = driving(this.rider.mode), stopping = this.rider.mode === 'stopping' && !i.away;
@@ -303,7 +338,10 @@ export class RideSession {
     for (const e of next.effects) this.apply(e, yaw);
     this.blow = null;
     this.fall(dt);
-    const road = this.o.view.show(this.pose, f.body, f.bars, state.speed * dt, this.fallen);
+    // (a bike the physics has not answered for yet has no wheels to ask)
+    const { wheels: hubs } = this.bike.rig, down = !!this.held || (wheels.length > 0 && wheels.every((w) => w.contact));
+    const lying = this.lie.step(this.pose, down && !this.spec.hover, [hubs.front?.center[2] ?? 0.5, hubs.rear?.center[2] ?? -0.5], this.floor, dt);
+    const road = this.o.view.show(lying.pose, { ...f.body, lean: f.body.lean + lying.camber }, f.bars, state.speed * dt, this.fallen);
     this.moveFox(i, f, road, dt);
     this.o.actor.update(dt);
     return this.shoot(i, f, verdict !== 'none' ? clamp01(this.judge.severity) : 0, dt);
@@ -314,8 +352,10 @@ export class RideSession {
     const pose = this.vehicle.pose(), state = this.vehicle.state(), h = this.held;
     if (h) {
       h.t += dt;
-      // a swapped bike answers when it reports its speed; a teleport is simply given the time to arrive
-      const answered = h.swap && (Math.abs(state.speed) > 0.01 || length(h.velocity) < 0.5) && h.t > ROUND_TRIP;
+      // a swapped bike answers when it reports its wheels or its speed, one put back when it is seen there; one that
+      // rides on over a fox is simply given the time
+      const answered = h.swap ? h.t > ROUND_TRIP && (this.vehicle.wheels().length > 0 || Math.abs(state.speed) > 0.01 || length(h.velocity) < 0.5)
+        : h.t >= LONG_TRIP && (!h.to || length(sub(pose.p, h.to)) < ARRIVED);
       if (!answered && h.t < LOST_TRIP) {
         this.pose = { p: add(h.from.p, h.velocity, h.t), q: h.from.q };
         this.state = h.state;
@@ -325,7 +365,9 @@ export class RideSession {
       const gap = sub(add(h.from.p, h.velocity, h.t), pose.p);
       this.mend = length(gap) < TOO_FAR ? { p: gap, q: h.from.q, k: 1 } : null;
     } else if (this.mend) {
-      this.mend.k = damp(this.mend.k, 0, MEND, dt);
+      // (at speed never so fast that the bike is seen to stop or go back)
+      const v = Math.abs(state.speed), gap = length(this.mend.p) * this.mend.k;
+      this.mend.k = damp(this.mend.k, 0, v > 4 ? Math.min(MEND, (v * 0.5) / Math.max(gap, 0.01)) : MEND, dt);
       if (this.mend.k < 0.01) this.mend = null;
     }
     const m = this.mend;
@@ -362,7 +404,7 @@ export class RideSession {
     this.past = [];
     this.last = at.p;
     this.pose = at;
-    this.held = { from: at, velocity: [0, 0, 0], state: { speed: 0, steer: 0, lean: 0, airborne: false, rough: 0 }, t: 0, swap: false };
+    this.held = { from: at, velocity: [0, 0, 0], state: { speed: 0, steer: 0, lean: 0, airborne: false, rough: 0 }, t: 0, swap: false, to: at.p };
     this.judge.reset();
   }
 

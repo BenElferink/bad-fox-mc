@@ -7,9 +7,9 @@ import type { BodySpec, Impact, Pose, Vec3, VehicleInput, VehicleSpec, WalkerSpe
 import { guestBikes, type BikeEntry } from './bikes';
 import type { Body } from './feel';
 import type { RideIntent } from './input';
-import { yawQuat } from './math';
+import { rad, rotate, yawQuat } from './math';
 import { RideSession, type Actor, type BikeView } from './session';
-import { FLAT } from './under';
+import type { Road } from './under';
 import { BikeModel } from './view';
 
 const bikes = guestBikes(manifestJson as unknown as { bikes: Record<string, BikeEntry> });
@@ -17,7 +17,7 @@ const DT = 1 / 60;
 const IDLE: RideIntent = { throttle: 0, brake: 0, steer: 0, pull: 0, boost: false, hop: false, hopHeld: 0, variant: false, recover: false, look: [0, 0], lookBack: false, away: false };
 
 /** a flat plain with a lake past x = 100, physics that only roll forward, and a fox whose animations end at once */
-function setup(id = 'hog', lag = 2, solid?: () => number) {
+function setup(id = 'hog', lag = 2, solid?: (x: number, z: number) => number) {
   const listeners = new Set<(i: Impact) => void>();
   // like the worker's, everything about a vehicle is seen `lag` frames late, and a new one not at all until then
   const vehicles: { id: number; spec: VehicleSpec; p: Vec3; speed: number; input: VehicleInput; removed: boolean; past: { p: Vec3; speed: number }[] }[] = [];
@@ -28,14 +28,14 @@ function setup(id = 'hog', lag = 2, solid?: () => number) {
   const physics = {
     addVehicle(spec: VehicleSpec, at: Pose) {
       const v = { id: ++ids, spec, p: [...at.p] as Vec3, speed: 0, input: { throttle: 0, brake: 0, steer: 0 } as VehicleInput, removed: false, past: [] as { p: Vec3; speed: number }[] };
-      const seen = () => v.past[v.past.length - 1 - lag];
+      const behind = lag, seen = () => v.past[v.past.length - 1 - behind];
       vehicles.push(v);
       return {
         id: v.id,
         input(i: VehicleInput) { v.input = i; },
         pose: (): Pose => ({ p: seen()?.p ?? at.p, q: yawQuat(0) }),
         state: () => ({ speed: seen()?.speed ?? 0, steer: 0, lean: 0, airborne: false, rough: 0 }),
-        wheels: () => spec.wheels.map(() => ({ contact: true, slip: 0, surface: 'asphalt' })),
+        wheels: () => (seen() ? spec.wheels.map(() => ({ contact: true, slip: 0, surface: 'asphalt' })) : []),
         teleport(to: Pose, velocity?: Vec3) { v.p = [...to.p]; if (velocity) v.speed = velocity[2]; },
       };
     },
@@ -57,13 +57,15 @@ function setup(id = 'hog', lag = 2, solid?: () => number) {
     on(_: 'impact', fn: (i: Impact) => void) { listeners.add(fn); return () => void listeners.delete(fn); },
   };
   const fox = { p: [0, 0, 0] as Vec3, q: yawQuat(0) };
+  /** what the view said of the road each frame, and what the rider was given */
+  const said: Road[] = [], roads: Road[] = [];
   const actor: Actor = {
     mount: async () => { log.push('mount'); }, dismount: async () => { log.push('dismount'); },
-    ride() {}, bail() { log.push('bail'); }, fall() { log.push('fall'); }, place(p, q) { fox.p = p; fox.q = q; }, where: () => ({ p: fox.p, yaw: 0 }), walk() {},
+    ride(_, road) { roads.push(road); }, bail() { log.push('bail'); }, fall() { log.push('fall'); }, place(p, q) { fox.p = p; fox.q = q; }, where: () => ({ p: fox.p, yaw: 0 }), walk() {},
     knockdown(f) { log.push(`down ${f}`); }, getUp: async (f) => { log.push(`up ${f}`); }, update() {},
   };
-  const shown: { p: Vec3; fallen: number; body: Body }[] = [];
-  const view: BikeView = { show: (pose, body, _b, _r, fallen) => { shown.push({ p: pose.p, fallen, body }); return FLAT; }, use: (v) => { log.push(`use ${v}`); } };
+  const shown: { p: Vec3; q: Pose['q']; fallen: number; body: Body }[] = [];
+  const view: BikeView = { show: (pose, body, _b, _r, fallen) => { shown.push({ p: pose.p, q: pose.q, fallen, body }); said.push({ up: [0, 1, 0], off: said.length }); return said[said.length - 1]; }, use: (v) => { log.push(`use ${v}`); } };
   const world = {
     height: () => 0,
     ground: (x: number) => ({ y: 0, surface: 'asphalt', road: null, water: x > 100 ? { id: 'lake', level: 2 } : null }),
@@ -88,7 +90,7 @@ function setup(id = 'hog', lag = 2, solid?: () => number) {
   const report = (i: Omit<Impact, 'point'>) => listeners.forEach((fn) => fn({ ...i, point: [0, 0, 0] }));
   /** the walkers still in the physics */
   const afoot = () => walkers.filter((w) => !w.removed);
-  return { s, actor, step, mount, crash, report, log, vehicles, bodies, afoot, bike, shown, fox, listeners };
+  return { s, actor, step, mount, crash, report, log, vehicles, bodies, afoot, bike, shown, fox, listeners, walkers, said, roads, /** how late the next new vehicle answers */ late(n: number) { lag = n; } };
 }
 
 describe('a ride, start to finish', () => {
@@ -112,11 +114,14 @@ describe('a ride, start to finish', () => {
     const g = setup();
     await g.mount();
     await g.step({ throttle: 1 }, 3);
-    g.bike().speed = 0; // the wall has already stopped it when the impact arrives
+    const { speed } = g.bike();
+    // the wall has already stopped it when the impact arrives, and it has been seen to stand still
+    g.bike().speed = 0;
+    await g.step({}, 0.1);
     g.crash();
     await g.step();
     expect(g.s.rider.mode).toBe('thrown');
-    expect(g.bodies[0].spec.velocity[2]).toBeGreaterThan(5);
+    expect(g.bodies[0].spec.velocity[2]).toBeGreaterThan(Math.min(15, speed * 0.75) * 0.9);
     expect(g.bodies[0].spec.ignore).toEqual([g.bike().id]); // it starts inside its own bike
     await g.step({}, 1.5);
     expect(g.s.rider.mode).toBe('down');
@@ -224,7 +229,7 @@ describe('a ride, start to finish', () => {
     const g = setup();
     await g.step({}, 0.2);
     for (let y = 0; y > -5; y -= 0.15) { g.bike().p[1] = y; await g.step(); } // it drops through
-    await g.step({}, 0.5);
+    await g.step({}, 1.5); // the drop above undid the first time it was put back: that counts as no answer
     expect(g.bike().p[1]).toBeCloseTo(0, 1);
     await g.mount();
     expect(g.s.rider.mode).toBe('riding');
@@ -296,6 +301,80 @@ describe('a ride, start to finish', () => {
     expect(g.listeners.size).toBe(0);
     expect(g.vehicles[0].removed).toBe(true);
   });
+  it('clears up in the air and in the middle of a hop too, and a hop that ends later changes nothing', async () => {
+    const g = setup();
+    await g.mount();
+    await g.step({ throttle: 1 }, 2);
+    g.crash();
+    await g.step();
+    expect(g.s.rider.mode).toBe('thrown');
+    g.s.dispose();
+    expect(g.bodies.every((b) => b.removed) && g.vehicles.every((v) => v.removed)).toBe(true);
+    const h = setup();
+    let end = () => {};
+    h.actor.mount = () => new Promise((done) => { end = done; });
+    await h.mount();
+    expect(h.s.rider.mode).toBe('mounting');
+    h.s.dispose();
+    end();
+    await Promise.resolve();
+    expect(h.s.rider.mode).toBe('mounting');
+    expect(h.afoot().length + h.listeners.size).toBe(0);
+  });
+  it('gives the rider the road the bike is shown on, every frame it rides', async () => {
+    const g = setup();
+    await g.mount();
+    const from = g.said.length, had = g.roads.length;
+    await g.step({ throttle: 1 }, 0.5);
+    expect(g.said.length - from).toBeGreaterThan(20);
+    expect(g.roads.slice(had)).toEqual(g.said.slice(from));
+  });
+  it('a hidden page lets go of the throttle and brakes, and what hit the bike meanwhile throws nobody', async () => {
+    const g = setup();
+    await g.mount();
+    await g.step({ throttle: 1 }, 2);
+    g.s.hide();
+    expect(g.bike().input).toEqual({ throttle: 0, brake: 1, steer: 0 });
+    g.crash();
+    g.bike().p[2] += 40;
+    g.bike().speed = 0;
+    for (let n = 0; n < 4; n++) g.bike().past.push({ p: [...g.bike().p], speed: 0 });
+    g.s.update({ ...IDLE, throttle: 1 }, 0.1, 30);
+    await g.step({ throttle: 1 }, 0.2);
+    expect(g.s.rider.mode).toBe('riding');
+    expect(g.bike().input.throttle).toBeGreaterThan(0);
+    const h = setup();
+    await h.step({ throttle: 1 }, 0.5);
+    expect(Math.hypot(h.walkers[0].input.vx, h.walkers[0].input.vz)).toBeGreaterThan(0.5);
+    h.s.hide();
+    expect(h.walkers[0].input).toMatchObject({ vx: 0, vz: 0 });
+  });
+  it('a hitch does not make the bike faster than it is', async () => {
+    const g = setup('champ');
+    await g.mount();
+    await g.step({ throttle: 1 }, 2);
+    const v = g.bike();
+    // a quarter of a second in one frame, which the page caps at a tenth
+    for (let n = 0; n < 15; n++) { v.p[2] += v.speed * DT; v.past.push({ p: [...v.p], speed: v.speed }); }
+    g.s.update(IDLE, 0.1, 0.25);
+    const { speed } = v;
+    await g.step({ variant: true });
+    expect(g.bike().speed).toBeLessThan(speed * 1.15);
+  });
+  it('shows the bike on the slope under its wheels, upright against the world, whatever its springs do', async () => {
+    const side = rad(10), up = rad(6);
+    // it faces +Z, its left is +X: the left side is up, and so is the road ahead
+    const g = setup('ninja', 0, (x, z) => x * Math.tan(side) + z * Math.tan(up));
+    await g.step({}, 0.5);
+    const { q, body, p } = g.shown[g.shown.length - 1], l = rotate(q, [1, 0, 0]), f = rotate(q, [0, 0, 1]);
+    expect(l[1] / Math.hypot(l[0], l[2])).toBeGreaterThan(0.1);
+    // both lie in the slope
+    for (const d of [l, f]) expect(d[1]).toBeCloseTo(d[0] * Math.tan(side) + d[2] * Math.tan(up), 4);
+    expect(Math.abs(p[1])).toBeLessThan(0.05);
+    // leaning back by as much, it stands upright across the slope
+    const c = Math.cos(body.lean), s = Math.sin(body.lean), left = rotate(q, [c, -s, 0]);
+    expect(left[1]).toBeCloseTo(0, 3);
+  });
 });
 
 describe('the Champ toggle', () => {
@@ -316,9 +395,10 @@ describe('the Champ toggle', () => {
     expect(g.s.variant).toBe('base');
   });
   // the ride plans for an answer two frames away; a faster or slower one must not show either
-  it.each([0, 1, 2, 3, 5])('does not stall or jump on screen when the physics answers %i frames late', async (lag) => {
-    const g = setup('champ', lag);
+  it.each([0, 1, 2, 3, 5, 12])('does not stall or jump on screen when the physics answers %i frames late', async (lag) => {
+    const g = setup('champ', Math.min(lag, 5));
     await g.mount();
+    g.late(lag);
     await g.step({ throttle: 1 }, 2);
     const from = g.shown.length - 1, each = g.bike().speed * DT;
     await g.step({ variant: true, throttle: 1 });
@@ -364,7 +444,7 @@ describe('the bike you see', () => {
   const rig = bikes.find((b) => b.id === 'dirt_bike')!.rig;
   const at: Pose = { p: [5, 2, -3], q: yawQuat(0.8) };
   const make = () => {
-    const m = new BikeModel(rig), scene = new THREE.Group();
+    const m = new BikeModel({ id: 'plain', rig }), scene = new THREE.Group();
     for (const [name, p] of [['steer', rig.steer!.pivot], ['wheel_front', rig.wheels.front!.center], ['wheel_rear', rig.wheels.rear!.center]] as const) {
       const o = new THREE.Object3D();
       o.name = name;

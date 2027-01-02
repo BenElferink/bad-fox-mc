@@ -2,7 +2,7 @@
 // and slide, with its bars turned and its wheels rolling and staying on the ground while the body moves over them.
 import * as THREE from 'three';
 import type { Pose } from '../engine/physics/protocol';
-import type { BikeRig, VariantName } from './bikes';
+import type { BikeRig, GuestBike, VariantName } from './bikes';
 import type { Body } from './feel';
 import type { BikeView } from './session';
 import { sink, UNDER, type Road, type Under } from './under';
@@ -26,11 +26,11 @@ export class BikeModel implements BikeView {
   private now: VariantName = 'base';
   private spin = 0;
 
-  /** `name`: the bike's id, for what of it comes near the road (under.ts) */
-  constructor(rig: BikeRig, name = 'bike') {
+  /** its id says what of it comes near the road (under.ts) */
+  constructor({ id, rig }: Pick<GuestBike, 'id' | 'rig'>) {
     this.rig = rig;
-    this.under = UNDER[name] ?? { front: [], rear: [], body: [] };
-    this.chassis.name = name;
+    this.under = UNDER[id] ?? { front: [], rear: [], body: [] };
+    this.chassis.name = id;
     if (rig.steer) {
       this.bars = new THREE.Object3D();
       this.bars.name = rig.steer.node;
@@ -86,6 +86,12 @@ export class BikeModel implements BikeView {
     raised.y += heave;
     const at = raised.applyQuaternion(roll).applyQuaternion(tip).applyQuaternion(yaw).add(front.clone().sub(front.clone().applyQuaternion(yaw)));
     at.y += rise + Math.abs(Math.sin(fallen)) * this.rig.width * 0.3;
+    if (fallen) {
+      // on its side it lies on what sticks out, not in the road
+      const total = body.lean + fallen, flat = tip.clone().multiply(roll).multiply(lift).multiply(pitch);
+      const low = this.under.body.map(([x, y, z]) => new THREE.Vector3(total < 0 ? -x : x, y, z).applyQuaternion(flat).y);
+      at.y = Math.max(at.y, sink(this.under.front, total), sink(this.under.rear, total), -Math.min(...low));
+    }
     const off = at.y;
 
     const world = new THREE.Quaternion(...pose.q), turn = yaw.clone().multiply(tip).multiply(roll).multiply(lift).multiply(pitch);

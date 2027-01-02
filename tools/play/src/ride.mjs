@@ -175,7 +175,7 @@ async function check(part, size, kind, bike) {
         await h.tap('recover');
         await sleep(700);
         const back = await now();
-        must('goes back on the road, on the same page', page.url() === url && back.mode === 'riding' && Math.hypot(back.bike[0] - still.bike[0], back.bike[2] - still.bike[2]) > 0.5);
+        must('goes back on the road, on the same page', page.url() === url && back.mode === 'riding' && Math.hypot(back.bike[0] - still.bike[0], back.bike[2] - still.bike[2]) > 0.5 && Math.abs(back.bike[1] - back.ground) < 0.6);
       }
       await h.tap('hop');
       must('gets off', await until(now, 6, (n) => n.mode === 'foot'));

@@ -3,4 +3,5 @@ export { guestBikes, otherVariant, variantOf, vehicleSpec, type BikeEntry, type 
 export { FoxActor } from './fox';
 export { KEYS, listen, PAD, RideInput, type RideAction, type RideIntent } from './input';
 export { RideSession, type Actor, type BikeView, type PhysicsHandle, type RideOptions } from './session';
+export { Tuck } from './tuck';
 export { BikeModel } from './view';

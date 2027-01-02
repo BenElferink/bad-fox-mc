@@ -1,10 +1,19 @@
 // Every guest bike on the game's own simulation (Rapier): it stands, pulls away, turns, brakes and stops as its profile says.
 import { afterEach, beforeEach, describe, expect, it } from 'bun:test';
+import * as THREE from 'three';
 import manifestJson from '../../data/traits/manifest.json';
 import { guestBikes, variantOf, type BikeEntry } from './bikes';
 import { feelOf } from './feels';
-import { G, rad, yawOf } from './math';
+import type { RideIntent } from './input';
+import { add, ahead, G, length, rad, sub, yawOf, yawQuat } from './math';
+import { RideSession, type Actor } from './session';
 import { flatChunks, plain, simulation, Trial } from './trial';
+import { BikeModel } from './view';
+import { redtail } from '../engine/county/redtail';
+import type { Vec3 } from '../engine/physics/protocol';
+
+/** seconds a test may take on a busy machine */
+const SLOW = 60_000;
 
 const bikes = guestBikes(manifestJson as unknown as { bikes: Record<string, BikeEntry> })
   .flatMap((b) => (b.variants ? (['base', 'traited'] as const) : (['base'] as const)).map((v) => ({ name: `${b.name} (${v})`, bike: b, ride: variantOf(b, v).ride })));
@@ -25,7 +34,7 @@ describe('on loose ground', () => {
         expect(t.now.v).toBeGreaterThan(Math.min(ride.topSpeedKmh / 3.6, 12) * 0.6);
       }
     } finally { back(); }
-  });
+  }, SLOW);
 });
 
 describe('on the real physics', () => {
@@ -48,7 +57,7 @@ describe('on the real physics', () => {
       expect(Math.abs(t.now.pose.p[1])).toBeLessThan(0.05);
       expect(Math.hypot(t.now.pose.p[0] - from[0], t.now.pose.p[2] - from[2])).toBeLessThan(0.05);
       expect(t.impacts.length).toBe(0);
-    });
+    }, SLOW);
     it(`${name} pulls away straight, boost and all, then brakes to a stop`, async () => {
       const t = await start(), x = t.now.pose.p[0];
       const upright = (r: typeof t.now) => {
@@ -63,7 +72,7 @@ describe('on the real physics', () => {
       t.run(1, { brake: 1 });
       expect(Math.abs(t.now.v)).toBeLessThan(0.05);
       expect(Math.abs(t.now.pose.p[0] - x)).toBeLessThan(0.3);
-    });
+    }, SLOW);
     it(`${name} holds its own lean limit at full lock, both ways`, async () => {
       for (const side of [1, -1]) {
         const t = await start();
@@ -76,10 +85,97 @@ describe('on the real physics', () => {
         });
         const g = Math.abs((v / n) * (turn / n)) / G;
         expect(Math.sign(turn)).toBe(side);
-        expect(g).toBeGreaterThan(0.3);
         // a hover bike has no tyres to hold: how hard it comes round is the physics' own
-        if (!ride.hover) expect(g).toBeLessThan(Math.tan(feel.maxLean) * 1.15);
+        if (ride.hover) expect(g).toBeGreaterThan(0.3);
+        else {
+          expect(g).toBeGreaterThan(Math.tan(Math.min(feel.maxLean, 0.8)) * 0.6);
+          expect(g).toBeLessThan(Math.tan(feel.maxLean) * 1.15);
+        }
       }
-    });
+    }, SLOW);
   }
+});
+
+describe('a whole ride on the real physics', () => {
+  let back = () => {};
+  beforeEach(() => { back = plain('asphalt'); });
+  afterEach(() => back());
+  const IDLE: RideIntent = { throttle: 0, brake: 0, steer: 0, pull: 0, boost: false, hop: false, hopHeld: 0, variant: false, recover: false, look: [0, 0], lookBack: false, away: false };
+
+  /** the session, the bike as it is drawn, and a fox whose animations end at once */
+  async function outing(id: string) {
+    const sim = await simulation(), bike = bikes.find((b) => b.bike.id === id)!.bike, model = new BikeModel(bike), glb = new THREE.Group();
+    flatChunks(sim.physics, 4);
+    for (const w of [bike.rig.wheels.front, bike.rig.wheels.rear]) {
+      if (!w) continue;
+      const hub = new THREE.Object3D();
+      hub.name = w.node;
+      hub.position.set(...w.center);
+      glb.add(hub);
+    }
+    model.add('base', glb);
+    const fox = { p: [0, 0, 0] as Vec3, yaw: 0 };
+    const actor: Actor = {
+      mount: async () => {}, dismount: async () => {}, getUp: async () => {}, ride() {}, bail() {}, fall() {}, walk() {}, knockdown() {}, update() {},
+      place(p, q) { fox.p = p; fox.yaw = yawOf(q); }, where: () => fox,
+    };
+    const { ground, surfaces } = redtail();
+    const s = new RideSession({ bike, physics: sim.physics, world: { height: () => 0, ground, surfaces }, view: model, actor, at: { p: [100.3, 0.05, 37.7], q: yawQuat(0) } });
+    /** the same hands until `ok`, or for that long; whether it came to that */
+    const run = async (seconds: number, i: Partial<RideIntent> = {}, ok?: () => boolean) => {
+      for (let t = 0; t < seconds; t += 1 / 60) {
+        sim.tick();
+        s.update({ ...IDLE, ...i }, 1 / 60);
+        await null;
+        if (ok?.()) return true;
+      }
+      return !ok;
+    };
+    const mount = async () => { await run(0.5); await run(1 / 60, { hop: true }); return run(8, {}, () => s.rider.mode === 'riding'); };
+    /** how far each tyre is over the road: none is, but the one a wheelie or a stoppie holds up */
+    const tyres = () => {
+      model.chassis.updateMatrixWorld(true);
+      return [bike.rig.wheels.front!, bike.rig.wheels.rear!].map((w) => glb.getObjectByName(w.node)!.getWorldPosition(new THREE.Vector3()).y - w.center[1] - bike.rig.groundOffset);
+    };
+    return { sim, s, run, mount, tyres, model };
+  }
+
+  it.each(['dirt_bike', 'scrambler', 'hog'])('the tyres of the %s stay on the road, pulling away on the boost and braking hard', async (id) => {
+    const g = await outing(id);
+    expect(await g.mount()).toBe(true);
+    let low = Infinity, high = -Infinity;
+    const look = () => { const t = g.tyres(); low = Math.min(low, ...t); high = Math.max(high, Math.min(...t)); return false; };
+    await g.run(3, { throttle: 1, boost: true }, look);
+    expect(g.s.vehicle.state().speed).toBeGreaterThan(5);
+    await g.run(3, { brake: 1 }, look);
+    expect(low).toBeGreaterThan(-0.02);
+    expect(high).toBeLessThan(0.03);
+  }, SLOW);
+
+  it('a wall throws the fox off; it gets up, and back on the road it stands by its bike', async () => {
+    const g = await outing('scrambler');
+    expect(await g.mount()).toBe(true);
+    await g.run(2.5, { throttle: 1 });
+    const { p, q } = g.s.vehicle.pose(), n = ahead(yawOf(q));
+    g.sim.physics.addStatic({ kind: 'box', half: [6, 3, 0.5] }, { p: add(add(p, n, 12), [0, 3, 0]), q: yawQuat(yawOf(q)) });
+    expect(await g.run(4, { throttle: 1 }, () => g.s.rider.mode === 'thrown')).toBe(true);
+    expect(await g.run(20, {}, () => g.s.rider.mode === 'foot')).toBe(true);
+    expect(Math.abs(g.s.where()[1])).toBeLessThan(0.3);
+    await g.run(1 / 60, { recover: true });
+    await g.run(1);
+    expect(g.s.rider.mode).toBe('foot');
+    expect(length(sub(g.s.where(), g.s.vehicle.pose().p))).toBeLessThan(3);
+  }, SLOW);
+
+  it('the Champ swaps its traits at speed and rides on', async () => {
+    const g = await outing('champ');
+    expect(await g.mount()).toBe(true);
+    await g.run(4, { throttle: 1 });
+    const v = g.s.vehicle.state().speed;
+    await g.run(1 / 60, { throttle: 1, variant: true });
+    await g.run(0.5, { throttle: 1 });
+    expect(g.s.variant).toBe('traited');
+    expect(g.s.rider.mode).toBe('riding');
+    expect(g.s.vehicle.state().speed).toBeGreaterThan(v * 0.8);
+  }, SLOW);
 });

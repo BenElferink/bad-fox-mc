@@ -1,6 +1,6 @@
 // When a knock is a crash. The physics reports impacts (docs/game/engine.md); one crash is several of them over a few
 // steps, so they are added up over a moment and judged by how much of the bike's speed they took and from which side.
-import type { Impact, Vec3 } from '../engine/physics/protocol';
+import { STEP, type Impact, type Vec3 } from '../engine/physics/protocol';
 import { RIDER_KG } from './bikes';
 import { add, ahead, clamp, clamp01, dot, length, scale } from './math';
 
@@ -29,6 +29,19 @@ export function struckBy(i: Impact): Vec3 {
   return [(-i.normal[0] / flat) * v, 0, (-i.normal[2] / flat) * v]; // the normal points from the fox to the bike
 }
 
+/** One frame's impacts by the step they came from: the physics reports what it hits once a step, so the same thing again is a later one. */
+function bySteps(impacts: Impact[]): Impact[][] {
+  const steps: Impact[][] = [];
+  let seen = new Set<string>();
+  for (const i of impacts) {
+    const what = JSON.stringify(i.hit);
+    if (!steps.length || seen.has(what)) { steps.push([]); seen = new Set(); }
+    seen.add(what);
+    steps[steps.length - 1].push(i);
+  }
+  return steps;
+}
+
 export class CrashJudge {
   private hit: Vec3 = [0, 0, 0];
   /** what the last call worked out, 0..1 of a throw */
@@ -39,20 +52,30 @@ export class CrashJudge {
    * mounted, already off) never throws.
    */
   judge(impacts: Impact[], mass: number, yaw: number, tough: number, dt: number, armed = true): Verdict {
-    this.hit = scale(this.hit, Math.exp(-dt / MEMORY));
-    if (!impacts.length) { this.severity = 0; return 'none'; } // it was judged when it landed
-    // a fox on foot stands in the physics like a post, but it only weighs what a fox weighs
-    const fox = foxShare(mass);
-    for (const i of impacts) this.hit = add(this.hit, i.normal, (i.impulse / mass) * (i.hit.kind === 'walker' ? fox : 1));
-    const taken = length(this.hit);
-    if (taken < 1e-3) return 'none';
-    const n = scale(this.hit, 1 / taken), front = Math.abs(dot(n, ahead(yaw))), under = clamp01(n[1]);
-    // from the front, the side or below: blended by which way the hit pushed
-    const limit = tough * (LIMITS.under * under * under + (1 - under * under) * (LIMITS.side + (LIMITS.head - LIMITS.side) * front));
-    this.severity = taken / limit;
+    // a frame that took long brings many steps at once: each fades before the next, as it would have frame by frame, so
+    // leaning on a wall through a hitch is no crash, and a crash in the middle of one still is
+    const steps = bySteps(impacts), fox = foxShare(mass);
+    this.hit = scale(this.hit, Math.exp(-Math.max(0, dt - Math.max(0, steps.length - 1) * STEP) / MEMORY));
+    this.severity = 0; // without a new one: it was judged when it landed
+    steps.forEach((step, k) => {
+      if (k) this.hit = scale(this.hit, Math.exp(-STEP / MEMORY));
+      // a fox on foot stands in the physics like a post, but it only weighs what a fox weighs
+      for (const i of step) this.hit = add(this.hit, i.normal, (i.impulse / mass) * (i.hit.kind === 'walker' ? fox : 1));
+      this.severity = Math.max(this.severity, this.weigh(yaw, tough));
+    });
     if (!armed) return 'none';
     if (this.severity >= 1) { this.hit = [0, 0, 0]; return 'thrown'; }
     return this.severity >= WOBBLE ? 'wobble' : 'none';
+  }
+
+  /** what has added up by now, 1 being a throw */
+  private weigh(yaw: number, tough: number) {
+    const taken = length(this.hit);
+    if (taken < 1e-3) return 0;
+    const n = scale(this.hit, 1 / taken), front = Math.abs(dot(n, ahead(yaw))), under = clamp01(n[1]);
+    // from the front, the side or below: blended by which way the hit pushed
+    const limit = tough * (LIMITS.under * under * under + (1 - under * under) * (LIMITS.side + (LIMITS.head - LIMITS.side) * front));
+    return taken / limit;
   }
 
   reset() { this.hit = [0, 0, 0]; this.severity = 0; }

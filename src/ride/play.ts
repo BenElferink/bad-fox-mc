@@ -28,6 +28,13 @@ interface AnimRuntime {
 const [runtime] = Object.values(import.meta.glob<AnimRuntime>('../anim/index.ts'));
 const [clips] = Object.values(import.meta.glob<{ default: unknown }>('../../data/anim/manifest.json'));
 
+/** the physics says so when Rapier fails to start, but not when its worker's script never loads: no page waits for ever */
+function started(ready: Promise<void>, seconds = 60) {
+  let late = 0;
+  const never = new Promise<never>((_, no) => { late = window.setTimeout(() => no(new Error(`the physics did not start in ${seconds} s`)), seconds * 1000); });
+  return Promise.race([ready, never]).finally(() => clearTimeout(late));
+}
+
 async function actorFor(fox: Fox, model: BikeModel, bike: GuestBike, scene: THREE.Scene): Promise<Actor> {
   if (!runtime || !clips) return new StillFox(fox, model.chassis, bike.rig, scene);
   const [a, m] = await Promise.all([runtime(), clips()]);
@@ -78,10 +85,10 @@ export async function startRide(ctx: PlayContext, id: string): Promise<PlayRide>
   const lib = await loadLibrary();
   const bike = guestBikes(lib.manifest as unknown as { bikes: Record<string, BikeEntry> }).find((b) => b.id === id);
   if (!bike) throw new Error(`no guest bike ${id}`);
-  const model = new BikeModel(bike.rig, bike.id), names: VariantName[] = bike.variants ? ['base', 'traited'] : ['base'];
+  const model = new BikeModel(bike), names: VariantName[] = bike.variants ? ['base', 'traited'] : ['base'];
   const [fox] = await Promise.all([
     lib.composer.compose(Number(ctx.params.get('fox')) || 1, { lod }),
-    physics.ready,
+    started(physics.ready),
     ...names.map(async (n) => {
       const v = variantOf(bike, n);
       model.add(n, lit((await bikeScene(lod ? v.lod : v.full)).scene.clone(true)));
@@ -96,6 +103,9 @@ export async function startRide(ctx: PlayContext, id: string): Promise<PlayRide>
   const corners = new Map<number, number>(), solid = (x: number, z: number) => fineGround(world, corners, x, z);
   const ride = new RideSession({ bike, physics, world, solid, view: model, actor, at, calm: matchMedia('(prefers-reduced-motion: reduce)').matches });
   const input = new RideInput(), deaf = listen(input), untouched = onRideControl(hud, (c) => input.touch(c));
+  const unseen = () => { if (document.hidden) ride.hide(); };
+  document.addEventListener('visibilitychange', unseen);
+  let before = 0;
   window.__ride = () => {
     const { p, q } = ride.vehicle.pose(), g = world.ground(p[0], p[2]), v = camera.getWorldDirection(new THREE.Vector3());
     return {
@@ -107,7 +117,9 @@ export async function startRide(ctx: PlayContext, id: string): Promise<PlayRide>
   return {
     focus() { const p = ride.where(); return [p[0], p[2]]; },
     update(dt) {
-      const c = ride.update(input.read(dt, navigator.getGamepads()), dt);
+      const now = performance.now(), real = before ? (now - before) / 1000 : dt;
+      before = now;
+      const c = ride.update(input.read(dt, navigator.getGamepads()), dt, real);
       camera.position.set(...c.pos);
       camera.lookAt(...c.look);
       camera.rotateZ(-c.roll);
@@ -115,6 +127,7 @@ export async function startRide(ctx: PlayContext, id: string): Promise<PlayRide>
     },
     dispose() {
       delete window.__ride;
+      document.removeEventListener('visibilitychange', unseen);
       deaf();
       untouched();
       ride.dispose();
