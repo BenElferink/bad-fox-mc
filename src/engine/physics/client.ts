@@ -180,10 +180,12 @@ export class Physics {
   private wheels(id: number): WheelState[] {
     const b = this.last, bi = this.find(b, 'vehicles', id);
     if (!b || bi < 0) return [];
-    const first = b.wheelAt[bi], out: WheelState[] = [];
+    const first = b.wheelAt[bi], out: WheelState[] = [], a = this.prev, ai = this.find(a, 'vehicles', id);
     for (let w = 0; w < b.wheelCount[bi]; w++) {
-      const o = (first + w) * WHEEL_STRIDE;
-      out.push({ contact: b.wheels[o] > 0.5, slip: b.wheels[o + 1], surface: b.surfaces[b.wheels[o + 2]] ?? '' });
+      const o = (first + w) * WHEEL_STRIDE, now = b.wheels[o + 3];
+      // (between the last two steps by the pose's own blend: the hub is drawn from both, so they have to move together)
+      const was = a && ai >= 0 ? a.wheels[(a.wheelAt[ai] + w) * WHEEL_STRIDE + 3] : now;
+      out.push({ contact: b.wheels[o] > 0.5, slip: b.wheels[o + 1], surface: b.surfaces[b.wheels[o + 2]] ?? '', press: was + (now - was) * this.alpha });
     }
     return out;
   }

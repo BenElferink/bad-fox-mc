@@ -9,7 +9,7 @@ import { redtail } from '../county/redtail';
 import {
   BOOST, IMPACT_MIN, POSE_STRIDE, STATE_STRIDE, STEP, WHEEL_STRIDE,
   type BodyShape, type Impact, type Pose, type ProbeHit, type Snapshot, type ToPhysics, type Vec3,
-  type VehicleInput, type VehicleSpec, type WalkerSpec, type WalkInput,
+  type VehicleInput, type VehicleSpec, type WalkerSpec, type WalkInput, type WheelSpec,
 } from './protocol';
 
 const county = redtail(), S = county.surfaces.surfaces;
@@ -215,6 +215,23 @@ function stepCar(car: Car) {
     car.lean += (want2 - car.lean) * Math.min(1, STEP * (2 + spec.handling * 0.6));
   }
   upright(car, fwd, left, !!spec.lean || !!spec.hover);
+}
+
+/**
+ * How far a wheel's spring is pressed beyond its rest (WheelState.press), for the pose the body has now. The vehicle
+ * controller's own wheelSuspensionLength is a step old by the time of a snapshot (it casts before the world moves, so at
+ * 5 m/s down it is 8 cm behind the pose posted with it) and 0, as if fully pressed, before its first update. So this casts
+ * the same ray again after the step: down from the spring's top, where no ground in reach is the full droop. It starts a
+ * radius higher, at the tyre's top, so ground that has passed the spring's top still reads as fully pressed.
+ */
+function pressOf(car: Car, w: WheelSpec) {
+  if (!car.ctrl) return 0;
+  const travel = car.spec.suspension.travel, p = car.body.translation(), q = car.body.rotation();
+  const o = rot(q, [w.center[0], w.center[1] + travel / 2 + w.radius, w.center[2]]), down = rot(q, [0, -1, 0]);
+  const ray = new RAPIER.Ray({ x: p.x + o[0], y: p.y + o[1], z: p.z + o[2] }, v3(down));
+  const hit = world.castRay(ray, travel + w.radius * 2, true, undefined, undefined, undefined, car.body);
+  const length = hit ? Math.max(0, Math.min(travel, hit.timeOfImpact - w.radius * 2)) : travel;
+  return travel / 2 - length;
 }
 
 /** four springs holding the origin at the ground (plus the bob), the collider riding above it; returns how many reach */
@@ -441,12 +458,12 @@ export function snapshot(): Snapshot {
     state.set([v.x * fwd[0] + v.y * fwd[1] + v.z * fwd[2], car.steer, car.lean, car.airborne ? 1 : 0, car.rough], k * STATE_STRIDE);
     wheelAt[k] = w;
     wheelCount[k] = car.wheel.length;
-    for (const wh of car.wheel) {
+    car.wheel.forEach((wh, i) => {
       let si = index.get(wh.surface);
       if (si === undefined) { si = surfaces.length; surfaces.push(wh.surface); index.set(wh.surface, si); }
-      wheels.set([wh.contact ? 1 : 0, wh.slip, si], w * WHEEL_STRIDE);
+      wheels.set([wh.contact ? 1 : 0, wh.slip, si, pressOf(car, car.spec.wheels[i])], w * WHEEL_STRIDE);
       w++;
-    }
+    });
   });
   const s: Snapshot = { type: 'step', t, frame, ids, poses, rest, walkers, grounded, vehicles, state, wheelAt, wheelCount, wheels, surfaces, impacts, probes: runProbes() };
   impacts = [];

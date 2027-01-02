@@ -69,7 +69,16 @@ export interface VehicleState {
   rough: number;
 }
 
-export interface WheelState { contact: boolean; slip: number; /** a key into data/surfaces.json, '' in the air */ surface: string }
+export interface WheelState {
+  contact: boolean;
+  slip: number;
+  /** a key into data/surfaces.json, '' in the air */
+  surface: string;
+  /** how far its spring is pressed beyond where it hangs at rest, metres along the vehicle's own up, interpolated like the
+   *  pose and measured for it: 0 has the hub at `center`, more is pressed further, less hangs lower. From travel / 2 (the
+   *  spring's end: pressed harder still, the tyre goes into the ground) to -travel / 2 (the full droop, in the air) */
+  press: number;
+}
 
 /** a static collider for a prop or building (#23-#25) */
 export type StaticShape =
@@ -144,8 +153,8 @@ export type ToPhysics =
 export const POSE_STRIDE = 7;
 /** per vehicle in `state`: speed steer lean airborne(0/1) rough */
 export const STATE_STRIDE = 5;
-/** per wheel in `wheels`: contact(0/1) slip surface-index */
-export const WHEEL_STRIDE = 3;
+/** per wheel in `wheels`: contact(0/1) slip surface-index press */
+export const WHEEL_STRIDE = 4;
 
 export interface Snapshot {
   type: 'step';

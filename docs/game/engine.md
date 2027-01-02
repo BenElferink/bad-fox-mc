@@ -226,7 +226,10 @@ interface Vehicle {
   input(i: { throttle: number; brake: number; steer: number; boost?: boolean }): void; // boost: throttle × BOOST (1.6)
   pose(): Pose;                                       // interpolated, for the frame
   state(): { speed: number; steer: number; lean: number; airborne: boolean; rough: number }; // interpolated: RideController.set
-  wheels(): { contact: boolean; slip: number; surface: string }[]; // surface: a key into data/surfaces.json
+  wheels(): { contact: boolean; slip: number; surface: string; press: number }[]; // surface: a key into data/surfaces.json;
+                                                      // press: how far the spring is pressed past its rest, metres along
+                                                      // the bike's up, interpolated with the pose: the hub is drawn that much
+                                                      // above its center (travel / 2 at most, -travel / 2 in the air)
   teleport(at: Pose, velocity?: Vec3): void;
 }
 interface Body { id: number; pose(): Pose; atRest(): boolean }

@@ -1,7 +1,7 @@
 import { beforeAll, describe, expect, it } from 'bun:test';
 import { redtail } from '../county/redtail';
 import { chunkKey, TILE } from '../stream/chunks';
-import { decodeState, STEP, type Pose, type VehicleSpec } from './protocol';
+import { decodeState, STEP, WHEEL_STRIDE, type Pose, type VehicleSpec } from './protocol';
 import { handle, snapshot, startSim, step } from './sim';
 
 const world = redtail();
@@ -37,6 +37,14 @@ function attitude(id: number) {
   return { p: [px, py, pz], roll: Math.asin(Math.max(-1, Math.min(1, leftY))), pitch: Math.asin(Math.max(-1, Math.min(1, fwdY))) };
 }
 
+/** a vehicle's wheels in the snapshot of now: on the ground or not, and how far each spring is pressed */
+function wheelsOf(id: number) {
+  const s = snapshot(), k = s.vehicles.indexOf(id);
+  return Array.from({ length: s.wheelCount[k] }, (_, w) => {
+    const o = (s.wheelAt[k] + w) * WHEEL_STRIDE;
+    return { contact: s.wheels[o] === 1, press: s.wheels[o + 3] };
+  });
+}
 
 const DEG = Math.PI / 180;
 
@@ -138,6 +146,45 @@ describe('physics simulation', () => {
     expect(speed).toBeGreaterThan(3); // it drove off
     expect(worstPitch).toBeLessThan(15 * DEG); // no wheelie over the back wheel
     expect(worstRoll).toBeLessThan(5 * DEG);
+  });
+
+  // springs that stand at half their travel under the bike's weight, as #22 makes them
+  const SPRUNG: VehicleSpec = { ...BIKE, suspension: { travel: 0.15, stiffness: 9.81 / 0.15, damping: 6 } };
+
+  it('has both springs at their rest when the bike stands on flat ground', () => {
+    handle({ type: 'vehicle', id: 5, spec: SPRUNG, at: placed(onHighway(0.3), 0.05, 0) });
+    for (let k = 0; k < 240; k++) step();
+    const w = wheelsOf(5), y = attitude(5).p[1];
+    handle({ type: 'remove', id: 5 });
+    expect(w.length).toBe(2);
+    for (const { contact, press } of w) {
+      expect(contact).toBe(true);
+      expect(Math.abs(press)).toBeLessThan(0.005);
+    }
+    expect(Math.abs(y)).toBeLessThan(0.005); // so the model stands on the ground
+  });
+
+  it('hangs the wheels at the full droop in the air, before the first step too, and presses them on a landing, the tyres never in the ground before the springs\' end', () => {
+    const droop = -SPRUNG.suspension.travel / 2;
+    handle({ type: 'vehicle', id: 6, spec: SPRUNG, at: placed(onHighway(0.3), 0.6, 0) });
+    for (const { press } of wheelsOf(6)) expect(press).toBeCloseTo(droop, 5);
+    let air = 0, most = -Infinity, between = 0, off = 0;
+    for (let k = 0; k < 60; k++) {
+      step();
+      const y = attitude(6).p[1];
+      for (const { press } of wheelsOf(6)) {
+        most = Math.max(most, press);
+        // (level on flat ground at 0, the tyre's foot is as high as the origin and the press together)
+        const foot = y + press;
+        if (foot > 0.001) { air++; off = Math.max(off, Math.abs(press - droop)); }
+        else if (press < -droop - 0.001) { between++; off = Math.max(off, Math.abs(foot)); }
+      }
+    }
+    handle({ type: 'remove', id: 6 });
+    expect(air).toBeGreaterThan(20);
+    expect(between).toBeGreaterThan(4);
+    expect(off).toBeLessThan(0.005); // in the air the droop, on the ground exactly on it, for the very pose it goes with
+    expect(most).toBeGreaterThan(0.03);
   });
 
   it('holds a hover bike at its height, inside its roll and pitch limits, at rest and under throttle', () => {
