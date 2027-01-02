@@ -1,7 +1,7 @@
 // The physics simulation, run by the physics worker (physics/worker.ts) and by the tests: Rapier at a fixed 60 Hz.
 // Ground per finest chunk as a heightfield, decks and props as fixed
-// colliders, vehicles (wheeled raycast vehicles, or hovering on four springs), free bodies (a thrown fox), wheel surface
-// lookups from the county's own ground function, impacts and camera probes. Each step makes a Snapshot
+// colliders, vehicles (wheeled raycast vehicles, or hovering on four springs), free bodies (a thrown fox), what each wheel
+// stands on (a deck's surface, or the county's: physics/floor.ts), impacts and camera probes. Each step makes a Snapshot
 // (physics/protocol.ts). On @dimforge/rapier3d-compat 0.21; sim.test.ts checks the heightfield's axes, the probe's
 // normal and the braking rate against it.
 import RAPIER from '@dimforge/rapier3d-compat';

@@ -235,13 +235,14 @@ describe('physics simulation', () => {
     handle({ type: 'undeck', key: 'pier' });
   });
 
-  it('rides a bridge of the county as its road, and the land where it has no deck', () => {
+  it('rides a bridge of the county as its road, the land where it has no deck, and a dirt track as dirt', () => {
     const r = world.roads.find((r) => r.id === 'iron_bridge_n')!, span = r.pts.map((_, i) => i).filter((i) => r.bridge[i]);
+    const track = world.roads.find((r) => r.class === 'dirt')!, n = Math.floor(track.pts.length / 2), [tx, tz] = track.pts[n], [ux, uz] = track.pts[n + 1];
     const m = span[Math.floor(span.length / 2)], [x, z] = r.pts[m], [bx, bz] = r.pts[m + 1], spot = { x, z, yaw: Math.atan2(bx - x, bz - z) };
-    const ix = Math.floor(x / TILE), iz = Math.floor(z / TILE), keys: string[] = [], land = world.land(x, z);
+    const land = world.land(x, z);
     expect(land.road).toBeNull();
-    const surfaces = (id: number, y: number) => {
-      handle({ type: 'vehicle', id, spec: SPRUNG, at: placed(spot, y + 0.1, 0) });
+    const surfaces = (id: number, y: number, s = spot) => {
+      handle({ type: 'vehicle', id, spec: SPRUNG, at: placed(s, y + 0.1, 0) });
       for (let k = 0; k < 60; k++) step();
       const w = wheelsOf(id);
       handle({ type: 'remove', id });
@@ -249,14 +250,22 @@ describe('physics simulation', () => {
     };
     flatAround(x, z, r.y[m] - 12);
     expect(surfaces(40, r.y[m] - 12)).toEqual([land.surface, land.surface]);
-    for (let dz = -1; dz <= 1; dz++)
-      for (let dx = -1; dx <= 1; dx++)
-        for (const d of chunkDecks(world, chunkKey(ix + dx, iz + dz))) {
-          keys.push(`road:${ix + dx},${iz + dz}:${d.surface}`);
-          handle({ type: 'deck', key: keys.at(-1)!, ...d });
-        }
-    expect(surfaces(41, r.y[m])).toEqual([r.surface, r.surface]);
-    for (const key of keys) handle({ type: 'undeck', key });
+    /** rides on the roads' own decks around a spot, high over flat ground */
+    const onDecks = (id: number, y: number, s: typeof spot) => {
+      const ix = Math.floor(s.x / TILE), iz = Math.floor(s.z / TILE), keys: string[] = [];
+      flatAround(s.x, s.z, y - 12);
+      for (let dz = -1; dz <= 1; dz++)
+        for (let dx = -1; dx <= 1; dx++)
+          for (const d of chunkDecks(world, chunkKey(ix + dx, iz + dz))) {
+            keys.push(`road:${ix + dx},${iz + dz}:${d.surface}`);
+            handle({ type: 'deck', key: keys.at(-1)!, ...d });
+          }
+      const on = surfaces(id, y, s);
+      for (const key of keys) handle({ type: 'undeck', key });
+      return on;
+    };
+    expect(onDecks(41, r.y[m], spot)).toEqual([r.surface, r.surface]);
+    expect(onDecks(42, track.y[n], { x: tx, z: tz, yaw: Math.atan2(ux - tx, uz - tz) })).toEqual(['dirt', 'dirt']);
   }, 30_000); // the county's roads: ~6 s
 
   it('holds a hover bike at its height, inside its roll and pitch limits, at rest and under throttle', () => {

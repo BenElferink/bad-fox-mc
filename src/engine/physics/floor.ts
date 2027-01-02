@@ -4,7 +4,7 @@ import type { CountyWorld } from '../county/world';
 
 /** a point this far under a surface is still on it, metres: a pressed spring, a step; lower than that it is under it */
 const STEP_UP = 0.5;
-/** steeper than this (the up part of a triangle's normal) is a wall, no floor */
+/** steeper than this (the up part of a triangle's normal) is a wall, no floor; one facing down is an underside */
 const WALL = 0.2;
 /** the side of the squares a deck's triangles are sorted into, and of those the decks are, metres */
 const CELL = 8, BUCKET = 32;
@@ -60,7 +60,8 @@ export class Solids {
     if (k >= 0) this.patches.splice(k, 1);
   }
 
-  /** keeps the arrays as they are (no copy) and sorts the triangles by where they lie */
+  /** keeps the arrays as they are (no copy) and sorts the triangles that face up (anticlockwise from above, as what is
+   *  drawn from above is) by where they lie */
   addDeck(key: string, vertices: Float32Array, indices: Uint32Array, surface: string) {
     this.removeDeck(key);
     let x0 = Infinity, z0 = Infinity, x1 = -Infinity, z1 = -Infinity;
@@ -77,7 +78,7 @@ export class Solids {
         const a = indices[t * 3] * 3, b = indices[t * 3 + 1] * 3, c = indices[t * 3 + 2] * 3;
         const ax = vertices[a], az = vertices[a + 2], bx = vertices[b], bz = vertices[b + 2], cx = vertices[c], cz = vertices[c + 2];
         const ux = bx - ax, uy = vertices[b + 1] - vertices[a + 1], uz = bz - az, vx = cx - ax, vy = vertices[c + 1] - vertices[a + 1], vz = cz - az;
-        const up = Math.abs(uz * vx - ux * vz);
+        const up = uz * vx - ux * vz;
         if (up < 1e-9 || up < WALL * Math.hypot(uy * vz - uz * vy, up, ux * vy - uy * vx)) continue;
         const i0 = Math.floor((Math.min(ax, bx, cx) - x0) / CELL), i1 = Math.floor((Math.max(ax, bx, cx) - x0) / CELL);
         const j0 = Math.floor((Math.min(az, bz, cz) - z0) / CELL), j1 = Math.floor((Math.max(az, bz, cz) - z0) / CELL);

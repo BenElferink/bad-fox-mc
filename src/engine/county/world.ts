@@ -607,7 +607,10 @@ export function buildWorld(county: County, rules: Rules, surfaces: SurfaceTable)
     return onRoad(roadHere(x, z)) ?? offRoad(x, z);
   }
   function land(x: number, z: number): Ground {
-    return onRoad(nearestOf(roadGrid.at(x, z).filter(([r, i]) => !(r.bridge[i] && r.bridge[i + 1])), x, z, ROAD_REACH)) ?? offRoad(x, z);
+    // (a road whose nearest point is on a bridge is left out whole, as height() leaves it: the rounded end of its first
+    // stretch on land would reach back under the bridge)
+    const roads = roadsNear(x, z, ROAD_REACH).filter((n) => !(n.road.bridge[n.i] && n.road.bridge[n.i + 1]));
+    return onRoad(nearestOf(roads.map((n): [Roadway, number] => [n.road, n.i]), x, z, ROAD_REACH)) ?? offRoad(x, z);
   }
   const onRoad = (n: Near | null): Ground | null => (n && n.d <= n.road.width / 2 ? { y: n.y, surface: n.road.surface, road: n.road, water: null } : null);
   function offRoad(x: number, z: number): Ground {

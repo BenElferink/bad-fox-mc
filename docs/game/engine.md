@@ -37,8 +37,8 @@ proven by identical draw and triangle counts and before/after shots of a corner 
 
 ## The ground
 
-`buildWorld(county, rules, surfaces)` turns the data into `height(x, z)` and `ground(x, z)` (height, surface, road, water). It is
-deterministic and has no three.js in it, so the physics worker and tests use it as is. Height is built in three layers:
+`buildWorld(county, rules, surfaces)` turns the data into `height(x, z)` and `ground(x, z)` (height, surface, road, water; `land(x, z)`
+is the same under the bridges). It is deterministic and has no three.js in it, so the physics worker and tests use it as is. Height is built in three layers:
 
 1. **Natural ground.** Each district's `terrain` (base height, relief, feature scale, optional mesa strata) as fbm hills. Districts
    blend over 300 m along borders that wander by up to 160 m, so no border is a straight line. The mesa landmarks stand on
@@ -146,10 +146,10 @@ cross-origin isolation headers).
 | `src/engine/stream/scenery.ts` | The roads, water and horizon as plain arrays (geometry in world space, Surface, shadow flags) and back to meshes on the main thread | three |
 | `src/engine/stream/streamer.ts` | Main thread: requests what `chunks.ts` asks for, keeps an LRU of built chunks, swaps meshes in a frame budget, tells listeners; `ready(within)` for the near ground only; the worker's stage times (`stats`) | `chunks.ts`, three |
 | `src/engine/physics/protocol.ts` | The physics worker's messages, shared by both sides | nothing |
-| `src/engine/physics/sim.ts` | The simulation, which the worker runs and the tests drive: Rapier world: heightfield per chunk, road decks and bridges as trimeshes, static and free bodies, vehicles (wheeled and hover), wheel surface lookups, impacts, camera probes | Rapier, `county/world.ts` |
+| `src/engine/physics/sim.ts` | The simulation, which the worker runs and the tests drive: Rapier world: heightfield per chunk, road decks and bridges as trimeshes, static and free bodies, vehicles (wheeled and hover), wheel surface lookups, impacts, camera probes | Rapier, `county/world.ts`, `floor.ts` |
 | `src/engine/physics/worker.ts` | The physics worker: the simulation on its own 60 Hz clock, a snapshot per tick | `sim.ts` |
 | `src/engine/physics/floor.ts` | What is under a point (ground, decks, water) for game code, and the rule for a surface that the wheels share | `county/world.ts` (types) |
-| `src/engine/physics/client.ts` | Main-thread handle: sends inputs and probes, keeps the last two snapshots, interpolates poses and vehicle state for the frame, raises impacts | `protocol.ts` |
+| `src/engine/physics/client.ts` | Main-thread handle: sends inputs and probes, keeps the last two snapshots, interpolates poses and vehicle state for the frame, raises impacts | `protocol.ts`, `floor.ts` |
 | `src/engine/instance/instances.ts` | Instanced sets that add and drop per chunk, culled by distance, a level of detail per range, within a tier budget | three |
 | `src/engine/cover/` | Ground cover: grass blades drawn on the GPU around the camera | three (TSL) |
 
@@ -299,11 +299,11 @@ it as is (with `topSpeed`, `throttle` and `brake` from the input).
   its centre falls in. `/play` adds them on `load` (keys `road:<chunk>:<surface>`) and takes them out on `unload`. Coarser chunks have no collider: the rider is always
   inside the finest ring.
 - **What is under a point.** `Floor` answers from the ground and decks the physics was given, the districts' included, so
-  it forgets a deck when `removeDeck` does. It is the highest surface no more than 0.5 m above the point: on a pier the
-  pier, under it the bed and its water. Props added with `addStatic` are not in it. `height()` makes nothing and looks at
-  the few triangles in one 8 m square; `at()` does too on a deck with a surface of its own, and elsewhere costs a
-  `world.ground()`. Where no finest chunk is loaded it is the county's answer. It reads the chunks' own arrays, so it adds
-  only its index: 4 bytes for every 8 m square a triangle touches and 4 for every square, an estimated half a megabyte for the densest ring
+  it forgets a deck when `removeDeck` does. It is the highest deck no more than 0.5 m above the point, or
+  the ground where that is higher: on a pier the pier, under it the bed and its water. Props added with `addStatic` are not in it. `height()` makes nothing and looks at
+  the triangles in one 8 m square (some dozens on a road); `at()` does too on a deck with a surface of its own, and elsewhere costs a
+  `world.ground()`. Where no finest chunk is loaded it is the county's answer. The roads and the ground are read from the chunks' own
+  arrays, and a district's decks from the arrays it passed, so what it adds is those and an index: 4 bytes for every 8 m square a triangle touches and 4 for every square, an estimated half a megabyte for the densest ring
   of roads.
 - **Districts attach per chunk.** #23 listens to `load`/`unload` to place its props (instanced, `instance/`) and their
   colliders (`addStatic`), from data, so leaving a chunk frees both.
