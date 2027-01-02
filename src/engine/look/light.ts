@@ -31,6 +31,9 @@ export const sunDir = (l: Light) => {
   return new THREE.Vector3(Math.sin(az) * Math.cos(el), Math.sin(el), Math.cos(az) * Math.cos(el));
 };
 
+/** how high Sunlit's sun stands over a place whose own sun is at `el` degrees: higher, for shorter shadows */
+export const sunlitEl = (el: number) => Math.max(el + 14, 50);
+
 /** distance from the shadow area's centre to the sun light, along the sun's direction */
 export const SUN_DISTANCE = 80;
 /** the shadow camera's depth, metres from the sun light along its direction */

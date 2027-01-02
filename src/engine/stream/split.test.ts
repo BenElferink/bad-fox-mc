@@ -4,6 +4,7 @@ import { roadMeshes } from '../county/mesh';
 import { redtail } from '../county/redtail';
 import { nearRoad, nearTile } from './build';
 import { TILE } from './chunks';
+import { sceneryBuffers, sceneryData } from './scenery';
 
 // The worker builds the roads in two parts (worker.ts): those round the first focus, then the rest. Together they must
 // be the very meshes one build of every road makes, and no triangle of the rest may lie in the first view's finest
@@ -68,5 +69,14 @@ describe('the roads in two parts', () => {
       }
     });
     expect(inNear).toBe(0);
+
+    // and both can be posted, one after the other, from one thread, as the worker does: the markings' textures are kept
+    // between the two, and a buffer that went with the first part can't go again (last: this takes the meshes' arrays)
+    for (const part of [first, rest]) {
+      const data = sceneryData([part]), sent = structuredClone(data, { transfer: sceneryBuffers(data) });
+      const maps = sent.flatMap((m) => (m.surface.map ? [m.surface.map] : []));
+      expect(maps.length).toBeGreaterThan(0);
+      for (const t of maps) expect(t.data.length).toBe(t.width * t.height * 4);
+    }
   }, 90_000); // every road in the county, twice: ~12 s
 });

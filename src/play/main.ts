@@ -203,13 +203,14 @@ function go(id: string) {
 
 let info = { backend: '', tiles: 0, buildMs: 0, drawCalls: 0, triangles: 0, fps: 0 };
 const secs = (ms: number) => `${(ms / 1000).toFixed(1)} s`;
-/** the roads farther out didn't come in: the card says so for as long as that is so (it is written again every second) */
-let roadsError = '';
-function describe(err?: string) {
+/** what went wrong, which the card keeps showing (it is written again every second): the start failed, or the roads
+ *  farther out didn't come in (said only while that is so, and never in place of the start's own error) */
+let startError = '', roadsError = '';
+function describe() {
   card.replaceChildren(
     el('h2', {}, C.name),
     el('div', { className: 'muted' }, `${C.districts.map((d) => d.name).join(' · ')} · ${world.roads.length} roads, ${(world.roads.reduce((a, r) => a + r.length, 0) / 1000).toFixed(1)} km`),
-    ...[err, roadsError].filter(Boolean).map((e) => el('p', { className: 'play-error' }, e!)),
+    ...[pickError, startError || roadsError].filter(Boolean).map((e) => el('p', { className: 'play-error' }, e)),
     el('div', { className: 'muted' },
       `${info.backend} · ${tier} tier · ${info.fps ? info.fps.toFixed(0) + ' fps (live, not a benchmark)' : ''} · ${info.drawCalls} draws · ${(info.triangles / 1e6).toFixed(2)} M tris · first view in ${secs(stages.first ?? 0)}${stages.all ? ` · county in ${secs(stages.all)}` : ''} · ${(loadedBytes() / 1e6).toFixed(1)} MB art`),
   );
@@ -431,13 +432,14 @@ const ready = (async () => {
   info.buildMs = performance.now() - t;
   loading.hidden = true;
   mark('first');
-  describe(pickError || undefined);
+  describe();
   afterFrame = () => letFarIn(look.compile);
   // the rest of the county streams in while the first view shows
-  if (streamer) void Promise.all([streamer.ready(), farRoads]).then(() => { mark('all'); info.tiles = streamer!.chunks().length; describe(pickError || undefined); });
+  if (streamer) void Promise.all([streamer.ready(), farRoads]).then(() => { mark('all'); info.tiles = streamer!.chunks().length; describe(); });
 })().catch((e) => {
   loading.hidden = true;
-  describe(e instanceof Error ? e.message : String(e));
+  startError = e instanceof Error ? e.message : String(e);
+  describe();
   console.error(e); // shown on the card; logged once, not re-thrown as an unhandled rejection
 });
 

@@ -4,7 +4,7 @@ import rulesJson from '../../../data/county/rules.json';
 import surfacesJson from '../../../data/surfaces.json';
 import type { County, Rules, SurfaceTable } from '../county/types';
 import { buildWorld } from '../county/world';
-import { SHADOW_DEPTH, SUN_DISTANCE, sunDir } from '../look/light';
+import { SHADOW_DEPTH, SUN_DISTANCE, sunDir, sunlitEl } from '../look/light';
 import { chunkGrid, DETAIL, planChunks, REPLAN, SHADOW_EXTENT, TILE } from './chunks';
 
 const county = countyJson as unknown as County;
@@ -73,7 +73,8 @@ describe('the shadow area and the detail rings', () => {
 
   // the farthest ground point the shadow camera holds, from its centre (its box: the extent across the sun, its depth
   // along it, over the county's own ground; sloping ground stretches it along the sun's azimuth)
-  const sun = sunDir(county.light);
+  // (the sun the game draws: Sunlit raises the county's own)
+  const sun = sunDir({ ...county.light, sun: { ...county.light.sun, el: sunlitEl(county.light.sun.el) } });
   const fwd = [-sun.x, -sun.y, -sun.z], right = [-fwd[2], 0, fwd[0]];
   const rl = Math.hypot(right[0], right[2]);
   right[0] /= rl; right[2] /= rl;

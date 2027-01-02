@@ -363,7 +363,8 @@ Grass blades, drawn by the GPU around the camera, never by CPU loops per blade:
 - Blades widen with distance as they thin out, and their colour fades into the ground's from a few metres out, so far
   blades never shimmer and there is no visible edge; past it the ground textures carry the look, as now. Wind sways them in the vertex shader.
 - Budgets: **400,000 blades within 22 m on desktop, 64,000 within 9 m on phones**, set per tier. Blades within 7 m (phones
-  4.5 m) have five segments, the rest two, so the far grass draws a third of the triangles.
+  4.5 m) have five segments, the rest two, so the far grass draws a third of the triangles. With the eye more than twice
+  that radius above the ground (the county overview) the grass isn't drawn.
 
 ### Budgets per tier
 

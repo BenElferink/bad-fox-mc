@@ -152,12 +152,13 @@ export function grassField(o: GrassOptions) {
   return {
     mesh: group,
     /**
-     * Each frame, how high the eye stands above the ground under it: the blades grow round the eye's own spot and fade
-     * out by `radius` from it, so an eye higher than that sees none, and the field is not drawn at all (from the
-     * county overview it was some 300,000 triangles on phones, every one of them too far off or too low to show).
+     * Each frame, how high the eye stands above the ground under it: the blades stand within `radius` of the spot right
+     * below the eye, however high it is, so from well above (twice the radius) the field is a small patch under the eye
+     * that no level view has in frame, and it is not drawn at all (from the county overview it was some 300,000
+     * triangles on phones). It goes at once, not faded, so the height is out of a chase camera's reach, on a bridge too.
      */
     follow(eyeAboveGround: number) {
-      group.visible = eyeAboveGround < o.radius;
+      group.visible = eyeAboveGround < o.radius * 2;
     },
     /** a new cover map from the chunk worker (same size every time) */
     setMap(cm: CoverMap) {

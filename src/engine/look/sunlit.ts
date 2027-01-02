@@ -11,7 +11,7 @@ import { ao } from 'three/addons/tsl/display/GTAONode.js';
 import { bloom } from 'three/addons/tsl/display/BloomNode.js';
 import { fxaa } from 'three/addons/tsl/display/FXAANode.js';
 import { sky } from '../assets';
-import { addPointLights, addSun, CORNER_SHADOW, richer, sunDir, turnSky, type Light, type PointSpec, type ShadowArea } from './light';
+import { addPointLights, addSun, CORNER_SHADOW, richer, sunDir, sunlitEl, turnSky, type Light, type PointSpec, type ShadowArea } from './light';
 import { loadSurfaceTextures, pbrMaterial, rippleMap } from './materials';
 import type { Surface } from './surface';
 
@@ -153,7 +153,7 @@ export function sunlitMaterial(s: Surface): THREE.Material {
 export async function sunlitStage(ctx: LookCtx): Promise<{ pipeline: THREE.RenderPipeline; sun: THREE.DirectionalLight; compile: (root: THREE.Object3D) => Promise<void> }> {
   const { renderer, scene, camera, light: d, quality } = ctx;
   // a higher, warmer and brighter sun than the place's own
-  const sd: Light = { ...d, sun: { ...d.sun, el: Math.max(d.sun.el + 14, 50), color: '#' + new THREE.Color(d.sun.color).lerp(new THREE.Color('#ffd9a6'), 0.35).getHexString() } };
+  const sd: Light = { ...d, sun: { ...d.sun, el: sunlitEl(d.sun.el), color: '#' + new THREE.Color(d.sun.color).lerp(new THREE.Color('#ffd9a6'), 0.35).getHexString() } };
   const dir = sunDir(sd);
   const { light } = await sky(d.sky);
   const pmrem = new THREE.PMREMGenerator(renderer);

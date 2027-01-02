@@ -39,6 +39,8 @@ let scenery: 'no' | 'asked' | 'near' | 'sent' = 'no';
 /** where the scenery was asked for: the roads round it come first */
 let sceneryAt: [number, number] = [0, 0];
 let queue: ChunkPlan[] = [];
+/** the first list of wanted chunks has come (an empty queue before it doesn't mean the near ground is built) */
+let listed = false;
 let cover: { x: number; z: number } | null = null;
 /** the last cover map's centre, to build it again when a mask changes under it */
 let coverAt: { x: number; z: number } | null = null;
@@ -94,7 +96,7 @@ function next() {
     return void setTimeout(next, 0);
   }
   // the rest of the roads once no finest chunk round the focus is waiting (a finest chunk beyond it waits for them)
-  if (scenery === 'near' && !(queue[0]?.cells === 64 && nearTile(sceneryAt, queue[0].ix, queue[0].iz))) {
+  if (scenery === 'near' && listed && !(queue[0]?.cells === 64 && nearTile(sceneryAt, queue[0].ix, queue[0].iz))) {
     scenery = 'sent';
     busy = true;
     try {
@@ -126,7 +128,7 @@ function next() {
 onmessage = (e: MessageEvent<ToChunkWorker>) => {
   // the streamer sends the whole wanted list, nearest first: it replaces whatever is still waiting
   const m = e.data;
-  if (m.type === 'want') queue = m.plans.slice();
+  if (m.type === 'want') [queue, listed] = [m.plans.slice(), true];
   else if (m.type === 'cover') cover = { x: m.x, z: m.z };
   else if (m.type === 'scenery') {
     if (scenery === 'no') [scenery, sceneryAt] = ['asked', [m.x, m.z]];

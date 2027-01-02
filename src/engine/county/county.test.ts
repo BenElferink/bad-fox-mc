@@ -328,8 +328,9 @@ describe('lakes and mesas', () => {
           }
       }
     expect(n).toBeGreaterThan(1000);
-    // (not calibrated yet: the share of the marsh where the far cells put mud for water or water for mud)
-    expect(wrong / n).toBeLessThan(0.1);
+    // (the share of the marsh where the far cells put mud for water or water for mud: about 0.10 with the old 7 m bumps
+    // and 0.01 with these, worked out from the formula inside the marsh, not yet from a run of this test)
+    expect(wrong / n).toBeLessThan(0.04);
   });
   it('gives the reservoir and the marsh natural shores: no straight runs, wandering off the data outline', () => {
     for (const id of ['reservoir', 'marsh']) {
@@ -402,15 +403,27 @@ describe('road and horizon meshes', () => {
     });
     expect(node).toBeDefined();
     const w = J.widest.get(node!)!, mesh = roadMeshes(world, (q) => q === w).getObjectByName(`roads-${w.surface}`) as unknown as {
-      geometry: { getAttribute: (k: string) => { count: number; getW: (i: number) => number } };
+      geometry: { getAttribute: (k: string) => { count: number; getX: (i: number) => number; getW: (i: number) => number } };
     };
     const c = mesh.geometry.getAttribute('color');
-    let lo = 0;
-    for (let i = 0; i < c.count; i++) lo = Math.min(lo, c.getW(i));
-    // its mouth corners carry the narrower road's tone (all but the last per cent, where the deck's edge bends), and
-    // nothing blends past it
-    expect(lo).toBeLessThan(-0.95);
-    expect(lo).toBeGreaterThanOrEqual(-1);
+    // its mouth corners carry the narrower road's tone in full, and no corner of a blended triangle is black (colour and
+    // alpha are interpolated apart: a black corner darkened the plate halfway to the mouth)
+    let lo = 0, blended = 0, black = 0;
+    for (let i = 0; i < c.count; i += 3) {
+      const t = [i, i + 1, i + 2], low = Math.min(...t.map((k) => c.getW(k)));
+      lo = Math.min(lo, low);
+      if (low >= 0) continue;
+      blended++;
+      black += t.filter((k) => c.getX(k) === 0).length;
+    }
+    expect(lo).toBe(-1);
+    expect(blended).toBeGreaterThan(0);
+    expect(black).toBe(0);
+    // and both corners of every mouth are known to lie on their road's edge, at its end
+    for (const ap of J.aprons.values()) {
+      expect(ap.on.length).toBe(ap.poly.length);
+      for (const [r, m] of ap.mouth) expect(ap.on.filter((e) => e?.r === r && e.s === m + 0.25).length).toBeGreaterThanOrEqual(2);
+    }
   });
   it('builds the horizon with finite positions, out to 32 km', () => {
     const m = horizonGround(world, { x0: -3584, z0: -2560, x1: 3584, z1: 2560 }, 256);

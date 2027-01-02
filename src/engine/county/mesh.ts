@@ -493,6 +493,7 @@ export function junctions(world: CountyWorld) {
   if (!j) junctionsOf.set(world, (j = findJunctions(world)));
   return j;
 }
+interface OnEdge { r: Roadway; s: number }
 function findJunctions(world: CountyWorld) {
   // the widest road at each junction: its plate is that wide, in that surface, and narrower roads stop at its edge
   const widest = new Map<string, Roadway>();
@@ -512,7 +513,8 @@ function findJunctions(world: CountyWorld) {
   // they are, not where the chords put them), and the outline follows each deck's edge on out to its mouth. An arc
   // drawn on the chords alone met a road that bends near the node off its edge, in a kink or a notch.
   const edgeFrames = new Map(world.roads.map((r) => [r, frames(r)]));
-  const aprons = new Map<string, { poly: XZ[]; mouth: Map<Roadway, number>; kerbs: { a: Roadway; b: Roadway; pts: XZ[] }[] }>();
+  // (`on`: for each point of the outline that lies on a road's deck edge, that road and how far along it from the node)
+  const aprons = new Map<string, { poly: XZ[]; on: (OnEdge | null)[]; mouth: Map<Roadway, number>; kerbs: { a: Roadway; b: Roadway; pts: XZ[] }[] }>();
   for (const [id, w] of widest) {
     const m = meeting.get(id)!;
     if (m.length < 3 || UNPAVED.has(w.surface)) continue;
@@ -570,7 +572,7 @@ function findJunctions(world: CountyWorld) {
       kerbs.push({ a: A.r, b: B.r, pts: out });
       return out;
     });
-    const poly: XZ[] = [];
+    const poly: XZ[] = [], on: (OnEdge | null)[] = [];
     arms.forEach((A, k) => {
       // out along the right deck edge from where the last arc left it, across the mouth (its corners on the deck's own
       // edges, so the two join with no step), and back in along the left edge to where the next arc leaves it, a point
@@ -579,17 +581,22 @@ function findJunctions(world: CountyWorld) {
       const along = (from: number, to: number, side: number) => {
         const n = Math.max(1, Math.ceil(Math.abs(to - from) / 2));
         for (let j = 1; j < n; j++) {
-          const e = deckEdge(A.r, f, id, from + ((to - from) * j) / n, side);
+          const s = from + ((to - from) * j) / n, e = deckEdge(A.r, f, id, s, side);
           poly.push([e.x, e.z]);
+          on.push({ r: A.r, s });
         }
       };
       if (right < m) along(right, m, -1);
       const cr = deckEdge(A.r, f, id, m, -1), cl = deckEdge(A.r, f, id, m, 1);
       poly.push([cr.x, cr.z], [cl.x, cl.z]);
+      on.push({ r: A.r, s: m }, { r: A.r, s: m });
       if (left < m) along(m, left, 1);
       poly.push(...arcs[k]);
+      // (a kerb arc starts on this deck's left edge and ends on the next one's right edge)
+      const B = arms[(k + 1) % arms.length], kerb = kerbs.some((c) => c.pts === arcs[k]), last = arcs[k].length - 1;
+      on.push(...arcs[k].map((_, j) => (!kerb ? null : j === 0 ? { r: A.r, s: left } : j === last ? { r: B.r, s: leave.get(B)!.right } : null)));
     });
-    aprons.set(id, { poly, mouth, kerbs });
+    aprons.set(id, { poly, on, mouth, kerbs });
   }
   // (each apron's box, grown by the reach any tile looks for it, in 64 m cells, for the tiles' lookups)
   const cells = new Map<string, { poly: XZ[]; road: Roadway; node: string }[]>(), REACH = 40;
@@ -834,23 +841,21 @@ export function roadMeshes(world: CountyWorld, keep?: (r: Roadway) => boolean) {
     const r = widest.get(id)!;
     if (keep && !keep(r)) continue;
     const n = nodes.get(id)!, yAt = (x: number, z: number) => (world.nearestRoad(x, z, 40)?.y ?? (r.from === id ? r.y[0] : r.y[r.y.length - 1])) + 0.075;
-    const pos: number[] = [n.x, yAt(n.x, n.z), n.z], uv: number[] = [n.x, n.z], idx: number[] = [], col: number[] = [0, 0, 0, 0];
+    const pos: number[] = [n.x, yAt(n.x, n.z), n.z], uv: number[] = [n.x, n.z], idx: number[] = [];
     // A narrower road in another tone of the plate's own scan (worn asphalt into asphalt) is blended in on the plate,
     // from the node out to its mouth: its edge and mouth vertices carry its colour, and how much (as minus the vertex
     // alpha: the material reads a negative alpha as a surface blend, a positive one as drifted dust), so the deck's
-    // tone runs on into the junction instead of stepping where the plate ends.
-    const own = S[r.surface], tone = new THREE.Color();
+    // tone runs on into the junction instead of stepping where the plate ends. Every other vertex carries the plate's
+    // own colour: colour and alpha are interpolated apart, so a black one would darken the plate halfway to the mouth.
+    const own = S[r.surface], tone = new THREE.Color(), plain = new THREE.Color(own?.color ?? '#ffffff');
     const blends = meeting.get(id)!.filter((q) => q !== r && !UNPAVED.has(q.surface) && S[q.surface]?.tex === own?.tex && S[q.surface]?.color !== own?.color);
-    const blend = (x: number, z: number) => {
-      for (const q of blends) {
-        const near = polylineNearest(x, z, q.pts, q.cum), s = q.from === id ? near.s : q.length - near.s, m = ap.mouth.get(q)! + 0.25;
-        if (Math.abs(near.d - q.width / 2) > 0.05 || s > m + 0.05) continue;
-        tone.set(S[q.surface].color);
-        return [tone.r, tone.g, tone.b, -Math.min(1, Math.max(0, s / m))];
-      }
-      return [0, 0, 0, 0];
+    const blend = (e: OnEdge | null) => {
+      if (!e || !blends.includes(e.r)) return [plain.r, plain.g, plain.b, 0];
+      tone.set(S[e.r.surface].color);
+      return [tone.r, tone.g, tone.b, -Math.min(1, Math.max(0, e.s / (ap.mouth.get(e.r)! + 0.25)))];
     };
-    for (const [x, z] of ap.poly) pos.push(x, yAt(x, z), z), uv.push(x, z), col.push(...blend(x, z));
+    const col = blend(null);
+    ap.poly.forEach(([x, z], k) => { pos.push(x, yAt(x, z), z); uv.push(x, z); col.push(...blend(ap.on[k])); });
     const P = ap.poly.length;
     // (the outline runs anticlockwise seen from above when x is east and z south, so the fan faces up as (0, k + 1, k))
     for (let k = 0; k < P; k++) idx.push(0, ((k + 1) % P) + 1, k + 1);

@@ -30,7 +30,9 @@ function textureData(t: THREE.Texture, where: string): TextureData {
   if (!(t as THREE.DataTexture).isDataTexture || !(img.data instanceof Uint8Array)) throw new Error(`${where}: only a pixel texture can be posted`);
   const { data, width, height } = img as { data: Uint8Array; width: number; height: number };
   return {
-    data, width, height, wrapS: t.wrapS, wrapT: t.wrapT, minFilter: t.minFilter, magFilter: t.magFilter, mipmaps: t.generateMipmaps,
+    // (a copy: the posting takes the buffer away, and the road markings' textures are kept and posted again with the
+    // second part of the roads, county/mesh.ts's `markings`)
+    data: data.slice(), width, height, wrapS: t.wrapS, wrapT: t.wrapT, minFilter: t.minFilter, magFilter: t.magFilter, mipmaps: t.generateMipmaps,
     colorSpace: t.colorSpace, anisotropy: t.anisotropy, flipY: t.flipY,
     repeat: [t.repeat.x, t.repeat.y], offset: [t.offset.x, t.offset.y], center: [t.center.x, t.center.y], rotation: t.rotation,
   };
@@ -63,7 +65,7 @@ export function sceneryData(roots: THREE.Object3D[]): MeshData[] {
   return out;
 }
 
-/** the buffers to transfer when posting scenery (a texture shared by several meshes goes once) */
+/** the buffers to transfer when posting scenery, each once */
 export const sceneryBuffers = (meshes: MeshData[]) => [...new Set(meshes.flatMap((m) => [
   ...Object.values(m.attributes).map((a) => a.array.buffer),
   ...(m.index ? [m.index.buffer] : []),
