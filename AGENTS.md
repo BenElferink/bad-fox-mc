@@ -42,6 +42,8 @@ Before opening or updating a PR: `bun run lint`, `bun run build` and `bun test` 
   shared with `/lab/art`, `county/` builds the county from `data/county/` and `data/surfaces.json`, `assets.json` is the Blob
   art manifest. `tools/play/`: headless proof screenshots of `/play`, its frame-rate budget check (`budget.json`)
   and where a desktop frame's time goes (`cost.mjs`).
+- `src/hud/`: the game HUD (#30), the Club Burner: one `mountHud` and one typed `HudState` (`docs/game/hud.md`).
+  `tools/hud/` is its review harness (not built into the site).
 - `tools/art/`: fetches, compresses and uploads the CC0 art (Poly Haven) to Vercel Blob; takes the proof screenshots.
 - `src/assets/fonts/`: the Anton subset (content-hashed by Vite, so it can be cached forever); its licence is
   `public/fonts/OFL.txt` (SIL OFL).

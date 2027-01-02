@@ -1,0 +1,33 @@
+/* HUD design tokens: the club kit (leather, enamel, chrome, thread) and the type scale. Every other HUD rule reads these,
+   so a change here reaches every screen. The fonts are the approved mockup's, self-hosted by fonts.css; the stacks
+   end in system condensed faces for the moment before they load. */
+.hud {
+  /* colour */
+  --org: #f2672a;          /* Bad Fox orange */
+  --thread: #efe2c8;       /* embroidery cream */
+  --enamel: #141011;       /* enamel black */
+  --lea: #1d1511;          /* leather */
+  --lea2: #2c2019;
+  --red: #d8432f;
+  --ink: #141011;
+  --mute: #b9ae9c;
+  --chrome: linear-gradient(160deg, #fdfdfd 0, #9a9a9c 32%, #f1f1f1 50%, #6b6b6e 72%, #d4d4d6 100%);
+  --good: #9fe08a;
+  /* type */
+  --f-display: Oswald, 'Barlow Condensed', 'Arial Narrow', 'Helvetica Neue Condensed', sans-serif;
+  --f-cond: 'Barlow Condensed', Oswald, 'Arial Narrow', sans-serif;
+  --f-body: Barlow, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --f-blackletter: 'Pirata One', 'UnifrakturCook', Georgia, serif;
+  /* legibility over a bright Sunlit sky: type on the world gets this halo plus the scrim under it */
+  --halo: 0 1px 2px rgba(0, 0, 0, 0.7), 0 0 14px rgba(0, 0, 0, 0.55);
+  /* safe areas: notches, rounded corners and the home bar. Every edge element sits inside these */
+  --sa-t: env(safe-area-inset-top, 0px);
+  --sa-r: env(safe-area-inset-right, 0px);
+  --sa-b: env(safe-area-inset-bottom, 0px);
+  --sa-l: env(safe-area-inset-left, 0px);
+  --edge: 24px;            /* the gap from the screen edge, before the safe area */
+  --hit: 44px;             /* the smallest touch target */
+}
+@container hud ((max-width: 900px) or (max-height: 500px)) {
+  .hud-stage { --edge: 12px; }
+}

@@ -80,6 +80,8 @@ export interface RidePlugin {
  *  `menu: true` says a HUD screen has the controls, so the ride reads every control as let go; `menu: false` gives them
  *  back. The HUD sends `menu` whenever it moves between a road screen and any other screen. */
 export const RIDE_CONTROL = 'ride-control';
+/** sent on the HUD layer by `onRideControl`, right after a ride session starts listening (does not bubble) */
+export const RIDE_LISTENING = 'ride-listening';
 export type RideControl = { control: 'l' | 'r' | 'gas' | 'brake' | 'boost'; down: boolean } | { tap: 'swing' | 'hop' | 'recover' } | { menu: boolean };
 export function sendRideControl(from: HTMLElement, c: RideControl) {
   from.dispatchEvent(new CustomEvent<RideControl>(RIDE_CONTROL, { detail: c, bubbles: true }));
@@ -88,6 +90,9 @@ export function sendRideControl(from: HTMLElement, c: RideControl) {
 export function onRideControl(layer: HTMLElement, fn: (c: RideControl) => void) {
   const h = (e: Event) => fn((e as CustomEvent<RideControl>).detail);
   layer.addEventListener(RIDE_CONTROL, h);
+  // the HUD may have mounted, and spoken, long before the ride finished loading: tell it someone listens now, so it says
+  // again what it sends today (whether a menu is open, a latched boost, the controls held). No ride-side code is needed.
+  layer.dispatchEvent(new CustomEvent(RIDE_LISTENING));
   return () => layer.removeEventListener(RIDE_CONTROL, h);
 }
 
