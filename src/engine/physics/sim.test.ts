@@ -1,5 +1,6 @@
 import { beforeAll, describe, expect, it } from 'bun:test';
 import { redtail } from '../county/redtail';
+import { chunkDecks } from '../stream/build';
 import { chunkKey, TILE } from '../stream/chunks';
 import { decodeState, STEP, WHEEL_STRIDE, type Pose, type VehicleSpec } from './protocol';
 import { handle, snapshot, startSim, step } from './sim';
@@ -21,12 +22,12 @@ const BIKE: VehicleSpec = {
   lean: true,
 };
 
-/** flat ground at y = 0 over the 3 × 3 chunks around (x, z) */
-function flatAround(x: number, z: number) {
+/** flat ground over the 3 × 3 chunks around (x, z) */
+function flatAround(x: number, z: number, y = 0) {
   const ix = Math.floor(x / TILE), iz = Math.floor(z / TILE), cells = 64, n = cells + 1;
   for (let dz = -1; dz <= 1; dz++)
     for (let dx = -1; dx <= 1; dx++)
-      handle({ type: 'chunk', key: chunkKey(ix + dx, iz + dz), x0: (ix + dx) * TILE, z0: (iz + dz) * TILE, size: TILE, cells, heights: new Float32Array(n * n) });
+      handle({ type: 'chunk', key: chunkKey(ix + dx, iz + dz), x0: (ix + dx) * TILE, z0: (iz + dz) * TILE, size: TILE, cells, heights: new Float32Array(n * n).fill(y) });
 }
 
 /** a pose's roll (its left side raised, +) and pitch (its nose raised, +) against the world's up, radians */
@@ -37,12 +38,12 @@ function attitude(id: number) {
   return { p: [px, py, pz], roll: Math.asin(Math.max(-1, Math.min(1, leftY))), pitch: Math.asin(Math.max(-1, Math.min(1, fwdY))) };
 }
 
-/** a vehicle's wheels in the snapshot of now: on the ground or not, and how far each spring is pressed */
+/** a vehicle's wheels in the snapshot of now: on the ground or not, what on, and how far each spring is pressed */
 function wheelsOf(id: number) {
   const s = snapshot(), k = s.vehicles.indexOf(id);
   return Array.from({ length: s.wheelCount[k] }, (_, w) => {
     const o = (s.wheelAt[k] + w) * WHEEL_STRIDE;
-    return { contact: s.wheels[o] === 1, press: s.wheels[o + 3] };
+    return { contact: s.wheels[o] === 1, surface: s.surfaces[s.wheels[o + 2]], press: s.wheels[o + 3] };
   });
 }
 
@@ -186,6 +187,77 @@ describe('physics simulation', () => {
     expect(off).toBeLessThan(0.005); // in the air the droop, on the ground exactly on it, for the very pose it goes with
     expect(most).toBeGreaterThan(0.03);
   });
+
+  it('gives a bike on a deck over the sea the deck\'s grip and top speed, and one under it the water\'s', () => {
+    const x = -2500, z = 0, at = (y: number): Pose => ({ p: [x, y + 0.05, z], q: [0, 0, 0, 1] });
+    expect(world.ground(x, z).water?.id).toBe('sea');
+    flatAround(x, z, -5);
+    handle({ type: 'deck', key: 'pier', vertices: new Float32Array([x - 50, 0, z - 60, x + 70, 0, z - 60, x + 70, 0, z + 90, x - 50, 0, z + 90]), indices: new Uint32Array([0, 2, 1, 0, 3, 2]), surface: 'planks' });
+    let id = 20;
+    /** settled at `y`, then 3 s of full throttle: what it rides on and how fast it gets */
+    const ride = (y: number) => {
+      handle({ type: 'vehicle', id: ++id, spec: SPRUNG, at: at(y) });
+      for (let k = 0; k < 60; k++) step();
+      const on = wheelsOf(id).map((w) => w.surface);
+      handle({ type: 'input', id, input: { throttle: 1, brake: 0, steer: 0 } });
+      for (let k = 0; k < 180; k++) step();
+      const s = snapshot(), speed = decodeState(s.state, s.vehicles.indexOf(id)).speed;
+      handle({ type: 'remove', id });
+      return { on, speed };
+    };
+    /** settled at `y`, then pushed sideways at 3 m/s: how far it slides in half a second */
+    const slide = (spec: VehicleSpec, y: number) => {
+      handle({ type: 'vehicle', id: ++id, spec, at: at(y) });
+      for (let k = 0; k < 60; k++) step();
+      const [px, py, pz] = attitude(id).p;
+      handle({ type: 'teleport', id, at: { p: [px, py, pz], q: [0, 0, 0, 1] }, velocity: [3, 0, 0] });
+      for (let k = 0; k < 30; k++) step();
+      const d = attitude(id).p[0] - px;
+      handle({ type: 'remove', id });
+      return d;
+    };
+    const HOVER: VehicleSpec = {
+      ...BIKE, body: { kind: 'box', half: [0.3, 0.25, 1], at: [0, 0.4, 0] }, wheels: [], lean: false,
+      hover: { height: 0.6, bob: 0, bobHz: 0, maxRoll: 0.35, maxPitch: 0.2 },
+    };
+    const on = ride(0), under = ride(-5);
+    expect(on.on).toEqual(['planks', 'planks']);
+    expect(under.on).toEqual(['water', 'water']);
+    const { planks, water } = world.surfaces.surfaces, top = SPRUNG.engine.topSpeed;
+    expect(on.speed).toBeGreaterThan(top * water.speed * 2); // (3 s at 4 m/s²: still gathering speed)
+    expect(on.speed).toBeLessThan(top * planks.speed);
+    expect(under.speed).toBeLessThan(top * water.speed + 1);
+    for (const spec of [SPRUNG, HOVER]) {
+      const road = slide({ ...spec, offroadGrip: 1 }, 0);
+      expect(slide({ ...spec, offroadGrip: 0 }, 0)).toBeCloseTo(road, 2); // made ground: a road bike rides it as well
+      expect(road).toBeLessThan(slide(spec, -5) * 0.7);
+    }
+    handle({ type: 'undeck', key: 'pier' });
+  });
+
+  it('rides a bridge of the county as its road, and the land where it has no deck', () => {
+    const r = world.roads.find((r) => r.id === 'iron_bridge_n')!, span = r.pts.map((_, i) => i).filter((i) => r.bridge[i]);
+    const m = span[Math.floor(span.length / 2)], [x, z] = r.pts[m], [bx, bz] = r.pts[m + 1], spot = { x, z, yaw: Math.atan2(bx - x, bz - z) };
+    const ix = Math.floor(x / TILE), iz = Math.floor(z / TILE), keys: string[] = [], land = world.land(x, z);
+    expect(land.road).toBeNull();
+    const surfaces = (id: number, y: number) => {
+      handle({ type: 'vehicle', id, spec: SPRUNG, at: placed(spot, y + 0.1, 0) });
+      for (let k = 0; k < 60; k++) step();
+      const w = wheelsOf(id);
+      handle({ type: 'remove', id });
+      return w.map((v) => (v.contact ? v.surface : 'none'));
+    };
+    flatAround(x, z, r.y[m] - 12);
+    expect(surfaces(40, r.y[m] - 12)).toEqual([land.surface, land.surface]);
+    for (let dz = -1; dz <= 1; dz++)
+      for (let dx = -1; dx <= 1; dx++)
+        for (const d of chunkDecks(world, chunkKey(ix + dx, iz + dz))) {
+          keys.push(`road:${ix + dx},${iz + dz}:${d.surface}`);
+          handle({ type: 'deck', key: keys.at(-1)!, ...d });
+        }
+    expect(surfaces(41, r.y[m])).toEqual([r.surface, r.surface]);
+    for (const key of keys) handle({ type: 'undeck', key });
+  }, 30_000); // the county's roads: ~6 s
 
   it('holds a hover bike at its height, inside its roll and pitch limits, at rest and under throttle', () => {
     const HOVER: VehicleSpec = {

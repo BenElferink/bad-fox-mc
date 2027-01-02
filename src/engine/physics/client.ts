@@ -5,6 +5,7 @@ import {
   type BodySpec, type FromPhysics, type Impact, type Pose, type Probe, type ProbeHit, type Snapshot, type StaticShape,
   type ToPhysics, type VehicleInput, type VehicleSpec, type VehicleState, type Vec3, type WalkerSpec, type WalkInput, type WheelState,
 } from './protocol';
+import { Solids } from './floor';
 
 export interface Vehicle {
   id: number;
@@ -43,6 +44,8 @@ function slerp(a: Float32Array, ai: number, b: Float32Array, bi: number, t: numb
 
 export class Physics {
   readonly ready: Promise<void>;
+  /** the ground and decks it was given, for `new Floor(world, physics)` (physics/floor.ts): what is under a point */
+  readonly solids = new Solids();
   private worker: Worker;
   private nextId = 1;
   private prev: Snapshot | null = null;
@@ -112,17 +115,28 @@ export class Physics {
     this.send({ type: 'remove', id });
   }
 
-  /** a finest chunk's ground (stream/streamer.ts Chunk.heights); copies the heights, the chunk keeps its own */
+  /** a finest chunk's ground (stream/streamer.ts Chunk.heights). The worker gets a copy; `heights` is kept and read until
+   *  the chunk is removed, so leave it as it is (the same goes for a deck's arrays) */
   addChunk(key: string, x0: number, z0: number, size: number, cells: number, heights: Float32Array) {
+    this.solids.addChunk(key, x0, z0, size, cells, heights);
     const h = heights.slice();
     this.send({ type: 'chunk', key, x0, z0, size, cells, heights: h }, [h.buffer as ArrayBuffer]);
   }
-  removeChunk(key: string) { this.send({ type: 'unchunk', key }); }
-
-  addDeck(key: string, vertices: Float32Array, indices: Uint32Array, surface: string) {
-    this.send({ type: 'deck', key, vertices, indices, surface }, [vertices.buffer as ArrayBuffer, indices.buffer as ArrayBuffer]);
+  removeChunk(key: string) {
+    this.solids.removeChunk(key);
+    this.send({ type: 'unchunk', key });
   }
-  removeDeck(key: string) { this.send({ type: 'undeck', key }); }
+
+  /** something to ride and walk on, in world space; `surface`: a key into data/surfaces.json */
+  addDeck(key: string, vertices: Float32Array, indices: Uint32Array, surface: string) {
+    this.solids.addDeck(key, vertices, indices, surface);
+    const v = vertices.slice(), i = indices.slice();
+    this.send({ type: 'deck', key, vertices: v, indices: i, surface }, [v.buffer as ArrayBuffer, i.buffer as ArrayBuffer]);
+  }
+  removeDeck(key: string) {
+    this.solids.removeDeck(key);
+    this.send({ type: 'undeck', key });
+  }
 
   /** the chase camera's sphere cast, answered with the next step */
   probe(p: Omit<Probe, 'id'>): Promise<ProbeHit> {

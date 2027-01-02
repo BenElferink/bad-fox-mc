@@ -243,7 +243,7 @@ function startPhysics(s: Streamer) {
     if (c.heights) p.addChunk(c.plan.key, c.plan.ix * TILE, c.plan.iz * TILE, TILE, c.plan.cells, c.heights);
     const keys = (c.decks ?? []).map((d) => {
       const key = `road:${c.plan.key}:${d.surface}`;
-      p.addDeck(key, d.vertices.slice(), d.indices.slice(), d.surface);
+      p.addDeck(key, d.vertices, d.indices, d.surface);
       return key;
     });
     if (keys.length) decks.set(c.plan.key, keys);

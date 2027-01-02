@@ -11,6 +11,7 @@ import {
   type BodyShape, type Impact, type Pose, type ProbeHit, type Snapshot, type ToPhysics, type Vec3,
   type VehicleInput, type VehicleSpec, type WalkerSpec, type WalkInput, type WheelSpec,
 } from './protocol';
+import { madeOf } from './floor';
 
 const county = redtail(), S = county.surfaces.surfaces;
 const G = 9.81;
@@ -71,7 +72,11 @@ let impacts: Impact[] = [];
 let t = 0, frame = 0;
 
 const v3 = (a: Vec3) => ({ x: a[0], y: a[1], z: a[2] });
-const surfaceAt = (x: number, z: number) => county.ground(x, z);
+/** what a ray met, as madeOf takes it: a deck's surface, null for the ground itself */
+function stuffOf(c: RAPIER.Collider | undefined) {
+  const o = c && owners.get(c.handle);
+  return o?.kind === 'deck' ? o.surface : o?.kind === 'ground' ? null : undefined;
+}
 
 // ---- helpers: rotate a vector by a quaternion
 function rot(q: { x: number; y: number; z: number; w: number }, v: Vec3): Vec3 {
@@ -151,10 +156,10 @@ function addVehicle(id: number, spec: VehicleSpec, at: Pose) {
 }
 const v3q = (q: Pose['q']) => ({ x: q[0], y: q[1], z: q[2], w: q[3] });
 
-/** grip of the ground at (x, z) for this vehicle: the surface's own, and off roads its offroadGrip too */
-function gripAt(car: Car, x: number, z: number) {
-  const g = surfaceAt(x, z), s = S[g.surface];
-  const grip = (s?.grip ?? 0.8) * (g.road ? 1 : 0.4 + 0.6 * car.spec.offroadGrip);
+/** grip for this vehicle of what its ray met at (x, z): the surface's own, and off roads and decks its offroadGrip too */
+function gripAt(car: Car, x: number, z: number, met: RAPIER.Collider | undefined) {
+  const g = madeOf(county, x, z, stuffOf(met)), s = S[g.surface];
+  const grip = (s?.grip ?? 0.8) * (g.made ? 1 : 0.4 + 0.6 * car.spec.offroadGrip);
   return { surface: g.surface, grip, rolling: s?.rolling ?? 0.02, bumps: s?.bumps ?? 0, speed: s?.speed ?? 1, water: !!g.water };
 }
 
@@ -174,7 +179,7 @@ function stepCar(car: Car) {
     const c = car.ctrl, n = spec.wheels.length, driven = spec.wheels.filter((w) => w.driven).length || 1;
     const drive = input.throttle * (input.boost ? BOOST : 1), top = spec.engine.topSpeed * Math.max(1, drive);
     spec.wheels.forEach((w, k) => {
-      const p = body.translation(), at = rot(q, w.center), g = gripAt(car, p.x + at[0], p.z + at[2]);
+      const p = body.translation(), at = rot(q, w.center), g = gripAt(car, p.x + at[0], p.z + at[2], castWheel(car, w)?.collider);
       c.setWheelSteering(k, w.steered ? car.steer : 0);
       c.setWheelFrictionSlip(k, 2 * g.grip);
       c.setWheelSideFrictionStiffness(k, g.grip);
@@ -218,18 +223,25 @@ function stepCar(car: Car) {
 }
 
 /**
- * How far a wheel's spring is pressed beyond its rest (WheelState.press), for the pose the body has now. The vehicle
- * controller's own wheelSuspensionLength is a step old by the time of a snapshot (it casts before the world moves, so at
- * 5 m/s down it is 8 cm behind the pose posted with it) and 0, as if fully pressed, before its first update. So this casts
- * the same ray again after the step: down from the spring's top, where no ground in reach is the full droop. It starts a
- * radius higher, at the tyre's top, so ground that has passed the spring's top still reads as fully pressed.
+ * The vehicle controller's ray for a wheel, from the pose the body has now: down from the spring's top, as far as the
+ * tyre reaches. It starts a radius higher, at the tyre's top, so ground that has passed the spring's top is still met.
  */
-function pressOf(car: Car, w: WheelSpec) {
-  if (!car.ctrl) return 0;
+function castWheel(car: Car, w: WheelSpec) {
   const travel = car.spec.suspension.travel, p = car.body.translation(), q = car.body.rotation();
   const o = rot(q, [w.center[0], w.center[1] + travel / 2 + w.radius, w.center[2]]), down = rot(q, [0, -1, 0]);
   const ray = new RAPIER.Ray({ x: p.x + o[0], y: p.y + o[1], z: p.z + o[2] }, v3(down));
-  const hit = world.castRay(ray, travel + w.radius * 2, true, undefined, undefined, undefined, car.body);
+  return world.castRay(ray, travel + w.radius * 2, true, undefined, undefined, undefined, car.body);
+}
+
+/**
+ * How far a wheel's spring is pressed beyond its rest (WheelState.press), for the pose the body has now. The vehicle
+ * controller's own wheelSuspensionLength is a step old by the time of a snapshot (it casts before the world moves, so at
+ * 5 m/s down it is 8 cm behind the pose posted with it) and 0, as if fully pressed, before its first update. So this casts
+ * the ray again after the step; no ground in reach is the full droop.
+ */
+function pressOf(car: Car, w: WheelSpec) {
+  if (!car.ctrl) return 0;
+  const travel = car.spec.suspension.travel, hit = castWheel(car, w);
   const length = hit ? Math.max(0, Math.min(travel, hit.timeOfImpact - w.radius * 2)) : travel;
   return travel / 2 - length;
 }
@@ -249,7 +261,7 @@ function hover(car: Car, fwd: Vec3, left: Vec3, speed: number, side: number) {
     const d = hit.timeOfImpact - reach, pv = body.velocityAtPoint(from);
     if (d > reach) continue;
     on++;
-    grip += gripAt(car, from.x, from.z).grip;
+    grip += gripAt(car, from.x, from.z, hit.collider).grip;
     const k = (m * G) / 4 / reach * 2.2, c = 2 * Math.sqrt(k * m / 4) * 0.7;
     // damped against the ground as it rises and falls under it, so it climbs with a hill instead of sinking into it
     const n = hit.normal, rise = n.y > 0.3 ? -(n.x * pv.x + n.z * pv.z) / n.y : 0;
@@ -393,7 +405,7 @@ function collectImpacts() {
       const o = owners.get(self.handle);
       if (!o || (o.kind !== 'vehicle' && o.kind !== 'body')) return;
       const h = owners.get(other.handle);
-      const hit: Impact['hit'] = !h || h.kind === 'ground' ? { kind: 'ground', surface: surfaceAt(point[0], point[2]).surface }
+      const hit: Impact['hit'] = !h || h.kind === 'ground' ? { kind: 'ground', surface: county.land(point[0], point[2]).surface }
         : h.kind === 'deck' ? { kind: 'deck', key: h.key } : { kind: h.kind, id: h.id };
       impacts.push({ id: o.id, impulse, point, normal: away, hit });
     };

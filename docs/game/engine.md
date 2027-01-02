@@ -148,6 +148,7 @@ cross-origin isolation headers).
 | `src/engine/physics/protocol.ts` | The physics worker's messages, shared by both sides | nothing |
 | `src/engine/physics/sim.ts` | The simulation, which the worker runs and the tests drive: Rapier world: heightfield per chunk, road decks and bridges as trimeshes, static and free bodies, vehicles (wheeled and hover), wheel surface lookups, impacts, camera probes | Rapier, `county/world.ts` |
 | `src/engine/physics/worker.ts` | The physics worker: the simulation on its own 60 Hz clock, a snapshot per tick | `sim.ts` |
+| `src/engine/physics/floor.ts` | What is under a point (ground, decks, water) for game code, and the rule for a surface that the wheels share | `county/world.ts` (types) |
 | `src/engine/physics/client.ts` | Main-thread handle: sends inputs and probes, keeps the last two snapshots, interpolates poses and vehicle state for the frame, raises impacts | `protocol.ts` |
 | `src/engine/instance/instances.ts` | Instanced sets that add and drop per chunk, culled by distance, a level of detail per range, within a tier budget | three |
 | `src/engine/cover/` | Ground cover: grass blades drawn on the GPU around the camera | three (TSL) |
@@ -206,7 +207,15 @@ interface Physics {
   probe(p: Omit<Probe, 'id'>): Promise<ProbeHit>;     // the chase camera's sphere cast, answered with the next step
   on(e: 'impact', fn: (i: Impact) => void): () => void;
   frame(now?: number): void;                          // once a frame, before reading poses: picks the two steps to blend
+  addDeck(key: string, vertices: Float32Array, indices: Uint32Array, surface: string): void; // ridden and walked on, in
+  removeDeck(key: string): void;                      // world space; the arrays are kept and read: leave them as they are
+  readonly solids: Solids;                            // for Floor
 }
+// physics/floor.ts: what is under a point, on the main thread
+class Floor {                                         // new Floor(world, physics): one for as long as you like
+  height(x: number, y: number, z: number): number;    // of what a point at height y is on or over
+  at(x: number, y: number, z: number): { y: number; surface: string; water: { id: string; level: number } | null }; // one
+}                                                     // object, used again by the next call; water: null on a deck
 interface VehicleSpec {                               // #22 fills this from each bike's rig and ride profile
   mass: number;                                       // kg, bike and rider
   body: BodyShape;                                    // box or capsule in bike space, from rig.bounds
@@ -279,13 +288,23 @@ interface Instances {
 [#19](https://github.com/BenElferink/bad-fox-mc/issues/19)'s `RideController.set` takes them, so a vehicle's `state()` goes to
 it as is (with `topSpeed`, `throttle` and `brake` from the input).
 
-- **Grip is data.** Each wheel's contact asks `world.ground(x, z).surface` in the physics worker; its `grip`, `rolling`,
-  `bumps` and `speed` scale the tyre model. A surface edit changes the ride with no code change. #22 owns the ride feel on
+- **Grip is data.** Each wheel's ray says what it stands on: a deck's own surface (the one given to `addDeck`), else what
+  the county has there, which for the ground itself is the land, not a bridge over it (`world.land`). The surface's `grip`,
+  `rolling`, `bumps` and `speed` scale the tyre model. Roads and decks are made ground: `offroadGrip` doesn't lower their
+  grip. The roads' own `verge` and `bridge` decks are no surfaces, so they ride as the county says. A hover bike takes its
+  grip the same way, from its own four rays. A surface edit changes the ride with no code change. #22 owns the ride feel on
   top: the engine gives a raycast vehicle with those numbers, #22 tunes it per bike.
 - **Colliders match the picture.** A finest chunk's collider is a Rapier heightfield over the same heights its mesh uses;
   road decks, verges and bridges (parapets and piers too) are trimeshes from the very triangles drawn, each in the chunk
   its centre falls in. `/play` adds them on `load` (keys `road:<chunk>:<surface>`) and takes them out on `unload`. Coarser chunks have no collider: the rider is always
   inside the finest ring.
+- **What is under a point.** `Floor` answers from the ground and decks the physics was given, the districts' included, so
+  it forgets a deck when `removeDeck` does. It is the highest surface no more than 0.5 m above the point: on a pier the
+  pier, under it the bed and its water. Props added with `addStatic` are not in it. `height()` makes nothing and looks at
+  the few triangles in one 8 m square; `at()` does too on a deck with a surface of its own, and elsewhere costs a
+  `world.ground()`. Where no finest chunk is loaded it is the county's answer. It reads the chunks' own arrays, so it adds
+  only its index: 4 bytes for every 8 m square a triangle touches and 4 for every square, an estimated half a megabyte for the densest ring
+  of roads.
 - **Districts attach per chunk.** #23 listens to `load`/`unload` to place its props (instanced, `instance/`) and their
   colliders (`addStatic`), from data, so leaving a chunk frees both.
 - **Instanced sets cost what they draw.** Each level of detail starts sized by the share of the budget its ring can hold

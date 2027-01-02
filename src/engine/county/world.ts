@@ -73,6 +73,8 @@ export interface CountyWorld {
   height(x: number, z: number): number;
   /** what is under (x, z): road deck or ground, its surface and any open water */
   ground(x: number, z: number): Ground;
+  /** the same with no bridges: the land or the water under them */
+  land(x: number, z: number): Ground;
   /** nearest road within `max` metres */
   nearestRoad(x: number, z: number, max?: number): { road: Roadway; d: number; s: number; i: number; y: number } | null;
   /** every road within `max` of (x, z): its nearest point's distance, surface height and segment */
@@ -602,8 +604,13 @@ export function buildWorld(county: County, rules: Rules, surfaces: SurfaceTable)
   }
 
   function ground(x: number, z: number): Ground {
-    const n = roadHere(x, z);
-    if (n && n.d <= n.road.width / 2) return { y: n.y, surface: n.road.surface, road: n.road, water: null };
+    return onRoad(roadHere(x, z)) ?? offRoad(x, z);
+  }
+  function land(x: number, z: number): Ground {
+    return onRoad(nearestOf(roadGrid.at(x, z).filter(([r, i]) => !(r.bridge[i] && r.bridge[i + 1])), x, z, ROAD_REACH)) ?? offRoad(x, z);
+  }
+  const onRoad = (n: Near | null): Ground | null => (n && n.d <= n.road.width / 2 ? { y: n.y, surface: n.road.surface, road: n.road, water: null } : null);
+  function offRoad(x: number, z: number): Ground {
     const y = height(x, z);
     const water = waterAt(x, z);
     if (water && y < water.level) return { y, surface: WATER, road: null, water };
@@ -656,7 +663,7 @@ export function buildWorld(county: County, rules: Rules, surfaces: SurfaceTable)
     throw new Error(`no water ${id}`);
   }
 
-  return { county, rules, surfaces, roads, baseHeight, height, ground, nearestRoad, roadsNear, districtAt, districtWeights, groundDistrict, shore, wetness, seaPolygons: sea.map((w) => w.polygon!), shoreline: (id) => shores.get(id), mesaCap, mesaWall, waterLevel, riverNear };
+  return { county, rules, surfaces, roads, baseHeight, height, ground, land, nearestRoad, roadsNear, districtAt, districtWeights, groundDistrict, shore, wetness, seaPolygons: sea.map((w) => w.polygon!), shoreline: (id) => shores.get(id), mesaCap, mesaWall, waterLevel, riverNear };
 }
 
 /** the level along a river or wash at each of its smoothed points (for drawing its water) */
