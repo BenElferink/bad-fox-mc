@@ -113,6 +113,8 @@ reports 46° at most, so the Ninja's `leanLook` stretches that to its 56°. The 
 cross-sections and the low points of the frame. From it `view.ts` stands a leaning bike on the edge of its tyres, up to 4 cm higher, and stops
 the springs where the frame would touch. The road is the ground under its two wheels and across it (`lie.ts`), not the physics' own floor: the
 chassis there tips on its springs under power and brakes, and stays level across a side slope. A dropped bike lies on what sticks out of it.
+Only the slope is the ground's: when a landing or a dip pushes the whole bike down on its springs, its tyres still go in by as much for a moment,
+as the physics does not report how far each spring is pressed.
 A wheelie or a stoppie turns it about the hub of the wheel that stays down. Where the frame scrapes before the lean limit, `leanLook` shows
 less of the lean (Tron 3°, Steampunk 13°, Chopper 26°, Champ 36°); the bike turns as before. The foot on the inside comes up off its peg to
 stay 1 cm clear (`tuck.ts`), up to 9 cm on the Vespa; it works on the bones after the rider has posed them, so it serves the stand-in and

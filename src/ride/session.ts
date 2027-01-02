@@ -341,7 +341,9 @@ export class RideSession {
     // (a bike the physics has not answered for yet has no wheels to ask)
     const { wheels: hubs } = this.bike.rig, down = !!this.held || (wheels.length > 0 && wheels.every((w) => w.contact));
     const lying = this.lie.step(this.pose, down && !this.spec.hover, [hubs.front?.center[2] ?? 0.5, hubs.rear?.center[2] ?? -0.5], this.floor, dt);
-    const road = this.o.view.show(lying.pose, { ...f.body, lean: f.body.lean + lying.camber }, f.bars, state.speed * dt, this.fallen);
+    // (on its side it lies along the slope, whichever way it fell)
+    const camber = lying.camber * (1 - Math.abs(this.fallen) / ON_ITS_SIDE);
+    const road = this.o.view.show(lying.pose, { ...f.body, lean: f.body.lean + camber }, f.bars, state.speed * dt, this.fallen);
     this.moveFox(i, f, road, dt);
     this.o.actor.update(dt);
     return this.shoot(i, f, verdict !== 'none' ? clamp01(this.judge.severity) : 0, dt);

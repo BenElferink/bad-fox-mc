@@ -206,6 +206,13 @@ describe('nothing goes through the road', () => {
     for (let n = 0; n < 30; n++) nose();
     expect(nose()).toBeCloseTo(0, 4);
   });
+  it('a ledge beside it is no side slope: near the edge of a bridge the bike stays level on its deck', () => {
+    const pose: Pose = { p: [0, 4, 0], q: yawQuat(0) }, run = (floor: (p: Vec3) => number) => { const lie = new Lie(); let c = 0; for (let n = 0; n < 60; n++) c = lie.step(pose, true, [0.7, -0.7], floor, DT).camber; return c; };
+    expect(run((p) => (p[0] > 0.25 ? -5 : 4))).toBe(0);
+    expect(run((p) => (Math.abs(p[0]) > 0.25 ? -5 : 4))).toBe(0);
+    // on a deck that slopes, the side that is there says how much
+    expect(run((p) => (p[0] > 0.25 ? -5 : 4 + p[0] * 0.1))).toBeCloseTo(Math.atan(0.1), 4);
+  });
   it.each(bikes.filter((b) => !b.ride.hover).map((b) => [b.id, b] as const))('a dropped %s lies on the road, not in it', async (_, bike) => {
     const s = await seated(bike), { front, rear, body } = UNDER[bike.id], v = new THREE.Vector3();
     for (const fallen of [0.3, 0.8, 1.32, -0.3, -0.8, -1.32]) {
