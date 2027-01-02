@@ -127,6 +127,23 @@ describe('a weapon', () => {
     void r.weapon.draw();
     await r.run(40);
     expect([r.weapon.drawn, r.inHand(), r.anim.upper]).toEqual([false, false, null]);
+    // off the bike it comes out again
+    void ride.dismount();
+    await r.run(60);
+    expect(ride.state).toBe('off');
+    void r.weapon.draw();
+    await r.run(45);
+    expect([r.weapon.drawn, r.inHand(), r.anim.upper]).toEqual([true, true, 'bat_idle']);
+  });
+  it('draw() during a moving swing lets it land', async () => {
+    const r = await armed();
+    await r.guarded();
+    void r.weapon.attack('light', { moving: true });
+    await r.run(2);
+    void r.weapon.draw();
+    await r.run(60);
+    expect(r.heard.filter((e) => e.name === 'impact').length).toBe(1);
+    expect(r.anim.upper).toBe('bat_idle');
   });
   it('draw() during a standing swing leaves the swing its arms', async () => {
     const r = await armed();

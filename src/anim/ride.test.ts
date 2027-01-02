@@ -94,6 +94,18 @@ describe('hopping on', () => {
     await r.run(60);
     expect(r.off().hands).toBeLessThan(0.01);
   });
+  it('the feet turn with the body when it stood facing another way', async () => {
+    const r = await rider('cruiser');
+    r.walkUp();
+    r.fox.rotateY(Math.PI / 2);
+    void r.ride.mount();
+    await r.run(10); // the step-in is over, the left foot still planted
+    expect(r.ride.state).toBe('mounting');
+    const hip = r.bike.worldToLocal(at(r.anim.bones['L Thigh'])), ball = r.bike.worldToLocal(at(r.anim.bones['L Toe0']));
+    const toe = ball.clone().sub(r.bike.worldToLocal(at(r.anim.bones['L Foot'])));
+    expect(Math.abs(Math.atan2(toe.x, toe.z))).toBeLessThan(0.4); // it points the way the bike does
+    expect(Math.abs(ball.x - hip.x)).toBeLessThan(0.25);
+  });
   it('bail() before the clips have loaded calls it off: the fox stays where it is', async () => {
     const r = await rider('cruiser');
     r.walkUp();
@@ -222,6 +234,23 @@ describe('leaving the bike', () => {
     expect(r.fox.parent).toBe(r.scene);
     expect(r.anim.additiveWeight('ride_brace')).toBe(0);
     expect(r.anim.current).toBe('locomotion');
+  });
+  it('the fox on another bike by now is that one\'s: the first lets go of nothing', async () => {
+    const r = await rider('cruiser');
+    await r.mounted();
+    const other = new THREE.Group();
+    other.position.set(0, 0, 6);
+    r.scene.add(other);
+    const next = new RideController(r.anim, other, { ...BIKE, steer: null }, 'cruiser');
+    void next.mount();
+    await r.run(60, () => next.set({ brake: 1 }));
+    expect([r.ride.state, next.state]).toEqual(['off', 'riding']);
+    expect(r.anim.aboard).toBe(next);
+    await r.run(10, () => next.set({ brake: 1 }));
+    expect(r.anim.additiveWeight('ride_brace')).toBe(1);
+    r.ride.dispose();
+    expect(next.state).toBe('riding');
+    expect(r.fox.parent).toBe(other);
   });
   it('a fox the game took off the bike is left alone', async () => {
     const r = await rider('cruiser');

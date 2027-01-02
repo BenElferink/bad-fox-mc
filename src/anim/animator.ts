@@ -42,6 +42,8 @@ interface Overlay {
 }
 interface BaseEntry {
   name: string; w: number; target: number; rate: number; prevTime: number;
+  /** the weight before this frame's step */
+  w0?: number;
   /** a clip of its own; the locomotion blend has none */
   action?: THREE.AnimationAction; loop?: boolean; opts?: PlayOptions;
   /** the clip time its travel has been counted up to; a loop's runs on past its end */
@@ -100,8 +102,8 @@ export class FoxAnimator {
   readonly rest: Record<string, THREE.Quaternion>;
   /** the chest's (Spine2) rest rotation in the fox group's space: what the chest has turned is measured from it */
   readonly restChest: THREE.Quaternion;
-  /** on a bike, or hopping on or off (RideController sets it): the bars have the hands */
-  aboard = false;
+  /** the RideController whose bike the fox is on, or hopping on or off (it sets this): the bars have the hands */
+  aboard: object | null = null;
   /**
    * How far the clips moved the fox in the last update(): metres, in the fox's own space (+X its left, +Z forward, Y always
    * 0). Nothing here moves it: whoever owns the fox's place does, by this much after each update(), and may be stopped by a
@@ -110,7 +112,8 @@ export class FoxAnimator {
    *
    * The clip being played counts in full from its first frame, however long it fades in, so a blow always carries the fox
    * the distance it was made for. A clip that something else took over from counts by what is left of its weight, so the
-   * fox slows down as the clip fades instead of stopping dead. Upper-body clips never travel.
+   * fox slows down as the clip fades instead of stopping dead. Upper-body clips never travel, nor does a fox on a bike.
+   * Not for a fox that a physics body already carries (thrown off a bike, sliding): that would move it twice.
    */
   readonly travel = new THREE.Vector3();
   private base: BaseEntry[] = [];
@@ -374,10 +377,13 @@ export class FoxAnimator {
       const meta = this.lib.meta(e.name);
       if (!e.action || e.moved === undefined || !(meta?.curves?.rootX || meta?.curves?.rootZ)) continue;
       const t0 = e.moved, t1 = (e.moved = meta.loop ? t0 + dt * e.action.timeScale : e.action.time);
-      const share = e.target > 0 ? 1 : e.w / sum;
+      // on its way out: its mean weight over the frame (it may have reached nothing partway), so the frame rate is no matter
+      const w0 = e.w0 ?? e.w, mean = e.w > 0 || !dt ? (w0 + e.w) / 2 : (w0 * w0) / (2 * e.rate * dt);
+      const share = e.target > 0 ? 1 : Math.min(w0, mean) / sum;
       this.travel.x += share * (carried(meta, 'rootX', t1) - carried(meta, 'rootX', t0));
       this.travel.z += share * (carried(meta, 'rootZ', t1) - carried(meta, 'rootZ', t0));
     }
+    if (this.aboard) this.travel.set(0, 0, 0); // the bike carries it
   }
 
   // ---- frame ------------------------------------------------------------------------------------------------------------
@@ -385,7 +391,7 @@ export class FoxAnimator {
   update(dt: number) {
     if (!(dt > 0)) dt = 0;
     // base weights
-    for (const e of this.base) e.w = THREE.MathUtils.clamp(e.w + Math.sign(e.target - e.w) * e.rate * dt, 0, 1);
+    for (const e of this.base) { e.w0 = e.w; e.w = THREE.MathUtils.clamp(e.w + Math.sign(e.target - e.w) * e.rate * dt, 0, 1); }
     const sum = this.base.reduce((a, e) => a + e.w, 0) || 1;
     for (const e of this.base) {
       if (e.action) e.action.setEffectiveWeight(e.w / sum);

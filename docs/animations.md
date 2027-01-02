@@ -276,10 +276,14 @@ anim.lookAt(target, 1);                             // the head turns toward a w
   retargeted clips have the curves today (`knockdown_back`, 1.76 m back, and `hit_front`, 1.5 cm), so a library of live
   clips alone never travels; `knockdown_front` falls on the spot.
 
+  On a bike it is zero. **Not for a fox a physics body already carries** (thrown off a bike, sliding on the ground): the
+  body is the travel, and adding this would move the fox twice. It is for a fox knocked down while it stands on its feet.
+
 ```ts
 anim.update(dt);
-const go = anim.travel.clone().applyQuaternion(fox.quaternion);   // metres over the ground, this frame
-if (dt > 0) walker.move({ vx: go.x / dt, vz: go.z / dt });         // a physics body: a wall stops it
+const go = anim.travel.clone().applyQuaternion(fox.quaternion);    // metres over the ground, this frame
+// a physics walker: one move() a frame, the clip's speed on top of the walking (a second call would replace the first)
+walker.move({ vx: walk.vx + (dt ? go.x / dt : 0), vz: walk.vz + (dt ? go.z / dt : 0) });
 // or, with no physics: fox.position.add(go)
 ```
 

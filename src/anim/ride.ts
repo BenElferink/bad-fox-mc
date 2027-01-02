@@ -221,7 +221,7 @@ export class RideController {
     if (op !== this.op) return;
     const fox = this.anim.fox;
     this.bike.attach(fox);
-    this.anim.aboard = true;
+    this.anim.aboard = this;
     this.from = { p: fox.position.clone(), q: fox.quaternion.clone() };
     this.locks = { L: null, R: null };
     this.lean = 0; this.yaw = 0; // standing beside the bike
@@ -255,7 +255,7 @@ export class RideController {
    * Before the hop on has started (the clips still load) it only calls the mount off.
    */
   bail() {
-    if (this.state === 'off' || this.state === 'bailed') { this.callOff(); return; }
+    if (this.anim.aboard !== this) { this.callOff(); return; }
     this.leave('bailed', 0.05);
     void this.anim.play('bail', { fade: 0.06, next: 'airborne' });
   }
@@ -268,9 +268,11 @@ export class RideController {
   /** The fox off the bike where it is in the world, the ride's layers fading; what it does next is the caller's. */
   private leave(state: 'off' | 'bailed', ease: number) {
     this.callOff();
-    // every layer, whatever its weight: one that set() turned on this very frame has not begun to show yet
-    for (const n of LAYERS) this.anim.additive(n, 0, ease);
-    this.anim.aboard = false;
+    if (this.anim.aboard === this) { // (or it is on another bike by now, and the layers are that one's)
+      // every layer, whatever its weight: one that set() turned on this very frame has not begun to show yet
+      for (const n of LAYERS) this.anim.additive(n, 0, ease);
+      this.anim.aboard = null;
+    }
     const fox = this.anim.fox;
     if (fox.parent === this.bike) (this.bike.parent ?? this.bike).attach(fox);
     this.state = state;
@@ -296,8 +298,8 @@ export class RideController {
 
   /** Stops driving the fox (call when the fox or the bike goes away). A fox still on the bike gets off where it is. */
   dispose() {
-    const aboard = this.state !== 'off' && this.state !== 'bailed';
-    if (aboard) this.leave('off', 0.1);
+    const aboard = this.anim.aboard === this;
+    if (this.state !== 'off' && this.state !== 'bailed') this.leave('off', 0.1);
     else this.callOff();
     this.removePost();
     if (aboard) this.anim.toLocomotion();
@@ -337,11 +339,14 @@ export class RideController {
     fox.quaternion.identity();
     // hopping on: from where it stood when it was told to
     const stepIn = this.state === 'mounting' ? 1 - smooth(t, 0, STEP_IN) : 0;
-    const aside = this.from.p.clone().sub(this.standSpot()).multiplyScalar(stepIn);
+    const spot = this.standSpot(), aside = this.from.p.clone().sub(spot).multiplyScalar(stepIn);
     if (stepIn > 0) {
       fox.position.add(aside);
       fox.quaternion.slerp(this.from.q, stepIn);
     }
+    // where it stands beside the bike, in the bike's space: planted feet keep their place in it, so the step-in takes them
+    // along with the body
+    const stance = new THREE.Matrix4().compose(spot.add(aside), fox.quaternion, new THREE.Vector3(1, 1, 1));
     fox.updateMatrixWorld(true);
     this.sink = 0;
 
@@ -429,11 +434,10 @@ export class RideController {
       const pole = leg.root.getWorldPosition(new THREE.Vector3()).add(V(k).applyQuaternion(bq));
       const fw = s === 'L' ? w.footL : w.footR, pw = s === 'L' ? w.plantL : w.plantR;
       if (pw > 0) {
-        // the foot stays where it was when it planted (in the bike's space, so a rolling bike carries it), but for the
-        // step-in of a hop on, which takes the feet along with the body
-        const lock = (this.locks[s] ??= this.bike.worldToLocal(leg.end.localToWorld(this.foot[s].ball.clone())).sub(aside));
-        const spot = this.bike.localToWorld(lock.clone().add(aside));
-        placeFoot(leg, this.foot[s], spot, new THREE.Vector3(0, 0, 1).applyQuaternion(bq).setY(-0.2), pole, pw);
+        // the foot stays where it was when it planted (in the bike's space, so a rolling bike carries it)
+        const lock = (this.locks[s] ??= this.bike.worldToLocal(leg.end.localToWorld(this.foot[s].ball.clone())).applyMatrix4(stance.clone().invert()));
+        const at = this.bike.localToWorld(lock.clone().applyMatrix4(stance));
+        placeFoot(leg, this.foot[s], at, new THREE.Vector3(0, 0, 1).applyQuaternion(fox.quaternion).applyQuaternion(bq).setY(-0.2), pole, pw);
       } else this.locks[s] = null;
       if (fw > 0) {
         const m = placeFoot(leg, this.foot[s], pegW, toe, pole, fw);

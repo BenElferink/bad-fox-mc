@@ -153,7 +153,9 @@ export class WeaponRig {
     }
     this.drawn = true;
     this.busy = false;
-    if (!this.anim.oneShot) this.guard(0.2); // (over a swing or a hit it would take the arms: step() raises it after)
+    // (over a swing or a hit it would take the arms: step() raises it after)
+    const up = this.anim.upper, swing = up === this.clips.light || up === this.clips.heavy;
+    if (!this.anim.oneShot && !swing) this.guard(0.2);
   }
 
   /** Puts the weapon back (or drops the guard). */

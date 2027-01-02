@@ -304,6 +304,22 @@ describe('travel', () => {
     void f.anim.play('thrown');
     await go(f, 8);
     f.anim.toLocomotion(0);
+    expect((await go(f, 1))[0].length()).toBeLessThan(0.002);
+  });
+  it('a clip cut off goes as far at any frame rate', async () => {
+    for (const fps of [20, 30, 120]) {
+      const f = await fox();
+      void f.anim.play('thrown');
+      await go(f, fps * 0.2, 1 / fps);
+      f.anim.toLocomotion(0.18);
+      expect(Math.abs(sum(await go(f, fps * 0.3, 1 / fps)).z + 0.18)).toBeLessThan(0.005); // 2 m/s down to 0 in 0.18 s
+    }
+  });
+  it('goes at the speed the clip plays at, and is nothing on a bike', async () => {
+    const f = await fox();
+    void f.anim.play('thrown', { speed: 2 });
+    near((await go(f, 1))[0], 0.02, -4 / 30);
+    f.anim.aboard = {};
     near((await go(f, 1))[0], 0, 0);
   });
   it('a clip played again goes its whole way again, and never jumps back', async () => {
@@ -313,8 +329,7 @@ describe('travel', () => {
     void f.anim.play('thrown', { fade: 0.2 });
     const all = await go(f, 40);
     for (const v of all) expect(v.z).toBeLessThanOrEqual(0);
-    expect(sum(all).z).toBeLessThan(-1.5); // and what was left of the first
-    expect(sum(all).z).toBeGreaterThan(-1.7);
+    expect(Math.abs(sum(all).z + 1.6)).toBeLessThan(0.02); // and the first's 1 m/s down to 0 in 0.2 s
   });
   it('a clip started partway goes only the rest of its way', async () => {
     const f = await fox();
